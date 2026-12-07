@@ -1588,11 +1588,44 @@ main:has(#view-kasir:not(.hidden)) #view-kasir .kasir-shell{flex:1 1 auto!import
 #profile-role-password-modal .rk-role-pass-body label{font-size:11px;font-weight:800;color:#334155}
 #profile-role-password-modal .rk-role-pass-body input{width:100%;height:42px;margin-top:6px;padding:0 12px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#0f172a;font-size:13px;outline:none;box-sizing:border-box}
 #profile-role-password-modal .rk-role-pass-body input:focus{border-color:#8b5cf6;box-shadow:0 0 0 3px rgba(139,92,246,.12)}
-#profile-role-password-actions{display:flex;align-items:stretch;gap:8px;width:100%}
-#profile-role-password-actions button{flex:1 1 0;min-width:0;width:100%;height:39px;min-height:39px;box-sizing:border-box;border-radius:9px;padding:8px 10px;font-size:11px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
-#profile-role-password-actions button:disabled{opacity:.55;cursor:wait}
-#profile-role-password-actions .rk-role-pass-primary{border:1px solid #7c3aed;background:#7c3aed;color:#fff}
-#profile-role-password-actions .rk-role-pass-secondary{border:1px solid #d8b4fe;background:#faf5ff;color:#7c3aed}
+/* Kedua tombol aksi password memakai grid dua kolom agar ukuran benar-benar identik. */
+#profile-role-password-actions{
+  display:grid!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  align-items:stretch!important;
+  gap:8px!important;
+  width:100%!important;
+  min-width:0!important;
+}
+#profile-role-password-actions button{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  flex:initial!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:none!important;
+  height:42px!important;
+  min-height:42px!important;
+  max-height:42px!important;
+  margin:0!important;
+  padding:0 8px!important;
+  box-sizing:border-box!important;
+  border-radius:9px!important;
+  font-size:11px!important;
+  line-height:1!important;
+  font-weight:800!important;
+  gap:6px!important;
+  white-space:nowrap!important;
+  overflow:hidden!important;
+}
+/* Saat baru pertama kali membuat password hanya satu tombol, lebarnya penuh. */
+#profile-role-password-actions button:only-child{grid-column:1/-1!important;}
+#profile-role-password-actions button i{flex:0 0 auto!important;margin:0!important;}
+#profile-role-password-actions button span{display:inline-block!important;min-width:0!important;white-space:nowrap!important;}
+#profile-role-password-actions button:disabled{opacity:.55!important;cursor:wait!important}
+#profile-role-password-actions .rk-role-pass-primary{border:1px solid #7c3aed!important;background:#7c3aed!important;color:#fff!important}
+#profile-role-password-actions .rk-role-pass-secondary{border:1px solid #d8b4fe!important;background:#faf5ff!important;color:#7c3aed!important}
 #profile-role-password-error{min-height:14px;color:#dc2626;font-size:10px;line-height:1.4}
 #profile-role-password-error:empty{display:none}
 @media(max-width:767px){#profile-role-password-modal{padding:14px}#profile-role-password-modal .rk-role-pass-body{padding:15px}}
