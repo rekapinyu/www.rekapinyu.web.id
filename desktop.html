@@ -4808,7 +4808,15 @@ function updateUserAvatarUI() {
         function toggleProfileSettingMenu(event) {
             event.stopPropagation();
             const popup = document.getElementById('profile-setting-popup');
-            popup.classList.toggle('hidden');
+            const rolePopup = document.getElementById('profile-role-popup');
+            const roleToggle = document.getElementById('profile-role-toggle');
+            const opening = !!popup?.classList.contains('hidden');
+            if (opening) {
+                // Dropdown pengaturan dan dropdown mode tidak boleh terbuka bersamaan.
+                rolePopup?.classList.add('hidden');
+                roleToggle?.setAttribute('aria-expanded', 'false');
+            }
+            popup?.classList.toggle('hidden', !opening);
         }
 
         window.addEventListener('click', function(e) {
@@ -8537,7 +8545,7 @@ const rekapinyuAuth={busy:false,activeForm(){const l=document.getElementById("lo
       return;
     }
     /* Auth adalah sumber kebenaran login. Setelah sign-in sukses, jangan membatalkan login hanya karena Firestore gagal dibaca/ditulis. */
-    const c=await signInWithEmailAndPassword(auth,emailOf(p),password);authenticated=true;refs.pengguna=refs.kasir=refs.rekap=refs.aktifitas=null;refCache.clear();
+    const c=await signInWithEmailAndPassword(auth,emailOf(p),password);authenticated=true;try{localStorage.removeItem("rekapinyu_profile_mode_state")}catch{};window.__rekapinyuResetProfileMode?.();refs.pengguna=refs.kasir=refs.rekap=refs.aktifitas=null;refCache.clear();
     let d={};
     try{
       const pr=await getPenggunaRef(c.user.uid,p),ps=await getDoc(pr);
@@ -8585,6 +8593,8 @@ window.handleLogout=async()=>{
   }catch(e){
     log("logout",e);
   }finally{
+    try{localStorage.removeItem("rekapinyu_profile_mode_state")}catch{}
+    window.__rekapinyuResetProfileMode?.();
     firestoreDataHydrated=false;
     currentSessionUser=null;
     nativeRemove.call(localStorage,"finance_active_session");
@@ -8742,7 +8752,7 @@ function realtime(uid){
   },e=>log("realtime Aktifitas gagal",e)));
 }
 
-async function consumeLandingLogin(){try{await authReadyPromise;const hash=window.location.hash||"",m=hash.match(/^#rekapinyu_login=([^&]+)$/);if(!m)return false;const raw=m[1].replace(/-/g,"+").replace(/_/g,"/"),padded=raw+"=".repeat((4-raw.length%4)%4);const bin=atob(padded);const bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);const data=JSON.parse(new TextDecoder().decode(bytes));history.replaceState(null,document.title,window.location.pathname+window.location.search);if(!data?.phone||!data?.password)throw new Error("Data login dari Landing Page tidak lengkap.");const landingPhone=strictRekapinyuPhone(data.phone);if(!landingPhone)throw new Error("Nomor HP login tidak valid. Gunakan 12–13 digit dan wajib diawali 08.");const c=await signInWithEmailAndPassword(auth,emailOf(landingPhone),data.password);refs.pengguna=refs.kasir=refs.rekap=refs.aktifitas=null;refCache.clear();const pr=await getPenggunaRef(c.user.uid,data.phone),s=await getDoc(pr),d=s.exists()?s.data()||{}:{};localSession({uid:c.user.uid,name:d.NamaPengguna||c.user.displayName||"",phone:phoneOf(d.NomorHp||data.phone),email:c.user.email,password:String(d.Pasword||data.password),role:d.role||"Pengguna"});await setPenggunaPresence(c.user.uid,true);window.__rekapinyuLandingHandoffActive=true;await hydrate(c.user.uid);return true}catch(e){log("landing login gagal",e);window.__rekapinyuLandingHandoffActive=false;try{history.replaceState(null,document.title,window.location.pathname+window.location.search)}catch{}notify("Login Gagal","Sesi dari Landing Page tidak dapat diproses. Silakan login kembali melalui aplikasi.","fa-solid fa-circle-xmark text-rose-600");return false}}
+async function consumeLandingLogin(){try{await authReadyPromise;const hash=window.location.hash||"",m=hash.match(/^#rekapinyu_login=([^&]+)$/);if(!m)return false;const raw=m[1].replace(/-/g,"+").replace(/_/g,"/"),padded=raw+"=".repeat((4-raw.length%4)%4);const bin=atob(padded);const bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);const data=JSON.parse(new TextDecoder().decode(bytes));history.replaceState(null,document.title,window.location.pathname+window.location.search);if(!data?.phone||!data?.password)throw new Error("Data login dari Landing Page tidak lengkap.");const landingPhone=strictRekapinyuPhone(data.phone);if(!landingPhone)throw new Error("Nomor HP login tidak valid. Gunakan 12–13 digit dan wajib diawali 08.");const c=await signInWithEmailAndPassword(auth,emailOf(landingPhone),data.password);try{localStorage.removeItem("rekapinyu_profile_mode_state")}catch{};window.__rekapinyuResetProfileMode?.();refs.pengguna=refs.kasir=refs.rekap=refs.aktifitas=null;refCache.clear();const pr=await getPenggunaRef(c.user.uid,data.phone),s=await getDoc(pr),d=s.exists()?s.data()||{}:{};localSession({uid:c.user.uid,name:d.NamaPengguna||c.user.displayName||"",phone:phoneOf(d.NomorHp||data.phone),email:c.user.email,password:String(d.Pasword||data.password),role:d.role||"Pengguna"});await setPenggunaPresence(c.user.uid,true);window.__rekapinyuLandingHandoffActive=true;await hydrate(c.user.uid);return true}catch(e){log("landing login gagal",e);window.__rekapinyuLandingHandoffActive=false;try{history.replaceState(null,document.title,window.location.pathname+window.location.search)}catch{}notify("Login Gagal","Sesi dari Landing Page tidak dapat diproses. Silakan login kembali melalui aplikasi.","fa-solid fa-circle-xmark text-rose-600");return false}}
 const landingHandoffPromise=consumeLandingLogin();
 
 window.RekapinyuFirebase={app,auth,db,storage,ready:false,uid:null,refs, schema:COLLECTION, firestoreApi:{collection,query,where,limit,getDocs,doc,getDoc,setDoc,onSnapshot,serverTimestamp,orderBy,startAfter,getKasirRef:async()=>getKasirRef(cloudUid(),currentPhone())},storageApi:{ref,uploadBytes,getDownloadURL}};
@@ -14275,7 +14285,20 @@ async function initKasirViews(){
   let grantedMenus=null;
   let originalSidebarOrder=null;
   const modeKey=mode=>mode==='Karyawan'?'karyawan':'admin';
+  const MODE_STORAGE_KEY='rekapinyu_profile_mode_state';
   const currentMode=()=>window.__rekapinyuActiveProfileMode==='Karyawan'?'Karyawan':'Admin';
+  function readPersistedMode(){
+    try{
+      const value=JSON.parse(localStorage.getItem(MODE_STORAGE_KEY)||'null');
+      return value&&typeof value==='object'&&value.uid&&['Admin','Karyawan'].includes(value.mode)?value:null;
+    }catch(_){return null;}
+  }
+  function persistActiveMode(mode){
+    const uid=String(window.RekapinyuFirebase?.uid||'').trim();
+    if(!uid)throw new Error('ID akun belum siap untuk menyimpan mode.');
+    localStorage.setItem(MODE_STORAGE_KEY,JSON.stringify({uid,mode,updatedAt:new Date().toISOString()}));
+  }
+  function clearPersistedMode(){try{localStorage.removeItem(MODE_STORAGE_KEY)}catch(_){}}
 
   function notify(titleText,message,icon){
     if(typeof window.showModal==='function')window.showModal(titleText,message,icon||'fa-solid fa-circle-info text-blue-600');
@@ -14439,6 +14462,7 @@ async function initKasirViews(){
     window.__rekapinyuActiveProfileMode=mode;
     applySidebarMode(mode,menus);
     refreshRoleMenu();
+    try{persistActiveMode(mode)}catch(storageError){console.warn('Rekapinyu: mode profil tidak dapat disimpan untuk sesi berikutnya.',storageError)}
     closePasswordModal();
     if(mode==='Karyawan'){
       const nav=document.querySelector('#sidebar nav');
@@ -14567,9 +14591,57 @@ async function initKasirViews(){
   window.__rekapinyuGetActiveProfileMode=currentMode;
   window.__rekapinyuApplyProfileMode=enterMode;
   window.__rekapinyuRefreshProfileRoleMenu=refreshRoleMenu;
-  window.__rekapinyuActiveProfileMode='Admin';
-  applySidebarMode('Admin',null);
-  refreshRoleMenu();
+  window.__rekapinyuResetProfileMode=function(){
+    clearPersistedMode();
+    grantedMenus=null;
+    window.__rekapinyuActiveProfileMode='Admin';
+    applySidebarMode('Admin',null);
+    refreshRoleMenu();
+  };
+
+  // Pulihkan mode secara langsung dari penyimpanan lokal agar tidak kembali ke Admin
+  // setiap reload. Penerapan awal Karyawan bersifat membatasi; UID kemudian diverifikasi
+  // terhadap sesi Firebase sebelum mode dipertahankan.
+  const savedMode=readPersistedMode();
+  if(savedMode?.mode==='Karyawan'){
+    window.__rekapinyuActiveProfileMode='Karyawan';
+    grantedMenus=employeeMenuList();
+    applySidebarMode('Karyawan',grantedMenus);
+    refreshRoleMenu();
+    let restoreStarted=false;
+    const restoreTimer=setInterval(async()=>{
+      if(restoreStarted)return;
+      const firebase=window.RekapinyuFirebase;
+      if(!firebase?.ready)return;
+      restoreStarted=true;
+      clearInterval(restoreTimer);
+      if(!firebase.uid||String(firebase.uid)!==String(savedMode.uid)){
+        window.__rekapinyuResetProfileMode();
+        return;
+      }
+      try{
+        await enterMode('Karyawan');
+      }catch(restoreError){
+        console.warn('Rekapinyu: mode Karyawan sebelumnya gagal dipulihkan.',restoreError);
+        window.__rekapinyuResetProfileMode();
+      }
+    },200);
+  }else{
+    window.__rekapinyuActiveProfileMode='Admin';
+    applySidebarMode('Admin',null);
+    refreshRoleMenu();
+    // Bersihkan rekaman akun lain yang mungkin tertinggal pada browser yang sama.
+    if(savedMode){
+      let verified=false;
+      const modeValidationTimer=setInterval(()=>{
+        const firebase=window.RekapinyuFirebase;
+        if(!firebase?.ready)return;
+        clearInterval(modeValidationTimer);
+        verified=true;
+        if(!firebase.uid||String(firebase.uid)!==String(savedMode.uid))clearPersistedMode();
+      },200);
+    }
+  }
 })();
 </script>
 
