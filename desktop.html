@@ -14599,49 +14599,97 @@ async function initKasirViews(){
     refreshRoleMenu();
   };
 
-  // Pulihkan mode secara langsung dari penyimpanan lokal agar tidak kembali ke Admin
-  // setiap reload. Penerapan awal Karyawan bersifat membatasi; UID kemudian diverifikasi
-  // terhadap sesi Firebase sebelum mode dipertahankan.
+  // Pulihkan mode setelah Firebase benar-benar mengembalikan identitas akun.
+  // Jangan mengubah mode menjadi Admin hanya karena UID belum tersedia pada fase awal reload.
   const savedMode=readPersistedMode();
-  if(savedMode?.mode==='Karyawan'){
+  function applyRestoredEmployeeMode(){
     window.__rekapinyuActiveProfileMode='Karyawan';
     grantedMenus=employeeMenuList();
     applySidebarMode('Karyawan',grantedMenus);
     refreshRoleMenu();
-    let restoreStarted=false;
-    const restoreTimer=setInterval(async()=>{
-      if(restoreStarted)return;
+    // Jika tab terakhir sebelum reload bukan menu karyawan, alihkan ke menu yang diizinkan.
+    const nav=document.querySelector('#sidebar nav');
+    const activeNav=nav?.querySelector('button[id^="nav-"][class*="bg-blue-600"]');
+    const activeKey=activeNav?normalizeMenuKey(activeNav.id.replace(/^nav-/,'')):'';
+    if(activeNav&&!grantedMenus.has(activeKey)){
+      const firstVisible=[...nav.querySelectorAll('button[id^="nav-"]')]
+        .find(button=>!button.hasAttribute('data-rk-mode-hidden')&&grantedMenus.has(normalizeMenuKey(button.id.replace(/^nav-/,''))));
+      firstVisible?.click();
+    }
+  }
+  if(savedMode?.mode==='Karyawan'){
+    // Terapkan pembatasan segera (fail-closed), sambil menunggu UID Firebase siap.
+    applyRestoredEmployeeMode();
+    let stableUid='',stableCount=0;
+    const restoreStartedAt=Date.now();
+    const restoreTimer=setInterval(()=>{
       const firebase=window.RekapinyuFirebase;
       if(!firebase?.ready)return;
-      restoreStarted=true;
-      clearInterval(restoreTimer);
-      if(!firebase.uid||String(firebase.uid)!==String(savedMode.uid)){
-        window.__rekapinyuResetProfileMode();
+      const authUid=String(firebase.auth?.currentUser?.uid||firebase.uid||'').trim();
+      // Firebase Auth dapat melewati fase ready tanpa UID ketika status sedang dipulihkan.
+      // Dalam kondisi ini jangan hapus mode Karyawan; tunggu sampai identitas akun tersedia.
+      if(!authUid){
+        if(Date.now()-restoreStartedAt>30000){
+          clearInterval(restoreTimer);
+          console.warn('Rekapinyu: UID Firebase belum tersedia; mode Karyawan tetap dibatasi sementara.');
+        }
         return;
       }
-      try{
-        await enterMode('Karyawan');
-      }catch(restoreError){
-        console.warn('Rekapinyu: mode Karyawan sebelumnya gagal dipulihkan.',restoreError);
-        window.__rekapinyuResetProfileMode();
+      if(authUid!==String(savedMode.uid)){
+        if(stableUid===authUid)stableCount++;else{stableUid=authUid;stableCount=1;}
+        // Tiga pembacaan stabil diperlukan sebelum menganggap akun benar-benar berbeda.
+        if(stableCount>=3){
+          clearInterval(restoreTimer);
+          window.__rekapinyuResetProfileMode();
+        }
+        return;
       }
-    },200);
+      clearInterval(restoreTimer);
+      applyRestoredEmployeeMode();
+      // Render data, pembaruan profil, dan pemulihan tab tidak boleh mengembalikan sidebar Admin.
+      [0,120,400,900].forEach(delay=>setTimeout(()=>{
+        const liveUid=String(window.RekapinyuFirebase?.auth?.currentUser?.uid||window.RekapinyuFirebase?.uid||'').trim();
+        if(liveUid===String(savedMode.uid)&&currentMode()==='Karyawan')applyRestoredEmployeeMode();
+      },delay));
+    },150);
   }else{
     window.__rekapinyuActiveProfileMode='Admin';
     applySidebarMode('Admin',null);
     refreshRoleMenu();
-    // Bersihkan rekaman akun lain yang mungkin tertinggal pada browser yang sama.
+    // Bersihkan rekaman akun lain hanya setelah UID Firebase tersedia dan stabil.
     if(savedMode){
-      let verified=false;
+      let stableUid='',stableCount=0;
       const modeValidationTimer=setInterval(()=>{
         const firebase=window.RekapinyuFirebase;
         if(!firebase?.ready)return;
+        const authUid=String(firebase.auth?.currentUser?.uid||firebase.uid||'').trim();
+        if(!authUid)return;
+        if(stableUid===authUid)stableCount++;else{stableUid=authUid;stableCount=1;}
+        if(stableCount<3)return;
         clearInterval(modeValidationTimer);
-        verified=true;
-        if(!firebase.uid||String(firebase.uid)!==String(savedMode.uid))clearPersistedMode();
-      },200);
+        if(authUid!==String(savedMode.uid))clearPersistedMode();
+      },150);
     }
   }
+
+  // Jaga tampilan mode sesudah dashboard selesai dirender oleh pemulihan Firebase.
+  const originalRenderDashboardSession=window.renderDashboardSession;
+  if(typeof originalRenderDashboardSession==='function'&&!originalRenderDashboardSession.__profileModeRestoreGuard){
+    const guardedRenderDashboardSession=function(){
+      const result=originalRenderDashboardSession.apply(this,arguments);
+      if(currentMode()==='Karyawan'){
+        grantedMenus=employeeMenuList();
+        applySidebarMode('Karyawan',grantedMenus);
+        refreshRoleMenu();
+      }
+      return result;
+    };
+    guardedRenderDashboardSession.__profileModeRestoreGuard=true;
+    window.renderDashboardSession=guardedRenderDashboardSession;
+  }
+  window.addEventListener('pageshow',()=>{
+    if(currentMode()==='Karyawan')applyRestoredEmployeeMode();
+  });
 })();
 </script>
 
