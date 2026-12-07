@@ -1598,6 +1598,14 @@ main:has(#view-kasir:not(.hidden)) #view-kasir .kasir-shell{flex:1 1 auto!import
 @media(max-width:767px){#profile-role-password-modal{padding:14px}#profile-role-password-modal .rk-role-pass-body{padding:15px}}
 </style>
 
+
+<style id="rekapinyu-profile-mode-sidebar-visibility-fix">
+/* Prioritas tinggi agar menu tersembunyi meski aturan layout sidebar memakai display:flex!important. */
+#sidebar nav [data-rk-mode-hidden="1"]{display:none!important;visibility:hidden!important;pointer-events:none!important;}
+#sidebar nav button[id^="nav-"][data-rk-mode-hidden="1"]{display:none!important;}
+#sidebar nav .sidebar-menu-placeholder[data-rk-mode-hidden="1"]{display:none!important;}
+</style>
+
 </head>
 <body class="bg-slate-100 text-slate-800 flex h-screen overflow-hidden">
 <div aria-hidden="true" id="kasir-payment-popup">
@@ -14265,6 +14273,7 @@ async function initKasirViews(){
   let credentialExists=false;
   let loadingCredential=false;
   let grantedMenus=null;
+  let originalSidebarOrder=null;
   const modeKey=mode=>mode==='Karyawan'?'karyawan':'admin';
   const currentMode=()=>window.__rekapinyuActiveProfileMode==='Karyawan'?'Karyawan':'Admin';
 
@@ -14357,37 +14366,68 @@ async function initKasirViews(){
   function applySidebarMode(mode,menus){
     const nav=document.querySelector('#sidebar nav');
     if(!nav)return;
+    if(!originalSidebarOrder)originalSidebarOrder=[...nav.children];
     const isEmployee=mode==='Karyawan';
+
+    // Karyawan memakai susunan ringkas dua kelompok yang diminta.
+    // Node DOM yang asli dipindahkan, bukan dibuat ulang, agar seluruh event tetap utuh.
+    if(isEmployee){
+      const placeholders=[...nav.querySelectorAll('.sidebar-menu-placeholder')];
+      const findHeading=label=>placeholders.find(el=>String(el.textContent||'').trim().toUpperCase()===label)||null;
+      const topLevelNode=el=>{
+        if(!el)return null;
+        let node=el;
+        while(node.parentElement&&node.parentElement!==nav)node=node.parentElement;
+        return node.parentElement===nav?node:null;
+      };
+      const findMenu=id=>topLevelNode(nav.querySelector('#'+id));
+      const desired=[
+        topLevelNode(findHeading('KOMUNITAS')),
+        findMenu('nav-komunitas'),
+        findMenu('nav-cek-paket'),
+        topLevelNode(findHeading('KASIR')),
+        findMenu('nav-kasir'),
+        findMenu('nav-produk-kasir'),
+        findMenu('nav-laporan-kasir'),
+        findMenu('nav-cetak'),
+        findMenu('nav-kasbon'),
+        findMenu('nav-pengeluaran'),
+        findMenu('nav-settings')
+      ].filter(Boolean);
+      const uniqueDesired=[...new Set(desired)];
+      const desiredSet=new Set(uniqueDesired);
+      const remaining=originalSidebarOrder.filter(node=>!desiredSet.has(node));
+      nav.replaceChildren(...uniqueDesired,...remaining);
+    }else{
+      // Kembalikan seluruh menu ke urutan asli saat masuk mode Admin.
+      nav.replaceChildren(...originalSidebarOrder);
+    }
+
     const buttons=[...nav.querySelectorAll('button[id^="nav-"]')];
     buttons.forEach(button=>{
       const key=normalizeMenuKey(button.id.replace(/^nav-/,''));
       const visible=!isEmployee||(menus instanceof Set&&menus.has(key));
-      button.style.display=visible?'':'none';
-      button.setAttribute('aria-hidden',String(!visible));
-      // Kasbon dapat berada di dalam wrapper pada sebagian render sidebar.
-      const wrapper=button.closest('.toggle-kasbon-menu-container')||
-        (button.id==='nav-kasbon'?button.closest('#nav-kasbon-wrapper'):null);
-      if(wrapper&&wrapper.parentElement===nav){
-        wrapper.style.display=visible?'':'none';
-        wrapper.setAttribute('aria-hidden',String(!visible));
+      const hidden=!visible;
+      if(hidden)button.setAttribute('data-rk-mode-hidden','1');
+      else button.removeAttribute('data-rk-mode-hidden');
+      button.setAttribute('aria-hidden',String(hidden));
+
+      // Bila item berada di dalam wrapper (contohnya Kasbon), sembunyikan wrapper juga.
+      let node=button;
+      while(node.parentElement&&node.parentElement!==nav)node=node.parentElement;
+      if(node&&node!==button&&node.parentElement===nav){
+        if(hidden)node.setAttribute('data-rk-mode-hidden','1');
+        else node.removeAttribute('data-rk-mode-hidden');
+        node.setAttribute('aria-hidden',String(hidden));
       }
     });
-    // Dalam mode Karyawan, seluruh menu yang diizinkan ditampilkan di bawah dua
-    // kelompok yang diminta: KOMUNITAS dan KASIR. Header REKAP/SETING disembunyikan.
+
     nav.querySelectorAll('.sidebar-menu-placeholder').forEach(placeholder=>{
       const label=String(placeholder.textContent||'').trim().toUpperCase();
-      if(isEmployee){
-        placeholder.style.display=(label==='KOMUNITAS'||label==='KASIR')?'':'none';
-        return;
-      }
-      let sibling=placeholder.nextElementSibling,hasVisible=false;
-      while(sibling&&!sibling.classList.contains('sidebar-menu-placeholder')){
-        const menuButton=sibling.matches?.('button[id^="nav-"]')
-          ?sibling:sibling.querySelector?.('button[id^="nav-"]');
-        if(menuButton&&menuButton.style.display!=='none'&&sibling.style.display!=='none')hasVisible=true;
-        sibling=sibling.nextElementSibling;
-      }
-      placeholder.style.display=hasVisible?'':'none';
+      const visible=!isEmployee||label==='KOMUNITAS'||label==='KASIR';
+      if(visible)placeholder.removeAttribute('data-rk-mode-hidden');
+      else placeholder.setAttribute('data-rk-mode-hidden','1');
+      placeholder.setAttribute('aria-hidden',String(!visible));
     });
   }
   async function enterMode(mode){
@@ -14512,7 +14552,9 @@ async function initKasirViews(){
         notify('Menu Tidak Diizinkan','Menu ini tidak termasuk dalam hak akses mode Karyawan.','fa-solid fa-lock text-amber-600');
         return;
       }
-      return originalSwitchTab.apply(this,arguments);
+      const result=originalSwitchTab.apply(this,arguments);
+      applySidebarMode(currentMode(),grantedMenus);
+      return result;
     };
     guardedSwitchTab.__profileModeGuard=true;
     window.switchTab=guardedSwitchTab;
