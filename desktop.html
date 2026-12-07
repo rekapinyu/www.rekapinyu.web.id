@@ -1575,6 +1575,29 @@ main:has(#view-kasir:not(.hidden)) #view-kasir .kasir-shell{flex:1 1 auto!import
 @media(max-width:767px){#sidebar .profile-role-popup{width:142px!important;}}
 </style>
 
+
+<style id="rekapinyu-profile-role-password-modal-css">
+#profile-role-password-modal{position:fixed;inset:0;z-index:100200;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(15,23,42,.56)}
+#profile-role-password-modal.hidden{display:none!important}
+#profile-role-password-modal .rk-role-pass-card{width:min(390px,100%);background:#fff;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 22px 60px rgba(15,23,42,.25);overflow:hidden}
+#profile-role-password-modal .rk-role-pass-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 17px;border-bottom:1px solid #e2e8f0;background:#f8fafc}
+#profile-role-password-modal .rk-role-pass-head h3{margin:0;color:#1e293b;font-size:14px;font-weight:800}
+#profile-role-password-modal .rk-role-pass-close{width:30px;height:30px;border:0;border-radius:8px;background:#e2e8f0;color:#475569;cursor:pointer}
+#profile-role-password-modal .rk-role-pass-body{display:grid;gap:12px;padding:18px}
+#profile-role-password-modal .rk-role-pass-body p{margin:0;color:#64748b;font-size:11px;line-height:1.5}
+#profile-role-password-modal .rk-role-pass-body label{font-size:11px;font-weight:800;color:#334155}
+#profile-role-password-modal .rk-role-pass-body input{width:100%;height:42px;margin-top:6px;padding:0 12px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#0f172a;font-size:13px;outline:none;box-sizing:border-box}
+#profile-role-password-modal .rk-role-pass-body input:focus{border-color:#8b5cf6;box-shadow:0 0 0 3px rgba(139,92,246,.12)}
+#profile-role-password-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#profile-role-password-actions button{min-height:39px;border-radius:9px;padding:8px 10px;font-size:11px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px}
+#profile-role-password-actions button:disabled{opacity:.55;cursor:wait}
+#profile-role-password-actions .rk-role-pass-primary{grid-column:1/-1;border:1px solid #7c3aed;background:#7c3aed;color:#fff}
+#profile-role-password-actions .rk-role-pass-secondary{border:1px solid #d8b4fe;background:#faf5ff;color:#7c3aed}
+#profile-role-password-error{min-height:14px;color:#dc2626;font-size:10px;line-height:1.4}
+#profile-role-password-error:empty{display:none}
+@media(max-width:767px){#profile-role-password-modal{padding:14px}#profile-role-password-modal .rk-role-pass-body{padding:15px}}
+</style>
+
 </head>
 <body class="bg-slate-100 text-slate-800 flex h-screen overflow-hidden">
 <div aria-hidden="true" id="kasir-payment-popup">
@@ -14209,25 +14232,224 @@ async function initKasirViews(){
 
 <script id="rekapinyu-profile-role-dropdown-js">
 (function(){
+  if(window.__rekapinyuProfileRolePasswordInstalled)return;
+  window.__rekapinyuProfileRolePasswordInstalled=true;
   const toggle=document.getElementById('profile-role-toggle');
   const popup=document.getElementById('profile-role-popup');
-  if(!toggle||!popup||toggle.dataset.bound==='1')return;
-  toggle.dataset.bound='1';
+  if(!toggle||!popup)return;
   const settingPopup=document.getElementById('profile-setting-popup');
   const roleLabel=document.getElementById('sidebar-user-role-label');
-  function actualRole(){
-    const raw=String((typeof currentSessionUser!=='undefined'&&currentSessionUser?.role)||'').trim().toLowerCase();
-    return raw==='karyawan'||raw==='employee'?'Karyawan':'Admin';
+  const modal=document.getElementById('profile-role-password-modal');
+  const input=document.getElementById('profile-role-password-input');
+  const title=document.getElementById('profile-role-password-title');
+  const desc=document.getElementById('profile-role-password-desc');
+  const actions=document.getElementById('profile-role-password-actions');
+  const error=document.getElementById('profile-role-password-error');
+  let requestedMode='Admin';
+  let credentialExists=false;
+  let loadingCredential=false;
+  let grantedMenus=null;
+  const modeKey=mode=>mode==='Karyawan'?'karyawan':'admin';
+  const currentMode=()=>window.__rekapinyuActiveProfileMode==='Karyawan'?'Karyawan':'Admin';
+
+  function notify(titleText,message,icon){
+    if(typeof window.showModal==='function')window.showModal(titleText,message,icon||'fa-solid fa-circle-info text-blue-600');
+    else window.alert(titleText+'\n\n'+message);
   }
   function refreshRoleMenu(){
-    const active=actualRole();
+    const active=currentMode();
     const adminState=document.getElementById('profile-role-admin-state');
     const employeeState=document.getElementById('profile-role-employee-state');
     if(adminState)adminState.textContent=active==='Admin'?'Aktif':'';
     if(employeeState)employeeState.textContent=active==='Karyawan'?'Aktif':'';
     if(roleLabel)roleLabel.textContent=active==='Karyawan'?'Karyawan':'Administrator';
   }
-  function close(){popup.classList.add('hidden');toggle.setAttribute('aria-expanded','false');}
+  function closeMenu(){popup.classList.add('hidden');toggle.setAttribute('aria-expanded','false');}
+  function closePasswordModal(){
+    if(modal)modal.classList.add('hidden');
+    if(input){input.value='';input.type='password';}
+    if(error)error.textContent='';
+  }
+  function showPasswordError(message){if(error)error.textContent=message;}
+  function setBusy(busy){actions?.querySelectorAll('button').forEach(button=>{button.disabled=!!busy;});}
+  function bytesToBase64(bytes){let binary='';bytes.forEach(value=>binary+=String.fromCharCode(value));return btoa(binary);}
+  function base64ToBytes(value){const binary=atob(String(value||''));return Uint8Array.from(binary,char=>char.charCodeAt(0));}
+  async function derivePasswordHash(password,salt,iterations){
+    if(!window.crypto?.subtle)throw new Error('Browser tidak mendukung penyimpanan kunci aman. Gunakan browser terbaru melalui HTTPS.');
+    const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits']);
+    const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations,hash:'SHA-256'},material,256);
+    return bytesToBase64(new Uint8Array(bits));
+  }
+  async function makeCredential(password){
+    const salt=crypto.getRandomValues(new Uint8Array(16));
+    const iterations=160000;
+    return {algorithm:'PBKDF2-SHA-256',iterations,salt:bytesToBase64(salt),hash:await derivePasswordHash(password,salt,iterations),updatedAt:new Date().toISOString()};
+  }
+  async function getProfileDocument(){
+    const firebase=window.RekapinyuFirebase;
+    if(!firebase?.ready||!firebase.uid||!firebase.firestoreApi)throw new Error('Sesi aplikasi belum siap. Muat ulang aplikasi lalu coba kembali.');
+    const api=firebase.firestoreApi;
+    const ref=api.doc(firebase.db,'Pengguna',firebase.uid);
+    const snap=await api.getDoc(ref);
+    return {api,ref,data:snap.exists()?(snap.data()||{}):{}};
+  }
+  async function readCredential(mode){
+    const {data}=await getProfileDocument();
+    const all=data.modeAccessKeys&&typeof data.modeAccessKeys==='object'?data.modeAccessKeys:{};
+    const credential=all[modeKey(mode)];
+    return credential&&credential.hash&&credential.salt?credential:null;
+  }
+  async function saveCredential(mode,credential){
+    const {api,ref,data}=await getProfileDocument();
+    const all=data.modeAccessKeys&&typeof data.modeAccessKeys==='object'?data.modeAccessKeys:{};
+    await api.setDoc(ref,{modeAccessKeys:{...all,[modeKey(mode)]:credential}},{merge:true});
+  }
+  async function verifyCredential(password,credential){
+    if(!credential||!credential.hash||!credential.salt)return false;
+    const salt=base64ToBytes(credential.salt);
+    const actual=await derivePasswordHash(password,salt,Number(credential.iterations)||160000);
+    return actual===credential.hash;
+  }
+  function normalizeMenuKey(value){
+    const v=String(value||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+    const aliases={
+      'komunitas':'komunitas','community':'komunitas','cek-paket':'cek-paket','paket':'cek-paket',
+      'kasir':'kasir','produk-kasir':'produk-kasir','produk':'produk-kasir','laporan-kasir':'laporan-kasir',
+      'aktivitas':'activity','aktifitas':'activity','activity':'activity','input-data':'input','input':'input',
+      'history':'history','riwayat':'history','laporan-bulanan':'report','laporan-rekap':'report','report':'report',
+      'kasbon':'kasbon','pengeluaran':'pengeluaran','backup-otomatis':'backup','backup':'backup',
+      'setting':'settings','seting':'settings','settings':'settings','cetak':'cetak'
+    };
+    return aliases[v]||v;
+  }
+  function employeeMenuList(profile){
+    const candidates=[profile?.allowedMenus,profile?.hakAksesKaryawan,profile?.HakAksesKaryawan,profile?.menuAksesKaryawan,profile?.MenuAksesKaryawan,profile?.aksesMenuKaryawan,profile?.employeeMenus,profile?.employeePermissions?.menus];
+    const raw=candidates.find(Array.isArray);
+    if(!raw)return null;
+    return new Set(raw.map(item=>normalizeMenuKey(typeof item==='string'?item:(item?.id||item?.key||item?.menu||item?.value))).filter(Boolean));
+  }
+  function applySidebarMode(mode,menus){
+    const nav=document.querySelector('#sidebar nav');
+    if(!nav)return;
+    const isEmployee=mode==='Karyawan';
+    const buttons=[...nav.querySelectorAll('button[id^="nav-"]')];
+    buttons.forEach(button=>{
+      const key=normalizeMenuKey(button.id.replace(/^nav-/,''));
+      const visible=!isEmployee||!menus||menus.has(key);
+      button.style.display=visible?'':'none';
+      button.setAttribute('aria-hidden',String(!visible));
+    });
+    nav.querySelectorAll('.sidebar-menu-placeholder').forEach(placeholder=>{
+      let sibling=placeholder.nextElementSibling,hasVisible=false;
+      while(sibling&&!sibling.classList.contains('sidebar-menu-placeholder')){
+        if(sibling.matches('button[id^="nav-"]')&&sibling.style.display!=='none')hasVisible=true;
+        sibling=sibling.nextElementSibling;
+      }
+      placeholder.style.display=hasVisible?'':'none';
+    });
+  }
+  async function enterMode(mode){
+    requestedMode=mode;
+    let profile={};
+    try{const result=await getProfileDocument();profile=result.data||{};}
+    catch(err){notify('Gagal Membuka Mode',err?.message||'Data hak akses tidak dapat dibaca.','fa-solid fa-circle-xmark text-rose-600');return false;}
+    const menus=employeeMenuList(profile);
+    if(mode==='Karyawan'&&(!menus||menus.size===0)){
+      notify('Hak Akses Belum Diberikan','Admin belum menyimpan daftar menu yang diizinkan untuk mode Karyawan pada akun ini. Atur menu yang diizinkan terlebih dahulu di Pengaturan Hak Akses.','fa-solid fa-lock text-amber-600');
+      return false;
+    }
+    grantedMenus=menus;
+    window.__rekapinyuActiveProfileMode=mode;
+    applySidebarMode(mode,menus);
+    refreshRoleMenu();
+    closePasswordModal();
+    if(mode==='Karyawan'&&menus){
+      const nav=document.querySelector('#sidebar nav');
+      const activeNav=nav?.querySelector('button[id^="nav-"][class*="bg-blue-600"]');
+      if(activeNav&&activeNav.style.display==='none'){
+        const firstVisible=nav.querySelector('button[id^="nav-"]:not([style*="display: none"])');
+        firstVisible?.click();
+      }
+    }
+    return true;
+  }
+  function renderActionButtons(exists){
+    if(!actions)return;
+    actions.innerHTML=exists
+      ? '<button class="rk-role-pass-primary" id="profile-role-pass-enter" type="button"><i class="fa-solid fa-right-to-bracket"></i><span>Masuk</span></button><button class="rk-role-pass-secondary" id="profile-role-pass-change" type="button"><i class="fa-solid fa-key"></i><span>Ganti Password</span></button>'
+      : '<button class="rk-role-pass-primary" id="profile-role-pass-create" type="button"><i class="fa-solid fa-lock"></i><span>Buat Password</span></button>';
+  }
+  async function openPasswordModal(mode){
+    requestedMode=mode;
+    title.textContent='Masuk Mode '+mode;
+    desc.textContent='Masukkan password kunci untuk membuka mode '+mode+'. Password kunci ini berbeda dari password login aplikasi.';
+    input.value='';
+    input.placeholder='Masukkan password kunci';
+    credentialExists=false;
+    showPasswordError('');
+    modal.classList.remove('hidden');
+    input.focus();
+    loadingCredential=true;
+    renderActionButtons(false);
+    try{
+      const credential=await readCredential(mode);
+      credentialExists=!!credential;
+      renderActionButtons(credentialExists);
+      desc.textContent=credentialExists
+        ? 'Masukkan password kunci '+mode+' untuk masuk. Untuk mengganti, ketik password baru di kotak ini lalu tekan Ganti Password. Password lama tidak diperlukan.'
+        : 'Buat password kunci pertama untuk mode '+mode+'. Password ini terpisah dari password login aplikasi.';
+      input.placeholder=credentialExists?'Password kunci atau password baru':'Buat password kunci (minimal 6 karakter)';
+    }catch(err){
+      showPasswordError(err?.message||'Status password tidak dapat diperiksa.');
+      renderActionButtons(false);
+    }finally{loadingCredential=false;}
+  }
+  async function createKey(){
+    const password=input.value;
+    if(password.length<6){showPasswordError('Password kunci minimal 6 karakter.');input.focus();return;}
+    setBusy(true);showPasswordError('');
+    try{
+      await saveCredential(requestedMode,await makeCredential(password));
+      credentialExists=true;
+      renderActionButtons(true);
+      const entered=await enterMode(requestedMode);
+      if(entered)notify('Password Dibuat','Password kunci mode '+requestedMode+' berhasil dibuat. Anda sekarang masuk ke mode '+requestedMode+'.','fa-solid fa-circle-check text-emerald-600');
+      else showPasswordError('Password berhasil dibuat, tetapi hak akses mode Karyawan belum diberikan oleh Admin.');
+    }catch(err){showPasswordError(err?.message||'Password kunci gagal disimpan.');}
+    finally{setBusy(false);}
+  }
+  async function enterWithKey(){
+    const password=input.value;
+    if(!password){showPasswordError('Masukkan password kunci terlebih dahulu.');input.focus();return;}
+    setBusy(true);showPasswordError('');
+    try{
+      const credential=await readCredential(requestedMode);
+      if(!credential){credentialExists=false;renderActionButtons(false);showPasswordError('Password belum dibuat. Buat password kunci terlebih dahulu.');return;}
+      if(!await verifyCredential(password,credential)){showPasswordError('Password kunci salah.');input.select();return;}
+      await enterMode(requestedMode);
+    }catch(err){showPasswordError(err?.message||'Verifikasi password gagal.');}
+    finally{setBusy(false);}
+  }
+  async function changeKey(){
+    const password=input.value;
+    if(password.length<6){showPasswordError('Password baru minimal 6 karakter.');input.focus();return;}
+    setBusy(true);showPasswordError('');
+    try{
+      await saveCredential(requestedMode,await makeCredential(password));
+      showPasswordError('Password berhasil diganti. Gunakan password baru ini untuk masuk.');
+      input.value=password;
+    }catch(err){showPasswordError(err?.message||'Password baru gagal disimpan.');}
+    finally{setBusy(false);}
+  }
+  actions?.addEventListener('click',event=>{
+    const button=event.target.closest('button');if(!button)return;
+    if(button.id==='profile-role-pass-create')createKey();
+    if(button.id==='profile-role-pass-enter')enterWithKey();
+    if(button.id==='profile-role-pass-change')changeKey();
+  });
+  input?.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();if(!credentialExists)createKey();else enterWithKey();}});
+  document.getElementById('profile-role-password-close')?.addEventListener('click',closePasswordModal);
+  modal?.addEventListener('click',event=>{if(event.target===modal)closePasswordModal();});
   toggle.addEventListener('click',function(event){
     event.preventDefault();event.stopPropagation();
     settingPopup?.classList.add('hidden');
@@ -14239,26 +14461,53 @@ async function initKasirViews(){
   popup.querySelectorAll('[data-profile-role-choice]').forEach(button=>{
     button.addEventListener('click',function(event){
       event.preventDefault();event.stopPropagation();
-      const requested=String(button.dataset.profileRoleChoice||'');
-      const active=actualRole();
-      close();
-      if(requested===active){
-        if(typeof showModal==='function')showModal('Jenis Akun',`Anda sedang masuk menggunakan akun ${active}.`);
-        else window.alert(`Anda sedang masuk menggunakan akun ${active}.`);
-        return;
-      }
-      const message=`Akun yang sedang aktif adalah ${active}. Untuk masuk sebagai ${requested}, silakan keluar terlebih dahulu lalu login menggunakan akun ${requested} yang sudah didaftarkan Admin. Pilihan ini tidak mengubah role atau hak akses akun.`;
-      if(typeof showModal==='function')showModal('Akun Berbeda',message,'fa-solid fa-circle-info text-blue-600');
-      else window.alert(message);
+      const mode=button.dataset.profileRoleChoice==='Karyawan'?'Karyawan':'Admin';
+      closeMenu();
+      openPasswordModal(mode);
     });
   });
+  const originalSwitchTab=window.switchTab;
+  if(typeof originalSwitchTab==='function'&&!originalSwitchTab.__profileModeGuard){
+    const guardedSwitchTab=function(tab){
+      if(window.__rekapinyuActiveProfileMode==='Karyawan'&&grantedMenus&& !grantedMenus.has(normalizeMenuKey(tab))){
+        notify('Menu Tidak Diizinkan','Menu ini tidak termasuk dalam hak akses mode Karyawan.','fa-solid fa-lock text-amber-600');
+        return;
+      }
+      return originalSwitchTab.apply(this,arguments);
+    };
+    guardedSwitchTab.__profileModeGuard=true;
+    window.switchTab=guardedSwitchTab;
+  }
   window.addEventListener('click',function(event){
-    if(!event.target.closest('#profile-role-popup')&&!event.target.closest('#profile-role-toggle'))close();
+    if(!event.target.closest('#profile-role-popup')&&!event.target.closest('#profile-role-toggle'))closeMenu();
+    if(event.target.closest('#profile-setting-popup button'))closeMenu();
   });
-  window.addEventListener('keydown',function(event){if(event.key==='Escape')close();});
+  window.addEventListener('keydown',function(event){if(event.key==='Escape'){closeMenu();closePasswordModal();}});
+  window.__rekapinyuGetActiveProfileMode=currentMode;
+  window.__rekapinyuApplyProfileMode=enterMode;
+  window.__rekapinyuRefreshProfileRoleMenu=refreshRoleMenu;
+  window.__rekapinyuActiveProfileMode='Admin';
+  applySidebarMode('Admin',null);
   refreshRoleMenu();
 })();
 </script>
+
+
+<div id="profile-role-password-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="profile-role-password-title">
+  <div class="rk-role-pass-card">
+    <div class="rk-role-pass-head">
+      <h3 id="profile-role-password-title">Masuk Mode</h3>
+      <button id="profile-role-password-close" class="rk-role-pass-close" type="button" aria-label="Tutup"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="rk-role-pass-body">
+      <p id="profile-role-password-desc">Masukkan password kunci untuk membuka mode.</p>
+      <label for="profile-role-password-input">Password Kunci</label>
+      <input id="profile-role-password-input" type="password" autocomplete="new-password" minlength="6" maxlength="128" placeholder="Masukkan password kunci">
+      <div id="profile-role-password-error" aria-live="polite"></div>
+      <div id="profile-role-password-actions"></div>
+    </div>
+  </div>
+</div>
 
 </body>
 </html>
