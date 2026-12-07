@@ -324,7 +324,7 @@ async function ensureBase(user,p,name,password){
 
 document.getElementById("login-form")?.addEventListener("submit",async e=>{
  e.preventDefault();const btn=e.submitter;if(btn)btn.disabled=true;
- try{await setPersistence(auth,browserLocalPersistence);const p=phoneOf(document.getElementById("login-phone")?.value||""),password=document.getElementById("login-password")?.value||"";if(!p||!password){show("Gagal Masuk","Nomor HP dan Kata Sandi wajib diisi.");return}const c=await signInWithEmailAndPassword(auth,emailOf(p),password);const d=await loadProfile(c.user,p,password);saveSession(d);goApp();}
+ try{await setPersistence(auth,browserLocalPersistence);const p=phoneOf(document.getElementById("login-phone")?.value||""),password=document.getElementById("login-password")?.value||"";if(!p||!password){show("Gagal Masuk","Nomor HP dan Kata Sandi wajib diisi.");return}const c=await signInWithEmailAndPassword(auth,emailOf(p),password);try{localStorage.removeItem("rekapinyu_profile_mode_state")}catch{};const d=await loadProfile(c.user,p,password);saveSession(d);goApp();}
  catch(err){const c=err?.code||"";show("Gagal Masuk",c==="auth/invalid-credential"||c==="auth/wrong-password"||c==="auth/user-not-found"?"Nomor HP atau Kata Sandi yang Anda masukkan salah.":c==="auth/network-request-failed"?"Koneksi ke Firebase gagal. Periksa internet lalu coba lagi.":"Login gagal. Periksa nomor HP, kata sandi, dan koneksi Firebase.");}
  finally{if(btn)btn.disabled=false}
 });
