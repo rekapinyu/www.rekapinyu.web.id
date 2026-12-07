@@ -10384,7 +10384,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
   function render(){
     const grid=$('pk3-grid');if(!grid)return;
     const q=String($('pk3-search')?.value||'').trim().toLowerCase();
-    const list=products.filter(p=>`${p.name||''} ${p.category||''} ${normalizeBarcodes(p).join(' ')}`.toLowerCase().includes(q));
+    const list=products.slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'id',{numeric:true,sensitivity:'base'})||String(a.id||'').localeCompare(String(b.id||''),'id',{numeric:true})).filter(p=>`${p.name||''} ${p.category||''} ${normalizeBarcodes(p).join(' ')}`.toLowerCase().includes(q));
     if($('pk3-count'))$('pk3-count').textContent=`${products.length} produk`;
     grid.replaceChildren();
     if(!list.length){
@@ -11002,7 +11002,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
   function renderKasirProducts(){
     const grid=document.getElementById('kasir-product-grid');if(!grid)return;
     const search=(document.getElementById('kasir-search')?.value||'').trim().toLowerCase();
-    const list=kasirProducts.filter(p=>!search||productSearchText(p).includes(search));
+    const list=kasirProducts.slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'id',{numeric:true,sensitivity:'base'})||String(a.id||'').localeCompare(String(b.id||''),'id',{numeric:true})).filter(p=>!search||productSearchText(p).includes(search));
     if(!list.length){grid.innerHTML='<div class="kasir-empty"><i class="fa-solid fa-box-open"></i><strong>Belum ada produk</strong><span>Belum ada produk yang tersedia untuk kasir.</span></div>';return}
     grid.innerHTML=list.map(p=>{
       const profit=(Number(p.price)||0)-(Number(p.cost??p.grosir)||0);
@@ -14542,7 +14542,7 @@ async function initKasirViews(){
       credentialExists=!!credential;
       renderActionButtons(credentialExists);
       desc.textContent=credentialExists
-        ? 'Masukkan password kunci '+mode+' untuk masuk. Untuk mengganti, ketik password baru di kotak ini lalu tekan Ganti Password. Password lama tidak diperlukan.'
+        ? 'Masukkan password kunci '+mode+' untuk masuk'
         : 'Buat password kunci pertama untuk mode '+mode+'. Password ini terpisah dari password login aplikasi.';
       input.placeholder=credentialExists?'Password kunci atau password baru':'Buat password kunci (minimal 6 karakter)';
     }catch(err){
