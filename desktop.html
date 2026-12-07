@@ -1542,6 +1542,39 @@ main:has(#view-kasir:not(.hidden)) #view-kasir .kasir-shell{flex:1 1 auto!import
 }
 </style>
 
+
+<style id="rekapinyu-profile-role-dropdown-css">
+/* Tambahan kontrol bulat di kotak profil; ukuran dan susunan mengikuti referensi. */
+#sidebar .toggle-profile-setting-container{position:relative!important;z-index:45!important;}
+#sidebar .profile-header-actions{display:flex!important;align-items:center!important;gap:8px!important;flex:0 0 auto!important;}
+#sidebar .profile-mini-action{
+  width:23px!important;height:23px!important;min-width:23px!important;min-height:23px!important;
+  padding:0!important;margin:0!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  border:1px solid #111827!important;border-radius:50%!important;background:#fff!important;color:#111827!important;
+  line-height:1!important;font-size:10px!important;cursor:pointer!important;box-sizing:border-box!important;
+}
+#sidebar .profile-mini-action i{font-size:10px!important;line-height:1!important;color:inherit!important;}
+#sidebar #profile-role-toggle{border-color:#a78bfa!important;color:#7c3aed!important;}
+#sidebar .profile-mini-action:hover{background:#f8fafc!important;transform:translateY(-1px);}
+#sidebar #profile-role-toggle:hover{background:#f5f3ff!important;color:#6d28d9!important;}
+#sidebar .profile-role-popup{
+  position:absolute!important;top:calc(100% + 7px)!important;right:0!important;z-index:10050!important;
+  width:148px!important;padding:5px!important;background:#fff!important;border:1px solid #e5e7eb!important;
+  border-radius:10px!important;box-shadow:0 10px 26px rgba(15,23,42,.18)!important;
+}
+#sidebar .profile-role-popup.hidden{display:none!important;}
+#sidebar .profile-role-option{
+  display:flex!important;align-items:center!important;gap:9px!important;width:100%!important;min-height:34px!important;
+  padding:7px 9px!important;border:0!important;border-radius:7px!important;background:#fff!important;color:#334155!important;
+  text-align:left!important;font-size:11px!important;font-weight:700!important;cursor:pointer!important;box-sizing:border-box!important;
+}
+#sidebar .profile-role-option i{width:14px!important;text-align:center!important;color:#7c3aed!important;font-size:12px!important;}
+#sidebar .profile-role-option span{flex:1!important;}
+#sidebar .profile-role-option small{font-size:9px!important;color:#0f9f8a!important;font-weight:800!important;}
+#sidebar .profile-role-option:hover{background:#f5f3ff!important;color:#6d28d9!important;}
+@media(max-width:767px){#sidebar .profile-role-popup{width:142px!important;}}
+</style>
+
 </head>
 <body class="bg-slate-100 text-slate-800 flex h-screen overflow-hidden">
 <div aria-hidden="true" id="kasir-payment-popup">
@@ -1582,13 +1615,14 @@ main:has(#view-kasir:not(.hidden)) #view-kasir .kasir-shell{flex:1 1 auto!import
 </div>
 <div class="sidebar-text truncate">
 <h2 class="font-semibold text-black text-sm truncate" id="sidebar-user-name">Dashboard Profesional</h2>
-<p class="text-[11px] font-medium">Administrator</p>
+<p class="text-[11px] font-medium" id="sidebar-user-role-label">Administrator</p>
 </div>
 </div>
-<!-- Tombol Gear Setting Profil -->
+<!-- Tombol Profil dan Gear Setting Profil -->
+<div class="flex items-center gap-2 shrink-0 profile-header-actions">
 <div class="relative">
-<button class="p-2 sidebar-text" onclick="toggleProfileSettingMenu(event)" title="Pengaturan Profil">
-<i class="fa-solid fa-sliders text-xs"></i>
+<button class="profile-mini-action profile-settings-action sidebar-text" onclick="toggleProfileSettingMenu(event)" title="Pengaturan Profil" type="button" aria-label="Pengaturan Profil">
+<i class="fa-solid fa-sliders"></i>
 </button>
 <!-- Popup Menu Setting Profil -->
 <div class="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-2xl py-1 hidden z-40" id="profile-setting-popup">
@@ -1601,6 +1635,21 @@ main:has(#view-kasir:not(.hidden)) #view-kasir .kasir-shell{flex:1 1 auto!import
 <button class="w-full text-left px-3 py-2 text-xs font-semibold flex items-center gap-2" onclick="openProfileModal('ganti-password')">
 <i class="fa-solid fa-key text-amber-400 w-4"></i> Ganti Password
                     </button>
+</div>
+</div>
+<div class="relative">
+<button class="profile-mini-action sidebar-text" id="profile-role-toggle" type="button" title="Pilihan akun Admin / Karyawan" aria-label="Pilihan akun Admin dan Karyawan" aria-haspopup="menu" aria-expanded="false">
+<i class="fa-solid fa-users"></i>
+</button>
+<!-- Dropdown jenis akun: tidak mengubah role / hak akses akun yang sedang login. -->
+<div class="profile-role-popup hidden" id="profile-role-popup" role="menu" aria-labelledby="profile-role-toggle">
+<button class="profile-role-option" type="button" data-profile-role-choice="Admin" role="menuitem">
+<i class="fa-solid fa-user-shield"></i><span>Admin</span><small id="profile-role-admin-state"></small>
+</button>
+<button class="profile-role-option" type="button" data-profile-role-choice="Karyawan" role="menuitem">
+<i class="fa-solid fa-user"></i><span>Karyawan</span><small id="profile-role-employee-state"></small>
+</button>
+</div>
 </div>
 </div>
 </div>
@@ -4686,6 +4735,8 @@ function renderDashboardSession(){
         gate?.showDashboard(session);
         const nameEl=document.getElementById('sidebar-user-name');
         if(nameEl)nameEl.innerText=session.name||'';
+        const roleLabelEl=document.getElementById('sidebar-user-role-label');
+        if(roleLabelEl){const isEmployee=/^(karyawan|employee)$/i.test(String(session.role||'').trim());roleLabelEl.innerText=isEmployee?'Karyawan':'Administrator';}
         try{loadUserData()}catch(_){}
         try{updateUserAvatarUI()}catch(_){}
         try{window.refreshShopCoverPhoto?.()}catch(_){}
@@ -14154,6 +14205,60 @@ async function initKasirViews(){
 
 <!-- IMPLEMENTASI TUNGGAL SCROLL BERANDA MOBILE: scroll penuh dengan jarak akhir proporsional. -->
 
+
+
+<script id="rekapinyu-profile-role-dropdown-js">
+(function(){
+  const toggle=document.getElementById('profile-role-toggle');
+  const popup=document.getElementById('profile-role-popup');
+  if(!toggle||!popup||toggle.dataset.bound==='1')return;
+  toggle.dataset.bound='1';
+  const settingPopup=document.getElementById('profile-setting-popup');
+  const roleLabel=document.getElementById('sidebar-user-role-label');
+  function actualRole(){
+    const raw=String((typeof currentSessionUser!=='undefined'&&currentSessionUser?.role)||'').trim().toLowerCase();
+    return raw==='karyawan'||raw==='employee'?'Karyawan':'Admin';
+  }
+  function refreshRoleMenu(){
+    const active=actualRole();
+    const adminState=document.getElementById('profile-role-admin-state');
+    const employeeState=document.getElementById('profile-role-employee-state');
+    if(adminState)adminState.textContent=active==='Admin'?'Aktif':'';
+    if(employeeState)employeeState.textContent=active==='Karyawan'?'Aktif':'';
+    if(roleLabel)roleLabel.textContent=active==='Karyawan'?'Karyawan':'Administrator';
+  }
+  function close(){popup.classList.add('hidden');toggle.setAttribute('aria-expanded','false');}
+  toggle.addEventListener('click',function(event){
+    event.preventDefault();event.stopPropagation();
+    settingPopup?.classList.add('hidden');
+    const opening=popup.classList.contains('hidden');
+    popup.classList.toggle('hidden',!opening);
+    toggle.setAttribute('aria-expanded',opening?'true':'false');
+    if(opening)refreshRoleMenu();
+  });
+  popup.querySelectorAll('[data-profile-role-choice]').forEach(button=>{
+    button.addEventListener('click',function(event){
+      event.preventDefault();event.stopPropagation();
+      const requested=String(button.dataset.profileRoleChoice||'');
+      const active=actualRole();
+      close();
+      if(requested===active){
+        if(typeof showModal==='function')showModal('Jenis Akun',`Anda sedang masuk menggunakan akun ${active}.`);
+        else window.alert(`Anda sedang masuk menggunakan akun ${active}.`);
+        return;
+      }
+      const message=`Akun yang sedang aktif adalah ${active}. Untuk masuk sebagai ${requested}, silakan keluar terlebih dahulu lalu login menggunakan akun ${requested} yang sudah didaftarkan Admin. Pilihan ini tidak mengubah role atau hak akses akun.`;
+      if(typeof showModal==='function')showModal('Akun Berbeda',message,'fa-solid fa-circle-info text-blue-600');
+      else window.alert(message);
+    });
+  });
+  window.addEventListener('click',function(event){
+    if(!event.target.closest('#profile-role-popup')&&!event.target.closest('#profile-role-toggle'))close();
+  });
+  window.addEventListener('keydown',function(event){if(event.key==='Escape')close();});
+  refreshRoleMenu();
+})();
+</script>
 
 </body>
 </html>
