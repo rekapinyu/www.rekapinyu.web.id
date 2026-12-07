@@ -10363,6 +10363,8 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     setTimeout(()=>$('pk3-edit-name')?.focus(),0);
   }
 
+  function isEmployeeProductView(){return window.__rekapinyuActiveProfileMode==='Karyawan';}
+
   function card(p){
     const el=document.createElement('article');
     el.className='pk3-card';el.dataset.id=String(p.id);
@@ -10375,10 +10377,13 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     const data=document.createElement('div');data.className='pk3-data';
     const box=(label,value,cls='')=>{const d=document.createElement('div');d.className='pk3-data-box'+(cls?' '+cls:'');const sm=document.createElement('small');sm.textContent=label;const b=document.createElement('strong');b.textContent=value;d.append(sm,b);return d};
     data.append(box('STOK MANUAL',String(Math.max(0,Number(p.manualStock)||0)),'manual-stock'),box('STOK BARCODE',String(normalizeBarcodes(p).length),'barcode-stock'),box('HARGA HPP',money(p.cost??p.grosir),'hpp'),box('HARGA JUAL',money(p.price),'sell'));
-    const actions=document.createElement('div');actions.className='pk3-actions';
-    const edit=document.createElement('button');edit.type='button';edit.className='pk3-edit';edit.dataset.action='edit';edit.dataset.id=String(p.id);edit.innerHTML='<i class="fa-solid fa-pen"></i> Edit';
-    const del=document.createElement('button');del.type='button';del.className='pk3-delete';del.dataset.action='delete';del.dataset.id=String(p.id);del.innerHTML='<i class="fa-solid fa-trash-can"></i> Hapus';
-    actions.append(edit,del);info.append(name,cat,data,actions);el.append(photo,info);return el;
+    if(!isEmployeeProductView()){
+      const actions=document.createElement('div');actions.className='pk3-actions';
+      const edit=document.createElement('button');edit.type='button';edit.className='pk3-edit';edit.dataset.action='edit';edit.dataset.id=String(p.id);edit.innerHTML='<i class="fa-solid fa-pen"></i> Edit';
+      const del=document.createElement('button');del.type='button';del.className='pk3-delete';del.dataset.action='delete';del.dataset.id=String(p.id);del.innerHTML='<i class="fa-solid fa-trash-can"></i> Hapus';
+      actions.append(edit,del);info.append(name,cat,data,actions);
+    }else{info.append(name,cat,data)}
+    el.append(photo,info);return el;
   }
 
   function render(){
@@ -10660,10 +10665,15 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     $('pk3-search')?.addEventListener('input',render);
     $('pk3-grid')?.addEventListener('click',e=>{
       const b=e.target.closest('button[data-action]');if(!b)return;
+      if(isEmployeeProductView()){e.preventDefault();e.stopPropagation();render();return}
       const p=products.find(x=>String(x.id)===String(b.dataset.id));if(!p)return;
       if(b.dataset.action==='edit')openEdit(p);
       if(b.dataset.action==='delete')remove(p.id);
     });
+    const roleLabel=document.getElementById('sidebar-user-role-label');
+    if(roleLabel&&typeof MutationObserver!=='undefined'){
+      new MutationObserver(()=>render()).observe(roleLabel,{childList:true,characterData:true,subtree:true});
+    }
     ['pk3-barcode','pk3-edit-barcode'].forEach(id=>$(id)?.addEventListener('keydown',e=>{
       if(e.key==='Enter'||e.key===','||e.key===';'){
         e.preventDefault();e.stopPropagation();
