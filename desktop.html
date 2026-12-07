@@ -1588,10 +1588,10 @@ main:has(#view-kasir:not(.hidden)) #view-kasir .kasir-shell{flex:1 1 auto!import
 #profile-role-password-modal .rk-role-pass-body label{font-size:11px;font-weight:800;color:#334155}
 #profile-role-password-modal .rk-role-pass-body input{width:100%;height:42px;margin-top:6px;padding:0 12px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#0f172a;font-size:13px;outline:none;box-sizing:border-box}
 #profile-role-password-modal .rk-role-pass-body input:focus{border-color:#8b5cf6;box-shadow:0 0 0 3px rgba(139,92,246,.12)}
-#profile-role-password-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#profile-role-password-actions button{min-height:39px;border-radius:9px;padding:8px 10px;font-size:11px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px}
+#profile-role-password-actions{display:flex;align-items:stretch;gap:8px;width:100%}
+#profile-role-password-actions button{flex:1 1 0;min-width:0;width:100%;height:39px;min-height:39px;box-sizing:border-box;border-radius:9px;padding:8px 10px;font-size:11px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
 #profile-role-password-actions button:disabled{opacity:.55;cursor:wait}
-#profile-role-password-actions .rk-role-pass-primary{grid-column:1/-1;border:1px solid #7c3aed;background:#7c3aed;color:#fff}
+#profile-role-password-actions .rk-role-pass-primary{border:1px solid #7c3aed;background:#7c3aed;color:#fff}
 #profile-role-password-actions .rk-role-pass-secondary{border:1px solid #d8b4fe;background:#faf5ff;color:#7c3aed}
 #profile-role-password-error{min-height:14px;color:#dc2626;font-size:10px;line-height:1.4}
 #profile-role-password-error:empty{display:none}
@@ -14420,10 +14420,20 @@ async function initKasirViews(){
       const uniqueDesired=[...new Set(desired)];
       const desiredSet=new Set(uniqueDesired);
       const remaining=originalSidebarOrder.filter(node=>!desiredSet.has(node));
-      nav.replaceChildren(...uniqueDesired,...remaining);
+      const targetOrder=[...uniqueDesired,...remaining];
+      const currentOrder=[...nav.children];
+      // Jangan detach/reinsert item sidebar bila urutannya sudah benar.
+      // Proses replaceChildren pada setiap klik menu dapat mengembalikan scrollTop ke 0.
+      if(currentOrder.length!==targetOrder.length||currentOrder.some((node,index)=>node!==targetOrder[index])){
+        nav.replaceChildren(...targetOrder);
+      }
     }else{
-      // Kembalikan seluruh menu ke urutan asli saat masuk mode Admin.
-      nav.replaceChildren(...originalSidebarOrder);
+      // Kembalikan seluruh menu ke urutan asli saat masuk mode Admin,
+      // tetapi hindari replaceChildren bila susunan aslinya sudah aktif.
+      const currentOrder=[...nav.children];
+      if(currentOrder.length!==originalSidebarOrder.length||currentOrder.some((node,index)=>node!==originalSidebarOrder[index])){
+        nav.replaceChildren(...originalSidebarOrder);
+      }
     }
 
     const buttons=[...nav.querySelectorAll('button[id^="nav-"]')];
@@ -14576,8 +14586,24 @@ async function initKasirViews(){
         notify('Menu Tidak Diizinkan','Menu ini tidak termasuk dalam hak akses mode Karyawan.','fa-solid fa-lock text-amber-600');
         return;
       }
+      const sidebarNav=document.querySelector('#sidebar nav');
+      const savedScrollTop=sidebarNav?sidebarNav.scrollTop:0;
+      const savedScrollLeft=sidebarNav?sidebarNav.scrollLeft:0;
+      const restoreSidebarScroll=()=>{
+        if(!sidebarNav||!sidebarNav.isConnected)return;
+        sidebarNav.scrollTop=savedScrollTop;
+        sidebarNav.scrollLeft=savedScrollLeft;
+      };
       const result=originalSwitchTab.apply(this,arguments);
       applySidebarMode(currentMode(),grantedMenus);
+      // Jaga posisi scrollbar sidebar pada tempat semula saat berpindah menu.
+      restoreSidebarScroll();
+      if(typeof requestAnimationFrame==='function'){
+        requestAnimationFrame(()=>{
+          restoreSidebarScroll();
+          requestAnimationFrame(restoreSidebarScroll);
+        });
+      }
       return result;
     };
     guardedSwitchTab.__profileModeGuard=true;
