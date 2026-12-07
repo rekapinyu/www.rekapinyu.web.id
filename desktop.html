@@ -14338,11 +14338,21 @@ async function initKasirViews(){
     };
     return aliases[v]||v;
   }
-  function employeeMenuList(profile){
-    const candidates=[profile?.allowedMenus,profile?.hakAksesKaryawan,profile?.HakAksesKaryawan,profile?.menuAksesKaryawan,profile?.MenuAksesKaryawan,profile?.aksesMenuKaryawan,profile?.employeeMenus,profile?.employeePermissions?.menus];
-    const raw=candidates.find(Array.isArray);
-    if(!raw)return null;
-    return new Set(raw.map(item=>normalizeMenuKey(typeof item==='string'?item:(item?.id||item?.key||item?.menu||item?.value))).filter(Boolean));
+  // Mode Karyawan dibatasi pada menu yang telah ditetapkan untuk operasional kasir.
+  // Mode Admin selalu membuka seluruh item sidebar tanpa mengubah alur realtime/data.
+  const EMPLOYEE_ALLOWED_MENU_KEYS=new Set([
+    'komunitas',
+    'cek-paket',
+    'kasir',
+    'produk-kasir',
+    'laporan-kasir',
+    'cetak',
+    'kasbon',
+    'pengeluaran',
+    'settings'
+  ]);
+  function employeeMenuList(){
+    return new Set(EMPLOYEE_ALLOWED_MENU_KEYS);
   }
   function applySidebarMode(mode,menus){
     const nav=document.querySelector('#sidebar nav');
@@ -14351,14 +14361,30 @@ async function initKasirViews(){
     const buttons=[...nav.querySelectorAll('button[id^="nav-"]')];
     buttons.forEach(button=>{
       const key=normalizeMenuKey(button.id.replace(/^nav-/,''));
-      const visible=!isEmployee||!menus||menus.has(key);
+      const visible=!isEmployee||(menus instanceof Set&&menus.has(key));
       button.style.display=visible?'':'none';
       button.setAttribute('aria-hidden',String(!visible));
+      // Kasbon dapat berada di dalam wrapper pada sebagian render sidebar.
+      const wrapper=button.closest('.toggle-kasbon-menu-container')||
+        (button.id==='nav-kasbon'?button.closest('#nav-kasbon-wrapper'):null);
+      if(wrapper&&wrapper.parentElement===nav){
+        wrapper.style.display=visible?'':'none';
+        wrapper.setAttribute('aria-hidden',String(!visible));
+      }
     });
+    // Dalam mode Karyawan, seluruh menu yang diizinkan ditampilkan di bawah dua
+    // kelompok yang diminta: KOMUNITAS dan KASIR. Header REKAP/SETING disembunyikan.
     nav.querySelectorAll('.sidebar-menu-placeholder').forEach(placeholder=>{
+      const label=String(placeholder.textContent||'').trim().toUpperCase();
+      if(isEmployee){
+        placeholder.style.display=(label==='KOMUNITAS'||label==='KASIR')?'':'none';
+        return;
+      }
       let sibling=placeholder.nextElementSibling,hasVisible=false;
       while(sibling&&!sibling.classList.contains('sidebar-menu-placeholder')){
-        if(sibling.matches('button[id^="nav-"]')&&sibling.style.display!=='none')hasVisible=true;
+        const menuButton=sibling.matches?.('button[id^="nav-"]')
+          ?sibling:sibling.querySelector?.('button[id^="nav-"]');
+        if(menuButton&&menuButton.style.display!=='none'&&sibling.style.display!=='none')hasVisible=true;
         sibling=sibling.nextElementSibling;
       }
       placeholder.style.display=hasVisible?'':'none';
@@ -14366,24 +14392,21 @@ async function initKasirViews(){
   }
   async function enterMode(mode){
     requestedMode=mode;
-    let profile={};
-    try{const result=await getProfileDocument();profile=result.data||{};}
+    try{await getProfileDocument();}
     catch(err){notify('Gagal Membuka Mode',err?.message||'Data hak akses tidak dapat dibaca.','fa-solid fa-circle-xmark text-rose-600');return false;}
-    const menus=employeeMenuList(profile);
-    if(mode==='Karyawan'&&(!menus||menus.size===0)){
-      notify('Hak Akses Belum Diberikan','Admin belum menyimpan daftar menu yang diizinkan untuk mode Karyawan pada akun ini. Atur menu yang diizinkan terlebih dahulu di Pengaturan Hak Akses.','fa-solid fa-lock text-amber-600');
-      return false;
-    }
+    const menus=employeeMenuList();
     grantedMenus=menus;
     window.__rekapinyuActiveProfileMode=mode;
     applySidebarMode(mode,menus);
     refreshRoleMenu();
     closePasswordModal();
-    if(mode==='Karyawan'&&menus){
+    if(mode==='Karyawan'){
       const nav=document.querySelector('#sidebar nav');
       const activeNav=nav?.querySelector('button[id^="nav-"][class*="bg-blue-600"]');
-      if(activeNav&&activeNav.style.display==='none'){
-        const firstVisible=nav.querySelector('button[id^="nav-"]:not([style*="display: none"])');
+      const activeKey=activeNav?normalizeMenuKey(activeNav.id.replace(/^nav-/,'')):'';
+      if(activeNav&&!menus.has(activeKey)){
+        const firstVisible=[...nav.querySelectorAll('button[id^="nav-"]')]
+          .find(button=>button.style.display!=='none'&&menus.has(normalizeMenuKey(button.id.replace(/^nav-/,''))));
         firstVisible?.click();
       }
     }
