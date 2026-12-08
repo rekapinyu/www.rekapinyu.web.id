@@ -655,6 +655,10 @@ main:has(#view-kasir:not(.hidden)) #view-kasir .kasir-shell{flex:1 1 auto!import
 #view-settings .shift-settings-time-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 #view-settings .shift-settings-duration{margin:10px 0 0;padding:9px 10px;border-radius:8px;background:#e9f8f4;color:#11806b;font-size:11px;font-weight:800}
 #view-settings .shift-settings-item input{min-width:0;box-sizing:border-box}
+#view-settings .shift-settings-item.shift-settings-readonly{opacity:.72}
+#view-settings .shift-settings-item.shift-settings-readonly input{cursor:not-allowed;background:#eef2f6!important;color:#64748b!important}
+#view-settings #settings-shift-save:disabled{opacity:.5;cursor:not-allowed;filter:grayscale(.2)}
+
 @media(max-width:760px){#view-settings .shift-settings-grid{grid-template-columns:minmax(0,1fr);gap:10px}#view-settings .shift-settings-item{padding:13px}#view-settings .shift-settings-time-grid{gap:8px}}
 </style>
 
@@ -11586,8 +11590,27 @@ async function initKasirViews(){
   function getKasirShiftSettings(){const defaults={shift1:{employee:'',start:'06:00',end:'14:00'},shift2:{employee:'',start:'14:00',end:'22:00'}};const saved=getSettingState().SettingShift||{};return {shift1:{...defaults.shift1,...(saved.shift1||{})},shift2:{...defaults.shift2,...(saved.shift2||{})}}}
   function shiftDurationText(start,end){if(!start||!end)return 'Durasi belum lengkap';const toMinutes=v=>{const m=String(v).match(/^(\d{2}):(\d{2})$/);return m?(Number(m[1])*60+Number(m[2])):null};const a=toMinutes(start),b=toMinutes(end);if(a===null||b===null)return 'Durasi belum lengkap';let minutes=b-a;if(minutes<0)minutes+=1440;if(minutes===0)return 'Durasi: 24 jam';const hours=Math.floor(minutes/60),mins=minutes%60;return 'Durasi: '+(hours?hours+' jam':'')+(hours&&mins?' ':'')+(mins?mins+' menit':'')}
   function updateShiftDuration(shift){const start=document.getElementById('shift-'+shift+'-start')?.value||'',end=document.getElementById('shift-'+shift+'-end')?.value||'',out=document.getElementById('shift-'+shift+'-duration');if(out)out.textContent=shiftDurationText(start,end)}
-  function loadKasirShiftSettings(){const s=getKasirShiftSettings();['1','2'].forEach((n)=>{const key=n==='1'?'shift1':'shift2',v=s[key];const employee=document.getElementById('shift-'+n+'-employee'),start=document.getElementById('shift-'+n+'-start'),end=document.getElementById('shift-'+n+'-end');if(employee)employee.value=String(v.employee||'');if(start)start.value=String(v.start|| (n==='1'?'06:00':'14:00'));if(end)end.value=String(v.end|| (n==='1'?'14:00':'22:00'));updateShiftDuration(n)})}
-  function saveKasirShiftSettings(){const data={shift1:{employee:String(document.getElementById('shift-1-employee')?.value||'').trim(),start:String(document.getElementById('shift-1-start')?.value||'06:00'),end:String(document.getElementById('shift-1-end')?.value||'14:00')},shift2:{employee:String(document.getElementById('shift-2-employee')?.value||'').trim(),start:String(document.getElementById('shift-2-start')?.value||'14:00'),end:String(document.getElementById('shift-2-end')?.value||'22:00')}};const s=getSettingState();s.SettingShift=data;window.__rekapinyuSettingData=s;try{window.__rekapinyuSaveSettingCloud?.()}catch(e){}return data}
+  function applyKasirShiftEditPermission(){
+    const employeeMode=window.__rekapinyuActiveProfileMode==='Karyawan';
+    ['shift-1-employee','shift-1-start','shift-1-end','shift-2-employee','shift-2-start','shift-2-end','settings-shift-save'].forEach(id=>{
+      const control=document.getElementById(id);
+      if(!control)return;
+      control.disabled=employeeMode;
+      control.setAttribute('aria-disabled',String(employeeMode));
+      if(employeeMode){
+        control.setAttribute('title','Hanya Admin yang dapat mengubah pengaturan SHIFT.');
+      }else{
+        control.removeAttribute('title');
+      }
+    });
+    document.querySelectorAll('#view-settings [data-settings-content="shift"] .shift-settings-item').forEach(card=>{
+      card.classList.toggle('shift-settings-readonly',employeeMode);
+    });
+  }
+  function loadKasirShiftSettings(){applyKasirShiftEditPermission();const s=getKasirShiftSettings();['1','2'].forEach((n)=>{const key=n==='1'?'shift1':'shift2',v=s[key];const employee=document.getElementById('shift-'+n+'-employee'),start=document.getElementById('shift-'+n+'-start'),end=document.getElementById('shift-'+n+'-end');if(employee)employee.value=String(v.employee||'');if(start)start.value=String(v.start|| (n==='1'?'06:00':'14:00'));if(end)end.value=String(v.end|| (n==='1'?'14:00':'22:00'));updateShiftDuration(n)})}
+  function saveKasirShiftSettings(){if(window.__rekapinyuActiveProfileMode==='Karyawan'){notify('Akses Ditolak','Pengaturan SHIFT hanya dapat diubah oleh Admin.','fa-solid fa-lock text-amber-600');return null;}const data={shift1:{employee:String(document.getElementById('shift-1-employee')?.value||'').trim(),start:String(document.getElementById('shift-1-start')?.value||'06:00'),end:String(document.getElementById('shift-1-end')?.value||'14:00')},shift2:{employee:String(document.getElementById('shift-2-employee')?.value||'').trim(),start:String(document.getElementById('shift-2-start')?.value||'14:00'),end:String(document.getElementById('shift-2-end')?.value||'22:00')}};const s=getSettingState();s.SettingShift=data;window.__rekapinyuSettingData=s;try{window.__rekapinyuSaveSettingCloud?.()}catch(e){}return data}
+  window.__rekapinyuApplyKasirShiftEditPermission=applyKasirShiftEditPermission;
+  applyKasirShiftEditPermission();
   function getKasirActiveShiftKey(settings=getKasirShiftSettings(),date=new Date()){
     const seconds=date.getHours()*3600+date.getMinutes()*60+date.getSeconds();
     const toSeconds=value=>{const m=String(value||'').match(/^(\d{1,2}):(\d{2})$/);return m?Number(m[1])*3600+Number(m[2])*60:0};
@@ -11624,7 +11647,7 @@ async function initKasirViews(){
     if(e.target.closest('#settings-printer-connect')){e.preventDefault();connectKasirBluetoothPrinter().finally(updateSettingsPrinterPanel);return}
     if(e.target.closest('#settings-printer-disconnect')){e.preventDefault();kasirBluetoothDisconnect();updateSettingsPrinterPanel();showModal('Berhasil','Printer Bluetooth berhasil diputuskan.','fa-solid fa-link-slash text-emerald-600');return}
     if(e.target.closest('#settings-printer-save')){e.preventDefault();saveKasirPrinterSettings();showModal('Berhasil Disimpan','Pengaturan berhasil disimpan.','fa-solid fa-circle-check text-emerald-600');return}
-    if(e.target.closest('#settings-shift-save')){e.preventDefault();saveKasirShiftSettings();notify('Berhasil Disimpan','Pengaturan Shift berhasil disimpan.','fa-solid fa-circle-check text-emerald-600');return}
+    if(e.target.closest('#settings-shift-save')){e.preventDefault();if(window.__rekapinyuActiveProfileMode==='Karyawan'){notify('Akses Ditolak','Pengaturan SHIFT hanya dapat diubah oleh Admin.','fa-solid fa-lock text-amber-600');return;}saveKasirShiftSettings();notify('Berhasil Disimpan','Pengaturan Shift berhasil disimpan.','fa-solid fa-circle-check text-emerald-600');return}
     if(e.target.closest('#settings-printer-test')){e.preventDefault();(async()=>{try{if(!kasirBluetooth?.device?.gatt?.connected||!kasirBluetooth?.characteristic){await connectKasirBluetoothPrinter()}const characteristic=kasirBluetooth?.characteristic;if(!kasirBluetooth?.device?.gatt?.connected||!characteristic)throw new Error('Printer Bluetooth belum tersambung atau layanan cetak tidak tersedia.');const data=new TextEncoder().encode('\x1B\x40\x1B\x61\x01TEST PRINT REKAPINYU\n\x1B\x61\x00Printer siap digunakan.\n\n');if(characteristic.properties?.writeWithoutResponse&&typeof characteristic.writeValueWithoutResponse==='function')await characteristic.writeValueWithoutResponse(data);else if(characteristic.properties?.write&&typeof characteristic.writeValue==='function')await characteristic.writeValue(data);else throw new Error('Karakteristik printer tidak mendukung pengiriman data.');showModal('Berhasil','Test print berhasil dikirim ke printer.','fa-solid fa-print text-emerald-600')}catch(err){showModal('Test Print Gagal',err?.message||'Data test print tidak dapat dikirim.','fa-solid fa-print text-rose-600')}finally{updateSettingsPrinterPanel();try{cetak_syncBluetoothFromKasir?.()}catch(_){}}})();return}
   });
   function saveKasirReceiptSettings(){
@@ -14615,6 +14638,7 @@ async function initKasirViews(){
     const menus=employeeMenuList();
     grantedMenus=menus;
     window.__rekapinyuActiveProfileMode=mode;
+    window.__rekapinyuApplyKasirShiftEditPermission?.();
     applySidebarMode(mode,menus);
     refreshRoleMenu();
     try{persistActiveMode(mode)}catch(storageError){console.warn('Rekapinyu: mode profil tidak dapat disimpan untuk sesi berikutnya.',storageError)}
@@ -14761,6 +14785,7 @@ async function initKasirViews(){
     clearPersistedMode();
     grantedMenus=null;
     window.__rekapinyuActiveProfileMode='Admin';
+    window.__rekapinyuApplyKasirShiftEditPermission?.();
     applySidebarMode('Admin',null);
     refreshRoleMenu();
   };
@@ -14770,6 +14795,7 @@ async function initKasirViews(){
   const savedMode=readPersistedMode();
   function applyRestoredEmployeeMode(){
     window.__rekapinyuActiveProfileMode='Karyawan';
+    window.__rekapinyuApplyKasirShiftEditPermission?.();
     grantedMenus=employeeMenuList();
     applySidebarMode('Karyawan',grantedMenus);
     refreshRoleMenu();
@@ -14816,6 +14842,7 @@ async function initKasirViews(){
     },150);
   }else{
     window.__rekapinyuActiveProfileMode='Admin';
+    window.__rekapinyuApplyKasirShiftEditPermission?.();
     applySidebarMode('Admin',null);
     refreshRoleMenu();
     // Bersihkan rekaman akun lain hanya setelah UID Firebase tersedia dan stabil.
