@@ -14551,8 +14551,7 @@ async function initKasirViews(){
     };
     return aliases[v]||v;
   }
-  // Mode Karyawan dibatasi pada menu yang telah ditetapkan untuk operasional kasir.
-  // Mode Admin selalu membuka seluruh item sidebar tanpa mengubah alur realtime/data.
+
   const EMPLOYEE_ALLOWED_MENU_KEYS=new Set([
     'komunitas',
     'cek-paket',
@@ -14572,8 +14571,6 @@ async function initKasirViews(){
     if(!originalSidebarOrder)originalSidebarOrder=[...nav.children];
     const isEmployee=mode==='Karyawan';
 
-    // Karyawan memakai susunan ringkas dua kelompok yang diminta.
-    // Node DOM yang asli dipindahkan, bukan dibuat ulang, agar seluruh event tetap utuh.
     if(isEmployee){
       const placeholders=[...nav.querySelectorAll('.sidebar-menu-placeholder')];
       const findHeading=label=>placeholders.find(el=>String(el.textContent||'').trim().toUpperCase()===label)||null;
@@ -14601,14 +14598,12 @@ async function initKasirViews(){
       const remaining=originalSidebarOrder.filter(node=>!desiredSet.has(node));
       const targetOrder=[...uniqueDesired,...remaining];
       const currentOrder=[...nav.children];
-      // Jangan detach/reinsert item sidebar bila urutannya sudah benar.
-      // Proses replaceChildren pada setiap klik menu dapat mengembalikan scrollTop ke 0.
+  
       if(currentOrder.length!==targetOrder.length||currentOrder.some((node,index)=>node!==targetOrder[index])){
         nav.replaceChildren(...targetOrder);
       }
     }else{
-      // Kembalikan seluruh menu ke urutan asli saat masuk mode Admin,
-      // tetapi hindari replaceChildren bila susunan aslinya sudah aktif.
+   
       const currentOrder=[...nav.children];
       if(currentOrder.length!==originalSidebarOrder.length||currentOrder.some((node,index)=>node!==originalSidebarOrder[index])){
         nav.replaceChildren(...originalSidebarOrder);
@@ -14624,7 +14619,7 @@ async function initKasirViews(){
       else button.removeAttribute('data-rk-mode-hidden');
       button.setAttribute('aria-hidden',String(hidden));
 
-      // Bila item berada di dalam wrapper (contohnya Kasbon), sembunyikan wrapper juga.
+
       let node=button;
       while(node.parentElement&&node.parentElement!==nav)node=node.parentElement;
       if(node&&node!==button&&node.parentElement===nav){
@@ -14655,7 +14650,7 @@ async function initKasirViews(){
     try{persistActiveMode(mode)}catch(storageError){console.warn('Rekapinyu: mode profil tidak dapat disimpan untuk sesi berikutnya.',storageError)}
     closePasswordModal();
     if(mode==='Karyawan'){
-      // Tampilan awal Mode Karyawan selalu langsung membuka menu Kasir.
+     
       const kasirButton=document.getElementById('nav-kasir');
       if(kasirButton && kasirButton.style.display!=='none') kasirButton.click();
     }
@@ -14771,7 +14766,7 @@ async function initKasirViews(){
       };
       const result=originalSwitchTab.apply(this,arguments);
       applySidebarMode(currentMode(),grantedMenus);
-      // Jaga posisi scrollbar sidebar pada tempat semula saat berpindah menu.
+     
       restoreSidebarScroll();
       if(typeof requestAnimationFrame==='function'){
         requestAnimationFrame(()=>{
@@ -14801,8 +14796,6 @@ async function initKasirViews(){
     refreshRoleMenu();
   };
 
-  // Pulihkan mode setelah Firebase benar-benar mengembalikan identitas akun.
-  // Jangan mengubah mode menjadi Admin hanya karena UID belum tersedia pada fase awal reload.
   const savedMode=readPersistedMode();
   function applyRestoredEmployeeMode(){
     window.__rekapinyuActiveProfileMode='Karyawan';
@@ -14810,14 +14803,14 @@ async function initKasirViews(){
     grantedMenus=employeeMenuList();
     applySidebarMode('Karyawan',grantedMenus);
     refreshRoleMenu();
-    // Setiap pemulihan Mode Karyawan (termasuk setelah reload) dimulai dari menu Kasir.
+  
     const kasirButton=document.getElementById('nav-kasir');
     if(kasirButton && !kasirButton.hasAttribute('data-rk-mode-hidden') && kasirButton.style.display!=='none'){
       kasirButton.click();
     }
   }
   if(savedMode?.mode==='Karyawan'){
-    // Terapkan pembatasan segera (fail-closed), sambil menunggu UID Firebase siap.
+
     applyRestoredEmployeeMode();
     let stableUid='',stableCount=0;
     const restoreStartedAt=Date.now();
@@ -14825,8 +14818,7 @@ async function initKasirViews(){
       const firebase=window.RekapinyuFirebase;
       if(!firebase?.ready)return;
       const authUid=String(firebase.auth?.currentUser?.uid||firebase.uid||'').trim();
-      // Firebase Auth dapat melewati fase ready tanpa UID ketika status sedang dipulihkan.
-      // Dalam kondisi ini jangan hapus mode Karyawan; tunggu sampai identitas akun tersedia.
+     
       if(!authUid){
         if(Date.now()-restoreStartedAt>30000){
           clearInterval(restoreTimer);
@@ -14836,7 +14828,7 @@ async function initKasirViews(){
       }
       if(authUid!==String(savedMode.uid)){
         if(stableUid===authUid)stableCount++;else{stableUid=authUid;stableCount=1;}
-        // Tiga pembacaan stabil diperlukan sebelum menganggap akun benar-benar berbeda.
+        
         if(stableCount>=3){
           clearInterval(restoreTimer);
           window.__rekapinyuResetProfileMode();
@@ -14845,7 +14837,7 @@ async function initKasirViews(){
       }
       clearInterval(restoreTimer);
       applyRestoredEmployeeMode();
-      // Render data, pembaruan profil, dan pemulihan tab tidak boleh mengembalikan sidebar Admin.
+    
       [0,120,400,900].forEach(delay=>setTimeout(()=>{
         const liveUid=String(window.RekapinyuFirebase?.auth?.currentUser?.uid||window.RekapinyuFirebase?.uid||'').trim();
         if(liveUid===String(savedMode.uid)&&currentMode()==='Karyawan')applyRestoredEmployeeMode();
@@ -14856,7 +14848,7 @@ async function initKasirViews(){
     window.__rekapinyuApplyKasirShiftEditPermission?.();
     applySidebarMode('Admin',null);
     refreshRoleMenu();
-    // Bersihkan rekaman akun lain hanya setelah UID Firebase tersedia dan stabil.
+    
     if(savedMode){
       let stableUid='',stableCount=0;
       const modeValidationTimer=setInterval(()=>{
@@ -14872,7 +14864,7 @@ async function initKasirViews(){
     }
   }
 
-  // Jaga tampilan mode sesudah dashboard selesai dirender oleh pemulihan Firebase.
+  
   const originalRenderDashboardSession=window.renderDashboardSession;
   if(typeof originalRenderDashboardSession==='function'&&!originalRenderDashboardSession.__profileModeRestoreGuard){
     const guardedRenderDashboardSession=function(){
@@ -15006,24 +14998,3 @@ async function initKasirViews(){
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-   
