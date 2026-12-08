@@ -12207,13 +12207,14 @@ async function initKasirViews(){
     const modal=document.getElementById('kasir-barcode-scanner');
     if(modal)modal.remove();
   }
-  /* Scanner USB/Bluetooth model HID/keyboard-wedge dibaca langsung oleh browser sebagai input keyboard.
-     Browser tidak menyediakan API umum untuk mengetahui status colok/tidak colok perangkat HID,
-     sehingga status hijau dipastikan saat scanner mengirim hasil scan yang valid. */
+  /* Scanner USB HID/keyboard-wedge: aktif hanya saat tombol radar dinyalakan.
+     Saat aktif, input barcode dikunci dari ketikan manual dan menerima karakter scanner.
+     Saat nonaktif, kolom kembali menjadi input manual seperti semula. */
   let kasirHardwareScanBuffer='';
   let kasirHardwareScanTimer=0;
   let kasirHardwareScanStart=0;
   let kasirUsbScannerEnabled=false;
+
   function setKasirUsbScannerEnabled(active){
     kasirUsbScannerEnabled=!!active;
     const btn=document.getElementById('kasir-usb-scan-toggle');
@@ -12225,51 +12226,89 @@ async function initKasirViews(){
       btn.title=kasirUsbScannerEnabled?'Scan Barcode : AKTIF':'Scan Barcode : NON AKTIF';
     }
     if(input){
+      input.readOnly=kasirUsbScannerEnabled;
+      input.setAttribute('aria-readonly',String(kasirUsbScannerEnabled));
       input.placeholder=kasirUsbScannerEnabled?'Scan barcode USB di sini':'Ketik barcode';
       if(kasirUsbScannerEnabled){
+        input.value='';
         input.focus({preventScroll:true});
-        try{input.select()}catch(_){}
-      }else if(document.activeElement===input){
-        input.blur();
+      }else{
+        input.value='';
+        if(document.activeElement===input)input.blur();
       }
     }
-    if(!kasirUsbScannerEnabled){
-      kasirHardwareScanBuffer='';
-      clearTimeout(kasirHardwareScanTimer);
-      kasirHardwareScanStart=0;
-    }
+    kasirHardwareScanBuffer='';
+    clearTimeout(kasirHardwareScanTimer);
+    kasirHardwareScanStart=0;
   }
+
   document.getElementById('kasir-usb-scan-toggle')?.addEventListener('click',e=>{
     e.preventDefault();
     e.stopPropagation();
     setKasirUsbScannerEnabled(!kasirUsbScannerEnabled);
   });
+
+  /* Capture-phase dipakai agar karakter scanner tidak masuk sebagai ketikan manual.
+     Scanner HID mengirim rangkaian karakter cepat lalu Enter sebagai terminator. */
   document.addEventListener('keydown',e=>{
     if(!kasirUsbScannerEnabled)return;
     const kasirView=document.getElementById('view-kasir');
     if(kasirView?.classList.contains('hidden'))return;
     if(e.ctrlKey||e.altKey||e.metaKey)return;
+
     const target=e.target;
-    if(target?.id==='kasir-barcode'||target?.id==='kasir-search')return;
-    if(target?.matches?.('input,textarea,select,[contenteditable=\"true\"]'))return;
+    if(target?.id!=='kasir-barcode'){
+      if(target?.matches?.('input,textarea,select,[contenteditable="true"]'))return;
+      // Saat mode scanner aktif, fokuskan kembali kolom barcode agar hasil selalu terlihat.
+      document.getElementById('kasir-barcode')?.focus({preventScroll:true});
+    }
+
     if(e.key==='Enter'){
+      e.preventDefault();
+      e.stopPropagation();
       if(kasirHardwareScanBuffer.length>=3){
-        const code=kasirHardwareScanBuffer;
+        const code=kasirHardwareScanBuffer.trim();
         kasirHardwareScanBuffer='';
         clearTimeout(kasirHardwareScanTimer);
+        kasirHardwareScanStart=0;
+        const input=document.getElementById('kasir-barcode');
+        if(input)input.value=code;
         setKasirBarcodeIndicator(true);
         addScannedKasirBarcode(code);
-        e.preventDefault();
+        // Pertahankan angka scan sebentar agar terlihat, lalu kosongkan untuk scan berikutnya.
+        if(input){
+          input.value=code;
+          setTimeout(()=>{
+            if(kasirUsbScannerEnabled&&input.value===code)input.value='';
+          },900);
+        }
       }
       return;
     }
+
+    if(e.key==='Tab'||e.key==='Escape')return;
     if(e.key.length!==1)return;
+
+    e.preventDefault();
+    e.stopPropagation();
     const now=Date.now();
-    if(!kasirHardwareScanStart||now-kasirHardwareScanStart>120){kasirHardwareScanBuffer='';kasirHardwareScanStart=now;}
+    if(!kasirHardwareScanStart||now-kasirHardwareScanStart>250){
+      kasirHardwareScanBuffer='';
+      kasirHardwareScanStart=now;
+    }
     kasirHardwareScanBuffer+=e.key;
+    const input=document.getElementById('kasir-barcode');
+    if(input)input.value=kasirHardwareScanBuffer;
     clearTimeout(kasirHardwareScanTimer);
-    kasirHardwareScanTimer=setTimeout(()=>{kasirHardwareScanBuffer='';kasirHardwareScanStart=0},180);
-  });
+    kasirHardwareScanTimer=setTimeout(()=>{
+      // Jangan proses otomatis tanpa Enter agar barcode tidak terpotong.
+      if(!kasirHardwareScanBuffer)return;
+      kasirHardwareScanBuffer='';
+      kasirHardwareScanStart=0;
+      const field=document.getElementById('kasir-barcode');
+      if(field)field.value='';
+    },1200);
+  },true);
 
   function addScannedKasirBarcode(code){
     const input=document.getElementById('kasir-barcode');if(!input)return;
@@ -12407,7 +12446,7 @@ async function initKasirViews(){
   // Input pencarian: produk + suggest selalu hidup kembali dalam satu jalur.
   const kasirBarcodeScanBtn=document.getElementById('kasir-barcode-scan-btn');
   kasirBarcodeScanBtn?.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();startKasirBarcodeScanner()});
-  document.getElementById('kasir-barcode')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addScannedKasirBarcode(e.currentTarget.value);}});
+  document.getElementById('kasir-barcode')?.addEventListener('keydown',e=>{if(e.key==='Enter'&&!kasirUsbScannerEnabled){e.preventDefault();addScannedKasirBarcode(e.currentTarget.value);}});
   document.getElementById('custom-modal')?.addEventListener('click',e=>{if(e.target.closest('button')&&window.__rekapinyuKasirUnknownBarcodePending){confirmKasirUnknownBarcode();}});
   document.getElementById('kasir-search')?.addEventListener('input',()=>{
     kasirLastAddedProductId=null;
