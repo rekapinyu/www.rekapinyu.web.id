@@ -672,6 +672,7 @@ main:has(#view-kasir:not(.hidden)) #view-kasir .kasir-shell{flex:1 1 auto!import
 #kasir-payment-popup .kasir-payment-total strong{font-size:17px;color:#0f172a}
 #kasir-payment-popup .kasir-payment-left label{display:block;font-size:11px;font-weight:800;color:#475569;margin:0 0 12px}
 #kasir-payment-popup .kasir-payment-left input{display:block;width:100%;margin-top:6px;padding:11px 12px;border:1px solid #cbd5e1;border-radius:9px;outline:none;box-sizing:border-box;font-size:14px;color:#0f172a;background:#fff}
+#kasir-payment-popup .kasir-payment-left select{display:block;width:100%;margin-top:6px;padding:11px 12px;border:1px solid #cbd5e1;border-radius:9px;outline:none;box-sizing:border-box;font-size:14px;color:#0f172a;background:#fff}
 #kasir-payment-popup .kasir-payment-change{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:10px;background:#f8fafc;margin-top:2px}
 #kasir-payment-popup .kasir-payment-change span{font-size:11px;font-weight:800;color:#64748b}
 #kasir-payment-popup .kasir-payment-change strong{font-size:17px;color:#0f172a}
@@ -1649,6 +1650,8 @@ main:has(#view-kasir:not(.hidden)) #view-kasir .kasir-shell{flex:1 1 auto!import
 <div class="kasir-payment-items"><div class="kasir-payment-items-title">ITEM YANG DIBELI</div><div class="kasir-payment-items-list" id="kasir-payment-items-list"></div></div>
 <div class="kasir-payment-left">
 <div class="kasir-payment-total"><span>TOTAL SETELAH DISKON</span><strong id="kasir-popup-total">Rp 0</strong></div>
+<label>NAMA PELANGGAN<input autocomplete="off" id="kasir-popup-customer" maxlength="120" placeholder="Masukkan nama pelanggan" type="text"/></label>
+<label>NAMA KASIR<select id="kasir-popup-cashier"><option value="">Memuat nama kasir...</option></select></label>
 <label>UANG DITERIMA<input autocomplete="off" id="kasir-popup-paid" inputmode="numeric" placeholder="Rp 0" type="text"/></label>
 <label>DISKON (RUPIAH)<input autocomplete="off" id="kasir-popup-discount" inputmode="numeric" placeholder="Rp 0" type="text"/></label>
 <div class="kasir-payment-change"><span>KEMBALIAN</span><strong id="kasir-popup-change">Rp 0</strong></div>
@@ -11291,6 +11294,8 @@ async function initKasirViews(){
       paid,
       change:paid-finalTotal,
       discount,
+      customerName:String(paymentData?.customerName||'').trim(),
+      cashierName:String(paymentData?.cashierName||'').trim(),
       itemsDetail:kasirCart.map(x=>({id:String(x.id),name:String(x.name||''),qty:Number(x.qty)||1,stockSource:x.stockSource==='barcode'?'barcode':'manual',price:Number(x.price)||0,cost:Number(x.cost??x.grosir)||0,photo:String(x.photo||''),photoFileName:String(x.photoFileName||''),usedBarcodes:Array.isArray(x.usedBarcodes)?[...new Set(x.usedBarcodes.map(v=>String(v||'').trim()).filter(Boolean))].slice(0,Math.max(0,Number(x.qty)||0)):[]})),
       profit:kasirCart.reduce((sum,x)=>sum+((Number(x.price)||0)-(Number(x.cost??x.grosir)||0))*(Number(x.qty)||0),0)
     };
@@ -11375,9 +11380,13 @@ async function initKasirViews(){
   }
   document.addEventListener('input',e=>{
     const id=e.target?.id;
+    if(id==='kasir-popup-customer'||id==='kasir-popup-cashier'){renderKasirReceiptPreview();return}
     if(id!=='kasir-popup-paid'&&id!=='kasir-popup-discount')return;
     updateKasirPaymentSummary();
     renderKasirReceiptPreview();
+  });
+  document.addEventListener('change',e=>{
+    if(e.target?.id==='kasir-popup-cashier')renderKasirReceiptPreview();
   });
 
   /* KASIR BLUETOOTH — IMPLEMENTASI TUNGGAL. Implementasi lama dihapus seluruhnya. */
@@ -11579,6 +11588,26 @@ async function initKasirViews(){
   function updateShiftDuration(shift){const start=document.getElementById('shift-'+shift+'-start')?.value||'',end=document.getElementById('shift-'+shift+'-end')?.value||'',out=document.getElementById('shift-'+shift+'-duration');if(out)out.textContent=shiftDurationText(start,end)}
   function loadKasirShiftSettings(){const s=getKasirShiftSettings();['1','2'].forEach((n)=>{const key=n==='1'?'shift1':'shift2',v=s[key];const employee=document.getElementById('shift-'+n+'-employee'),start=document.getElementById('shift-'+n+'-start'),end=document.getElementById('shift-'+n+'-end');if(employee)employee.value=String(v.employee||'');if(start)start.value=String(v.start|| (n==='1'?'06:00':'14:00'));if(end)end.value=String(v.end|| (n==='1'?'14:00':'22:00'));updateShiftDuration(n)})}
   function saveKasirShiftSettings(){const data={shift1:{employee:String(document.getElementById('shift-1-employee')?.value||'').trim(),start:String(document.getElementById('shift-1-start')?.value||'06:00'),end:String(document.getElementById('shift-1-end')?.value||'14:00')},shift2:{employee:String(document.getElementById('shift-2-employee')?.value||'').trim(),start:String(document.getElementById('shift-2-start')?.value||'14:00'),end:String(document.getElementById('shift-2-end')?.value||'22:00')}};const s=getSettingState();s.SettingShift=data;window.__rekapinyuSettingData=s;try{window.__rekapinyuSaveSettingCloud?.()}catch(e){}return data}
+  function getKasirActiveShiftKey(settings=getKasirShiftSettings(),date=new Date()){
+    const seconds=date.getHours()*3600+date.getMinutes()*60+date.getSeconds();
+    const toSeconds=value=>{const m=String(value||'').match(/^(\d{1,2}):(\d{2})$/);return m?Number(m[1])*3600+Number(m[2])*60:0};
+    const inside=(value,start,end)=>start<=end?(value>=start&&value<=end):(value>=start||value<=end);
+    const a=settings.shift1,b=settings.shift2;
+    const s1=toSeconds(a.start||'06:00'),e1=toSeconds(a.end||'14:00'),s2=toSeconds(b.start||'14:00'),e2=toSeconds(b.end||'22:00');
+    if(inside(seconds,s1,e1))return 'shift1';
+    if(inside(seconds,s2,e2))return 'shift2';
+    return 'shift1';
+  }
+  function loadKasirPaymentCashierOptions(){
+    const select=document.getElementById('kasir-popup-cashier');if(!select)return '';
+    const settings=getKasirShiftSettings();
+    const options=[{key:'shift1',label:String(settings.shift1.employee||'').trim()},{key:'shift2',label:String(settings.shift2.employee||'').trim()}].filter(x=>x.label);
+    const activeKey=getKasirActiveShiftKey(settings);
+    const previous=select.value;
+    select.innerHTML=options.length?options.map(x=>`<option value="${esc(x.label)}">${esc(x.label)}${x.key===activeKey?' (Shift Aktif)':''}</option>`).join(''):'<option value="">Nama kasir belum diatur di menu Setting &gt; Shift</option>';
+    select.value=(options.some(x=>x.label===previous)?previous:options.find(x=>x.key===activeKey)?.label)||options[0]?.label||'';
+    return select.value;
+  }
   function activateSettingsPanel(panel){
     document.querySelectorAll('[data-settings-panel]').forEach(b=>b.classList.toggle('is-active',b.dataset.settingsPanel===panel));
     document.querySelectorAll('[data-settings-content]').forEach(v=>v.classList.toggle('is-active',v.dataset.settingsContent===panel));
@@ -11758,6 +11787,8 @@ async function initKasirViews(){
     if(!preview)return;
     const info=getKasirReceiptStoreInfo();
     const invoiceId=state.invoiceId||window.__kasirCurrentInvoiceId||getKasirReceiptInvoiceId();
+    const customerName=String(state.customerName??document.getElementById('kasir-popup-customer')?.value??'').trim();
+    const cashierName=String(state.cashierName??document.getElementById('kasir-popup-cashier')?.value??loadKasirPaymentCashierOptions()).trim();
 
     const itemList=document.getElementById('kasir-payment-items-list');
     if(itemList){
@@ -11765,20 +11796,22 @@ async function initKasirViews(){
       renderKasirPaymentItemPhotos();
     }
 
-    preview.innerHTML=`<div class="kasir-receipt-header"><strong>${esc(info.name).toUpperCase()}</strong><br><span>${esc(info.address)}</span><br><span>${esc(info.phone)}</span></div>
+    preview.innerHTML=`<div class="kasir-receipt-header" style="text-align:center"><strong>${esc(info.name).toUpperCase()}</strong><br><span>${esc(info.address)}</span><br><span>${esc(info.phone)}</span></div>
       <div style="border-top:1px dashed #111;margin:6px 0"></div>
       <div>ID Struk : ${esc(invoiceId)}</div>
+      <div>Nama Pelanggan : ${esc(customerName||'-')}</div>
+      <div>Nama Kasir : ${esc(cashierName||'-')}</div>
+      <div style="border-top:1px dashed #111;margin:6px 0"></div>
       <div>${esc(getKasirReceiptDate())}</div>
       <div style="border-top:1px dashed #111;margin:6px 0"></div>
       ${cart.map(x=>`<div style="margin-bottom:4px"><div>${esc(x.name)}</div><div class="r-row"><span>${Number(x.qty)||0} x ${rupiah(x.price)}</span><span>${rupiah((Number(x.qty)||0)*(Number(x.price)||0))}</span></div></div>`).join('')}
       <div style="border-top:1px dashed #111;margin:6px 0"></div>
-      <div class="r-row"><span>Subtotal</span><strong>${rupiah(calc.subtotal)}</strong></div>
+      <div class="r-row"><span>Total Belanja</span><strong>${rupiah(calc.subtotal)}</strong></div>
+      <div class="r-row"><span>Uang diterima</span><span>${rupiah(calc.paid)}</span></div>
       <div class="r-row"><span>Diskon</span><span>${rupiah(calc.discount)}</span></div>
-      <div class="r-row"><strong>Total</strong><strong>${rupiah(calc.total)}</strong></div>
-      <div class="r-row"><span>Uang Diterima</span><span>${rupiah(calc.paid)}</span></div>
       <div class="r-row"><span>Kembalian</span><strong>${rupiah(calc.change)}</strong></div>
       <div style="border-top:1px dashed #111;margin:6px 0"></div>
-      <div>${esc(info.footer||'Keterangan')}</div>`;
+      <div style="text-align:center">${esc(info.footer||'Keterangan')}</div>`;
   }
 
   document.addEventListener('submit',e=>{
@@ -11800,6 +11833,8 @@ async function initKasirViews(){
     const discount=document.getElementById('kasir-popup-discount');
     if(paid)paid.value='';
     if(discount)discount.value='';
+    const customer=document.getElementById('kasir-popup-customer');if(customer)customer.value='';
+    loadKasirPaymentCashierOptions();
     window.__kasirCurrentInvoiceId=getKasirReceiptInvoiceId();
     window.__kasirPrintState=null;
     updateKasirPaymentSummary();
@@ -11821,12 +11856,14 @@ async function initKasirViews(){
     if(!kasirCart.length)return;
     const paid=document.getElementById('kasir-popup-paid')?.value||'';
     const discount=document.getElementById('kasir-popup-discount')?.value||'';
+    const customerName=document.getElementById('kasir-popup-customer')?.value||'';
+    const cashierName=document.getElementById('kasir-popup-cashier')?.value||'';
     const calc=getKasirPaymentCalculation(kasirCart,paid,discount);
     if(calc.paid<calc.total){
       showModal('Gagal','Uang diterima masih kurang.','fa-solid fa-circle-exclamation text-rose-600');
       return;
     }
-    const saved=await saveKasirTransaction({paid,discount});
+    const saved=await saveKasirTransaction({paid,discount,customerName,cashierName});
     if(!saved)return;
     commitKasirReceiptInvoiceId();
     window.__kasirCurrentInvoiceId=null;
@@ -11876,6 +11913,8 @@ async function initKasirViews(){
 
     const paid=document.getElementById('kasir-popup-paid')?.value||'';
     const discount=document.getElementById('kasir-popup-discount')?.value||'';
+    const customerName=document.getElementById('kasir-popup-customer')?.value||'';
+    const cashierName=document.getElementById('kasir-popup-cashier')?.value||'';
     const calc=getKasirPaymentCalculation(kasirCart,paid,discount);
 
     if(calc.paid<calc.total){
@@ -11903,10 +11942,12 @@ async function initKasirViews(){
         })))),
         paid:calc.paid,
         discount:calc.discount,
+        customerName:String(customerName||'').trim(),
+        cashierName:String(cashierName||'').trim(),
         invoiceId:String(window.__kasirCurrentInvoiceId||getKasirReceiptInvoiceId())
       };
 
-      const saved=await saveKasirTransaction({paid,discount});
+      const saved=await saveKasirTransaction({paid,discount,customerName,cashierName});
       if(!saved)return;
 
       window.__kasirPrintState=printState;
