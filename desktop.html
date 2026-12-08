@@ -12200,18 +12200,47 @@ async function initKasirViews(){
     if(input){
       input.readOnly=kasirUsbScannerEnabled;
       input.setAttribute('aria-readonly',String(kasirUsbScannerEnabled));
+      input.setAttribute('inputmode',kasirUsbScannerEnabled?'none':'numeric');
       input.placeholder=kasirUsbScannerEnabled?'Scan barcode USB di sini':'Ketik barcode';
       if(kasirUsbScannerEnabled){
         input.value='';
-        input.focus({preventScroll:true});
+        // Jangan biarkan keyboard virtual/fisik mengedit kolom saat radar aktif.
+        if(document.activeElement===input)input.blur();
       }else{
         input.value='';
-        if(document.activeElement===input)input.blur();
+        input.removeAttribute('readonly');
       }
     }
     kasirHardwareScanBuffer='';
     clearTimeout(kasirHardwareScanTimer);
     kasirHardwareScanStart=0;
+  }
+
+  const kasirBarcodeInput=document.getElementById('kasir-barcode');
+  if(kasirBarcodeInput){
+    // Pengaman tambahan: readonly + blokir input/paste/drop ketika mode scanner aktif.
+    kasirBarcodeInput.addEventListener('focus',()=>{
+      if(kasirUsbScannerEnabled){
+        kasirBarcodeInput.blur();
+        kasirBarcodeInput.readOnly=true;
+      }
+    },true);
+    kasirBarcodeInput.addEventListener('beforeinput',e=>{
+      if(kasirUsbScannerEnabled)e.preventDefault();
+    },true);
+    kasirBarcodeInput.addEventListener('paste',e=>{
+      if(kasirUsbScannerEnabled)e.preventDefault();
+    },true);
+    kasirBarcodeInput.addEventListener('drop',e=>{
+      if(kasirUsbScannerEnabled)e.preventDefault();
+    },true);
+    kasirBarcodeInput.addEventListener('input',()=>{
+      if(kasirUsbScannerEnabled&&kasirHardwareScanBuffer){
+        kasirBarcodeInput.value=kasirHardwareScanBuffer;
+      }else if(kasirUsbScannerEnabled){
+        kasirBarcodeInput.value='';
+      }
+    },true);
   }
 
   document.getElementById('kasir-usb-scan-toggle')?.addEventListener('click',e=>{
