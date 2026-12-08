@@ -12730,47 +12730,77 @@ async function initKasirViews(){
   function renderReports(rows){
     const list=document.getElementById('lk16-report-list');
     if(!list)return;
-    const reports=makeDailyReports(rows);
-    /* Total keseluruhan tetap menghitung semua transaksi; pembagian SHIFT hanya untuk rincian laporan. */
-    const totalOmzet=reports.reduce((sum,report)=>sum+Number(report.omzet||0),0);
-    const totalProfit=Math.round(totalOmzet*0.10);
-    window.__rekapinyuKasirTotalOmset=totalOmzet;
-    window.__rekapinyuKasirTotalProfit=totalProfit;
-    Promise.resolve(window.__rekapinyuSaveKasirTotalsCloud?.(totalOmzet,totalProfit))
+
+    const allReports=makeDailyReports(rows);
+    /* Nilai total cloud yang sudah dipakai fitur lain tetap dihitung dari seluruh histori. */
+    const allOmzet=allReports.reduce((sum,report)=>sum+Number(report.omzet||0),0);
+    const allProfit=Math.round(allOmzet*0.10);
+    window.__rekapinyuKasirTotalOmset=allOmzet;
+    window.__rekapinyuKasirTotalProfit=allProfit;
+    Promise.resolve(window.__rekapinyuSaveKasirTotalsCloud?.(allOmzet,allProfit))
       .catch(error=>console.warn('Rekapinyu: hasil Menu Laporan Kasir gagal disimpan ke Firestore.',error));
-    if(!reports.length){
-      list.innerHTML='<div class="lk16-empty"><i class="fa-solid fa-folder-open"></i><strong>Belum ada transaksi pada file JSON Transaksi Kasir.</strong><span>Laporan membaca daftar transaksi dari file JSON subfolder Transaksi Kasir; hasil Omset Kasir dan Profit/Keuntungan tetap disimpan ke Firestore.</span></div>';
-      return;
-    }
+
+    const now=new Date();
+    const todayStart=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+    const todayEnd=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);
+    const todayRows=(Array.isArray(rows)?rows:[]).filter(tx=>{
+      const date=transactionDate(tx);
+      return date&&date>=todayStart&&date<todayEnd;
+    });
+
     const shiftDefaults={shift1:{employee:'',start:'06:00',end:'14:00'},shift2:{employee:'',start:'14:00',end:'22:00'}};
     const shiftSaved=window.__rekapinyuSettingData?.SettingShift||{};
-    const shiftSettings={shift1:{...shiftDefaults.shift1,...(shiftSaved.shift1||{})},shift2:{...shiftDefaults.shift2,...(shiftSaved.shift2||{})}};
-    const renderShiftStats=(report)=>`<div class="lk16-stats">
+    const shiftSettings={
+      shift1:{...shiftDefaults.shift1,...(shiftSaved.shift1||{})},
+      shift2:{...shiftDefaults.shift2,...(shiftSaved.shift2||{})}
+    };
+    const normalizeName=value=>String(value||'').trim().toLocaleLowerCase('id-ID');
+    const belongsToShift=(tx,key)=>{
+      const cashier=normalizeName(tx?.cashierName??tx?.namaKasir??tx?.kasir);
+      const employee=normalizeName(shiftSettings[key]?.employee);
+      const otherKey=key==='shift1'?'shift2':'shift1';
+      const otherEmployee=normalizeName(shiftSettings[otherKey]?.employee);
+      if(cashier&&employee&&cashier===employee)return true;
+      if(cashier&&otherEmployee&&cashier===otherEmployee)return false;
+      return transactionBelongsToShift(tx,key,shiftSettings);
+    };
+    const shift1Rows=todayRows.filter(tx=>belongsToShift(tx,'shift1'));
+    const shift2Rows=todayRows.filter(tx=>belongsToShift(tx,'shift2'));
+    const shift1Report=summarizeShift(shift1Rows);
+    const shift2Report=summarizeShift(shift2Rows);
+    const totalReport=summarizeShift(todayRows);
+    const renderShiftStats=report=>`<div class="lk16-stats">
       <div><small><i class="fa-solid fa-arrow-trend-up"></i> Omset Kasir</small><strong class="omzet">${rupiah(report.omzet)}</strong></div>
-      <div><small><i class="fa-solid fa-bag-shopping"></i> Total Transaksi Kasir</small><strong class="transaksi">${report.transactions} Transaksi</strong></div>
+      <div><small><i class="fa-solid fa-lock"></i> Total Transaksi Kasir</small><strong class="transaksi">${report.transactions} Transaksi</strong></div>
       <div><small><i class="fa-solid fa-box"></i> Total Barang Terjual</small><strong class="barang">${report.barang} Produk Terjual</strong></div>
       <div><small><i class="fa-solid fa-wallet"></i> Profit/Keuntungan (10%)</small><strong class="profit">${rupiah(report.profit)}</strong></div>
     </div>`;
-    list.innerHTML=reports.map(report=>{
-      const shift1Rows=report.rows.filter(tx=>transactionBelongsToShift(tx,'shift1',shiftSettings));
-      const shift2Rows=report.rows.filter(tx=>transactionBelongsToShift(tx,'shift2',shiftSettings));
-      const shift1Report=summarizeShift(shift1Rows);
-      const shift2Report=summarizeShift(shift2Rows);
-      return `<article class="lk16-card">
-        <div class="lk16-meta">ID: #${esc(report.id)} <span>•</span> Pukul ${esc(report.time)}</div>
-        <div class="lk16-date"><i class="fa-regular fa-calendar-days"></i><span>${esc(report.label)}</span></div>
-        <section class="lk16-shift-section">
-          <div class="lk16-shift-heading"><strong>SHIFT 1 - ${esc(String(shiftSettings.shift1.employee||'NAMA KARYAWAN').trim()||'NAMA KARYAWAN')}</strong><span>${esc(shiftSettings.shift1.start||'06:00')} / ${esc(shiftSettings.shift1.end||'14:00')}</span></div>
-          ${renderShiftStats(shift1Report)}
-        </section>
-        <section class="lk16-shift-section">
-          <div class="lk16-shift-heading"><strong>SHIFT 2 - ${esc(String(shiftSettings.shift2.employee||'NAMA KARYAWAN').trim()||'NAMA KARYAWAN')}</strong><span>${esc(shiftSettings.shift2.start||'14:00')} / ${esc(shiftSettings.shift2.end||'22:00')}</span></div>
-          ${renderShiftStats(shift2Report)}
-        </section>
-      </article>`;
-    }).join('');
+    const days=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+    const months=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+    const dateLabel=`${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`;
+    const reportId=todayRows.length
+      ? String(todayRows.reduce((latest,tx)=>Math.max(latest,num(tx?.id??tx?.ID??tx?.Id)),0)||todayStart.getTime())
+      : String(todayStart.getTime());
+    const timeLabel=now.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',hour12:false}).replace(':','.');
+    list.innerHTML=`<article class="lk16-card lk16-dashboard-card">
+      <div class="lk16-meta">ID: #${esc(reportId)} <span>•</span> Pukul ${esc(timeLabel)}</div>
+      <div class="lk16-date"><i class="fa-regular fa-calendar-days"></i><span>${esc(dateLabel)}</span></div>
+      <section class="lk16-shift-section">
+        <div class="lk16-shift-heading"><strong>SHIFT 1 - ${esc(String(shiftSettings.shift1.employee||'NAMA KARYAWAN').trim()||'NAMA KARYAWAN')}</strong><span>${esc(shiftSettings.shift1.start||'06:00')} / ${esc(shiftSettings.shift1.end||'14:00')}</span></div>
+        ${renderShiftStats(shift1Report)}
+      </section>
+      <section class="lk16-shift-section">
+        <div class="lk16-shift-heading"><strong>SHIFT 2 - ${esc(String(shiftSettings.shift2.employee||'NAMA KARYAWAN').trim()||'NAMA KARYAWAN')}</strong><span>${esc(shiftSettings.shift2.start||'14:00')} / ${esc(shiftSettings.shift2.end||'22:00')}</span></div>
+        ${renderShiftStats(shift2Report)}
+      </section>
+      <div class="lk16-total-stats">
+        <div><small><i class="fa-solid fa-box"></i> Barang Terjual Semua Shift</small><strong>${rupiah(totalReport.barang)}</strong></div>
+        <div><small><i class="fa-solid fa-calendar-check"></i> Total Transaksi Semua Shift</small><strong>${rupiah(totalReport.transactions)}</strong></div>
+        <div><small><i class="fa-solid fa-chart-line"></i> Omset Semua Shift</small><strong>${rupiah(totalReport.omzet)}</strong></div>
+        <div><small><i class="fa-solid fa-chart-column"></i> Total Profit Semua Shift</small><strong>${rupiah(totalReport.profit)}</strong></div>
+      </div>
+    </article>`;
   }
-
   async function refreshFromJson(){
     if(renderBusy)return;
     const list=document.getElementById('lk16-report-list');
@@ -12854,6 +12884,13 @@ async function initKasirViews(){
 #view-laporan-kasir .lk16-stats .transaksi{color:#2563eb}
 #view-laporan-kasir .lk16-stats .barang{color:#ef3340}
 #view-laporan-kasir .lk16-stats .profit{color:#d97706}
+ #view-laporan-kasir .lk16-total-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:14px;border:1px solid #e3e8ee;border-radius:13px;background:#f7f9fb;overflow:hidden}
+ #view-laporan-kasir .lk16-total-stats>div{min-width:0;min-height:64px;padding:11px 12px;box-sizing:border-box;border-right:1px solid #e3e8ee}
+ #view-laporan-kasir .lk16-total-stats>div:last-child{border-right:0}
+ #view-laporan-kasir .lk16-total-stats small{display:flex;align-items:center;gap:5px;color:#64748b;font-size:8px;font-weight:800;line-height:1.25;text-transform:uppercase}
+ #view-laporan-kasir .lk16-total-stats strong{display:block;margin-top:7px;color:#0f9f8a;font-size:15px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ @media(max-width:760px){#view-laporan-kasir .lk16-total-stats{grid-template-columns:repeat(2,minmax(0,1fr))}#view-laporan-kasir .lk16-total-stats>div:nth-child(2){border-right:0}#view-laporan-kasir .lk16-total-stats>div:nth-child(-n+2){border-bottom:1px solid #e3e8ee}}
+
 #view-laporan-kasir .lk16-empty{width:100%;box-sizing:border-box;padding:50px 20px;text-align:center;border:1px dashed #cbd5e1;border-radius:16px;background:#fff;color:#94a3b8;display:flex;flex-direction:column;align-items:center;gap:8px}
 #view-laporan-kasir .lk16-empty i{font-size:34px;color:#cbd5e1}
 #view-laporan-kasir .lk16-empty strong{font-size:12px;color:#64748b}
