@@ -11678,47 +11678,66 @@ async function initKasirViews(){
       if(current)lines.push(current);
       return lines;
     };
+    const centered=(value,width)=>{
+      const lines=wrap(value,width);
+      return lines.map(text=>{
+        const left=Math.max(0,Math.floor((width-text.length)/2));
+        return ' '.repeat(left)+text;
+      }).join('\n')+'\n';
+    };
     const line=(left,right,width=receiptWidth)=>{
       left=clean(left);right=clean(right);
       if(left.length+right.length+1>width){
         left=left.slice(0,Math.max(1,width-right.length-1));
       }
-      return left+' '.repeat(Math.max(1,width-left.length-right.length))+right;
+      return left+' '.repeat(Math.max(1,width-left.length-right.length))+right+'\n';
     };
     const separator='-'.repeat(receiptWidth)+'\n';
+    const dateText=getKasirReceiptDate();
+    const customerName=clean(state.customerName||'')||'-';
+    const cashierName=clean(state.cashierName||'')||'-';
 
     let out='\x1B\x40';
+    // Header toko rata tengah, sama seperti preview struk.
     out+='\x1B\x61\x01';
     out+='\x1B\x21\x18'+clean(info.name).toUpperCase()+'\x1B\x21\x00\n';
-    out+='\x1B\x21\x00'+clean(info.address)+'\n';
-    out+=clean(info.phone)+'\n';
+    out+=centered(info.address,receiptWidth);
+    out+=centered(info.phone,receiptWidth);
     out+='\x1B\x61\x00';
     out+=separator;
-    out+='ID Struk : '+clean(invoiceId)+'\n';
-    out+=clean(getKasirReceiptDate())+'\n';
+
+    // Identitas transaksi sesuai urutan preview.
+    out+='ID Struk : '+invoiceId+'\n';
+    out+='Nama Pelanggan : '+customerName+'\n';
+    out+='Nama Kasir : '+cashierName+'\n';
+    out+=separator;
+    out+=dateText+'\n';
     out+=separator;
 
+    // Rincian item dan kuantitas/harga.
     cart.forEach(item=>{
       const nameLines=wrap(item?.name||item?.nama||item?.productName||'Produk',receiptWidth);
       nameLines.forEach(nameLine=>{out+=nameLine+'\n';});
       const qty=Number(item?.qty)||0;
       const price=Number(item?.price)||0;
-      out+=line(String(qty)+' x '+rupiah(price),rupiah(qty*price),receiptWidth)+'\n';
+      out+=line(String(qty)+' x '+rupiah(price),rupiah(qty*price),receiptWidth);
     });
 
     out+=separator;
-    out+=line('Subtotal',rupiah(calc.subtotal),receiptWidth)+'\n';
-    out+=line('Diskon',rupiah(calc.discount),receiptWidth)+'\n';
-    out+=line('Total',rupiah(calc.total),receiptWidth)+'\n';
-    out+=line('Uang Diterima',rupiah(calc.paid),receiptWidth)+'\n';
-    out+=line('Kembalian',rupiah(calc.change),receiptWidth)+'\n';
+    out+=line('Total Belanja',rupiah(calc.subtotal),receiptWidth);
+    out+=line('Uang diterima',rupiah(calc.paid),receiptWidth);
+    out+=line('Diskon',rupiah(calc.discount),receiptWidth);
+    out+=line('Kembalian',rupiah(calc.change),receiptWidth);
     out+=separator;
-    out+=clean(info.footer||'Keterangan')+'\n';
+
+    // Footer rata tengah, sama seperti preview.
+    out+='\x1B\x61\x01';
+    out+=centered(info.footer||'Keterangan',receiptWidth);
+    out+='\x1B\x61\x00';
     out+='\n\n';
 
     return new TextEncoder().encode(out+'\x1D\x56\x00');
   }
-
   async function printKasirReceiptBluetooth(printState){
     const characteristic=kasirBluetooth.characteristic;
     if(!kasirBluetooth.device?.gatt?.connected||!characteristic){
@@ -11739,7 +11758,7 @@ async function initKasirViews(){
           }else{
             throw new Error('Karakteristik printer tidak mendukung penulisan data.');
           }
-          await new Promise(resolve=>setTimeout(resolve,25));
+          await new Promise(resolve=>setTimeout(resolve,10));
         }
       }
     }finally{
@@ -11882,7 +11901,7 @@ async function initKasirViews(){
       style.textContent=`#kasir-print-loading{position:fixed;inset:0;z-index:100001;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(15,23,42,.38)}
 #kasir-print-loading.is-open{display:flex}
 #kasir-print-loading .kasir-print-loading-card{width:min(270px,88vw);background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 18px 50px rgba(15,23,42,.25);padding:18px 16px;text-align:center}
-#kasir-print-loading .kasir-print-spinner{width:34px;height:34px;margin:0 auto 10px;border:3px solid #dbeafe;border-top-color:#2563eb;border-radius:50%;animation:kasirPrintSpin .8s linear infinite}
+#kasir-print-loading .kasir-print-spinner{width:34px;height:34px;margin:0 auto 10px;border:3px solid #dbeafe;border-top-color:#2563eb;border-radius:50%;animation:kasirPrintSpin .4s linear infinite}
 #kasir-print-loading strong{display:block;color:#0f172a;font-size:12px;font-weight:900}
 #kasir-print-loading span{display:block;margin-top:4px;color:#64748b;font-size:9px;line-height:1.45}
 @keyframes kasirPrintSpin{to{transform:rotate(360deg)}}`;
