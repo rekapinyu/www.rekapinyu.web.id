@@ -11679,11 +11679,9 @@ async function initKasirViews(){
       return lines;
     };
     const centered=(value,width)=>{
-      const lines=wrap(value,width);
-      return lines.map(text=>{
-        const left=Math.max(0,Math.floor((width-text.length)/2));
-        return ' '.repeat(left)+text;
-      }).join('\n')+'\n';
+      // Gunakan perintah ESC/POS align center yang sudah aktif.
+      // Jangan menambahkan spasi manual karena menyebabkan posisi bergeser/dobel.
+      return wrap(value,width).join('\n')+'\n';
     };
     const line=(left,right,width=receiptWidth)=>{
       left=clean(left);right=clean(right);
