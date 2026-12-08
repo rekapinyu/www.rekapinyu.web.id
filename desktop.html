@@ -12711,15 +12711,17 @@ async function initKasirViews(){
     const date=transactionDate(tx);
     if(!date)return false;
     const seconds=date.getHours()*3600+date.getMinutes()*60+date.getSeconds();
-    const one=shiftSettings.shift1,two=shiftSettings.shift2;
+    const one=shiftSettings.shift1;
     const start1=shiftTimeSeconds(one.start,'06:00'),end1=shiftTimeSeconds(one.end,'14:00');
-    const start2=shiftTimeSeconds(two.start,'14:00'),end2=shiftTimeSeconds(two.end,'22:00');
-    const inRange=(value,start,end)=>start<=end?(value>=start&&value<=end):(value>=start||value<=end);
-    /* Jika jam akhir SHIFT 1 sama dengan jam mulai SHIFT 2, detik :00 tetap milik SHIFT 1;
-       SHIFT 2 mulai pada detik berikutnya, misalnya 14:00:01. */
-    if(shiftKey==='shift1')return inRange(seconds,start1,end1);
-    if(start1===start2&&seconds===start2)return false;
-    return inRange(seconds,start2,end2)&&!(inRange(seconds,start1,end1)&&start1!==end1);
+    const inShift1=start1<=end1
+      ? (seconds>=start1&&seconds<=end1)
+      : (seconds>=start1||seconds<=end1);
+
+    // SHIFT 1 hanya menerima transaksi di dalam jam SHIFT 1.
+    // Semua transaksi di luar jam SHIFT 1 otomatis masuk SHIFT 2,
+    // termasuk transaksi di luar jam SHIFT 2 yang telah diatur.
+    if(shiftKey==='shift1')return inShift1;
+    return !inShift1;
   }
 
   function summarizeShift(rows){
@@ -12754,16 +12756,7 @@ async function initKasirViews(){
       shift1:{...shiftDefaults.shift1,...(shiftSaved.shift1||{})},
       shift2:{...shiftDefaults.shift2,...(shiftSaved.shift2||{})}
     };
-    const normalizeName=value=>String(value||'').trim().toLocaleLowerCase('id-ID');
-    const belongsToShift=(tx,key)=>{
-      const cashier=normalizeName(tx?.cashierName??tx?.namaKasir??tx?.kasir);
-      const employee=normalizeName(shiftSettings[key]?.employee);
-      const otherKey=key==='shift1'?'shift2':'shift1';
-      const otherEmployee=normalizeName(shiftSettings[otherKey]?.employee);
-      if(cashier&&employee&&cashier===employee)return true;
-      if(cashier&&otherEmployee&&cashier===otherEmployee)return false;
-      return transactionBelongsToShift(tx,key,shiftSettings);
-    };
+    const belongsToShift=(tx,key)=>transactionBelongsToShift(tx,key,shiftSettings);
     const shift1Rows=todayRows.filter(tx=>belongsToShift(tx,'shift1'));
     const shift2Rows=todayRows.filter(tx=>belongsToShift(tx,'shift2'));
     const shift1Report=summarizeShift(shift1Rows);
@@ -12794,8 +12787,8 @@ async function initKasirViews(){
         ${renderShiftStats(shift2Report)}
       </section>
       <div class="lk16-total-stats">
-        <div><small><i class="fa-solid fa-box"></i> Barang Terjual Semua Shift</small><strong>${Number(totalReport.barang||0).toLocaleString('id-ID')}</strong></div>
-        <div><small><i class="fa-solid fa-calendar-check"></i> Total Transaksi Semua Shift</small><strong>${Number(totalReport.transactions||0).toLocaleString('id-ID')}</strong></div>
+        <div><small><i class="fa-solid fa-box"></i> Barang Terjual Semua Shift</small><strong>${Number(totalReport.barang||0).toLocaleString('id-ID')} Produk Terjual</strong></div>
+        <div><small><i class="fa-solid fa-calendar-check"></i> Total Transaksi Semua Shift</small><strong>${Number(totalReport.transactions||0).toLocaleString('id-ID')} Transaksi</strong></div>
         <div><small><i class="fa-solid fa-chart-line"></i> Omset Semua Shift</small><strong>${rupiah(totalReport.omzet)}</strong></div>
         <div><small><i class="fa-solid fa-chart-column"></i> Total Profit Semua Shift</small><strong>${rupiah(totalReport.profit)}</strong></div>
       </div>
