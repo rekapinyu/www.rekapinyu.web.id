@@ -1128,6 +1128,20 @@ main:has(#view-kasir:not(.hidden)) #view-kasir .kasir-shell{flex:1 1 auto!import
 .pk3-field select{display:block;width:100%;height:38px;box-sizing:border-box;padding:0 10px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;color:#0f172a;font-size:12px;outline:none}.pk3-field select:focus{border-color:#10b981;box-shadow:0 0 0 2px rgba(16,185,129,.12)}
 .pk3-barcode-field{position:relative!important}.pk3-barcode-list:empty{display:none!important}.pk3-barcode-list{position:absolute!important;left:0!important;right:0!important;top:calc(100% + 4px)!important;display:flex!important;flex-direction:column!important;gap:2px!important;margin:0!important;padding:4px!important;max-height:132px!important;overflow-y:auto!important;overflow-x:hidden!important;background:#fff!important;border:1px solid #cbd5e1!important;border-radius:10px!important;box-shadow:0 10px 24px rgba(15,23,42,.12)!important;z-index:200!important;box-sizing:border-box!important}.pk3-barcode-chip{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;width:100%!important;min-height:30px!important;box-sizing:border-box!important;padding:6px 8px!important;border:0!important;border-radius:7px!important;background:#f8fafc!important;color:#1e3a8a!important;font-size:10px!important;font-weight:800!important}.pk3-barcode-chip:hover{background:#eff6ff!important}.pk3-barcode-chip span{min-width:0!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}.pk3-barcode-chip button{flex:0 0 auto!important;border:0!important;background:transparent!important;color:#dc2626!important;font-size:14px!important;line-height:1!important;cursor:pointer!important;padding:2px 4px!important;border-radius:5px!important}.pk3-barcode-chip button:hover{background:#fee2e2!important}.pk3-edit-row .pk3-barcode-field{position:relative!important}.pk3-edit-row .pk3-barcode-list{z-index:300!important}.kasir-search-wrap{position:relative}.kasir-search-wrap input{padding-right:28px!important}
 .kasir-barcode-input-wrap{width:190px!important}
+.kasir-barcode-input-wrap{gap:7px!important;padding-right:7px!important}
+.kasir-barcode-input-wrap #kasir-barcode{min-width:0;flex:1 1 auto}
+.kasir-usb-scan-toggle{width:27px;height:27px;min-width:27px;flex:0 0 27px;border:1px solid #fecaca;border-radius:50%;background:#fff7f7;display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer;position:relative;transition:background .18s,border-color .18s,box-shadow .18s}
+.kasir-usb-scan-toggle:focus-visible{outline:2px solid #ef4444;outline-offset:2px}
+.kasir-usb-radar{width:9px;height:9px;border-radius:50%;background:#9ca3af;position:relative;display:block;transition:background .18s}
+.kasir-usb-radar:before,.kasir-usb-radar:after{content:"";position:absolute;inset:-5px;border:1px solid transparent;border-radius:50%;opacity:0}
+.kasir-usb-scan-toggle.is-active{background:#fff1f2;border-color:#fca5a5;box-shadow:0 0 0 2px rgba(239,68,68,.08)}
+.kasir-usb-scan-toggle.is-active .kasir-usb-radar{background:#ef4444;box-shadow:0 0 5px rgba(239,68,68,.9)}
+.kasir-usb-scan-toggle.is-active .kasir-usb-radar:before{border-color:rgba(239,68,68,.75);animation:kasirUsbRadar 1.5s ease-out infinite}
+.kasir-usb-scan-toggle.is-active .kasir-usb-radar:after{border-color:rgba(239,68,68,.5);animation:kasirUsbRadar 1.5s ease-out .75s infinite}
+@keyframes kasirUsbRadar{0%{transform:scale(.45);opacity:.9}100%{transform:scale(2.8);opacity:0}}
+.kasir-usb-scan-toggle:not(.is-active){border-color:#d1d5db;background:#f9fafb}
+.kasir-usb-scan-toggle:not(.is-active) .kasir-usb-radar{background:#9ca3af}
+
 /* Scanner dibuat sama ukuran dengan tombol Bluetooth: 38x38. */
 .kasir-barcode-scan-box{width:38px!important;height:38px!important;min-width:38px!important;max-width:38px!important;justify-content:center!important;cursor:pointer!important;gap:0!important;padding:0!important}
 .kasir-barcode-scan-box:hover{background:#f8fafc!important;border-color:#b8c7d8!important}
@@ -4671,6 +4685,9 @@ main > .max-w-4xl:has(#view-komunitas:not(.hidden)){
 </div>
 <div aria-label="Kotak ketik barcode" class="kasir-barcode-wrap kasir-barcode-input-wrap">
 <input autocomplete="off" id="kasir-barcode" placeholder="Ketik barcode" type="text" inputmode="numeric" aria-label="Ketik barcode produk">
+<button type="button" id="kasir-usb-scan-toggle" class="kasir-usb-scan-toggle" aria-pressed="false" aria-label="Aktifkan penerimaan scanner USB" title="Aktifkan scanner USB">
+<span class="kasir-usb-radar" aria-hidden="true"><span class="kasir-usb-radar-dot"></span></span>
+</button>
 </div>
 <div class="kasir-shift-picker" id="kasir-shift-picker">
 <button class="kasir-tool-btn kasir-shift-trigger" id="kasir-shift-btn" type="button" aria-haspopup="true" aria-expanded="false"><span id="kasir-shift-label">SHIFT</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
@@ -12196,7 +12213,39 @@ async function initKasirViews(){
   let kasirHardwareScanBuffer='';
   let kasirHardwareScanTimer=0;
   let kasirHardwareScanStart=0;
+  let kasirUsbScannerEnabled=false;
+  function setKasirUsbScannerEnabled(active){
+    kasirUsbScannerEnabled=!!active;
+    const btn=document.getElementById('kasir-usb-scan-toggle');
+    const input=document.getElementById('kasir-barcode');
+    if(btn){
+      btn.classList.toggle('is-active',kasirUsbScannerEnabled);
+      btn.setAttribute('aria-pressed',String(kasirUsbScannerEnabled));
+      btn.setAttribute('aria-label',kasirUsbScannerEnabled?'Matikan penerimaan scanner USB':'Aktifkan penerimaan scanner USB');
+      btn.title=kasirUsbScannerEnabled?'Scanner USB aktif — klik untuk mematikan':'Scanner USB nonaktif — klik untuk mengaktifkan';
+    }
+    if(input){
+      input.placeholder=kasirUsbScannerEnabled?'Scan barcode USB di sini':'Ketik barcode';
+      if(kasirUsbScannerEnabled){
+        input.focus({preventScroll:true});
+        try{input.select()}catch(_){}
+      }else if(document.activeElement===input){
+        input.blur();
+      }
+    }
+    if(!kasirUsbScannerEnabled){
+      kasirHardwareScanBuffer='';
+      clearTimeout(kasirHardwareScanTimer);
+      kasirHardwareScanStart=0;
+    }
+  }
+  document.getElementById('kasir-usb-scan-toggle')?.addEventListener('click',e=>{
+    e.preventDefault();
+    e.stopPropagation();
+    setKasirUsbScannerEnabled(!kasirUsbScannerEnabled);
+  });
   document.addEventListener('keydown',e=>{
+    if(!kasirUsbScannerEnabled)return;
     const kasirView=document.getElementById('view-kasir');
     if(kasirView?.classList.contains('hidden'))return;
     if(e.ctrlKey||e.altKey||e.metaKey)return;
