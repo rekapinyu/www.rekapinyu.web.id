@@ -14524,14 +14524,9 @@ async function initKasirViews(){
     try{persistActiveMode(mode)}catch(storageError){console.warn('Rekapinyu: mode profil tidak dapat disimpan untuk sesi berikutnya.',storageError)}
     closePasswordModal();
     if(mode==='Karyawan'){
-      const nav=document.querySelector('#sidebar nav');
-      const activeNav=nav?.querySelector('button[id^="nav-"][class*="bg-blue-600"]');
-      const activeKey=activeNav?normalizeMenuKey(activeNav.id.replace(/^nav-/,'')):'';
-      if(activeNav&&!menus.has(activeKey)){
-        const firstVisible=[...nav.querySelectorAll('button[id^="nav-"]')]
-          .find(button=>button.style.display!=='none'&&menus.has(normalizeMenuKey(button.id.replace(/^nav-/,''))));
-        firstVisible?.click();
-      }
+      // Tampilan awal Mode Karyawan selalu langsung membuka menu Kasir.
+      const kasirButton=document.getElementById('nav-kasir');
+      if(kasirButton && kasirButton.style.display!=='none') kasirButton.click();
     }
     return true;
   }
@@ -14682,14 +14677,10 @@ async function initKasirViews(){
     grantedMenus=employeeMenuList();
     applySidebarMode('Karyawan',grantedMenus);
     refreshRoleMenu();
-    // Jika tab terakhir sebelum reload bukan menu karyawan, alihkan ke menu yang diizinkan.
-    const nav=document.querySelector('#sidebar nav');
-    const activeNav=nav?.querySelector('button[id^="nav-"][class*="bg-blue-600"]');
-    const activeKey=activeNav?normalizeMenuKey(activeNav.id.replace(/^nav-/,'')):'';
-    if(activeNav&&!grantedMenus.has(activeKey)){
-      const firstVisible=[...nav.querySelectorAll('button[id^="nav-"]')]
-        .find(button=>!button.hasAttribute('data-rk-mode-hidden')&&grantedMenus.has(normalizeMenuKey(button.id.replace(/^nav-/,''))));
-      firstVisible?.click();
+    // Setiap pemulihan Mode Karyawan (termasuk setelah reload) dimulai dari menu Kasir.
+    const kasirButton=document.getElementById('nav-kasir');
+    if(kasirButton && !kasirButton.hasAttribute('data-rk-mode-hidden') && kasirButton.style.display!=='none'){
+      kasirButton.click();
     }
   }
   if(savedMode?.mode==='Karyawan'){
