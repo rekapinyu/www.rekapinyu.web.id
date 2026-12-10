@@ -12228,7 +12228,7 @@ async function initKasirViews(){
       return name.includes(q)||barcode.includes(q);
     }).slice(0,8);
     if(!matches.length){box.hidden=true;box.innerHTML='';return}
-    box.innerHTML=matches.map((p,i)=>`<button type="button" class="kasir-suggestion-item" data-kasir-suggest="${esc(p.id)}" data-kasir-suggest-index="${i}" data-kasir-suggest-photo="${esc(p.photoFileName||'')}" role="option" aria-selected="false"><span class="kasir-suggestion-copy"><strong>${esc(p.name)}</strong><span>${rupiah(p.price)}${productBarcodes(p).length?' • '+esc(productBarcodes(p).join(', ')):''}</span></span><span class="kasir-suggestion-photo" data-kasir-suggestion-photo="${esc(p.id)}"><i class="fa-solid fa-image" aria-hidden="true"></i></span></button>`).join('');
+    box.innerHTML=matches.map((p,i)=>`<button type="button" class="kasir-suggestion-item" data-kasir-suggest="${esc(p.id)}" data-kasir-suggest-index="${i}" data-kasir-suggest-photo="${esc(p.photoFileName||'')}" role="option" aria-selected="false"><span class="kasir-suggestion-copy"><strong>${esc(p.name)}</strong><span>${rupiah(p.price)}${p.unit?' | '+esc(p.unit):''}${productBarcodes(p).length?' • '+esc(productBarcodes(p).join(', ')):''}</span></span><span class="kasir-suggestion-photo" data-kasir-suggestion-photo="${esc(p.id)}"><i class="fa-solid fa-image" aria-hidden="true"></i></span></button>`).join('');
     box.hidden=false;
     if(typeof window.__rekapinyuResolveProdukKasirPhoto==='function'){
       matches.forEach(p=>{
