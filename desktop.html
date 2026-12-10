@@ -590,6 +590,23 @@ main:has(#view-kasir:not(.hidden)) #view-kasir .kasir-shell{flex:1 1 auto!import
 #kasir-search-suggestions .kasir-suggestion-item:hover,#kasir-search-suggestions .kasir-suggestion-item[aria-selected="true"]{background:#fee2e2!important;color:#dc2626;}
 #kasir-cart-list [data-kasir-cart-item]{transition:background .12s ease,box-shadow .12s ease;}
 #kasir-cart-list [data-kasir-cart-item]:hover,#kasir-cart-list [data-kasir-cart-item].kasir-cart-key-selected{background:#fee2e2!important;color:#dc2626;}
+/* Tampilan isi kartu produk Kasir mengikuti referensi; hanya area kartu produk. */
+#kasir-product-grid .kasir-product-card{cursor:pointer!important}
+#kasir-product-grid .kasir-unit-row{display:grid;grid-template-columns:1fr 1fr;gap:0;margin-top:6px;height:23px;border:1px solid #fed7aa;border-radius:8px;overflow:hidden;background:#fff7ed}
+#kasir-product-grid .kasir-unit-label{display:flex;align-items:center;justify-content:center;min-width:0;color:#b9a6d8;font-size:8px;font-weight:900;border-right:1px solid #fed7aa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#kasir-product-grid .kasir-unit-select{display:block;width:100%;min-width:0;height:100%;padding:0 4px;border:0!important;border-radius:0!important;outline:0;background:#fff7ed!important;color:#b9a6d8!important;font-size:8px;font-weight:900;text-align:center;cursor:pointer}
+#kasir-product-grid .kasir-stock-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin-top:5px;padding:3px;border:1px solid #fed7aa;border-radius:8px;background:#fffaf5;text-align:center}
+#kasir-product-grid .kasir-stock-row>div{min-width:0}
+#kasir-product-grid .kasir-stock-row small{display:block;color:#c4a7d6;font-size:6px;font-weight:900;line-height:1.1}
+#kasir-product-grid .kasir-stock-row strong{display:block;color:#ef4444;font-size:8px;font-weight:900;line-height:1.2}
+#kasir-product-grid .kasir-product-data{grid-template-columns:1fr;gap:4px;margin-top:6px}
+#kasir-product-grid .kasir-product-data-box{padding:5px;text-align:center;border-radius:9px}
+#kasir-product-grid .kasir-product-data-box small{font-size:8px;text-align:center}
+#kasir-product-grid .kasir-product-data-box strong{margin-top:2px;font-size:11px;text-align:center}
+#kasir-product-grid .kasir-product-data-box.hpp,#kasir-product-grid .kasir-product-data-box.sell,#kasir-product-grid .kasir-product-data-box.profit{grid-column:1/-1}
+#kasir-product-grid .kasir-product-data-box.profit{background:#ecfdf5;border-color:#bbf7d0}
+#kasir-product-grid .kasir-product-data-box.profit strong{color:#059669}
+#kasir-product-grid .kasir-unit-select:focus{box-shadow:none!important}
 </style>
 <style id="kasir-transaction-tabs-css">
 .kasir-transaction-tabs{display:flex;align-items:flex-end;gap:6px;width:100%;min-width:0;height:42px;margin:0 0 10px;padding:0;border-bottom:1px solid #e2e8f0;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
@@ -11013,7 +11030,10 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     if(!list.length){grid.innerHTML='<div class="kasir-empty"><i class="fa-solid fa-box-open"></i><strong>Belum ada produk</strong><span>Belum ada produk yang tersedia untuk kasir.</span></div>';return}
     grid.innerHTML=list.map(p=>{
       const profit=(Number(p.price)||0)-(Number(p.cost??p.grosir)||0);
-      return `<button type="button" class="kasir-product-card" data-add-product="${esc(p.id)}"><div class="kasir-product-photo" data-kasir-local-photo="${esc(p.id)}"><i class="fa-solid fa-image"></i></div><div class="kasir-product-info"><div class="kasir-product-name">${esc(p.name)}</div><div class="kasir-product-category">${esc(p.category||'Lainnya')}${productBarcodes(p).length?' • '+productBarcodes(p).length+' barcode':''}</div><div class="kasir-product-data"><div class="kasir-product-data-box manual-stock"><small>STOK MANUAL</small><strong>${Math.max(0,Number(p.manualStock)||0)}</strong></div><div class="kasir-product-data-box barcode-stock"><small>STOK BARCODE</small><strong>${productBarcodes(p).length}</strong></div><div class="kasir-product-data-box hpp"><small>HARGA HPP</small><strong>${rupiah(p.cost??p.grosir)}</strong></div><div class="kasir-product-data-box sell"><small>HARGA JUAL</small><strong>${rupiah(p.price)}</strong></div></div></div></button>`;
+      const unitOptions=['Bungkus','Renceng','Strip','Bendit','Pack','Pcs','Kaleng','Slop','Galon','Kg','Ons','Perempat','Box'];
+      const selectedUnit=window.__rekapinyuKasirUnitSelections?.[String(p.id)]||'Bungkus';
+      const ecerStock=Math.max(0,Number(p.ecerStock??p.ecer??0)||0);
+      return `<div role="button" tabindex="0" class="kasir-product-card" data-add-product="${esc(p.id)}"><div class="kasir-product-photo" data-kasir-local-photo="${esc(p.id)}"><i class="fa-solid fa-image"></i></div><div class="kasir-product-info"><div class="kasir-product-name">${esc(p.name)}</div><div class="kasir-product-category">${esc(p.category||'Lainnya')}</div><div class="kasir-unit-row"><span class="kasir-unit-label" data-kasir-unit-label="${esc(p.id)}">${esc(selectedUnit==='Bungkus'?'SATUAN':selectedUnit.toUpperCase())}</span><select class="kasir-unit-select" data-kasir-unit-select="${esc(p.id)}" aria-label="Pilih satuan ${esc(p.name)}">${unitOptions.map(unit=>`<option value="${unit}" ${unit===selectedUnit?'selected':''}>${unit.toUpperCase()} ▾</option>`).join('')}</select></div><div class="kasir-stock-row"><div><small>MANUAL</small><strong>${Math.max(0,Number(p.manualStock)||0)}</strong></div><div><small>BARCODE</small><strong>${productBarcodes(p).length}</strong></div><div><small>ECER</small><strong>${ecerStock}</strong></div></div><div class="kasir-product-data"><div class="kasir-product-data-box hpp"><small>HARGA HPP</small><strong>${rupiah(p.cost??p.grosir)}</strong></div><div class="kasir-product-data-box sell"><small>HARGA JUAL</small><strong>${rupiah(p.price)}</strong></div><div class="kasir-product-data-box profit"><small>PROFIT / LABA</small><strong>${rupiah(profit)}</strong></div></div></div></div>`;
     }).join('');
     if(typeof window.__rekapinyuResolveProdukKasirPhoto==='function'){
       list.forEach(p=>{
@@ -12466,8 +12486,20 @@ async function initKasirViews(){
     }
   });
 
+  // Pilihan satuan pada kartu produk Kasir; tidak memicu penambahan produk ke keranjang.
+  window.__rekapinyuKasirUnitSelections=window.__rekapinyuKasirUnitSelections||Object.create(null);
+  document.addEventListener('change',e=>{
+    const unitSelect=e.target.closest('#kasir-product-grid [data-kasir-unit-select]');
+    if(!unitSelect)return;
+    const id=String(unitSelect.dataset.kasirUnitSelect||'');
+    window.__rekapinyuKasirUnitSelections[id]=unitSelect.value;
+    const label=document.querySelector(`#kasir-product-grid [data-kasir-unit-label="${CSS.escape(id)}"]`);
+    if(label)label.textContent=unitSelect.value.toUpperCase();
+  });
+
   // Tab transaksi: setiap tab menyimpan keranjangnya sendiri.
   document.addEventListener('click',e=>{
+    if(e.target.closest('#kasir-product-grid [data-kasir-unit-select]')){e.stopPropagation();return;}
     const closeTab=e.target.closest('#kasir-transaction-tabs [data-kasir-close-tab]');
     if(closeTab){e.preventDefault();e.stopPropagation();removeKasirTransactionTab(closeTab.dataset.kasirCloseTab);return}
     const tab=e.target.closest('#kasir-transaction-tabs [data-kasir-transaction-tab]');
