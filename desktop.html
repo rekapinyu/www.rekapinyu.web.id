@@ -10436,11 +10436,15 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     unitRow.append(unitLabel,unitValue);
     const stockRow=document.createElement('div');stockRow.className='pk3-stock-row';
     const stockBox=(label,value)=>{const d=document.createElement('div');const sm=document.createElement('small');sm.textContent=label;const b=document.createElement('strong');b.textContent=String(value);d.append(sm,b);return d};
+    const sharedEcerPcsStock=Math.max(
+      0,
+      Number(p.ecerStock??p.stok_ecer??0)||0,
+      Number(p.pcsStock??p.stok_pcs??0)||0
+    );
     stockRow.append(
       stockBox('MANUAL',String(Math.max(0,Number(p.manualStock)||0))),
       stockBox('BARCODE',String(normalizeBarcodes(p).length)),
-      stockBox('ECER',String(Math.max(0,Number(p.ecerStock??p.stok_ecer??0)||0))),
-      stockBox('PCS',String(Math.max(0,Number(p.pcsStock??p.stok_pcs??0)||0)))
+      stockBox('ECER / PCS',String(sharedEcerPcsStock))
     );
     const data=document.createElement('div');data.className='pk3-data';
     const box=(label,value,cls='')=>{const d=document.createElement('div');d.className='pk3-data-box'+(cls?' '+cls:'');const sm=document.createElement('small');sm.textContent=label;const b=document.createElement('strong');b.textContent=value;d.append(sm,b);return d};
