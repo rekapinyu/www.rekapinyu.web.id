@@ -9686,7 +9686,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     const ecerStock=unit==='Ecer'
       ? Math.max(0,Number(p?.ecerStock??p?.stok_ecer??Math.max(legacyManual,storedStock-barcodes.length))||0)
       : Math.max(0,Number(p?.ecerStock??p?.stok_ecer)||0);
-    const sharedUnitStock=Math.max(0,Number(p?.ecerStock??p?.stok_ecer??p?.pcsStock??p?.stok_pcs??(unit==='Ecer'||unit==='Pcs'?Math.max(legacyManual,storedStock-barcodes.length):0))||0);
+    const sharedUnitStock=Math.max(0,Number(p?.ecerStock)||0,Number(p?.stok_ecer)||0,Number(p?.pcsStock)||0,Number(p?.stok_pcs)||0,unit==='Ecer'||unit==='Pcs'?Math.max(legacyManual,storedStock-barcodes.length):0);
     const manualStock=(unit==='Ecer'||unit==='Pcs')?0:legacyManual;
     const realStock=Math.max(0,manualStock+barcodes.length+((unit==='Ecer'||unit==='Pcs')?sharedUnitStock:0));
     const photoFileName=String(p?.photoFileName||'').trim();
@@ -10241,7 +10241,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     const barcodes=Array.isArray(p.barcodes)?p.barcodes.map(v=>String(v||'').trim()).filter(Boolean):[];
     const barcodeStock=Math.max(0,barcodes.length||Number(p.barcodeStock)||0);
     const manualStock=Math.max(0,Number(p.manualStock)||0);
-    const ecerStock=Math.max(0,Number(p.ecerStock??p.stok_ecer)||0);
+    const ecerStock=Math.max(0,Number(p.ecerStock)||0,Number(p.stok_ecer)||0,Number(p.pcsStock)||0,Number(p.stok_pcs)||0);
     const pcsStock=0;
     return {
       nama_produk:String(p.name||'').trim(),
@@ -10318,7 +10318,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
               ? barcodeList.length
               : Math.max(0,Number(raw.stok_barcode_aktif)||0);
             const manualStock=Math.max(0,Number(raw.stok_input_manual)||0);
-            const ecerStock=Math.max(0,Number(raw.ecerStock??raw.stok_ecer)||0);
+            const ecerStock=Math.max(0,Number(raw.ecerStock)||0,Number(raw.stok_ecer)||0,Number(raw.pcsStock)||0,Number(raw.stok_pcs)||0);
             const pcsStock=0;
             const product=normalizeProduct({
               id:`folder_${produkKasirJsonBaseName(name)}__${produkKasirJsonBaseName(raw.satuan||'Bungkus')}`,
@@ -10556,7 +10556,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       }else{
         const id=uid();
         const sibling=products.find(p=>norm(p.name)===norm(name));
-        target={id,name,category,unit:selectedUnit,barcodes:incoming,barcode:incoming[0]||'',cost,grosir:cost,price,manualStock:(selectedUnit==='Ecer'||selectedUnit==='Pcs')?0:manualToAdd,ecerStock:selectedUnit==='Ecer'?manualToAdd:0,pcsStock:0,stock:manualToAdd+incoming.length,photoFileName:String(sibling?.photoFileName||''),photo:''};
+        target={id,name,category,unit:selectedUnit,barcodes:incoming,barcode:incoming[0]||'',cost,grosir:cost,price,manualStock:(selectedUnit==='Ecer'||selectedUnit==='Pcs')?0:manualToAdd,ecerStock:['Ecer','Pcs'].includes(selectedUnit)?manualToAdd:0,pcsStock:0,stock:manualToAdd+incoming.length,photoFileName:String(sibling?.photoFileName||''),photo:''};
       }
 
       if(addPhotoFile){
@@ -10642,8 +10642,8 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       grosir:num('pk3-edit-cost'),
       price:num('pk3-edit-price'),
       manualStock:['Ecer','Pcs'].includes(String($('pk3-edit-unit')?.value||'Bungkus'))?0:Math.max(0,Number(String($('pk3-edit-stock').value||'').replace(/\D/g,''))||0),
-      ecerStock:String($('pk3-edit-unit')?.value||'Bungkus')==='Ecer'?Math.max(0,Number(String($('pk3-edit-stock').value||'').replace(/\D/g,''))||0):Math.max(0,Number(old.ecerStock)||0),
-      pcsStock:String($('pk3-edit-unit')?.value||'Bungkus')==='Pcs'?Math.max(0,Number(String($('pk3-edit-stock').value||'').replace(/\D/g,''))||0):Math.max(0,Number(old.pcsStock)||0),
+      ecerStock:['Ecer','Pcs'].includes(String($('pk3-edit-unit')?.value||'Bungkus'))?Math.max(0,Number(String($('pk3-edit-stock').value||'').replace(/\D/g,''))||0):Math.max(0,Number(old.ecerStock)||0,Number(old.pcsStock)||0),
+      pcsStock:0,
       stock:Math.max(0,Number(String($('pk3-edit-stock').value||'').replace(/\D/g,''))||0)+editBarcodes.length,
       photoFileName:editPhotoFileName,
       photo:''
@@ -11159,9 +11159,8 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       const manualStock=selectedUnit?Math.max(0,Number(group.variants.find(item=>String(item.unit||'Bungkus')===selectedUnit)?.manualStock)||0):group.variants.reduce((sum,item)=>sum+Math.max(0,Number(item.manualStock)||0),0);
       const barcodeStock=group.variants.reduce((sum,item)=>sum+productBarcodes(item).length,0);
       const selectedVariant=selectedUnit?group.variants.find(item=>String(item.unit||'Bungkus')===selectedUnit):null;
-      const ecerStock=selectedVariant?Math.max(0,Number(selectedVariant.ecerStock??selectedVariant.stok_ecer??selectedVariant.ecer??0)||0):0;
-      const pcsStock=selectedVariant?Math.max(0,Number(selectedVariant.pcsStock??selectedVariant.stok_pcs??0)||0):0;
-      return `<div role="button" tabindex="0" class="kasir-product-card" data-add-product="${esc(p.id)}" data-kasir-product-key="${esc(group.key)}"><div class="kasir-product-photo" data-kasir-local-photo="${esc(p.id)}"><i class="fa-solid fa-image"></i></div><div class="kasir-product-info"><div class="kasir-product-name">${esc(p.name)}</div><div class="kasir-product-category">${esc(p.category||'Lainnya')}</div><div class="kasir-unit-row"><span class="kasir-unit-label">SATUAN</span><select class="kasir-unit-select" data-kasir-unit-select="${esc(group.key)}" aria-label="Pilih satuan ${esc(p.name)}"><option value="" ${selectedUnit?'':'selected'}>PILIH</option>${group.units.map(unit=>`<option value="${esc(unit)}" ${unit===selectedUnit?'selected':''}>${esc(unit.toUpperCase())} ▾</option>`).join('')}</select></div><div class="kasir-stock-row"><div><small>MANUAL</small><strong>${manualStock}</strong></div><div><small>BARCODE</small><strong>${barcodeStock}</strong></div><div><small>ECER</small><strong>${ecerStock+pcsStock}</strong></div></div><div class="kasir-product-data"><div class="kasir-product-data-box hpp"><small>HARGA HPP</small><strong>${rupiah(p.cost??p.grosir)}</strong></div><div class="kasir-product-data-box sell"><small>HARGA JUAL</small><strong>${rupiah(p.price)}</strong></div><div class="kasir-product-data-box profit"><small>PROFIT / LABA</small><strong>${rupiah(profit)}</strong></div></div></div></div>`;
+      const ecerStock=selectedVariant?Math.max(0,Number(selectedVariant.ecerStock??selectedVariant.pcsStock??selectedVariant.stok_ecer??selectedVariant.stok_pcs??selectedVariant.ecer??0)||0):group.variants.reduce((sum,item)=>sum+Math.max(0,Number(item.ecerStock??item.pcsStock??item.stok_ecer??item.stok_pcs??item.ecer??0)||0),0);
+      return `<div role="button" tabindex="0" class="kasir-product-card" data-add-product="${esc(p.id)}" data-kasir-product-key="${esc(group.key)}"><div class="kasir-product-photo" data-kasir-local-photo="${esc(p.id)}"><i class="fa-solid fa-image"></i></div><div class="kasir-product-info"><div class="kasir-product-name">${esc(p.name)}</div><div class="kasir-product-category">${esc(p.category||'Lainnya')}</div><div class="kasir-unit-row"><span class="kasir-unit-label">SATUAN</span><select class="kasir-unit-select" data-kasir-unit-select="${esc(group.key)}" aria-label="Pilih satuan ${esc(p.name)}"><option value="" ${selectedUnit?'':'selected'}>PILIH</option>${group.units.map(unit=>`<option value="${esc(unit)}" ${unit===selectedUnit?'selected':''}>${esc(unit.toUpperCase())} ▾</option>`).join('')}</select></div><div class="kasir-stock-row"><div><small>MANUAL</small><strong>${manualStock}</strong></div><div><small>BARCODE</small><strong>${barcodeStock}</strong></div><div><small>ECER</small><strong>${ecerStock}</strong></div></div><div class="kasir-product-data"><div class="kasir-product-data-box hpp"><small>HARGA HPP</small><strong>${rupiah(p.cost??p.grosir)}</strong></div><div class="kasir-product-data-box sell"><small>HARGA JUAL</small><strong>${rupiah(p.price)}</strong></div><div class="kasir-product-data-box profit"><small>PROFIT / LABA</small><strong>${rupiah(profit)}</strong></div></div></div></div>`;
     }).join('');
     if(typeof window.__rekapinyuResolveProdukKasirPhoto==='function'){
       list.forEach(group=>{
