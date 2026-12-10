@@ -10426,19 +10426,31 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     photo.innerHTML='<i class="fa-solid fa-image"></i>';
     const info=document.createElement('div');info.className='pk3-info';
     const name=document.createElement('div');name.className='pk3-product-name';name.textContent=p.name||'';name.title=p.name||'';
-    const cat=document.createElement('div');cat.className='pk3-category';cat.textContent=(p.category||'Lainnya')+(normalizeBarcodes(p).length?' • '+normalizeBarcodes(p).length+' barcode':'');
+    const cat=document.createElement('div');cat.className='pk3-category';cat.textContent=p.category||'Lainnya';
+    const unitRow=document.createElement('div');unitRow.className='pk3-unit-row';
+    const unitLabel=document.createElement('span');unitLabel.className='pk3-unit-label';unitLabel.textContent='SATUAN';
+    const unitValue=document.createElement('strong');unitValue.className='pk3-unit-value';unitValue.textContent=String(p.unit||'Bungkus').toUpperCase();
+    unitRow.append(unitLabel,unitValue);
+    const stockRow=document.createElement('div');stockRow.className='pk3-stock-row';
+    const stockBox=(label,value)=>{const d=document.createElement('div');const sm=document.createElement('small');sm.textContent=label;const b=document.createElement('strong');b.textContent=String(value);d.append(sm,b);return d};
+    stockRow.append(
+      stockBox('MANUAL',String(Math.max(0,Number(p.manualStock)||0))),
+      stockBox('BARCODE',String(normalizeBarcodes(p).length)),
+      stockBox('ECER',String(Math.max(0,Number(p.ecerStock??p.stok_ecer??0)||0)))
+    );
     const data=document.createElement('div');data.className='pk3-data';
     const box=(label,value,cls='')=>{const d=document.createElement('div');d.className='pk3-data-box'+(cls?' '+cls:'');const sm=document.createElement('small');sm.textContent=label;const b=document.createElement('strong');b.textContent=value;d.append(sm,b);return d};
-    data.append(box('STOK MANUAL',String(Math.max(0,Number(p.manualStock)||0)),'manual-stock'),box('STOK BARCODE',String(normalizeBarcodes(p).length),'barcode-stock'),box('HARGA HPP',money(p.cost??p.grosir),'hpp'),box('HARGA JUAL',money(p.price),'sell'));
+    const profit=(Number(p.price)||0)-(Number(p.cost??p.grosir)||0);
+    data.append(box('HARGA HPP',money(p.cost??p.grosir),'hpp'),box('HARGA JUAL',money(p.price),'sell'),box('PROFIT / LABA',money(profit),'profit'));
+    info.append(name,cat,unitRow,stockRow,data);
     if(!isEmployeeProductView()){
       const actions=document.createElement('div');actions.className='pk3-actions';
       const edit=document.createElement('button');edit.type='button';edit.className='pk3-edit';edit.dataset.action='edit';edit.dataset.id=String(p.id);edit.innerHTML='<i class="fa-solid fa-pen"></i> Edit';
       const del=document.createElement('button');del.type='button';del.className='pk3-delete';del.dataset.action='delete';del.dataset.id=String(p.id);del.innerHTML='<i class="fa-solid fa-trash-can"></i> Hapus';
-      actions.append(edit,del);info.append(name,cat,data,actions);
-    }else{info.append(name,cat,data)}
+      actions.append(edit,del);info.append(actions);
+    }
     el.append(photo,info);return el;
   }
-
   function render(){
     const grid=$('pk3-grid');if(!grid)return;
     const q=String($('pk3-search')?.value||'').trim().toLowerCase();
@@ -15007,6 +15019,72 @@ async function initKasirViews(){
     grid-auto-flow:row!important;
   }
 }
+</style>
+
+
+<style id="produk-kasir-grid-samakan-kasir">
+/* Hanya menyamakan tampilan kartu Produk Kasir; susunan grid 5 x 5 tetap mengikuti aturan asli. */
+#view-produk-kasir .pk3-grid{
+  gap:10px!important;align-content:start!important;align-items:stretch!important;
+}
+#view-produk-kasir .pk3-card{
+  display:flex!important;flex-direction:column!important;position:static!important;
+  width:100%!important;min-width:0!important;height:auto!important;margin:0!important;
+  padding:8px!important;box-sizing:border-box!important;border:1px solid #e2e8f0!important;
+  border-radius:12px!important;background:#fff!important;overflow:hidden!important;
+  box-shadow:none!important;transition:.15s!important;
+}
+#view-produk-kasir .pk3-card:hover{transform:translateY(-1px)!important;box-shadow:0 5px 15px rgba(15,23,42,.08)!important}
+#view-produk-kasir .pk3-photo{
+  width:100%!important;height:88px!important;min-height:88px!important;max-height:88px!important;
+  flex:0 0 88px!important;margin:0!important;padding:0!important;box-sizing:border-box!important;
+  border:1px solid #e2e8f0!important;border-radius:12px!important;background:#f8fafc!important;
+}
+#view-produk-kasir .pk3-info{display:flex!important;flex-direction:column!important;min-width:0!important;padding-top:7px!important}
+#view-produk-kasir .pk3-product-name{font-size:12px!important;font-weight:800!important;line-height:1.2!important;color:#0f172a!important}
+#view-produk-kasir .pk3-category{margin-top:4px!important;font-size:10px!important;line-height:1.2!important;color:#94a3b8!important}
+#view-produk-kasir .pk3-unit-row{
+  display:grid!important;grid-template-columns:1fr 1fr!important;gap:0!important;
+  width:100%!important;height:26px!important;min-height:26px!important;margin-top:6px!important;
+  border:1px solid #fed7aa!important;border-radius:8px!important;overflow:hidden!important;background:#fff7ed!important;
+}
+#view-produk-kasir .pk3-unit-label,#view-produk-kasir .pk3-unit-value{
+  display:flex!important;align-items:center!important;justify-content:center!important;min-width:0!important;
+  margin:0!important;padding:0 4px!important;font-size:9px!important;font-weight:900!important;
+  line-height:1!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+  color:#b9a6d8!important;
+}
+#view-produk-kasir .pk3-unit-label{border-right:1px solid #fed7aa!important}
+#view-produk-kasir .pk3-stock-row{
+  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:3px!important;
+  width:100%!important;margin-top:5px!important;padding:4px!important;box-sizing:border-box!important;
+  border:1px solid #fed7aa!important;border-radius:8px!important;background:#fffaf5!important;text-align:center!important;
+}
+#view-produk-kasir .pk3-stock-row>div{min-width:0!important}
+#view-produk-kasir .pk3-stock-row small{
+  display:block!important;margin:0!important;color:#c4a7d6!important;font-size:8px!important;
+  font-weight:900!important;line-height:1.1!important;
+}
+#view-produk-kasir .pk3-stock-row strong{
+  display:block!important;margin:2px 0 0!important;color:#ef4444!important;font-size:10px!important;
+  font-weight:900!important;line-height:1.2!important;white-space:nowrap!important;
+}
+#view-produk-kasir .pk3-data{
+  display:grid!important;grid-template-columns:1fr!important;gap:4px!important;
+  width:100%!important;margin-top:6px!important;
+}
+#view-produk-kasir .pk3-data-box{
+  display:block!important;min-width:0!important;padding:6px!important;box-sizing:border-box!important;
+  border:1px solid #e2e8f0!important;border-radius:10px!important;background:#f8fafc!important;text-align:center!important;
+}
+#view-produk-kasir .pk3-data-box small{font-size:8px!important;text-align:center!important}
+#view-produk-kasir .pk3-data-box strong{margin-top:2px!important;font-size:11px!important;text-align:center!important}
+#view-produk-kasir .pk3-data-box.hpp,#view-produk-kasir .pk3-data-box.sell,#view-produk-kasir .pk3-data-box.profit{grid-column:1/-1!important}
+#view-produk-kasir .pk3-data-box.profit{background:#ecfdf5!important;border-color:#bbf7d0!important}
+#view-produk-kasir .pk3-data-box.profit strong{color:#059669!important}
+#view-produk-kasir .pk3-actions{display:grid!important;grid-template-columns:1fr 1fr!important;gap:5px!important;margin-top:7px!important}
+#view-produk-kasir .pk3-actions button{height:30px!important;min-height:30px!important;border-radius:8px!important;font-size:9px!important}
+
 </style>
 
 </body>
