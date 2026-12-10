@@ -8149,8 +8149,12 @@ const photoStore={
   readProfile(p){
     const v=this.cache.get(`profile:${phoneOf(p)}`);return v?String(v):'';
   },
+  coverPositionKey:p=>`finance_shop_cover_position_${phoneOf(p)}`,
   readCover(p){
-    const v=this.cache.get(`cover:${phoneOf(p)}`);return v&&typeof v==='object'?{src:String(v.src||''),x:Number.isFinite(Number(v.x))?Number(v.x):50,y:Number.isFinite(Number(v.y))?Number(v.y):50}:null;
+    const phone=phoneOf(p),v=this.cache.get(`cover:${phone}`);
+    if(v&&typeof v==='object')return {src:String(v.src||''),x:Number.isFinite(Number(v.x))?Number(v.x):50,y:Number.isFinite(Number(v.y))?Number(v.y):50};
+    try{const saved=JSON.parse(localStorage.getItem(this.coverPositionKey(phone))||'null');if(saved&&typeof saved==='object')return {src:'',x:Math.max(0,Math.min(100,Number.isFinite(Number(saved.x))?Number(saved.x):50)),y:Math.max(0,Math.min(100,Number.isFinite(Number(saved.y))?Number(saved.y):50))}}catch(_){}
+    return null;
   },
   dataUrlBytes(data){
     const b=String(data||'').split(',')[1]||'',pad=(b.match(/=*$/)||[''])[0].length;
@@ -8225,7 +8229,7 @@ const photoStore={
         if(error)throw error;
         const names=new Set((Array.isArray(list)?list:[]).map(item=>String(item?.name||'')));
         if(!profileUrl&&names.has('profile.jpg'))profileUrl=this.publicUrl(this.profilePath(uid));
-        if(!coverData&&names.has('cover.jpg'))coverData={src:this.publicUrl(this.coverPath(uid)),x:50,y:50};
+        if(!coverData&&names.has('cover.jpg')){const saved=this.readCover(p)||{};coverData={src:this.publicUrl(this.coverPath(uid)),x:saved.x??50,y:saved.y??50};}
       }
       this.cache.set(`profile:${phoneOf(p)}`,profileUrl);
       this.cache.set(`cover:${phoneOf(p)}`,coverData);
@@ -8245,11 +8249,11 @@ const photoStore={
   },
   async saveCover(file,x=50,y=50){
     const uid=String(currentSessionUser?.uid||auth.currentUser?.uid||'').trim();if(!uid)throw new Error('Sesi pengguna tidak ditemukan.');
-    const blob=await this.compress(file,PHOTO_MAX_BYTES,2200,1400),url=await this.uploadBlob(this.coverPath(uid),blob),clean={src:url,x:Math.max(0,Math.min(100,Number(x)||50)),y:Math.max(0,Math.min(100,Number(y)||50))},p=phoneOf(currentSessionUser?.phone);
-    this.cache.set(`cover:${p}`,clean);currentSessionUser.cover=clean.src;currentSessionUser.coverX=clean.x;currentSessionUser.coverY=clean.y;this.refreshCover();return clean;
+    const blob=await this.compress(file,PHOTO_MAX_BYTES,2200,1400),url=await this.uploadBlob(this.coverPath(uid),blob),clean={src:url,x:Math.max(0,Math.min(100,Number.isFinite(Number(x))?Number(x):50)),y:Math.max(0,Math.min(100,Number.isFinite(Number(y))?Number(y):50))},p=phoneOf(currentSessionUser?.phone);
+    this.cache.set(`cover:${p}`,clean);nativeSet.call(localStorage,this.coverPositionKey(p),JSON.stringify({x:clean.x,y:clean.y}));currentSessionUser.cover=clean.src;currentSessionUser.coverX=clean.x;currentSessionUser.coverY=clean.y;this.refreshCover();return clean;
   },
   async removeProfile(){const uid=String(currentSessionUser?.uid||auth.currentUser?.uid||'').trim();if(!uid)return;const {error}=await supabase.storage.from(SUPABASE_PHOTO_BUCKET).remove([this.profilePath(uid)]);if(error)throw error;const p=phoneOf(currentSessionUser?.phone);this.cache.set(`profile:${p}`,'');currentSessionUser.photo='';updateUserAvatarUI();},
-  async removeCover(){const uid=String(currentSessionUser?.uid||auth.currentUser?.uid||'').trim();if(!uid)return;const {error}=await supabase.storage.from(SUPABASE_PHOTO_BUCKET).remove([this.coverPath(uid)]);if(error)throw error;const p=phoneOf(currentSessionUser?.phone);this.cache.set(`cover:${p}`,null);currentSessionUser.cover='';currentSessionUser.coverX=50;currentSessionUser.coverY=50;this.refreshCover();},
+  async removeCover(){const uid=String(currentSessionUser?.uid||auth.currentUser?.uid||'').trim();if(!uid)return;const {error}=await supabase.storage.from(SUPABASE_PHOTO_BUCKET).remove([this.coverPath(uid)]);if(error)throw error;const p=phoneOf(currentSessionUser?.phone);this.cache.set(`cover:${p}`,null);nativeRemove.call(localStorage,this.coverPositionKey(p));currentSessionUser.cover='';currentSessionUser.coverX=50;currentSessionUser.coverY=50;this.refreshCover();},
   coverUi:null,
   initCover(){
     if(this.coverUi)return;const input=document.getElementById('shop-cover-input'),frame=document.getElementById('foto-sampul-toko'),image=document.getElementById('shop-cover-image'),placeholder=document.getElementById('shop-cover-placeholder'),save=document.getElementById('shop-cover-save'),hint=document.getElementById('shop-cover-edit-hint');if(!input||!frame||!image||!placeholder||!save)return;
