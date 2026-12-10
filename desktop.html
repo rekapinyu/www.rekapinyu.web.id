@@ -10202,7 +10202,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     if(/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i.test(base))base='Produk '+base;
     return base;
   }
-  function produkKasirJsonFileName(productName){return `${produkKasirJsonBaseName(productName)}.json`}
+  function produkKasirJsonFileName(productName,unit='Bungkus'){const unitKey=produkKasirJsonBaseName(unit).replace(/\s+/g,'_');return `${produkKasirJsonBaseName(productName)}__${unitKey}.json`}
   function produkKasirJsonData(product){
     const p=product&&typeof product==='object'?product:{};
     const barcodes=Array.isArray(p.barcodes)?p.barcodes.map(v=>String(v||'').trim()).filter(Boolean):[];
@@ -10224,16 +10224,16 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
   async function writeProdukKasirJson(product){
     const dir=await window.__rekapinyuGetDataSubdirectory?.('Produk Kasir');
     if(!dir||!product?.name)return false;
-    const fileName=produkKasirJsonFileName(product.name);
+    const fileName=produkKasirJsonFileName(product.name,product.unit||'Bungkus');
     const handle=await dir.getFileHandle(fileName,{create:true});
     const writer=await handle.createWritable();
     try{await writer.write(JSON.stringify(produkKasirJsonData(product),null,2))}finally{await writer.close()}
     return true;
   }
-  async function deleteProdukKasirJson(productName){
+  async function deleteProdukKasirJson(productName,unit='Bungkus'){
     const dir=await window.__rekapinyuGetDataSubdirectory?.('Produk Kasir');
     if(!dir||!productName)return;
-    try{const fh=await dir.getFileHandle(produkKasirJsonFileName(productName),{create:false});await fh.remove()}catch(_){}
+    try{const fh=await dir.getFileHandle(produkKasirJsonFileName(productName,unit),{create:false});await fh.remove()}catch(_){}
   }
   async function syncProdukKasirJson(productsList){
     const dir=await window.__rekapinyuGetDataSubdirectory?.('Produk Kasir');
@@ -10282,7 +10282,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
               : Math.max(0,Number(raw.stok_barcode_aktif)||0);
             const manualStock=Math.max(0,Number(raw.stok_input_manual)||0);
             const product=normalizeProduct({
-              id:`folder_${produkKasirJsonBaseName(name)}`,
+              id:`folder_${produkKasirJsonBaseName(name)}__${produkKasirJsonBaseName(raw.satuan||'Bungkus')}`,
               name,
               category:String(raw.kategori||"Lainnya"),
               unit:String(raw.satuan||'Bungkus'),
@@ -10544,7 +10544,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     if(products.length===before)return;
     try{
       await write();
-      try{await deleteProdukKasirJson(removed?.name)}catch(_){}
+      try{await deleteProdukKasirJson(removed?.name,removed?.unit||'Bungkus')}catch(_){}
       if(removed?.photoFileName){
         const dir=await getPhotoDirectoryQuiet();
         if(dir){try{const fh=await dir.getFileHandle(removed.photoFileName,{create:false});await fh.remove()}catch(_){/* file sudah tidak ada */}}
@@ -10591,7 +10591,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       products[i]=newProduct;
       await write();
       if(norm(old.name)!==norm(newProduct.name)){
-        try{await deleteProdukKasirJson(old.name)}catch(_){}
+        try{await deleteProdukKasirJson(old.name,old.unit||'Bungkus')}catch(_){}
       }
       if(editPhotoFile && oldFileName && oldFileName!==newProduct.photoFileName){
         const dir=await getPhotoDirectoryQuiet();
@@ -10929,7 +10929,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
                 : (Array.isArray(row.barcode_aktif)?row.barcode_aktif:[]);
 
               const normalized={
-                id:String(row.id||('folder_'+name)),
+                id:String(row.id||('folder_'+name+'__'+String(row.unit??row.satuan??row.nama_satuan??'Bungkus'))),
                 name,
                 unit:String(row.unit??row.satuan??row.nama_satuan??'Bungkus').trim()||'Bungkus',
                 category:String(row.category??row.kategori??'Lainnya'),
@@ -11079,7 +11079,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       const p=group.product;
       const profit=(Number(p.price)||0)-(Number(p.cost??p.grosir)||0);
       const mainUnit=String(p.unit||'Bungkus');
-      const selectedUnit=String(group.units.find(unit=>unit===mainUnit)||mainUnit);
+      const selectedUnit=mainUnit;
       const ecerStock=Math.max(0,Number(p.ecerStock??p.ecer??0)||0);
       return `<div role="button" tabindex="0" class="kasir-product-card" data-add-product="${esc(p.id)}" data-kasir-product-key="${esc(group.key)}"><div class="kasir-product-photo" data-kasir-local-photo="${esc(p.id)}"><i class="fa-solid fa-image"></i></div><div class="kasir-product-info"><div class="kasir-product-name">${esc(p.name)}</div><div class="kasir-product-category">${esc(p.category||'Lainnya')}</div><div class="kasir-unit-row"><span class="kasir-unit-label" data-kasir-unit-label="${esc(group.key)}">${esc(selectedUnit==='Bungkus'?'SATUAN':selectedUnit.toUpperCase())}</span><select class="kasir-unit-select" data-kasir-unit-select="${esc(group.key)}" aria-label="Pilih satuan ${esc(p.name)}">${group.units.map(unit=>`<option value="${esc(unit)}" ${unit===selectedUnit?'selected':''}>${esc(unit.toUpperCase())} ▾</option>`).join('')}</select></div><div class="kasir-stock-row"><div><small>MANUAL</small><strong>${Math.max(0,Number(p.manualStock)||0)}</strong></div><div><small>BARCODE</small><strong>${productBarcodes(p).length}</strong></div><div><small>ECER</small><strong>${ecerStock}</strong></div></div><div class="kasir-product-data"><div class="kasir-product-data-box hpp"><small>HARGA HPP</small><strong>${rupiah(p.cost??p.grosir)}</strong></div><div class="kasir-product-data-box sell"><small>HARGA JUAL</small><strong>${rupiah(p.price)}</strong></div><div class="kasir-product-data-box profit"><small>PROFIT / LABA</small><strong>${rupiah(profit)}</strong></div></div></div></div>`;
     }).join('');
