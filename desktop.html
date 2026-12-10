@@ -11156,7 +11156,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       const p=group.product;
       const profit=(Number(p.price)||0)-(Number(p.cost??p.grosir)||0);
       const selectedUnit=group.selectedUnit||'';
-      const manualStock=group.variants.reduce((sum,item)=>sum+Math.max(0,Number(item.manualStock)||0),0);
+      const manualStock=selectedUnit?Math.max(0,Number(group.variants.find(item=>String(item.unit||'Bungkus')===selectedUnit)?.manualStock)||0):group.variants.reduce((sum,item)=>sum+Math.max(0,Number(item.manualStock)||0),0);
       const barcodeStock=group.variants.reduce((sum,item)=>sum+productBarcodes(item).length,0);
       const ecerStock=group.variants.reduce((sum,item)=>sum+Math.max(0,Number(item.ecerStock??item.stok_ecer??item.ecer??0)||0),0);
       const pcsStock=0;
