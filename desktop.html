@@ -8807,22 +8807,34 @@ function realtime(uid){
          Firestore hanya menerima hasil perhitungan dari Menu Laporan Kasir. */
       if(hasField(d,"Seting"))window.__rekapinyuSettingData=normalizeSetting(d.Seting);
 
-      /* Scanner HP tetap memakai satu-satunya field schema yang tersedia, yaitu Seting. */
+      /* SCANNER HP HOSTING — menerima format Seting (utama) dan field root
+         dari versi scanner hosting sebelumnya. Alur stok/keranjang tetap memakai
+         addScannedKasirBarcode yang sudah ada. */
       const setting=normalizeSetting(d.Seting);
-      const conn=setting.ScannerConnection&&typeof setting.ScannerConnection==="object"?setting.ScannerConnection:{};
+      const nestedConn=setting.ScannerConnection&&typeof setting.ScannerConnection==="object"?setting.ScannerConnection:{};
+      const rootConn=d.ScannerConnection&&typeof d.ScannerConnection==="object"?d.ScannerConnection:{};
+      const conn=Object.keys(nestedConn).length?nestedConn:rootConn;
       const scanBtn=document.getElementById("kasir-barcode-scan-btn");
       if(scanBtn&&typeof setKasirBarcodeIndicator==='function'){
         setKasirBarcodeIndicator(!!conn.connected);
         scanBtn.title=conn.connected?"Scanner HP terhubung":"Hubungkan scanner barcode";
       }
-      const scan=setting.ScannerLastScan&&typeof setting.ScannerLastScan==="object"?setting.ScannerLastScan:{};
-      const processed=String(setting.ScannerLastProcessedId||"");
+      const nestedScan=setting.ScannerLastScan&&typeof setting.ScannerLastScan==="object"?setting.ScannerLastScan:{};
+      const rootScan=d.ScannerLastScan&&typeof d.ScannerLastScan==="object"?d.ScannerLastScan:{};
+      const useRootScan=!!String(rootScan.id||"")&&!String(nestedScan.id||"");
+      const scan=useRootScan?rootScan:nestedScan;
+      const processed=String(useRootScan?d.ScannerLastProcessedId:setting.ScannerLastProcessedId||"");
       const scanId=String(scan.id||"");
       const barcode=String(scan.barcode||"").trim();
       if(scanId&&barcode&&scanId!==processed&&typeof addScannedKasirBarcode==='function'){
         addScannedKasirBarcode(barcode);
-        const ack={...setting,ScannerLastProcessedId:scanId,ScannerLastProcessedAt:new Date().toISOString()};
-        saveSettingCloud(ack).catch(e=>console.warn("Scanner HP ack gagal",e));
+        if(useRootScan){
+          setDoc(s.ref,{ScannerLastProcessedId:scanId,ScannerLastProcessedAt:new Date().toISOString()},{merge:true})
+            .catch(e=>console.warn("Scanner HP ack gagal",e));
+        }else{
+          const ack={...setting,ScannerLastProcessedId:scanId,ScannerLastProcessedAt:new Date().toISOString()};
+          saveSettingCloud(ack).catch(e=>console.warn("Scanner HP ack gagal",e));
+        }
       }
       try{window.__rekapinyuReloadSettingsUI?.()}catch{}
     }finally{applyingFirestoreRealtime=false}
