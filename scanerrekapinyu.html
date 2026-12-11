@@ -89,7 +89,7 @@ header{height:72px;min-height:72px;padding:0 20px;border-bottom:1px solid #e7e7e
   <div class="panel camera-panel">
     <video id="camera" autoplay muted playsinline></video>
     <div class="camera-overlay"></div><div class="scan-frame"></div>
-    <div class="camera-tip">ARAHKAN BARCODE KE DALAM KOTAK</div>
+    <div class="camera-tip">ARAHKAN BARCODE KE KAMERA</div>
     <div id="cameraTip" class="camera-bottom">Tekan tombol hijau untuk membuka kamera</div>
   </div>
   <div id="scanInfo" class="info">Scanner belum aktif</div>
@@ -173,25 +173,22 @@ async function getZXing(){
   return zxingModule;
 }
 function getBarcodeFocusCanvas(){
-  const video=$('camera'),frame=document.querySelector('.scan-frame');
-  if(!video||!frame||!video.videoWidth||!video.videoHeight)return null;
-  const box=video.getBoundingClientRect(),focus=frame.getBoundingClientRect();
+  const video=$('camera');
+  if(!video||!video.videoWidth||!video.videoHeight)return null;
+  const box=video.getBoundingClientRect();
   if(!box.width||!box.height)return null;
-  // Petakan kotak fokus yang terlihat ke koordinat asli video (object-fit:cover).
+  // Seluruh area preview kamera menjadi area pemindaian (mengikuti object-fit:cover).
   const scale=Math.max(box.width/video.videoWidth,box.height/video.videoHeight);
-  const offsetX=(box.width-video.videoWidth*scale)/2;
-  const offsetY=(box.height-video.videoHeight*scale)/2;
-  const left=Math.max(0,(focus.left-box.left-offsetX)/scale);
-  const top=Math.max(0,(focus.top-box.top-offsetY)/scale);
-  const right=Math.min(video.videoWidth,(focus.right-box.left-offsetX)/scale);
-  const bottom=Math.min(video.videoHeight,(focus.bottom-box.top-offsetY)/scale);
-  const width=Math.max(0,right-left),height=Math.max(0,bottom-top);
-  if(width<2||height<2)return null;
+  const sourceWidth=Math.min(video.videoWidth,box.width/scale);
+  const sourceHeight=Math.min(video.videoHeight,box.height/scale);
+  const sourceX=Math.max(0,(video.videoWidth-sourceWidth)/2);
+  const sourceY=Math.max(0,(video.videoHeight-sourceHeight)/2);
   const canvas=document.createElement('canvas');
-  canvas.width=Math.round(width);canvas.height=Math.round(height);
+  canvas.width=Math.max(2,Math.round(sourceWidth));
+  canvas.height=Math.max(2,Math.round(sourceHeight));
   const ctx=canvas.getContext('2d',{willReadFrequently:true});
   if(!ctx)return null;
-  ctx.drawImage(video,left,top,width,height,0,0,canvas.width,canvas.height);
+  ctx.drawImage(video,sourceX,sourceY,sourceWidth,sourceHeight,0,0,canvas.width,canvas.height);
   return canvas;
 }
 async function startScanner(){
