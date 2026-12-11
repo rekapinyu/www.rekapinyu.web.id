@@ -11144,8 +11144,8 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
   function productIdSafe(p){return p?.id??''}
   function consumeKasirProductForScan(p,barcode=''){return addKasirProductToCart(p,barcode)}
   function getKasirManualContextProduct(){const last=kasirProducts.find(p=>String(p.id)===String(kasirLastAddedProductId||''));if(last)return last;const selected=kasirCartSelectedIndex>=0?kasirCart[kasirCartSelectedIndex]:null;if(selected){const p=kasirProducts.find(x=>String(x.id)===String(selected.id));if(p)return p}if(kasirCart.length===1){const p=kasirProducts.find(x=>String(x.id)===String(kasirCart[0].id));if(p)return p}return null}
-  function openKasirUnknownBarcodePopup(code){const product=getKasirManualContextProduct();window.__rekapinyuKasirUnknownBarcodePending={code:String(code||''),productId:product?String(product.id):''};if(typeof showModal==='function')showModal('Barcode Belum Diinput','Barcode di produk ini belum kamu input, silahkan transaksi manual.','fa-solid fa-barcode text-emerald-600')}
-  function confirmKasirUnknownBarcode(){const pending=window.__rekapinyuKasirUnknownBarcodePending;if(!pending)return;window.__rekapinyuKasirUnknownBarcodePending=null;const product=kasirProducts.find(p=>String(p.id)===String(pending.productId));if(product)consumeKasirProductForScan(product,'')}
+  function openKasirUnknownBarcodePopup(code){window.__rekapinyuKasirUnknownBarcodePending={code:String(code||''),productId:''};if(typeof showModal==='function')showModal('Barcode Belum Diinput','Barcode ini belum terdaftar. Silakan input barcode produk terlebih dahulu atau lakukan transaksi manual.','fa-solid fa-barcode text-emerald-600')}
+  function confirmKasirUnknownBarcode(){if(!window.__rekapinyuKasirUnknownBarcodePending)return;window.__rekapinyuKasirUnknownBarcodePending=null;}
   function productSearchText(p){return `${p.name||''} ${p.category||''} ${productBarcodes(p).join(' ')}`.toLowerCase()}
   function renderKasirProducts(){
     const grid=document.getElementById('kasir-product-grid');if(!grid)return;
