@@ -40,18 +40,17 @@ header{height:72px;min-height:72px;padding:0 20px;border-bottom:1px solid #e7e7e
 .camera-tip{top:13px;left:10px;right:10px;font-size:10px;font-weight:700;color:#fff;text-shadow:none}
 .camera-bottom{bottom:9px;left:8px;right:8px;font-size:8px;color:#fff;text-shadow:none}
 #scanInfo{display:none}
-#scanButton{position:fixed;z-index:20;right:14px;bottom:24px;width:62px;height:62px;margin:0;border:0;border-radius:50%;background:#df454b;color:#fff;font-size:22px;box-shadow:none}
-#scanButton.on{background:#df454b}
+.activate-camera-btn{position:absolute;z-index:5;left:50%;top:50%;transform:translate(-50%,-50%);height:42px;padding:0 22px;border:0;border-radius:12px;background:#168bce;color:#fff;font-size:13px;font-weight:750;white-space:nowrap;box-shadow:0 3px 12px #0004}
+.activate-camera-btn:active{transform:translate(-50%,-50%) scale(.98)}
 #scannerPanel>.panel:nth-of-type(4){display:none!important}
 #scannerPanel>.panel:nth-of-type(5){display:block!important;margin:9px 0 0;padding:0;border:0;border-top:1px solid #e6e6e6;border-radius:0;background:#fff}
-.history-head{height:38px;margin:0;padding:0 24px;border-bottom:1px solid #e6e6e6;justify-content:flex-start}
-.history-head strong{font-size:12px;font-weight:500;color:#777;text-transform:uppercase}
+.history-head{height:38px;margin:0;padding:0 24px;border-bottom:1px solid #e6e6e6;justify-content:center;text-align:center}
+.history-head strong{font-size:12px;font-weight:600;color:#777;text-transform:uppercase;text-align:center}
 #clearHistory{display:none!important}
-.history{max-height:none;overflow:visible;gap:0;padding:18px 24px 30px}
-.history-item{display:flex;align-items:center;justify-content:flex-start;gap:7px;padding:5px 2px;border-radius:0;background:#fff;color:#111;font-size:19px;line-height:1.35;font-weight:400;white-space:nowrap}
-.history-item span:last-child{color:#111;white-space:nowrap}
-.history-item span:first-child{order:2}
-.history-item span:last-child{order:1}
+.history{max-height:none;overflow:visible;gap:0;padding:18px 24px 30px;align-items:center;text-align:center}
+.history>.muted{width:100%;text-align:center}
+.history-item{display:flex;align-items:center;justify-content:center;gap:12px;padding:5px 2px;border-radius:0;background:#fff;color:#111;font-size:17px;line-height:1.35;font-weight:500;white-space:nowrap}
+.history-item span:last-child{color:#15965d;white-space:nowrap;font-size:13px;font-weight:700}
 .controls,.hint{display:none!important}
 #loginPanel{background:#fff;border:0;border-radius:0;box-shadow:none;color:#111}
 #loginPanel h2{color:#111}
@@ -90,10 +89,10 @@ header{height:72px;min-height:72px;padding:0 20px;border-bottom:1px solid #e7e7e
     <video id="camera" autoplay muted playsinline></video>
     <div class="camera-overlay"></div><div class="scan-frame"></div>
     <div class="camera-tip">ARAHKAN BARCODE KE KAMERA</div>
-    <div id="cameraTip" class="camera-bottom">Tekan tombol hijau untuk membuka kamera</div>
+    <div id="cameraTip" class="camera-bottom">Arahkan barcode ke kamera</div>
+    <button id="scanButton" class="activate-camera-btn" type="button">Aktifkan Kamera</button>
   </div>
   <div id="scanInfo" class="info">Scanner belum aktif</div>
-  <button id="scanButton" class="scan-button" aria-label="Mulai atau hentikan scanner">▣</button>
   <div class="panel">
     <strong style="font-size:11px;color:#b8c7d8">BARCODE TERAKHIR</strong>
     <div id="lastCode" class="code">Belum ada barcode</div>
@@ -164,7 +163,7 @@ async function sendBarcode(value){
 function renderHistory(){
   const el=$('history');el.innerHTML='';
   if(!historyItems.length){el.innerHTML='<div class="muted">Belum ada pemindaian.</div>';return}
-  for(const item of historyItems){const row=document.createElement('div');row.className='history-item';const a=document.createElement('span'),b=document.createElement('span');a.textContent=item.code;b.textContent=item.time;row.append(a,b);el.append(row)}
+  for(const item of historyItems){const row=document.createElement('div');row.className='history-item';const a=document.createElement('span'),b=document.createElement('span');a.textContent=item.code;b.textContent='Sukses';row.append(a,b);el.append(row)}
 }
 async function getZXing(){
   if(zxingModule)return zxingModule;
@@ -198,7 +197,7 @@ async function startScanner(){
     if(!navigator.mediaDevices?.getUserMedia)throw new Error('Browser tidak mendukung akses kamera.');
     stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
     $('camera').srcObject=stream;await $('camera').play();scanLoop=true;
-    $('scanButton').classList.add('on');$('scanButton').textContent='Ⅱ';
+    $('scanButton').classList.add('hidden');
     $('scanInfo').textContent='Kamera aktif — arahkan ke barcode';
     $('cameraTip').textContent='Mencari barcode...';
     if('BarcodeDetector'in window){
@@ -245,13 +244,13 @@ async function startScanner(){
       if(scanLoop)requestAnimationFrame(detectZXing);
     };
     requestAnimationFrame(detectZXing);
-  }catch(e){stopScanner();$('scanInfo').textContent=e?.message||'Kamera tidak dapat dijalankan';$('scanInfo').className='info error';$('cameraTip').textContent='Periksa izin kamera browser';}
+  }catch(e){stopScanner();$('scanButton').classList.remove('hidden');$('scanInfo').textContent=e?.message||'Kamera tidak dapat dijalankan';$('scanInfo').className='info error';$('cameraTip').textContent='Periksa izin kamera browser';}
 }
 function stopScanner(){
   scanLoop=false;try{scanner?.reset?.()}catch{}scanner=null;
   if(stream){try{stream.getTracks().forEach(t=>t.stop())}catch{}stream=null}
-  $('camera').srcObject=null;$('scanButton').classList.remove('on');$('scanButton').textContent='▣';
-  $('scanInfo').textContent='Scanner berhenti';$('cameraTip').textContent='Tekan tombol hijau untuk membuka kamera';
+  $('camera').srcObject=null;$('scanButton').classList.remove('hidden');
+  $('scanInfo').textContent='Scanner berhenti';$('cameraTip').textContent='Arahkan barcode ke kamera';
 }
 $('scanButton').addEventListener('click',()=>scanLoop?stopScanner():startScanner());
 $('loginButton').addEventListener('click',async()=>{
