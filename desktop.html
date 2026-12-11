@@ -11463,12 +11463,11 @@ async function initKasirViews(){
         showModal('Gagal',source==='barcode'?'Stok barcode tidak mencukupi, silahkan memakai stok manual':source==='ecer'?'Stok Ecer tidak mencukupi.':source==='pcs'?'Stok Pcs tidak mencukupi.':'Stok manual tidak mencukupi, silahkan memakai stok barcode','fa-solid fa-box-open text-rose-600');
         return false;
       }
+      /* Jumlah stok barcode memakai barcodeStock sebagai patokan.
+         Daftar kode barcode terdaftar hanya identitas produk, bukan jumlah stok.
+         Karena itu jangan menolak transaksi hanya karena usedBarcodes kosong. */
       const requestedUsed=(Array.isArray(item.usedBarcodes)?item.usedBarcodes:[]).map(v=>String(v||'').trim()).filter(Boolean).slice(0,qty);
       const usedBarcodes=source==='barcode'?requestedUsed.filter(code=>beforeBarcodes.includes(code)):[];
-      if(source==='barcode'&&usedBarcodes.length<qty){
-        showModal('Gagal','Stok barcode kosong atau barcode yang dipilih sudah tidak tersedia, silahkan memakai stok manual','fa-solid fa-barcode text-rose-600');
-        return false;
-      }
       updates.push({product,source,qty,beforeManual,beforeEcer,beforePcs,beforeBarcodes,usedBarcodes});
     }
 
