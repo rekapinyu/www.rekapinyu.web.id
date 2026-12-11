@@ -10589,7 +10589,8 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       ecerStock,
       stok:barcodeStock+manualStock+(['Ecer','Pcs'].includes(String(p.unit||''))?ecerStock:0),
       nama_file_foto:String(p.photoFileName||fileNameForProduct(p.name)).trim(),
-      barcode_aktif:barcodes
+      barcode_aktif:barcodes,
+      barcode_stocks:(Array.isArray(p.barcodeStocks)?p.barcodeStocks:barcodes.map((code,index)=>({code,stock:index===0?barcodeStock:0}))).map(row=>({code:String(row?.code||'').trim(),stock:Math.max(0,Number(row?.stock)||0)})).filter(row=>row.code&&barcodes.includes(row.code))
     };
   }
   async function writeProdukKasirJson(product){
@@ -10648,7 +10649,13 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
             const barcodeList=Array.isArray(raw.barcode_aktif)
               ? [...new Set(raw.barcode_aktif.map(v=>String(v||'').trim()).filter(Boolean))]
               : [];
-            const barcodeStock=Math.max(0,Number(raw.stok_barcode_aktif??raw.barcodeStock??barcodeList.length)||0);
+            const legacyBarcodeStock=Math.max(0,Number(raw.stok_barcode_aktif??raw.barcodeStock??barcodeList.length)||0);
+            const storedBarcodeRows=Array.isArray(raw.barcode_stocks)?raw.barcode_stocks:(Array.isArray(raw.barcodeStocks)?raw.barcodeStocks:[]);
+            const barcodeStocks=barcodeList.map((code,index)=>{
+              const saved=storedBarcodeRows.find(row=>String(row?.code||'').trim()===code);
+              return {code,stock:Math.max(0,Number(saved?.stock??(storedBarcodeRows.length?0:(index===0?legacyBarcodeStock:0)))||0)};
+            });
+            const barcodeStock=barcodeStocks.reduce((sum,row)=>sum+row.stock,0);
             const manualStock=Math.max(0,Number(raw.stok_input_manual)||0);
             const ecerStock=Math.max(0,Number(raw.ecerStock)||0,Number(raw.stok_ecer)||0,Number(raw.pcsStock)||0,Number(raw.stok_pcs)||0);
             const pcsStock=0;
@@ -10657,7 +10664,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
               name,
               category:String(raw.kategori||"Lainnya"),
               unit:String(raw.satuan||'Bungkus'),
-              barcodes:barcodeList, barcode:barcodeList[0]||"", barcodeStock,
+              barcodes:barcodeList, barcode:barcodeList[0]||"", barcodeStocks, barcodeStock,
               cost:Number(raw.harga_hpp)||0, grosir:Number(raw.harga_hpp)||0,
               price:Number(raw.harga_jual)||0,
               manualStock, ecerStock:Math.max(ecerStock,pcsStock), stock:barcodeStock+manualStock+Math.max(ecerStock,pcsStock),
@@ -11379,13 +11386,23 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
                 Object.prototype.hasOwnProperty.call(row,'photoFileName')||
                 Object.prototype.hasOwnProperty.call(row,'nama_file_foto')||
                 Object.prototype.hasOwnProperty.call(row,'manualStock')||
-                Object.prototype.hasOwnProperty.call(row,'barcodeStock');
+                Object.prototype.hasOwnProperty.call(row,'barcodeStock')||
+                Object.prototype.hasOwnProperty.call(row,'barcode_stocks')||
+                Object.prototype.hasOwnProperty.call(row,'barcodeStocks');
 
               if(!looksLikeProduct)continue;
 
               const barcodeList=Array.isArray(row.barcodes)
                 ? row.barcodes
                 : (Array.isArray(row.barcode_aktif)?row.barcode_aktif:[]);
+              const cleanBarcodeList=[...new Set(barcodeList.map(v=>String(v||'').trim()).filter(Boolean))];
+              const legacyBarcodeStock=Math.max(0,Number(row.barcodeStock??row.stok_barcode_aktif??cleanBarcodeList.length)||0);
+              const storedBarcodeRows=Array.isArray(row.barcode_stocks)?row.barcode_stocks:(Array.isArray(row.barcodeStocks)?row.barcodeStocks:[]);
+              const barcodeStocks=cleanBarcodeList.map((code,index)=>{
+                const saved=storedBarcodeRows.find(entry=>String(entry?.code||'').trim()===code);
+                return {code,stock:Math.max(0,Number(saved?.stock??(storedBarcodeRows.length?0:(index===0?legacyBarcodeStock:0)))||0)};
+              });
+              const totalBarcodeStock=barcodeStocks.reduce((sum,entry)=>sum+entry.stock,0);
 
               const normalized={
                 id:String(row.id||('folder_'+name+'__'+String(row.unit??row.satuan??row.nama_satuan??'Bungkus'))),
@@ -11395,8 +11412,9 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
                 cost:Number(row.cost??row.harga_hpp??row.grosir)||0,
                 grosir:Number(row.grosir??row.harga_hpp??row.cost)||0,
                 price:Number(row.price??row.harga_jual)||0,
-                barcodes:[...new Set(barcodeList.map(v=>String(v||'').trim()).filter(Boolean))],
-                barcodeStock:Number(row.barcodeStock??row.stok_barcode_aktif)||0,
+                barcodes:cleanBarcodeList,
+                barcodeStocks,
+                barcodeStock:totalBarcodeStock,
                 manualStock:Math.max(0,Number(row.manualStock??row.stok_input_manual)||0),
                 ecerStock:Math.max(0,Number(row.ecerStock??row.stok_ecer)||0),
                 
@@ -11405,7 +11423,8 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
                 photo:String(row.photo||'')
               };
 
-              normalized.barcodeStock=Math.max(0,Number(row.barcodeStock??row.stok_barcode_aktif??normalized.barcodes.length)||0);
+              normalized.barcodeStocks=barcodeStocks;
+              normalized.barcodeStock=totalBarcodeStock;
               normalized.stock=normalized.barcodeStock+normalized.manualStock+normalized.ecerStock;
               normalized.barcode=normalized.barcodes[0]||'';
               loaded.push(normalized);
@@ -11442,8 +11461,9 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
         manualStock,
         ecerStock,
         pcsStock,
-        barcodeStock:Math.max(0,Number(p.barcodeStock??barcodes.length)||0),
-        stock:Math.max(0,Number(p.barcodeStock??barcodes.length)||0)+manualStock+(unit==='Ecer'?ecerStock:0)+(['Pcs','Ecer'].includes(unit)?Math.max(ecerStock,pcsStock):0)
+        barcodeStocks:Array.isArray(p.barcodeStocks)?p.barcodeStocks.map(row=>({code:String(row?.code||'').trim(),stock:Math.max(0,Number(row?.stock)||0)})):barcodes.map((code,index)=>({code,stock:index===0?Math.max(0,Number(p.barcodeStock)||0):0})),
+        barcodeStock:Array.isArray(p.barcodeStocks)?p.barcodeStocks.reduce((sum,row)=>sum+Math.max(0,Number(row?.stock)||0),0):Math.max(0,Number(p.barcodeStock)||0),
+        stock:(Array.isArray(p.barcodeStocks)?p.barcodeStocks.reduce((sum,row)=>sum+Math.max(0,Number(row?.stock)||0),0):Math.max(0,Number(p.barcodeStock)||0))+manualStock+(unit==='Ecer'?ecerStock:0)+(['Pcs','Ecer'].includes(unit)?Math.max(ecerStock,pcsStock):0)
       };
     });
 
