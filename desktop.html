@@ -1708,6 +1708,18 @@ main:has(#view-kasir:not(.hidden)) #view-kasir .kasir-shell{flex:1 1 auto!import
 #kasir-cart-list .kasir-qty>span:not(.kasir-cart-qty-label){min-width:12px!important;text-align:center!important;font-size:11px!important;font-weight:800!important;color:#334155!important}
 </style>
 
+
+<style id="rekapinyu-multi-barcode-stock-ui">
+.pk3-barcode-stock-chip{display:inline-flex!important;align-items:center!important;gap:6px!important;padding:4px 6px!important;margin:3px!important;border:1px solid #dbe3eb!important;border-radius:8px!important;background:#fff!important}
+.pk3-barcode-stock-chip>span{font-size:10px!important;font-weight:700!important}
+.pk3-barcode-stock-chip label,.pk3-barcode-stock-row label{display:flex!important;align-items:center!important;gap:4px!important;font-size:9px!important;color:#64748b!important;white-space:nowrap!important}
+.pk3-barcode-stock-chip input,.pk3-barcode-stock-row input{width:48px!important;height:25px!important;padding:0 4px!important;border:1px solid #cbd5e1!important;border-radius:5px!important;font-size:10px!important}
+#pk3-edit-barcode-picker-menu .pk3-barcode-stock-row{display:flex!important;align-items:center!important;gap:6px!important;padding:5px!important;border-bottom:1px solid #edf1f5!important}
+#pk3-edit-barcode-picker-menu .pk3-barcode-picker-option{flex:1!important;min-width:0!important;overflow:hidden!important}
+#pk3-edit-barcode-picker-menu .pk3-barcode-picker-option span{overflow:hidden!important;text-overflow:ellipsis!important}
+#pk3-edit-barcode-picker-menu [data-remove-barcode]{width:24px!important;height:24px!important;border:1px solid #fecaca!important;border-radius:5px!important;background:#fff!important;color:#dc2626!important}
+</style>
+
 </head>
 <body class="bg-slate-100 text-slate-800 flex h-screen overflow-hidden">
 <div aria-hidden="true" id="kasir-payment-popup">
@@ -2684,7 +2696,7 @@ bind();
 <div class="pk3-modal-head"><div><h3 id="pk3-modal-title">Edit Produk</h3><p>Perbarui data produk.</p></div><button aria-label="Tutup" class="pk3-modal-close" data-pk3-close="" type="button"><i class="fa-solid fa-xmark"></i></button></div>
 <form autocomplete="off" class="pk3-edit-form" id="pk3-edit-form">
 <div class="pk3-field"><label for="pk3-edit-name">Nama Produk</label><input id="pk3-edit-name" required=""/></div>
-<div class="pk3-edit-row pk3-edit-barcode-row"><div class="pk3-field pk3-edit-category-field"><label for="pk3-edit-category">Kategori Produk</label><select id="pk3-edit-category"><option value="Sembako">Sembako</option><option value="Rokok">Rokok</option><option value="Snack">Snack</option><option value="Sampo">Sampo</option><option value="Pembalut & Popok">Pembalut & Popok</option><option value="Galon">Galon</option><option value="Bumbu Dapur">Bumbu Dapur</option><option value="Sayuran">Sayuran</option><option value="Mie Instan">Mie Instan</option><option value="Kuota & Pulsa">Kuota & Pulsa</option><option value="ATK">ATK</option></select></div><div class="pk3-field pk3-barcode-field"><label for="pk3-edit-barcode">Barcode (bisa banyak)</label><input id="pk3-edit-barcode" placeholder="Ketik barcode lalu Enter" autocomplete="off"/></div><div class="pk3-field pk3-barcode-picker-field"><label>Barcode Aktif</label><div class="pk3-barcode-picker" id="pk3-edit-barcode-picker"><button type="button" class="pk3-barcode-picker-btn" id="pk3-edit-barcode-picker-btn" aria-expanded="false"><i class="fa-solid fa-barcode" aria-hidden="true"></i><span>Barcode</span><i class="fa-solid fa-chevron-down pk3-barcode-picker-chevron" aria-hidden="true"></i></button><div class="pk3-barcode-picker-menu" id="pk3-edit-barcode-picker-menu" hidden></div></div></div><div class="pk3-field pk3-barcode-stock-field"><label for="pk3-edit-barcode-stock">Stok Barcode</label><input id="pk3-edit-barcode-stock" inputmode="numeric" min="0" type="text" placeholder="0"/></div></div>
+<div class="pk3-edit-row pk3-edit-barcode-row"><div class="pk3-field pk3-edit-category-field"><label for="pk3-edit-category">Kategori Produk</label><select id="pk3-edit-category"><option value="Sembako">Sembako</option><option value="Rokok">Rokok</option><option value="Snack">Snack</option><option value="Sampo">Sampo</option><option value="Pembalut & Popok">Pembalut & Popok</option><option value="Galon">Galon</option><option value="Bumbu Dapur">Bumbu Dapur</option><option value="Sayuran">Sayuran</option><option value="Mie Instan">Mie Instan</option><option value="Kuota & Pulsa">Kuota & Pulsa</option><option value="ATK">ATK</option></select></div><div class="pk3-field pk3-barcode-field"><label for="pk3-edit-barcode">Barcode (bisa banyak)</label><input id="pk3-edit-barcode" placeholder="Ketik barcode lalu Enter" autocomplete="off"/></div><div class="pk3-field pk3-barcode-picker-field"><label>Barcode Aktif</label><div class="pk3-barcode-picker" id="pk3-edit-barcode-picker"><button type="button" class="pk3-barcode-picker-btn" id="pk3-edit-barcode-picker-btn" aria-expanded="false"><i class="fa-solid fa-barcode" aria-hidden="true"></i><span>Barcode</span><i class="fa-solid fa-chevron-down pk3-barcode-picker-chevron" aria-hidden="true"></i></button><div class="pk3-barcode-picker-menu" id="pk3-edit-barcode-picker-menu" hidden></div></div></div><div class="pk3-field pk3-barcode-stock-field"><label for="pk3-edit-barcode-stock">Total Stok Barcode</label><input id="pk3-edit-barcode-stock" inputmode="numeric" min="0" type="text" placeholder="0" readonly/></div></div>
 <div class="pk3-edit-row pk3-edit-price-unit-row"><div class="pk3-field"><label for="pk3-edit-cost">HPP / Grosir</label><input id="pk3-edit-cost" inputmode="numeric"/></div><div class="pk3-field"><label for="pk3-edit-price">Harga Jual</label><input id="pk3-edit-price" inputmode="numeric" required=""/></div><div class="pk3-field"><label for="pk3-edit-stock">Stok</label><input id="pk3-edit-stock" inputmode="numeric" required=""/></div><div class="pk3-field"><label for="pk3-edit-unit">Satuan</label><select id="pk3-edit-unit"><option>Bungkus</option><option>Renceng</option><option>Strip</option><option>Bendit</option><option>Pack</option><option>Pcs</option><option>Kaleng</option><option>Slop</option><option>Galon</option><option>Kg</option><option>Ons</option><option>Perempat</option><option>Setengah</option><option>Box</option><option>Dus</option><option>Ecer</option></select></div></div>
 <div class="pk3-field"><label>Foto Produk</label><div class="pk3-photo-tools"><label class="pk3-photo-btn" for="pk3-edit-photo"><i class="fa-solid fa-camera"></i><span id="pk3-edit-photo-name">Pertahankan foto</span></label></div><input accept="image/jpeg,image/png,image/webp" hidden="" id="pk3-edit-photo" type="file"/></div>
 <div class="pk3-modal-actions"><button class="pk3-cancel" data-pk3-close="" type="button">Batal</button><button class="pk3-save" type="submit"><i class="fa-solid fa-floppy-disk"></i> Simpan</button></div>
@@ -9696,6 +9708,8 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
   let bound=false;
   let addBarcodes=[];
   let editBarcodes=[];
+  let addBarcodeStocks={};
+  let editBarcodeStocks={};
   let addPhotoFile=null;
   let editPhotoFile=null;
   let editPhotoFileName='';
@@ -9717,17 +9731,24 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
   }
   function normalizeProduct(p){
     const barcodes=normalizeBarcodes(p);
-    const barcodeStock=Math.max(0,Number(p?.barcodeStock??p?.stok_barcode_aktif??barcodes.length)||0);
+    const legacyBarcodeStock=Math.max(0,Number(p?.barcodeStock??p?.stok_barcode_aktif??barcodes.length)||0);
+    let barcodeStocks=Array.isArray(p?.barcodeStocks)?p.barcodeStocks.map(row=>({code:String(row?.code||'').trim(),stock:Math.max(0,Number(row?.stock)||0)})).filter(row=>row.code&&barcodes.includes(row.code)):[];
+    if(!barcodeStocks.length&&barcodes.length){
+      barcodeStocks=barcodes.map((code,index)=>({code,stock:index===0?legacyBarcodeStock:0}));
+    }else{
+      barcodeStocks=barcodes.map(code=>barcodeStocks.find(row=>row.code===code)||({code,stock:0}));
+    }
+    const barcodeStock=barcodeStocks.reduce((sum,row)=>sum+row.stock,0);
     const storedStock=Math.max(0,Number(p?.stock)||0);
     const unit=String(p?.unit||'Bungkus');
     const hasManual=Object.prototype.hasOwnProperty.call(p||{},'manualStock');
     const legacyManual=hasManual
       ? Math.max(0,Number(p?.manualStock)||0)
-      : Math.max(0,storedStock-barcodes.length);
+      : Math.max(0,storedStock-legacyBarcodeStock);
     const ecerStock=unit==='Ecer'
-      ? Math.max(0,Number(p?.ecerStock??p?.stok_ecer??Math.max(legacyManual,storedStock-barcodes.length))||0)
+      ? Math.max(0,Number(p?.ecerStock??p?.stok_ecer??Math.max(legacyManual,storedStock-legacyBarcodeStock))||0)
       : Math.max(0,Number(p?.ecerStock??p?.stok_ecer)||0);
-    const sharedUnitStock=Math.max(0,Number(p?.ecerStock)||0,Number(p?.stok_ecer)||0,Number(p?.pcsStock)||0,Number(p?.stok_pcs)||0,unit==='Ecer'||unit==='Pcs'?Math.max(legacyManual,storedStock-barcodes.length):0);
+    const sharedUnitStock=Math.max(0,Number(p?.ecerStock)||0,Number(p?.stok_ecer)||0,Number(p?.pcsStock)||0,Number(p?.stok_pcs)||0,unit==='Ecer'||unit==='Pcs'?Math.max(legacyManual,storedStock-legacyBarcodeStock):0);
     const manualStock=(unit==='Ecer'||unit==='Pcs')?0:legacyManual;
     const realStock=Math.max(0,manualStock+barcodeStock+((unit==='Ecer'||unit==='Pcs')?sharedUnitStock:0));
     const photoFileName=String(p?.photoFileName||'').trim();
@@ -9741,6 +9762,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       allowEcer:p?.allowEcer===true,
       ecerStock,
       barcodes,
+      barcodeStocks,
       barcodeStock,
       barcode:barcodes[0]||'',
       cost:Number(p?.cost??p?.grosir)||0,
@@ -9757,6 +9779,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     $('pk3-form')?.reset();
     if($('pk3-unit'))$('pk3-unit').value='Bungkus';
     addBarcodes=[];
+    addBarcodeStocks={};
     addPhotoFile=null;
     renderBarcodeChips('add');
     if($('pk3-stock'))$('pk3-stock').value='';
@@ -10414,11 +10437,15 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     const clean=String(value||'').trim();
     if(!clean)return;
     const arr=target==='edit'?editBarcodes:addBarcodes;
-    clean.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean).forEach(x=>{if(!arr.includes(x))arr.push(x)});
+    const stocks=target==='edit'?editBarcodeStocks:addBarcodeStocks;
+    clean.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean).forEach(x=>{
+      if(!arr.includes(x)){arr.push(x);stocks[x]=1}
+    });
     renderBarcodeChips(target);
   }
   function renderBarcodeChips(target){
     const arr=target==='edit'?editBarcodes:addBarcodes;
+    const stocks=target==='edit'?editBarcodeStocks:addBarcodeStocks;
     if(target==='edit'){
       const box=$('pk3-edit-barcode-picker-menu');
       const picker=$('pk3-edit-barcode-picker');
@@ -10428,18 +10455,28 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       if(btn){
         const label=btn.querySelector('span');
         if(label)label.textContent=count?`${count} Barcode`:'Barcode';
-        btn.setAttribute('aria-label',count?`Pilih ${count} barcode aktif`:'Tidak ada barcode aktif');
+        btn.setAttribute('aria-label',count?`Atur stok ${count} barcode`:'Tidak ada barcode aktif');
         btn.title=count?`${count} barcode aktif`:'Tidak ada barcode aktif';
       }
       box.innerHTML=count
-        ? arr.map(b=>`<button type="button" class="pk3-barcode-picker-option" data-pk3-barcode-select="${escapeHtml(b)}"><i class="fa-solid fa-barcode" aria-hidden="true"></i><span>${escapeHtml(b)}</span></button>`).join('')
+        ? arr.map((b,i)=>`<div class="pk3-barcode-stock-row"><button type="button" class="pk3-barcode-picker-option" data-pk3-barcode-select="${escapeHtml(b)}"><i class="fa-solid fa-barcode" aria-hidden="true"></i><span>${escapeHtml(b)}</span></button><label>Stok <input type="number" min="0" step="1" inputmode="numeric" data-barcode-stock-input="${escapeHtml(b)}" value="${Math.max(0,Number(stocks[b])||0)}"></label><button type="button" data-remove-barcode="${i}" data-barcode-target="edit" aria-label="Hapus barcode">×</button></div>`).join('')
         : '<div class="pk3-barcode-picker-empty">Tidak ada barcode aktif</div>';
       box.hidden=!picker?.classList.contains('is-open');
       return;
     }
     const box=$('pk3-barcode-list');if(!box)return;
-    box.innerHTML=arr.map((b,i)=>`<span class="pk3-barcode-chip"><span>${escapeHtml(b)}</span><button type="button" data-remove-barcode="${i}" data-barcode-target="${target}" aria-label="Hapus barcode">×</button></span>`).join('');
+    box.innerHTML=arr.map((b,i)=>`<span class="pk3-barcode-chip pk3-barcode-stock-chip"><span>${escapeHtml(b)}</span><label>Stok <input type="number" min="0" step="1" inputmode="numeric" data-barcode-stock-input="${escapeHtml(b)}" value="${Math.max(0,Number(stocks[b])||0)}"></label><button type="button" data-remove-barcode="${i}" data-barcode-target="add" aria-label="Hapus barcode">×</button></span>`).join('');
     box.scrollTop=box.scrollHeight;
+  }
+  function getBarcodeStockRows(codes,stocks){
+    return codes.map(code=>({code,stock:Math.max(0,Number(stocks[code])||0)}));
+  }
+  function syncBarcodeStockTotal(target){
+    const codes=target==='edit'?editBarcodes:addBarcodes;
+    const stocks=target==='edit'?editBarcodeStocks:addBarcodeStocks;
+    const total=codes.reduce((sum,code)=>sum+Math.max(0,Number(stocks[code])||0),0);
+    if(target==='edit'&&$('pk3-edit-barcode-stock'))$('pk3-edit-barcode-stock').value=String(total);
+    return total;
   }
   function toggleEditBarcodePicker(force){
     const picker=$('pk3-edit-barcode-picker'),btn=$('pk3-edit-barcode-picker-btn'),menu=$('pk3-edit-barcode-picker-menu');
@@ -10459,19 +10496,21 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
   function closeEdit(){
     const m=$('pk3-edit-modal');
     if(m){m.hidden=true;m.setAttribute('aria-hidden','true')}
-    editingId=null;editBarcodes=[];editPhotoFile=null;editPhotoFileName='';
+    editingId=null;editBarcodes=[];editBarcodeStocks={};editPhotoFile=null;editPhotoFileName='';
   }
 
   function openEdit(p){
     editingId=String(p.id);
     editBarcodes=normalizeBarcodes(p);
+    editBarcodeStocks=Object.fromEntries((Array.isArray(p.barcodeStocks)?p.barcodeStocks:[]).map(row=>[String(row?.code||''),Math.max(0,Number(row?.stock)||0)]));
+    editBarcodes.forEach((code,index)=>{if(editBarcodeStocks[code]===undefined)editBarcodeStocks[code]=index===0?Math.max(0,Number(p.barcodeStock)||0):0});
     editPhotoFile=null;
     editPhotoFileName=String(p.photoFileName||'');
     $('pk3-edit-name').value=p.name||'';
     $('pk3-edit-category').value=CATEGORIES.includes(p.category)?p.category:'Lainnya';
     if($('pk3-edit-unit'))$('pk3-edit-unit').value=String(p.unit||'Bungkus');
     $('pk3-edit-barcode').value='';
-    if($('pk3-edit-barcode-stock'))$('pk3-edit-barcode-stock').value=String(Math.max(0,Number(p.barcodeStock??normalizeBarcodes(p).length)||0));
+    if($('pk3-edit-barcode-stock'))$('pk3-edit-barcode-stock').value=String(Math.max(0,Number(p.barcodeStock??(Array.isArray(p.barcodeStocks)?p.barcodeStocks.reduce((a,r)=>a+(Number(r?.stock)||0),0):normalizeBarcodes(p).length))||0));
     renderBarcodeChips('edit');
     toggleEditBarcodePicker(false);
     $('pk3-edit-stock').value=String(Math.max(0,Number(String(p.unit||'')==='Ecer'?(p.ecerStock??p.manualStock??p.stock):String(p.unit||'')==='Pcs'?(p.ecerStock??p.manualStock??p.stock):(p.manualStock??p.stock))||0));
@@ -10509,7 +10548,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     );
     stockRow.append(
       stockBox('MANUAL',String(Math.max(0,Number(p.manualStock)||0))),
-      stockBox('BARCODE',String(Math.max(0,Number(p.barcodeStock??normalizeBarcodes(p).length)||0))),
+      stockBox('BARCODE',String(Math.max(0,Number(p.barcodeStock??(Array.isArray(p.barcodeStocks)?p.barcodeStocks.reduce((a,r)=>a+(Number(r?.stock)||0),0):normalizeBarcodes(p).length))||0))),
       stockBox('ECER',String(sharedEcerPcsStock))
     );
     const data=document.createElement('div');data.className='pk3-data';
@@ -10579,9 +10618,15 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
         /* Tambahan stok tidak pernah mengganti stok lama.
            Stok nyata selalu dihitung ulang dari:
            barcode aktif lama + barcode baru + stok manual lama + stok manual baru. */
-        const oldBarcodeStock=existingBars.length;
+        const oldBarcodeRows=Array.isArray(target.barcodeStocks)?target.barcodeStocks:[];
+        const oldBarcodeMap=Object.fromEntries(oldBarcodeRows.map(row=>[String(row?.code||''),Math.max(0,Number(row?.stock)||0)]));
+        if(!oldBarcodeRows.length&&existingBars.length)existingBars.forEach((code,index)=>oldBarcodeMap[code]=index===0?Math.max(0,Number(target.barcodeStock)||0):0);
         const oldManualStock=Math.max(0,Number(target.manualStock)||0);
         target.barcodes=[...existingBars,...newBars];
+        newBars.forEach(code=>{oldBarcodeMap[code]=Math.max(0,Number(addBarcodeStocks[code])||0)});
+        target.barcodeStocks=target.barcodes.map(code=>({code,stock:Math.max(0,Number(oldBarcodeMap[code])||0)}));
+        target.barcodeStock=target.barcodeStocks.reduce((sum,row)=>sum+row.stock,0);
+        const oldBarcodeStock=target.barcodeStock;
         target.barcode=target.barcodes[0]||'';
         if(selectedUnit==='Ecer'){
           target.ecerStock=Math.max(0,Number(target.ecerStock)||0)+manualToAdd;
@@ -10592,12 +10637,14 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
         }else{
           target.manualStock=oldManualStock+manualToAdd;
         }
-        target.stock=oldBarcodeStock+newBars.length+Math.max(0,Number(target.manualStock)||0)+(selectedUnit==='Ecer'?Math.max(0,Number(target.ecerStock)||0):0)+(['Pcs','Ecer'].includes(selectedUnit)?Math.max(0,Number(target.ecerStock)||0):0);
+        target.stock=oldBarcodeStock+Math.max(0,Number(target.manualStock)||0)+(selectedUnit==='Ecer'?Math.max(0,Number(target.ecerStock)||0):0)+(['Pcs','Ecer'].includes(selectedUnit)?Math.max(0,Number(target.ecerStock)||0):0);
         oldPhotoName=String(same.photoFileName||'').trim();
       }else{
         const id=uid();
         const sibling=products.find(p=>norm(p.name)===norm(name));
-        target={id,name,category,unit:selectedUnit,barcodes:incoming,barcode:incoming[0]||'',cost,grosir:cost,price,manualStock:(selectedUnit==='Ecer'||selectedUnit==='Pcs')?0:manualToAdd,ecerStock:['Ecer','Pcs'].includes(selectedUnit)?manualToAdd:0,pcsStock:0,stock:manualToAdd+incoming.length,photoFileName:String(sibling?.photoFileName||''),photo:''};
+        const barcodeStocks=incoming.map(code=>({code,stock:Math.max(0,Number(addBarcodeStocks[code])||0)}));
+        const totalBarcodeStock=barcodeStocks.reduce((sum,row)=>sum+row.stock,0);
+        target={id,name,category,unit:selectedUnit,barcodes:incoming,barcodeStocks,barcodeStock:totalBarcodeStock,barcode:incoming[0]||'',cost,grosir:cost,price,manualStock:(selectedUnit==='Ecer'||selectedUnit==='Pcs')?0:manualToAdd,ecerStock:['Ecer','Pcs'].includes(selectedUnit)?manualToAdd:0,pcsStock:0,stock:manualToAdd+totalBarcodeStock,photoFileName:String(sibling?.photoFileName||''),photo:''};
       }
 
       if(addPhotoFile){
@@ -10678,7 +10725,8 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       category:$('pk3-edit-category').value||'Lainnya',
       unit:$('pk3-edit-unit')?.value||'Bungkus',
       barcodes:[...new Set(editBarcodes)],
-      barcodeStock:Math.max(0,Number(String($('pk3-edit-barcode-stock')?.value||'').replace(/\\D/g,''))||0),
+      barcodeStocks:getBarcodeStockRows([...new Set(editBarcodes)],editBarcodeStocks),
+      barcodeStock:syncBarcodeStockTotal('edit'),
       barcode:editBarcodes[0]||'',
       cost:num('pk3-edit-cost'),
       grosir:num('pk3-edit-cost'),
@@ -10835,6 +10883,15 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
         addBarcode(target,e.currentTarget.value);e.currentTarget.value='';
       }
     }));
+    document.addEventListener('input',e=>{
+      const field=e.target.closest('[data-barcode-stock-input]');
+      if(!field)return;
+      const code=String(field.dataset.barcodeStockInput||'');
+      const target=field.closest('#pk3-edit-barcode-picker-menu')?'edit':'add';
+      const stocks=target==='edit'?editBarcodeStocks:addBarcodeStocks;
+      stocks[code]=Math.max(0,Number(String(field.value||'').replace(/[^0-9]/g,''))||0);
+      syncBarcodeStockTotal(target);
+    });
     $('pk3-edit-barcode-picker-btn')?.addEventListener('click',e=>{
       e.preventDefault();
       e.stopPropagation();
@@ -10855,7 +10912,12 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
         const target=btn.dataset.barcodeTarget==='edit'?'edit':'add';
         const arr=target==='edit'?editBarcodes:addBarcodes;
         const idx=Number(btn.dataset.removeBarcode);
-        if(idx>=0&&idx<arr.length)arr.splice(idx,1);
+        if(idx>=0&&idx<arr.length){
+          const removed=arr.splice(idx,1)[0];
+          const stocks=target==='edit'?editBarcodeStocks:addBarcodeStocks;
+          delete stocks[removed];
+          syncBarcodeStockTotal(target);
+        }
         renderBarcodeChips(target);return;
       }
       if(e.target.closest('[data-pk3-close]'))closeEdit();
@@ -11140,11 +11202,18 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     const id=String(p.id);
     const cleanBarcode=String(scannedBarcode||'').trim();
     const source=cleanBarcode?'barcode':(['Ecer','Pcs'].includes(String(p.unit||''))?'ecer':'manual');
-    const sourceStock=getKasirCartSourceStock(p,source);
+    const barcodeRows=Array.isArray(p.barcodeStocks)?p.barcodeStocks:[];
+    const codeStock=cleanBarcode?Math.max(0,Number(barcodeRows.find(row=>String(row?.code||'')===cleanBarcode)?.stock)||0):0;
+    const sourceStock=source==='barcode'?codeStock:getKasirCartSourceStock(p,source);
     const index=kasirCart.findIndex(x=>String(x.id)===id&&String(x.stockSource||'manual')===source);
     const current=index!==-1?Math.max(0,Number(kasirCart[index].qty)||0):0;
+    const reservedSameCode=cleanBarcode?kasirCart.filter(x=>String(x.id)===id&&x.stockSource==='barcode').reduce((sum,x)=>sum+(Array.isArray(x.usedBarcodes)?x.usedBarcodes.filter(code=>String(code)===cleanBarcode).length:0),0):0;
+    if(source==='barcode'&&codeStock<=reservedSameCode){
+      if(typeof showModal==='function')showModal('Stok Barcode Habis',`Stok untuk barcode ${cleanBarcode} sudah 0.`,'fa-solid fa-barcode text-rose-600');
+      return false;
+    }
     if(source==='manual'&&kasirCart.some(x=>String(x.id)===id&&String(x.stockSource||'manual')==='barcode'))return false;
-    if(sourceStock<=current){
+    if(source!=='barcode'&&sourceStock<=current){
       if(sourceStock<=0){
         const message=source==='barcode'
           ?'Stok barcode kosong silahkan memakai stok manual'
@@ -11159,7 +11228,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       const x=kasirCart[index];
       x.qty=current+1;
       if(!Array.isArray(x.usedBarcodes))x.usedBarcodes=[];
-      if(cleanBarcode&&!x.usedBarcodes.includes(cleanBarcode))x.usedBarcodes.push(cleanBarcode);
+      if(cleanBarcode)x.usedBarcodes.push(cleanBarcode);
       trimKasirUsedBarcodes(x);
     }else{
       kasirCart.unshift({...p,cartKey:`${id}::${source}::${Date.now()}::${Math.random().toString(36).slice(2,7)}`,stockSource:source,qty:1,usedBarcodes:cleanBarcode?[cleanBarcode]:[]})
@@ -11445,10 +11514,11 @@ async function initKasirViews(){
       const product=kasirProducts.find(p=>String(p.id)===String(item.id));
       const source=item.stockSource==='barcode'?'barcode':item.stockSource==='ecer'?'ecer':item.stockSource==='pcs'?'pcs':'manual';
       const beforeBarcodes=productBarcodes(product);
+      const beforeBarcodeRows=Array.isArray(product?.barcodeStocks)?product.barcodeStocks.map(row=>({code:String(row?.code||''),stock:Math.max(0,Number(row?.stock)||0)})):[];
       const beforeManual=Math.max(0,Number(product?.manualStock)||0);
       const beforeEcer=Math.max(0,Number(product?.ecerStock)||0);
       const beforePcs=Math.max(0,Number(product?.ecerStock)||0);
-      const beforeBarcodeStock=Math.max(0,Number(product?.barcodeStock??beforeBarcodes.length)||0);
+      const beforeBarcodeStock=beforeBarcodeRows.reduce((sum,row)=>sum+row.stock,0);
       const available=source==='barcode'?beforeBarcodeStock:source==='ecer'?beforeEcer:source==='pcs'?beforePcs:beforeManual;
       const qty=Math.max(0,Number(item.qty)||0);
       if(!product){
@@ -11468,16 +11538,34 @@ async function initKasirViews(){
          Karena itu jangan menolak transaksi hanya karena usedBarcodes kosong. */
       const requestedUsed=(Array.isArray(item.usedBarcodes)?item.usedBarcodes:[]).map(v=>String(v||'').trim()).filter(Boolean).slice(0,qty);
       const usedBarcodes=source==='barcode'?requestedUsed.filter(code=>beforeBarcodes.includes(code)):[];
-      updates.push({product,source,qty,beforeManual,beforeEcer,beforePcs,beforeBarcodes,usedBarcodes});
+      if(source==='barcode'){
+        const needed=new Map();
+        usedBarcodes.forEach(code=>needed.set(code,(needed.get(code)||0)+1));
+        for(const [code,count] of needed){
+          const row=beforeBarcodeRows.find(entry=>entry.code===code);
+          if(!row||row.stock<count){
+            showModal('Gagal',`Stok barcode ${code} tidak mencukupi.`,'fa-solid fa-barcode text-rose-600');
+            return false;
+          }
+        }
+        if(usedBarcodes.length!==qty){
+          showModal('Gagal','Data barcode transaksi tidak lengkap. Silakan scan ulang barcode yang akan dijual.','fa-solid fa-barcode text-rose-600');
+          return false;
+        }
+      }
+      updates.push({product,source,qty,beforeManual,beforeEcer,beforePcs,beforeBarcodes,beforeBarcodeRows,usedBarcodes});
     }
 
-    updates.forEach(({product,source,qty,beforeManual,beforeEcer,beforePcs,beforeBarcodes,usedBarcodes})=>{
+    updates.forEach(({product,source,qty,beforeManual,beforeEcer,beforePcs,beforeBarcodes,beforeBarcodeRows,usedBarcodes})=>{
       product.barcodes=beforeBarcodes;
       product.barcode=beforeBarcodes[0]||'';
       if(source==='barcode'){
+        const usedCount=new Map();
+        usedBarcodes.forEach(code=>usedCount.set(code,(usedCount.get(code)||0)+1));
+        product.barcodeStocks=beforeBarcodeRows.map(row=>({code:row.code,stock:Math.max(0,row.stock-(usedCount.get(row.code)||0))}));
+        product.barcodeStock=product.barcodeStocks.reduce((sum,row)=>sum+row.stock,0);
         product.barcodes=beforeBarcodes;
         product.barcode=product.barcodes[0]||'';
-        product.barcodeStock=Math.max(0,Number(product.barcodeStock??beforeBarcodes.length)||0)-qty;
         product.manualStock=beforeManual;
         product.ecerStock=beforeEcer;
         product.pcsStock=undefined;
