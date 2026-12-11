@@ -1786,6 +1786,142 @@ main:has(#view-kasir:not(.hidden)) #view-kasir .kasir-shell{flex:1 1 auto!import
 }
 </style>
 
+
+<style id="pk3-add-barcode-dropdown-expanded-ui">
+/* Dropdown pada form tambah produk: lebarkan dari lebar kolom barcode. */
+#pk3-form .pk3-barcode-field{position:relative!important;z-index:30!important}
+#pk3-form #pk3-barcode-list{
+  left:0!important;
+  right:auto!important;
+  width:350px!important;
+  min-width:350px!important;
+  max-width:min(420px,calc(100vw - 32px))!important;
+  max-height:300px!important;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  padding:8px!important;
+  z-index:9999!important;
+}
+#pk3-form .pk3-barcode-stock-chip{
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:stretch!important;
+  gap:8px!important;
+  width:100%!important;
+  min-height:0!important;
+  margin:0 0 7px!important;
+  padding:9px!important;
+  border:1px solid #e2e8f0!important;
+  border-radius:9px!important;
+  background:#fff!important;
+  box-sizing:border-box!important;
+}
+#pk3-form .pk3-barcode-stock-top{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:space-between!important;
+  gap:8px!important;
+  width:100%!important;
+}
+#pk3-form .pk3-barcode-stock-top>span{
+  min-width:0!important;
+  font-size:10px!important;
+  font-weight:800!important;
+  color:#1e3a8a!important;
+  overflow-wrap:anywhere!important;
+}
+#pk3-form .pk3-barcode-stock-top button{
+  flex:0 0 auto!important;
+  border:0!important;
+  background:transparent!important;
+  color:#dc2626!important;
+  font-size:15px!important;
+  cursor:pointer!important;
+}
+#pk3-form .pk3-barcode-stock-entry{
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:stretch!important;
+  gap:5px!important;
+  width:100%!important;
+  color:#475569!important;
+  font-size:10px!important;
+  font-weight:700!important;
+  white-space:normal!important;
+}
+#pk3-form .pk3-barcode-stock-entry input{
+  width:100%!important;
+  height:34px!important;
+  box-sizing:border-box!important;
+  padding:0 10px!important;
+  border:1px solid #cbd5e1!important;
+  border-radius:7px!important;
+  background:#fff!important;
+  color:#0f172a!important;
+  font-size:11px!important;
+  outline:none!important;
+}
+#pk3-form .pk3-barcode-stock-entry input:focus{
+  border-color:#10b981!important;
+  box-shadow:0 0 0 2px rgba(16,185,129,.12)!important;
+}
+@media(max-width:520px){
+  #pk3-form #pk3-barcode-list{width:min(350px,calc(100vw - 32px))!important;min-width:0!important}
+}
+</style>
+
+
+<style id="pk3-add-barcode-dropdown-match-reference">
+#pk3-form .pk3-barcode-field{position:relative!important;z-index:80!important}
+#pk3-form #pk3-barcode-list{
+  left:0!important;right:auto!important;top:calc(100% + 5px)!important;
+  width:322px!important;min-width:322px!important;
+  max-width:min(380px,calc(100vw - 28px))!important;
+  max-height:300px!important;overflow-y:auto!important;overflow-x:hidden!important;
+  display:flex!important;flex-direction:column!important;gap:3px!important;
+  padding:6px!important;background:#fff!important;border:1px solid #d8e0e8!important;
+  border-radius:9px!important;box-shadow:0 7px 18px rgba(15,23,42,.13)!important;
+  z-index:99999!important;box-sizing:border-box!important;
+}
+#pk3-form #pk3-barcode-list:empty{display:none!important}
+#pk3-form .pk3-barcode-stock-chip{
+  display:flex!important;flex-direction:row!important;align-items:center!important;
+  justify-content:space-between!important;gap:8px!important;width:100%!important;
+  min-height:39px!important;margin:0!important;padding:5px 8px!important;
+  border:1px solid #e4e9ef!important;border-radius:7px!important;
+  background:#fff!important;box-sizing:border-box!important;
+}
+#pk3-form .pk3-barcode-stock-code{
+  display:block!important;flex:1 1 auto!important;min-width:0!important;
+  color:#1596c8!important;font-size:12px!important;font-weight:600!important;
+  white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+}
+#pk3-form .pk3-barcode-stock-inline{
+  display:flex!important;flex:0 0 auto!important;flex-direction:row!important;
+  align-items:center!important;gap:7px!important;margin:0!important;
+  color:#64748b!important;font-size:9px!important;font-weight:700!important;
+  white-space:nowrap!important;
+}
+#pk3-form .pk3-barcode-stock-inline input{
+  display:block!important;width:56px!important;min-width:56px!important;
+  height:30px!important;padding:0 6px!important;box-sizing:border-box!important;
+  border:1px solid #dbe2e9!important;border-radius:7px!important;
+  background:#fff!important;color:#0f172a!important;font-size:11px!important;
+  outline:none!important;
+}
+#pk3-form .pk3-barcode-stock-inline input:focus{
+  border-color:#10b981!important;box-shadow:0 0 0 2px rgba(16,185,129,.12)!important;
+}
+#pk3-form .pk3-barcode-stock-chip>button{
+  flex:0 0 auto!important;padding:2px 3px!important;border:0!important;
+  background:transparent!important;color:#dc2626!important;font-size:14px!important;
+  line-height:1!important;cursor:pointer!important;
+}
+@media(max-width:520px){
+  #pk3-form #pk3-barcode-list{width:min(322px,calc(100vw - 28px))!important;min-width:0!important}
+}
+</style>
+
 </head>
 <body class="bg-slate-100 text-slate-800 flex h-screen overflow-hidden">
 <div aria-hidden="true" id="kasir-payment-popup">
@@ -10531,7 +10667,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       return;
     }
     const box=$('pk3-barcode-list');if(!box)return;
-    box.innerHTML=arr.map((b,i)=>`<span class="pk3-barcode-chip pk3-barcode-stock-chip"><span>${escapeHtml(b)}</span><label>Stok <input type="number" min="0" step="1" inputmode="numeric" data-barcode-stock-input="${escapeHtml(b)}" value="${Math.max(0,Number(stocks[b])||0)}"></label><button type="button" data-remove-barcode="${i}" data-barcode-target="add" aria-label="Hapus barcode">×</button></span>`).join('');
+    box.innerHTML=arr.map((b,i)=>`<div class="pk3-barcode-chip pk3-barcode-stock-chip"><span class="pk3-barcode-stock-code">${escapeHtml(b)}</span><label class="pk3-barcode-stock-inline">Stok<input type="number" min="0" step="1" inputmode="numeric" data-barcode-stock-input="${escapeHtml(b)}" value="${Math.max(0,Number(stocks[b])||0)}"></label><button type="button" data-remove-barcode="${i}" data-barcode-target="add" aria-label="Hapus barcode">×</button></div>`).join('');
     box.scrollTop=box.scrollHeight;
   }
   function getBarcodeStockRows(codes,stocks){
