@@ -10779,7 +10779,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     $('pk3-edit-name').value=p.name||'';
     $('pk3-edit-category').value=CATEGORIES.includes(p.category)?p.category:'Lainnya';
     if($('pk3-edit-unit'))$('pk3-edit-unit').value=String(p.unit||'Bungkus');
-    $('pk3-edit-barcode').value='';
+    if($('pk3-edit-barcode'))$('pk3-edit-barcode').value='';
     renderBarcodeChips('edit');
     toggleEditBarcodePicker(false);
     $('pk3-edit-stock').value=String(Math.max(0,Number(String(p.unit||'')==='Ecer'?(p.ecerStock??p.manualStock??p.stock):String(p.unit||'')==='Pcs'?(p.ecerStock??p.manualStock??p.stock):(p.manualStock??p.stock))||0));
@@ -11145,13 +11145,22 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     if(roleLabel&&typeof MutationObserver!=='undefined'){
       new MutationObserver(()=>render()).observe(roleLabel,{childList:true,characterData:true,subtree:true});
     }
-    ['pk3-barcode','pk3-edit-barcode'].forEach(id=>$(id)?.addEventListener('keydown',e=>{
+    $('pk3-barcode')?.addEventListener('keydown',e=>{
       if(e.key==='Enter'||e.key===','||e.key===';'){
         e.preventDefault();e.stopPropagation();
-        const target=id==='pk3-edit-barcode'?'edit':'add';
-        addBarcode(target,e.currentTarget.value);e.currentTarget.value='';
+        addBarcode('add',e.currentTarget.value);e.currentTarget.value='';
       }
-    }));
+    });
+    /* Input edit barcode dibuat dinamis di dalam dropdown Barcode Aktif,
+       jadi gunakan delegated listener agar tetap aktif setelah popup dibuka. */
+    document.addEventListener('keydown',e=>{
+      const input=e.target.closest('#pk3-edit-barcode');
+      if(!input)return;
+      if(e.key==='Enter'||e.key===','||e.key===';'){
+        e.preventDefault();e.stopPropagation();
+        addBarcode('edit',input.value);input.value='';
+      }
+    });
     document.addEventListener('input',e=>{
       const field=e.target.closest('[data-barcode-stock-input]');
       if(!field)return;
