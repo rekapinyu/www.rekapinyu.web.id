@@ -10052,6 +10052,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     addPhotoFile=null;
     renderBarcodeChips('add');
     if($('pk3-stock'))$('pk3-stock').value='';
+    updateAddBarcodeStockLock();
     if($('pk3-photo-name'))$('pk3-photo-name').textContent='Pilih foto';
     if($('pk3-category'))$('pk3-category').value='Lainnya';
     updateFolderStatus();
@@ -10709,6 +10710,19 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     await refreshRenderedPhotos();
   }
 
+  function updateAddBarcodeStockLock(){
+    const barcodeInput=$('pk3-barcode');
+    const stockInput=$('pk3-stock');
+    if(!barcodeInput||!stockInput)return;
+    const hasBarcode=addBarcodes.length>0||!!barcodeInput.value.trim();
+    const hasManualStock=Math.max(0,Number(String(stockInput.value||'').replace(/[^0-9]/g,''))||0)>0;
+    stockInput.disabled=hasBarcode;
+    barcodeInput.disabled=hasManualStock;
+    stockInput.setAttribute('aria-disabled',hasBarcode?'true':'false');
+    barcodeInput.setAttribute('aria-disabled',hasManualStock?'true':'false');
+    stockInput.title=hasBarcode?'Stok manual tidak dapat diisi selama barcode aktif.':'';
+    barcodeInput.title=hasManualStock?'Barcode tidak dapat diisi selama stok manual terisi.':'';
+  }
   function addBarcode(target,value){
     const clean=String(value||'').trim();
     if(!clean)return;
@@ -10718,6 +10732,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       if(!arr.includes(x)){arr.push(x);stocks[x]=1}
     });
     renderBarcodeChips(target);
+    if(target==='add')updateAddBarcodeStockLock();
   }
   function renderBarcodeChips(target){
     const arr=target==='edit'?editBarcodes:addBarcodes;
@@ -11152,6 +11167,9 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     if(roleLabel&&typeof MutationObserver!=='undefined'){
       new MutationObserver(()=>render()).observe(roleLabel,{childList:true,characterData:true,subtree:true});
     }
+    $('pk3-barcode')?.addEventListener('input',updateAddBarcodeStockLock);
+    $('pk3-stock')?.addEventListener('input',updateAddBarcodeStockLock);
+    updateAddBarcodeStockLock();
     $('pk3-barcode')?.addEventListener('keydown',e=>{
       if(e.key==='Enter'||e.key===','||e.key===';'){
         e.preventDefault();e.stopPropagation();
@@ -11211,7 +11229,9 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
           delete stocks[removed];
           syncBarcodeStockTotal(target);
         }
-        renderBarcodeChips(target);return;
+        renderBarcodeChips(target);
+        if(target==='add')updateAddBarcodeStockLock();
+        return;
       }
       if(e.target.closest('[data-pk3-close]'))closeEdit();
     });
