@@ -11868,9 +11868,12 @@ async function initKasirViews(){
       if(source==='barcode'){
         const usedCount=new Map();
         usedBarcodes.forEach(code=>usedCount.set(code,(usedCount.get(code)||0)+1));
-        product.barcodeStocks=beforeBarcodeRows.map(row=>({code:row.code,stock:Math.max(0,row.stock-(usedCount.get(row.code)||0))}));
+        /* Barcode yang stoknya habis dikeluarkan dari daftar barcode aktif. */
+        product.barcodeStocks=beforeBarcodeRows
+          .map(row=>({code:row.code,stock:Math.max(0,row.stock-(usedCount.get(row.code)||0))}))
+          .filter(row=>row.code&&row.stock>0);
+        product.barcodes=product.barcodeStocks.map(row=>row.code);
         product.barcodeStock=product.barcodeStocks.reduce((sum,row)=>sum+row.stock,0);
-        product.barcodes=beforeBarcodes;
         product.barcode=product.barcodes[0]||'';
         product.manualStock=beforeManual;
         product.ecerStock=beforeEcer;
