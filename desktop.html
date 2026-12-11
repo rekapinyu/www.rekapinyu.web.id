@@ -1691,6 +1691,23 @@ main:has(#view-kasir:not(.hidden)) #view-kasir .kasir-shell{flex:1 1 auto!import
 #pk3-edit-form .pk3-barcode-stock-field input{display:block;width:100%;min-width:0;height:42px;box-sizing:border-box;padding:0 9px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#0f172a;font-size:11px}
 @media(max-width:760px){#pk3-edit-form .pk3-edit-barcode-row{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 </style>
+
+<style id="rekapinyu-kasir-cart-reference-ui">
+#kasir-cart-list .kasir-cart-item{display:flex!important;flex-direction:column!important;gap:7px!important;padding:12px 0!important;border-bottom:1px solid #e8edf2!important}
+#kasir-cart-list .kasir-cart-main{display:grid!important;grid-template-columns:42px minmax(0,1fr)!important;align-items:center!important;gap:10px!important;min-width:0!important}
+#kasir-cart-list .kasir-cart-thumb{width:42px!important;height:42px!important;min-width:42px!important;border-radius:7px!important;object-fit:cover!important;background:#f1f5f9!important}
+#kasir-cart-list .kasir-cart-details{min-width:0!important}
+#kasir-cart-list .kasir-cart-details strong{display:block!important;font-size:11px!important;font-weight:800!important;color:#334155!important}
+#kasir-cart-list .kasir-cart-details small{display:block!important;margin-top:3px!important;font-size:10px!important;line-height:1.45!important;color:#94a3b8!important}
+#kasir-cart-list .kasir-cart-controls{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:8px!important}
+#kasir-cart-list .kasir-cart-unit-label{display:flex!important;align-items:center!important;gap:5px!important;font-size:10px!important;color:#64748b!important;font-weight:700!important}
+#kasir-cart-list .kasir-cart-unit-label select{max-width:104px!important;height:25px!important;padding:0 7px!important;border:1px solid #dbe3eb!important;border-radius:6px!important;background:#fff!important;color:#334155!important;font-size:10px!important;outline:none!important}
+#kasir-cart-list .kasir-qty{display:flex!important;align-items:center!important;gap:5px!important}
+#kasir-cart-list .kasir-cart-qty-label{font-size:10px!important;color:#64748b!important;font-weight:700!important;margin-right:2px!important}
+#kasir-cart-list .kasir-qty button{width:23px!important;height:23px!important;border:1px solid #dbe3eb!important;border-radius:6px!important;background:#fff!important;color:#475569!important;font-size:14px!important}
+#kasir-cart-list .kasir-qty>span:not(.kasir-cart-qty-label){min-width:12px!important;text-align:center!important;font-size:11px!important;font-weight:800!important;color:#334155!important}
+</style>
+
 </head>
 <body class="bg-slate-100 text-slate-800 flex h-screen overflow-hidden">
 <div aria-hidden="true" id="kasir-payment-popup">
@@ -11218,7 +11235,26 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       list.innerHTML='<div class="kasir-cart-empty"><i class="fa-solid fa-cart-shopping"></i><strong>Keranjang masih kosong</strong><span>Tambahkan produk dari kotak sebelah kiri.</span></div>';
       updateChange();return;
     }
-    list.innerHTML=kasirCart.map(x=>`<div class="kasir-cart-item" data-kasir-cart-item data-cart-key="${esc(getKasirCartItemKey(x))}"><div class="kasir-cart-thumb" data-kasir-cart-photo="${esc(x.id)}"><i class="fa-solid fa-image"></i></div><div><strong>${esc(x.name)}</strong><small>${x.stockSource==='barcode'?'Stok Barcode':x.stockSource==='ecer'?'Stok Ecer':x.stockSource==='pcs'?'Stok Ecer':'Stok Manual'} • ${rupiah(x.price)} × ${x.qty} = ${rupiah(x.price*x.qty)}</small></div><div class="kasir-qty"><button type="button" data-cart-dec="${esc(getKasirCartItemKey(x))}">−</button><span>${x.qty}</span><button type="button" data-cart-inc="${esc(getKasirCartItemKey(x))}">+</button></div></div>`).join('');
+    list.innerHTML=kasirCart.map(x=>{
+      const variants=kasirProducts.filter(p=>String(p.name||'').trim().toLocaleLowerCase('id')===String(x.name||'').trim().toLocaleLowerCase('id'));
+      const units=[...new Set(variants.map(p=>String(p.unit||'Bungkus')))];
+      const selectedUnit=String(x.unit||variants.find(p=>String(p.id)===String(x.id))?.unit||'Bungkus');
+      const sourceLabel=x.stockSource==='barcode'?'Stok Barcode':x.stockSource==='ecer'?'Stok Ecer':x.stockSource==='pcs'?'Stok Ecer':'Stok Manual';
+      return `<div class="kasir-cart-item" data-kasir-cart-item data-cart-key="${esc(getKasirCartItemKey(x))}">
+        <div class="kasir-cart-main">
+          <div class="kasir-cart-thumb" data-kasir-cart-photo="${esc(x.id)}"><i class="fa-solid fa-image"></i></div>
+          <div class="kasir-cart-details"><strong>${esc(x.name)}</strong><small>${sourceLabel} • ${rupiah(x.price)} × ${x.qty} = ${rupiah(x.price*x.qty)}</small></div>
+        </div>
+        <div class="kasir-cart-controls">
+          <label class="kasir-cart-unit-label">Satuan
+            <select data-cart-unit-select="${esc(getKasirCartItemKey(x))}" aria-label="Pilih satuan ${esc(x.name)}">
+              ${units.map(unit=>`<option value="${esc(unit)}" ${unit===selectedUnit?'selected':''}>${esc(unit)}</option>`).join('')}
+            </select>
+          </label>
+          <div class="kasir-qty"><span class="kasir-cart-qty-label">Qty</span><button type="button" data-cart-dec="${esc(getKasirCartItemKey(x))}">−</button><span>${x.qty}</span><button type="button" data-cart-inc="${esc(getKasirCartItemKey(x))}">+</button></div>
+        </div>
+      </div>`;
+    }).join('');
     if(typeof window.__rekapinyuResolveProdukKasirPhoto==='function'){
       kasirCart.forEach(x=>{
         const node=list.querySelector(`[data-kasir-cart-photo="${CSS.escape(String(x.id))}"]`);if(!node)return;
@@ -12684,6 +12720,36 @@ async function initKasirViews(){
     if(!variant)return;
     window.__rekapinyuKasirUnitSelections[key]=unitSelect.value;
     renderKasirProducts();
+  });
+
+  // Dropdown satuan di keranjang hanya menampilkan varian yang tersedia pada Produk Kasir.
+  document.addEventListener('change',e=>{
+    const select=e.target.closest('#kasir-cart-list [data-cart-unit-select]');
+    if(!select)return;
+    const key=String(select.dataset.cartUnitSelect||'');
+    const index=kasirCart.findIndex(item=>getKasirCartItemKey(item)===key);
+    if(index<0)return;
+    const current=kasirCart[index];
+    const variant=kasirProducts.find(p=>
+      String(p.name||'').trim().toLocaleLowerCase('id')===String(current.name||'').trim().toLocaleLowerCase('id') &&
+      String(p.unit||'Bungkus')===String(select.value||'')
+    );
+    if(!variant)return;
+    let source=current.stockSource==='barcode'?'barcode':(['Ecer','Pcs'].includes(String(variant.unit||''))?'ecer':'manual');
+    let available=getKasirCartSourceStock(variant,source);
+    if(source==='barcode'&&available<=0){
+      source=['Ecer','Pcs'].includes(String(variant.unit||''))?'ecer':'manual';
+      available=getKasirCartSourceStock(variant,source);
+    }
+    if(available<=0){
+      if(typeof showModal==='function')showModal('Stok Habis','Stok untuk satuan yang dipilih tidak tersedia.','fa-solid fa-box-open text-rose-600');
+      renderCart();return;
+    }
+    const qty=Math.min(Math.max(1,Number(current.qty)||1),available);
+    kasirCart[index]={...current,...variant,cartKey:`${variant.id}::${source}::${Date.now()}::${Math.random().toString(36).slice(2,7)}`,stockSource:source,qty,usedBarcodes:[]};
+    syncKasirActiveTransactionTab();
+    renderKasirProducts();
+    renderCart();
   });
 
   // Tab transaksi: setiap tab menyimpan keranjangnya sendiri.
