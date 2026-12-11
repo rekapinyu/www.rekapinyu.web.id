@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#07111f">
+<meta name="description" content="Rekapinyu Scanner - pemindai barcode untuk Rekapinyu Kasir">
+<title>Rekapinyu Scanner</title>
+<style>
+:root{color-scheme:dark;--bg:#07111f;--panel:#101d2d;--line:#23364c;--muted:#91a4b9;--green:#19c37d;--red:#ef5350;--blue:#2878e5}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--bg);color:#f5f8fc;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+button,input{font:inherit}button{cursor:pointer}.screen{width:min(100%,520px);min-height:100dvh;margin:auto;padding:18px 16px 26px;display:flex;flex-direction:column;gap:16px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{display:flex;align-items:center;gap:11px}.logo{width:42px;height:42px;border-radius:13px;background:linear-gradient(145deg,#20c98b,#087a66);display:grid;place-items:center;font-size:22px;font-weight:900;box-shadow:0 8px 24px #0b8a6940}.brand h1{font-size:17px;line-height:1.15;margin:0}.brand p{font-size:11px;color:var(--muted);margin:4px 0 0}
+.status{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:999px;padding:8px 10px;font-size:10px;font-weight:800;white-space:nowrap;background:#0c1928}.dot{width:8px;height:8px;border-radius:50%;background:var(--red);box-shadow:0 0 0 3px #ef535022}.status.ok .dot{background:var(--green);box-shadow:0 0 0 3px #19c37d22}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:15px}.login{margin:auto;width:100%;max-width:390px}.login h2{font-size:21px;margin:0 0 6px}.muted{color:var(--muted);font-size:12px;line-height:1.5}.field{margin-top:14px}.field label{display:block;font-size:11px;font-weight:800;color:#b8c7d8;margin-bottom:7px}.field input{width:100%;height:48px;border:1px solid #31445b;border-radius:11px;background:#081421;color:white;padding:0 13px;outline:none}.field input:focus{border-color:var(--green);box-shadow:0 0 0 3px #19c37d20}
+.primary,.secondary{height:47px;border:0;border-radius:12px;font-weight:850}.primary{width:100%;margin-top:17px;background:linear-gradient(135deg,#19c37d,#0d9b70);color:#031b13}.secondary{padding:0 14px;background:#1a2a3e;border:1px solid #31445b;color:#eaf1f8}
+.camera-panel{padding:0;overflow:hidden;position:relative;background:#000;min-height:340px;aspect-ratio:4/5;max-height:58dvh}.camera-panel video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}.camera-overlay{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#0009,transparent 25%,transparent 65%,#000a)}.scan-frame{position:absolute;left:12%;right:12%;top:32%;height:26%;border:2px solid #31e69a;border-radius:16px;box-shadow:0 0 0 999px #0002,0 0 24px #19c37d55}.camera-tip{position:absolute;top:14px;left:14px;right:14px;text-align:center;font-size:11px;font-weight:750;text-shadow:0 1px 5px #000}.camera-bottom{position:absolute;bottom:15px;left:12px;right:12px;text-align:center;font-size:11px;color:#fff;text-shadow:0 1px 5px #000}
+.controls{display:flex;gap:10px}.controls button{flex:1}.scan-button{width:76px;height:76px;border:5px solid #eaf7f1;border-radius:50%;background:var(--red);color:white;font-size:25px;display:grid;place-items:center;margin:0 auto;box-shadow:0 9px 28px #0008}.scan-button.on{background:#119d67}
+.info{font-size:12px;font-weight:750;text-align:center;color:#e4edf7;min-height:18px}.last{display:flex;justify-content:space-between;gap:12px;align-items:center}.last strong{font-size:12px}.code{font-size:17px;font-weight:850;letter-spacing:1px;overflow-wrap:anywhere;margin-top:5px}.counter{font-size:23px;font-weight:900;color:var(--green);font-variant-numeric:tabular-nums}
+.history-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.history-head strong{font-size:13px}.history{display:flex;flex-direction:column;gap:7px;max-height:170px;overflow:auto}.history-item{display:flex;justify-content:space-between;gap:10px;font-size:11px;padding:9px 10px;border-radius:10px;background:#0b1725;color:#dce7f2}.history-item span:last-child{color:var(--muted);white-space:nowrap}.hint{font-size:10px;color:var(--muted);line-height:1.5;text-align:center}
+.hidden{display:none!important}.error{color:#ff8b87}.success{color:#72e6b0}
+@media(min-width:600px){.screen{padding-top:28px}.camera-panel{max-height:480px}}
+</style>
+</head>
+<body>
+<main class="screen">
+<header>
+  <div class="brand"><div class="logo">R</div><div><h1>Rekapinyu Scanner</h1><p>Scanner barcode untuk Kasir PC</p></div></div>
+  <div id="status" class="status"><span class="dot"></span><span id="statusText">Belum login</span></div>
+</header>
+
+<section id="loginPanel" class="panel login">
+  <h2>Hubungkan Scanner</h2>
+  <div class="muted">Masuk menggunakan akun Rekapinyu yang sama dengan akun kasir di komputer.</div>
+  <div class="field"><label for="phone">NOMOR HP</label><input id="phone" type="tel" inputmode="numeric" autocomplete="username" placeholder="Nomor HP akun Rekapinyu"></div>
+  <div class="field"><label for="password">KATA SANDI</label><input id="password" type="password" autocomplete="current-password" placeholder="Kata sandi"></div>
+  <button id="loginButton" class="primary">Hubungkan ke Rekapinyu</button>
+  <div id="loginMessage" class="muted" style="text-align:center;margin-top:10px;min-height:18px"></div>
+</section>
+
+<section id="scannerPanel" class="hidden">
+  <div class="panel" style="margin-bottom:12px">
+    <div class="last"><div><strong>STATUS PENGIRIMAN</strong><div id="connectionInfo" class="muted">Akun terhubung. Menunggu penerima di PC.</div></div><div style="text-align:right"><div id="sentCount" class="counter">0</div><div class="muted">terkirim</div></div></div>
+  </div>
+  <div class="panel camera-panel">
+    <video id="camera" autoplay muted playsinline></video>
+    <div class="camera-overlay"></div><div class="scan-frame"></div>
+    <div class="camera-tip">ARAHKAN BARCODE KE DALAM KOTAK</div>
+    <div id="cameraTip" class="camera-bottom">Tekan tombol hijau untuk membuka kamera</div>
+  </div>
+  <div id="scanInfo" class="info">Scanner belum aktif</div>
+  <button id="scanButton" class="scan-button" aria-label="Mulai atau hentikan scanner">▣</button>
+  <div class="panel">
+    <strong style="font-size:11px;color:#b8c7d8">BARCODE TERAKHIR</strong>
+    <div id="lastCode" class="code">Belum ada barcode</div>
+  </div>
+  <div class="panel">
+    <div class="history-head"><strong>Riwayat pemindaian</strong><button id="clearHistory" class="secondary" style="height:30px;font-size:10px">Bersihkan</button></div>
+    <div id="history" class="history"><div class="muted">Belum ada pemindaian.</div></div>
+  </div>
+  <div class="controls"><button id="logoutButton" class="secondary">Keluar akun</button><button id="soundButton" class="secondary">Suara: Aktif</button></div>
+  <div class="hint">Pastikan Rekapinyu di PC sudah membuka penerimaan scanner. Kamera memerlukan izin dan alamat HTTPS.</div>
+</section>
+</main>
+
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js';
+import {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut,setPersistence,browserLocalPersistence} from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js';
+import {getFirestore,doc,updateDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js';
+
+const firebaseConfig={
+  apiKey:'AIzaSyAyzAV68m4BRtwmn0iu2vDplZaJ9r_uQVk',
+  authDomain:'rekapinyu.firebaseapp.com',
+  projectId:'rekapinyu',
+  storageBucket:'rekapinyu.firebasestorage.app',
+  messagingSenderId:'835450919713',
+  appId:'1:835450919713:web:818f9f48c5b05330d67c60',
+  measurementId:'G-4KSJC9ENH8'
+};
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
+setPersistence(auth,browserLocalPersistence).catch(()=>{});
+const $=id=>document.getElementById(id);
+let kasirRef=null,stream=null,scanner=null,scanLoop=false,zxingModule=null;
+let lastCode='',lastScanTime=0,sentCount=0,soundEnabled=true,historyItems=[];
+const phoneOnly=v=>String(v??'').replace(/\D/g,'');
+const authEmail=p=>phoneOnly(p)+'@rekapinyu.app';
+
+function setStatus(ok,text){$('status').classList.toggle('ok',!!ok);$('statusText').textContent=text}
+function message(el,text,kind=''){el.textContent=text;el.className='muted '+kind}
+function beep(){if(!soundEnabled)return;try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=new C(),o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=1250;g.gain.value=.055;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.09);o.onended=()=>c.close()}catch{}}
+async function updateConnection(connected){
+  if(!kasirRef)return;
+  await updateDoc(kasirRef,{'Seting.ScannerConnection':{connected,device:'Rekapinyu Scanner HTML',updatedAt:serverTimestamp()}});
+}
+async function sendBarcode(value){
+  const code=String(value||'').trim();
+  if(!code||!kasirRef)return;
+  const now=Date.now();
+  if(code===lastCode&&now-lastScanTime<1100)return;
+  lastCode=code;lastScanTime=now;
+  const eventId=now+'-'+Math.random().toString(36).slice(2,9);
+  try{
+    await updateDoc(kasirRef,{
+      'Seting.ScannerLastScan':{id:eventId,barcode:code,device:'Rekapinyu Scanner HTML',createdAt:serverTimestamp(),clientTime:now},
+      'Seting.ScannerConnection':{connected:true,device:'Rekapinyu Scanner HTML',updatedAt:serverTimestamp()}
+    });
+    sentCount++;$('sentCount').textContent=String(sentCount);
+    $('lastCode').textContent=code;
+    $('scanInfo').textContent='Barcode berhasil dikirim';
+    $('scanInfo').className='info success';
+    $('cameraTip').textContent='Berhasil: '+code;
+    navigator.vibrate?.(65);beep();
+    historyItems.unshift({code,time:new Date().toLocaleTimeString('id-ID')});
+    historyItems=historyItems.slice(0,30);renderHistory();
+  }catch(e){
+    $('scanInfo').textContent='Gagal mengirim barcode. Periksa koneksi internet.';
+    $('scanInfo').className='info error';
+  }
+}
+function renderHistory(){
+  const el=$('history');el.innerHTML='';
+  if(!historyItems.length){el.innerHTML='<div class="muted">Belum ada pemindaian.</div>';return}
+  for(const item of historyItems){const row=document.createElement('div');row.className='history-item';const a=document.createElement('span'),b=document.createElement('span');a.textContent=item.code;b.textContent=item.time;row.append(a,b);el.append(row)}
+}
+async function getZXing(){
+  if(zxingModule)return zxingModule;
+  zxingModule=await import('https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/+esm');
+  if(!zxingModule.BrowserMultiFormatReader)throw new Error('Mesin barcode tidak tersedia');
+  return zxingModule;
+}
+async function startScanner(){
+  if(scanLoop)return;
+  try{
+    if(!window.isSecureContext)throw new Error('Halaman scanner harus dibuka melalui HTTPS.');
+    if(!navigator.mediaDevices?.getUserMedia)throw new Error('Browser tidak mendukung akses kamera.');
+    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
+    $('camera').srcObject=stream;await $('camera').play();scanLoop=true;
+    $('scanButton').classList.add('on');$('scanButton').textContent='Ⅱ';
+    $('scanInfo').textContent='Kamera aktif — arahkan ke barcode';
+    $('cameraTip').textContent='Mencari barcode...';
+    if('BarcodeDetector'in window){
+      try{
+        const supported=await BarcodeDetector.getSupportedFormats();
+        const wanted=['ean_13','ean_8','upc_a','upc_e','code_128','code_39','code_93','itf','codabar'];
+        const formats=wanted.filter(x=>supported.includes(x));
+        if(formats.length){
+          const detector=new BarcodeDetector({formats});let busy=false,lastFrame=0;
+          const detect=async()=>{
+            if(!scanLoop)return;
+            if(!busy&&performance.now()-lastFrame>100){busy=true;lastFrame=performance.now();try{const found=await detector.detect($('camera'));if(found?.[0]?.rawValue)await sendBarcode(found[0].rawValue)}catch{}finally{busy=false}}
+            if(scanLoop)requestAnimationFrame(detect);
+          };
+          requestAnimationFrame(detect);return;
+        }
+      }catch{}
+    }
+    const ZX=await getZXing();scanner=new ZX.BrowserMultiFormatReader();
+    scanner.decodeFromVideoElement($('camera'),async result=>{if(scanLoop&&result?.getText)await sendBarcode(result.getText())});
+  }catch(e){stopScanner();$('scanInfo').textContent=e?.message||'Kamera tidak dapat dijalankan';$('scanInfo').className='info error';$('cameraTip').textContent='Periksa izin kamera browser';}
+}
+function stopScanner(){
+  scanLoop=false;try{scanner?.reset?.()}catch{}scanner=null;
+  if(stream){try{stream.getTracks().forEach(t=>t.stop())}catch{}stream=null}
+  $('camera').srcObject=null;$('scanButton').classList.remove('on');$('scanButton').textContent='▣';
+  $('scanInfo').textContent='Scanner berhenti';$('cameraTip').textContent='Tekan tombol hijau untuk membuka kamera';
+}
+$('scanButton').addEventListener('click',()=>scanLoop?stopScanner():startScanner());
+$('loginButton').addEventListener('click',async()=>{
+  const btn=$('loginButton'),phone=phoneOnly($('phone').value),password=String($('password').value||'');
+  if(!phone){message($('loginMessage'),'Nomor HP wajib diisi.','error');return}
+  if(!password){message($('loginMessage'),'Kata sandi wajib diisi.','error');return}
+  btn.disabled=true;btn.textContent='Menghubungkan...';
+  try{await signInWithEmailAndPassword(auth,authEmail(phone),password);message($('loginMessage'),'Login berhasil.','success')}
+  catch(e){const c=String(e?.code||'');message($('loginMessage'),c==='auth/unauthorized-domain'?'Domain hosting belum diizinkan di Firebase Authentication.':c==='auth/network-request-failed'?'Koneksi internet gagal.':c==='auth/invalid-credential'||c==='auth/wrong-password'||c==='auth/user-not-found'?'Nomor HP atau kata sandi salah.':'Login gagal: '+(e?.message||'Periksa akun.'),'error')}
+  finally{btn.disabled=false;btn.textContent='Hubungkan ke Rekapinyu'}
+});
+$('logoutButton').addEventListener('click',async()=>{stopScanner();try{await updateConnection(false)}catch{}await signOut(auth)});
+$('clearHistory').addEventListener('click',()=>{historyItems=[];renderHistory()});
+$('soundButton').addEventListener('click',()=>{soundEnabled=!soundEnabled;$('soundButton').textContent='Suara: '+(soundEnabled?'Aktif':'Nonaktif')});
+onAuthStateChanged(auth,async user=>{
+  if(!user){stopScanner();kasirRef=null;$('loginPanel').classList.remove('hidden');$('scannerPanel').classList.add('hidden');setStatus(false,'Belum login');return}
+  kasirRef=doc(db,'Kasir',user.uid);
+  $('loginPanel').classList.add('hidden');$('scannerPanel').classList.remove('hidden');
+  setStatus(true,'Akun terhubung');
+  $('connectionInfo').textContent='Akun terhubung. Pastikan penerima scanner aktif di PC.';
+  try{await updateConnection(true)}catch(e){$('connectionInfo').textContent='Login berhasil, tetapi status scanner tidak dapat diperbarui.'}
+});
+window.addEventListener('pagehide',()=>{stopScanner();updateConnection(false).catch(()=>{})});
+</script>
+</body>
+</html>
