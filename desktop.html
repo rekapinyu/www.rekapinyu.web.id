@@ -8826,12 +8826,15 @@ function realtime(uid){
       const processed=String(useRootScan?d.ScannerLastProcessedId:setting.ScannerLastProcessedId||"");
       const scanId=String(scan.id||"");
       const barcode=String(scan.barcode||"").trim();
-      if(scanId&&barcode&&scanId!==processed&&typeof addScannedKasirBarcode==='function'){
-        addScannedKasirBarcode(barcode);
-        if(useRootScan){
+      /* Fungsi Kasir berada di dalam IIFE, jadi listener Firebase harus
+         memanggil jembatan global yang diekspos oleh modul Kasir. */
+      const receiveHostedScan=window.__rekapinyuReceiveHostedScannerBarcode;
+      if(scanId&&barcode&&scanId!==processed&&typeof receiveHostedScan==='function'){
+        const accepted=receiveHostedScan(barcode);
+        if(accepted&&useRootScan){
           setDoc(s.ref,{ScannerLastProcessedId:scanId,ScannerLastProcessedAt:new Date().toISOString()},{merge:true})
             .catch(e=>console.warn("Scanner HP ack gagal",e));
-        }else{
+        }else if(accepted){
           const ack={...setting,ScannerLastProcessedId:scanId,ScannerLastProcessedAt:new Date().toISOString()};
           saveSettingCloud(ack).catch(e=>console.warn("Scanner HP ack gagal",e));
         }
@@ -12492,13 +12495,21 @@ async function initKasirViews(){
   },true);
 
   function addScannedKasirBarcode(code){
-    const input=document.getElementById('kasir-barcode');if(!input)return;
-    const value=String(code||'').trim();if(!value)return;
-    input.value=value;
+    const input=document.getElementById('kasir-barcode');
+    const value=String(code||'').trim();if(!value)return false;
+    if(input)input.value=value;
     const p=findKasirProductByBarcode(value);
-    if(p){consumeKasirProductForScan(p,value);resetKasirSearchAndSelectCart(p.id);input.value='';return}
+    if(p){
+      const added=consumeKasirProductForScan(p,value);
+      if(added){resetKasirSearchAndSelectCart(p.id);if(input)input.value='';}
+      return !!added;
+    }
     openKasirUnknownBarcodePopup(value);
+    return true;
   }
+  /* Jembatan untuk listener Firestore di script module terpisah.
+     Tanpa ini, fungsi yang berada di dalam IIFE tidak terlihat oleh listener. */
+  window.__rekapinyuReceiveHostedScannerBarcode=addScannedKasirBarcode;
   function openKasirBarcodeScannerModal(){
     const old=document.getElementById('kasir-barcode-scanner');if(old)old.remove();
     const modal=document.createElement('div');
