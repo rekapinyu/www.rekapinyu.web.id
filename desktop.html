@@ -1720,6 +1720,72 @@ main:has(#view-kasir:not(.hidden)) #view-kasir .kasir-shell{flex:1 1 auto!import
 #pk3-edit-barcode-picker-menu [data-remove-barcode]{width:24px!important;height:24px!important;border:1px solid #fecaca!important;border-radius:5px!important;background:#fff!important;color:#dc2626!important}
 </style>
 
+
+<style id="pk3-edit-barcode-dropdown-expanded-ui">
+#pk3-edit-barcode-picker{position:relative!important}
+#pk3-edit-barcode-picker-menu{
+  width:350px!important;
+  min-width:320px!important;
+  max-width:min(420px,calc(100vw - 28px))!important;
+  max-height:280px!important;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  padding:8px!important;
+}
+#pk3-edit-barcode-picker-menu .pk3-barcode-stock-row{
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:stretch!important;
+  gap:8px!important;
+  padding:9px!important;
+  margin-bottom:7px!important;
+  border:1px solid #e2e8f0!important;
+  border-radius:9px!important;
+  background:#fff!important;
+}
+#pk3-edit-barcode-picker-menu .pk3-barcode-stock-top{
+  display:flex!important;
+  align-items:center!important;
+  gap:7px!important;
+  width:100%!important;
+}
+#pk3-edit-barcode-picker-menu .pk3-barcode-stock-top .pk3-barcode-picker-option{
+  flex:1 1 auto!important;
+  min-width:0!important;
+  width:auto!important;
+}
+#pk3-edit-barcode-picker-menu .pk3-barcode-stock-entry{
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:stretch!important;
+  gap:5px!important;
+  width:100%!important;
+  color:#475569!important;
+  font-size:10px!important;
+  font-weight:700!important;
+  white-space:normal!important;
+}
+#pk3-edit-barcode-picker-menu .pk3-barcode-stock-entry input{
+  width:100%!important;
+  height:34px!important;
+  box-sizing:border-box!important;
+  padding:0 10px!important;
+  border:1px solid #cbd5e1!important;
+  border-radius:7px!important;
+  background:#fff!important;
+  color:#0f172a!important;
+  font-size:11px!important;
+  outline:none!important;
+}
+#pk3-edit-barcode-picker-menu .pk3-barcode-stock-entry input:focus{
+  border-color:#10b981!important;
+  box-shadow:0 0 0 2px rgba(16,185,129,.12)!important;
+}
+@media(max-width:520px){
+  #pk3-edit-barcode-picker-menu{width:min(350px,calc(100vw - 28px))!important;min-width:0!important}
+}
+</style>
+
 </head>
 <body class="bg-slate-100 text-slate-800 flex h-screen overflow-hidden">
 <div aria-hidden="true" id="kasir-payment-popup">
@@ -10459,7 +10525,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
         btn.title=count?`${count} barcode aktif`:'Tidak ada barcode aktif';
       }
       box.innerHTML=count
-        ? arr.map((b,i)=>`<div class="pk3-barcode-stock-row"><button type="button" class="pk3-barcode-picker-option" data-pk3-barcode-select="${escapeHtml(b)}"><i class="fa-solid fa-barcode" aria-hidden="true"></i><span>${escapeHtml(b)}</span></button><label>Stok <input type="number" min="0" step="1" inputmode="numeric" data-barcode-stock-input="${escapeHtml(b)}" value="${Math.max(0,Number(stocks[b])||0)}"></label><button type="button" data-remove-barcode="${i}" data-barcode-target="edit" aria-label="Hapus barcode">×</button></div>`).join('')
+        ? arr.map((b,i)=>`<div class="pk3-barcode-stock-row"><div class="pk3-barcode-stock-top"><button type="button" class="pk3-barcode-picker-option" data-pk3-barcode-select="${escapeHtml(b)}"><i class="fa-solid fa-barcode" aria-hidden="true"></i><span>${escapeHtml(b)}</span></button><button type="button" data-remove-barcode="${i}" data-barcode-target="edit" aria-label="Hapus barcode">×</button></div><label class="pk3-barcode-stock-entry">Masukan stok untuk barcode ini<input type="number" min="0" step="1" inputmode="numeric" placeholder="Masukan stok untuk barcode ini" data-barcode-stock-input="${escapeHtml(b)}" value="${Math.max(0,Number(stocks[b])||0)}"></label></div>`).join('')
         : '<div class="pk3-barcode-picker-empty">Tidak ada barcode aktif</div>';
       box.hidden=!picker?.classList.contains('is-open');
       return;
