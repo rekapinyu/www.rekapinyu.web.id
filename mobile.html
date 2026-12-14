@@ -1,16 +1,4 @@
-<!DOC
-
-<div class="product-mobile-actions" id="productMobileActions" aria-label="Aksi Produk">
-  <button type="button" id="mobileAddProductFab" class="product-action-fab add" aria-label="Tambah produk" title="Tambah produk">＋</button>
-  <button type="button" id="mobilePickFolderFab" class="product-action-fab folder" aria-label="Pilih folder" title="Pilih folder">📁</button>
-</div>
-<div class="product-form-backdrop" id="productFormBackdrop">
-  <div class="product-form-sheet" role="dialog" aria-modal="true" aria-label="Tambah Produk">
-    <div class="product-form-sheet-head"><div class="product-sheet-drag-area"><span class="product-sheet-handle"></span><strong>Tambah Produk</strong></div><button type="button" id="closeProductFormFab" aria-label="Tutup">×</button></div>
-    <div id="productFormMount"></div>
-  </div>
-</div>
-TYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -1278,104 +1266,6 @@ body { min-height: 100%; }
     top:calc(env(safe-area-inset-top, 0px) + 12px) !important;
   }
 }
-
-/* Portrait Produk Kasir: expose the existing product-management view without touching Kasir. */
-@media screen and (orientation:portrait) and (max-width:1100px) {
-  body.mobile-product-menu .mobile-home { display:none !important; }
-  body.mobile-product-menu .main {
-    display:block !important;
-    position:fixed !important;
-    top:calc(env(safe-area-inset-top, 0px) + 62px) !important;
-    left:0 !important; right:0 !important; bottom:calc(76px + env(safe-area-inset-bottom, 0px)) !important;
-    width:100% !important; height:auto !important; min-height:0 !important;
-    margin:0 !important; padding:12px 12px 18px !important;
-    overflow-y:auto !important; overflow-x:hidden !important;
-    box-sizing:border-box !important; background:#f6f8fb !important;
-  }
-  body.mobile-product-menu .product-manager-toolbar {
-    display:flex !important;
-    position:fixed !important;
-    top:calc(env(safe-area-inset-top, 0px) + 10px) !important;
-    left:10px !important; right:10px !important;
-    width:auto !important; height:auto !important; min-height:48px !important;
-    padding:6px !important; gap:5px !important; flex-wrap:wrap !important;
-    border:1px solid #e5eaf1 !important; border-radius:12px !important;
-    background:#fff !important; box-shadow:0 3px 12px rgba(15,23,42,.08) !important;
-    z-index:1200 !important;
-  }
-  body.mobile-product-menu .product-manager-toolbar input,
-  body.mobile-product-menu .product-manager-toolbar select,
-  body.mobile-product-menu .product-manager-toolbar button,
-  body.mobile-product-menu .product-manager-toolbar .pm-photo {
-    flex:1 1 28% !important; width:auto !important; min-width:0 !important;
-    height:36px !important; font-size:11px !important;
-  }
-  body.mobile-product-menu .mainhead { display:flex !important; flex-direction:column !important; gap:10px !important; margin:0 0 12px !important; }
-  body.mobile-product-menu .categories { display:flex !important; overflow-x:auto !important; }
-  body.mobile-product-menu .products {
-    display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important;
-    gap:10px !important; padding:0 0 16px !important;
-  }
-  body.mobile-product-menu .products .product { min-width:0 !important; }
-  body.mobile-product-menu .cart-fab { display:none !important; }
-}
-@media screen and (orientation:portrait) and (max-width:390px) {
-  body.mobile-product-menu .main { padding-left:8px !important; padding-right:8px !important; }
-}
-
-</style>
-
-<style id="mobile-product-floating-actions">
-@media screen and (orientation:portrait) and (max-width:1100px){
- body.mobile-product-menu .product-manager-toolbar{
-   display:none!important;
- }
- body.mobile-product-menu .product-mobile-actions{
-   position:fixed!important;right:18px!important;bottom:calc(96px + env(safe-area-inset-bottom,0px))!important;
-   z-index:1200!important;display:flex!important;flex-direction:column!important;gap:12px!important;align-items:center!important;
- }
- body.mobile-product-menu .product-action-fab{
-   width:54px!important;height:54px!important;border:0!important;border-radius:50%!important;
-   display:flex!important;align-items:center!important;justify-content:center!important;
-   color:#fff!important;font-size:27px!important;font-weight:600!important;line-height:1!important;
-   box-shadow:0 7px 20px rgba(30,64,175,.25)!important;cursor:pointer!important;
- }
- body.mobile-product-menu .product-action-fab.add{background:#2563eb!important}
- body.mobile-product-menu .product-action-fab.folder{background:#0f766e!important;font-size:23px!important}
- body.mobile-product-menu #categories{display:none!important}
- body.mobile-product-menu .product-form-backdrop{
-   display:none;position:fixed!important;inset:0!important;z-index:1300!important;
-   background:rgba(15,23,42,.42)!important;align-items:flex-end!important;justify-content:center!important;
-   padding:12px 12px calc(82px + env(safe-area-inset-bottom,0px))!important;box-sizing:border-box!important;
- }
- body.mobile-product-menu .product-form-backdrop.open{display:flex!important}
- body.mobile-product-menu .product-form-sheet{
-   width:100%!important;max-width:560px!important;max-height:78vh!important;overflow:auto!important;
-   background:#fff!important;border-radius:22px!important;padding:16px!important;
-   box-shadow:0 16px 45px rgba(15,23,42,.22)!important;animation:productSheetIn .22s ease-out;
- }
- body.mobile-product-menu .product-form-sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;color:#172033;font-size:16px}
- body.mobile-product-menu .product-form-sheet-head button{border:0;background:#f1f5f9;border-radius:50%;width:34px;height:34px;font-size:23px;color:#334155}
- body.mobile-product-menu #productFormMount .product-manager-toolbar{
-   display:grid!important;position:static!important;inset:auto!important;width:100%!important;height:auto!important;min-height:0!important;
-   grid-template-columns:1fr 1fr!important;gap:9px!important;padding:0!important;margin:0!important;
-   border:0!important;background:transparent!important;box-shadow:none!important;
- }
- body.mobile-product-menu #productFormMount .product-manager-toolbar>*{width:100%!important;min-width:0!important;height:46px!important;box-sizing:border-box!important}
- body.mobile-product-menu #productFormMount .product-manager-toolbar .pm-photo{grid-column:1/-1;justify-content:flex-start;padding:0 12px!important}
- body.mobile-product-menu #productFormMount .product-manager-toolbar .pm-save{grid-column:1/-1;background:#2563eb!important;color:#fff!important;border:0!important}
- body.mobile-product-menu #productFormMount .product-manager-toolbar .pm-folder{display:none!important}
- body.mobile-product-menu .product-mobile-actions{display:none}
-}
-@keyframes productSheetIn{from{transform:translateY(28px);opacity:.6}to{transform:translateY(0);opacity:1}}
-
-@media screen and (orientation:portrait) and (max-width:1100px){
- body.mobile-product-menu .product-form-sheet{transform:translateY(0);transition:transform .28s cubic-bezier(.22,.8,.25,1);will-change:transform}
- body.mobile-product-menu .product-form-sheet.dragging{transition:none!important}
- body.mobile-product-menu .product-form-sheet-head{touch-action:none;user-select:none;cursor:grab}
- body.mobile-product-menu .product-sheet-drag-area{display:flex;flex:1;min-width:0;flex-direction:column;align-items:center;gap:7px}
- body.mobile-product-menu .product-sheet-handle{display:block;width:42px;height:5px;border-radius:9px;background:#cbd5e1;margin:0 auto 2px}
-}
 </style>
 </head>
 <body>
@@ -1538,7 +1428,7 @@ const categories=[
  {name:'Nigiri Sushi',icon:'🍣'},{name:'Maki Sushi',icon:'🍙'},{name:'Uramaki Sushi',icon:'🍘'},{name:'Gunkan Maki',icon:'🍱'},{name:'Temaki Sushi',icon:'🥗'},{name:'Oshi Sushi',icon:'🍣'},{name:'Chirashi Sushi',icon:'🍛'}
 ];
 let products=[];
-let activeCategory='All',cart=new Map(),cartSources=new Map(),discount=0,currentMobileMenu='kasir';
+let activeCategory='Nigiri Sushi',cart=new Map(),cartSources=new Map(),discount=0,currentMobileMenu='kasir';
 const PRODUCT_FOLDER_DB='rekapinyu-product-folder-handles';
 let targetDirectoryHandle=null,productDirectoryHandle=null,reportDirectoryHandle=null,productFolderReady=false,lastJsonSignature='',folderReadBusy=false;
 const money=n=>'Rp. '+Math.round(Number(n||0)*1000).toLocaleString('id-ID'); // UI values are in thousands of rupiah.
@@ -1864,7 +1754,7 @@ async function restoreProductFolderOnStartup(){
   await refreshProductsFromFolder(true,false);
  }catch(error){products=[];productFolderReady=false;renderProducts();renderCart();}
 }
-function renderCategories(){const host=document.getElementById('categories');if(host)host.innerHTML='';}
+function renderCategories(){document.getElementById('categories').innerHTML=categories.map(c=>`<button class="category ${activeCategory===c.name?'active':''}" data-cat="${c.name}"><span class="food">${c.icon}</span><span>${c.name}</span></button>`).join('');document.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{activeCategory=b.dataset.cat;renderCategories();renderProducts()})}
 function productPhotoSource(p){const saved=String(p.photo||'').trim();if(/^(data:image\/|https?:\/\/|blob:|file:)/i.test(saved))return saved;return p.folderPhoto||saved;}
 function renderProducts(){
  const isInventoryMenu=currentMobileMenu==='produk'&&window.matchMedia('(orientation: landscape) and (max-width: 1100px)').matches;
@@ -2481,49 +2371,5 @@ restoreProductFolderOnStartup();
 })();
 </script>
 
-
-<script id="mobile-product-floating-actions-js">
-(function(){
- const toolbar=document.querySelector('.product-manager-toolbar');
- const mount=document.getElementById('productFormMount');
- const backdrop=document.getElementById('productFormBackdrop');
- const add=document.getElementById('mobileAddProductFab');
- const folder=document.getElementById('mobilePickFolderFab');
- const close=document.getElementById('closeProductFormFab');
- if(!toolbar||!mount||!backdrop||!add||!folder)return;
- // Move the existing live form; original product handlers and input IDs remain intact.
- mount.appendChild(toolbar);
- add.addEventListener('click',()=>backdrop.classList.add('open'));
- close?.addEventListener('click',()=>backdrop.classList.remove('open'));
- backdrop.addEventListener('click',e=>{if(e.target===backdrop)backdrop.classList.remove('open')});
- folder.addEventListener('click',()=>document.getElementById('createProductFolderBtn')?.click());
- document.getElementById('saveProductBtn')?.addEventListener('click',()=>backdrop.classList.remove('open'));
- document.addEventListener('click',e=>{
-  if(e.target.closest('#saveProductBtn'))backdrop.classList.remove('open');
- });
- // Drag the bottom sheet smoothly up and down from its header/handle.
- const sheet=backdrop.querySelector('.product-form-sheet');
- const dragArea=backdrop.querySelector('.product-form-sheet-head');
- let lastY=0,dragging=false,currentOffset=0;
- const setOffset=v=>{currentOffset=Math.max(0,Math.min(v,Math.max(0,sheet.offsetHeight-150)));sheet.style.transform=`translateY(${currentOffset}px)`};
- dragArea?.addEventListener('pointerdown',e=>{
-  if(e.target.closest('#closeProductFormFab'))return;
-  dragging=true;lastY=e.clientY;sheet.classList.add('dragging');
-  dragArea.setPointerCapture?.(e.pointerId);
- });
- dragArea?.addEventListener('pointermove',e=>{
-  if(!dragging)return;
-  const delta=e.clientY-lastY;lastY=e.clientY;setOffset(currentOffset+delta);
- });
- const endDrag=()=>{
-  if(!dragging)return;dragging=false;sheet.classList.remove('dragging');
-  if(currentOffset>sheet.offsetHeight*.42){backdrop.classList.remove('open');sheet.style.transform='translateY(0px)';currentOffset=0;}
-  else if(currentOffset<70){sheet.style.transform='translateY(0px)';currentOffset=0;}
- };
- dragArea?.addEventListener('pointerup',endDrag);
- dragArea?.addEventListener('pointercancel',endDrag);
- add.addEventListener('click',()=>{sheet.style.transform='translateY(0px)';currentOffset=0;});
-})();
-</script>
 </body>
 </html>
