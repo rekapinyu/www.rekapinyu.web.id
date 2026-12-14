@@ -1814,7 +1814,11 @@ async function refreshProductsFromFolder(force=false,showError=false){
 function canonicalProductData(p){
  const costActual=Math.round(Number(p.cost??p.price*.8)*1000),priceActual=Math.round(Number(p.price||0)*1000);
  const stockManual=Math.max(0,Math.floor(Number(p.stockManual)||0)),stockBarcode=Math.max(0,Math.floor(Number(p.stockBarcode)||0));
- return {id:p.id,name:p.name,namaProduk:p.name,category:p);
+ return {id:p.id,name:p.name,namaProduk:p.name,category:p.category,kategori:p.category,desc:p.desc||'1 pcs',price:priceActual,priceInternal:Number(p.price)||0,hargaJual:priceActual,cost:costActual,costInternal:Number(p.cost??p.price*.8),hpp:costActual,barcode:p.barcode||'',stockManual,stokManual:stockManual,stockBarcode,stokBarcode:stockBarcode,photo:p.photo||'',icon:p.icon||'▣'};
+}
+async function writeProductsToJson(){
+ if(!productFolderReady||!productDirectoryHandle)throw new Error('Folder target/Produk Kasir belum dipilih');
+ const fileHandle=await productDirectoryHandle.getFileHandle('Produk.json',{create:true});
  const writable=await fileHandle.createWritable();
  try{await writable.write(JSON.stringify({schemaVersion:1,updatedAt:new Date().toISOString(),products:products.map(canonicalProductData)},null,2));await writable.close();}
  catch(error){try{await writable.abort();}catch(_){}throw error;}
