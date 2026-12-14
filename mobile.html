@@ -1375,37 +1375,43 @@ body { min-height: 100%; }
 }
 </style>
 
+
+<style id="remove-boxed-sidebar-ui">
+@media screen and (orientation:portrait) and (max-width:1100px) {
+  body.mobile-product-menu .sidebar { display:none!important; }
+  body.mobile-product-menu .mobile-home {
+    display:block!important; position:fixed!important; inset:0!important;
+    width:100%!important; height:100dvh!important; background:transparent!important;
+    pointer-events:none!important; z-index:1000!important;
+  }
+  body.mobile-product-menu .mobile-home > :not(.home-bottom-nav) {
+    display:none!important;
+  }
+  body.mobile-product-menu .home-bottom-nav {
+    display:grid!important; position:fixed!important; left:0!important; right:0!important;
+    bottom:0!important; z-index:1300!important; pointer-events:auto!important;
+  }
+  body.mobile-product-menu #productAddFloatingButton {
+    display:flex!important; visibility:visible!important; pointer-events:auto!important;
+    z-index:1350!important;
+  }
+}
+</style>
+
 </head>
 <body>
 <div class="stage">
  <div class="browser">
   <div class="browserbar"><i class="dot red"></i><i class="dot yellow"></i><i class="dot green"></i><span class="browsericon">▣</span><span style="margin-left:8px">‹</span><span>›</span><div class="address">♙ https://produkban/dashboard/order.com</div><span>⟳</span><span>⇧</span><span>＋</span><span>▢</span></div>
   <div class="app">
-   <aside class="sidebar">
-    <div class="mobile-brand"><img src="https://raw.githubusercontent.com/rekapinyu/www.rekapinyu.web.id/main/Galery/Logo%20Mobile.png" alt="Logo Rekapinyu" /></div>
+   <aside class="sidebar" aria-hidden="true" style="display:none!important">
     <div class="mobile-nav">
-      <button title="Beranda" aria-label="Beranda">
-        <span class="material-symbols-rounded" aria-hidden="true">home</span>
-      </button>
-      <button title="Kasir" aria-label="Kasir">
-        <span class="material-symbols-rounded" aria-hidden="true">point_of_sale</span>
-      </button>
-      <button title="Produk Kasir" aria-label="Produk Kasir">
-        <span class="material-symbols-rounded" aria-hidden="true">inventory_2</span>
-      </button>
-      <button title="Laporan Kasir" aria-label="Laporan Kasir">
-        <span class="material-symbols-rounded" aria-hidden="true">analytics</span>
-      </button>
-      <button title="Pengaturan" aria-label="Pengaturan">
-        <span class="material-symbols-rounded" aria-hidden="true">settings</span>
-      </button>
+      <button type="button" title="Beranda" aria-label="Beranda"></button>
+      <button type="button" title="Kasir" aria-label="Kasir"></button>
+      <button type="button" title="Produk Kasir" aria-label="Produk Kasir"></button>
+      <button type="button" title="Laporan Kasir" aria-label="Laporan Kasir"></button>
+      <button type="button" title="Pengaturan" aria-label="Pengaturan"></button>
     </div>
-    <button class="mobile-logout" type="button" title="Logout" aria-label="Logout">
-      <span class="material-symbols-rounded" aria-hidden="true">logout</span>
-    </button>
-    <div class="logo" aria-label="Rekapinyu">▣</div>
-    <button class="navbtn" title="Home">⌂</button><button class="navbtn active" title="Products">▦</button><button class="navbtn" title="Orders">▤</button><button class="navbtn" title="Customers">♧</button><button class="navbtn" title="Inventory">⬡</button><button class="navbtn" title="Reports">▥</button>
-    <div class="navspacer"></div><button class="navbtn" title="Notifications">♟</button><button class="navbtn" title="Settings">⚙</button><div class="avatar">👩🏻</div>
    </aside>
    <main class="main">
      <section class="mobile-home" id="mobileHome">
