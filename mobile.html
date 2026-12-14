@@ -1267,6 +1267,69 @@ body { min-height: 100%; }
   }
 }
 </style>
+
+<style id="rekapinyu-product-add-sheet-mobile">
+@media screen and (orientation:portrait) and (max-width:1100px){
+ body.mobile-product-menu .product-add-floating-button{
+  position:fixed!important;right:18px!important;bottom:calc(100px + env(safe-area-inset-bottom,0px))!important;
+  z-index:1250!important;width:58px!important;height:58px!important;border:0!important;border-radius:50%!important;
+  background:#2563eb!important;color:#fff!important;font-size:34px!important;font-weight:400!important;
+  line-height:1!important;display:flex!important;align-items:center!important;justify-content:center!important;
+  box-shadow:0 8px 22px rgba(37,99,235,.32)!important;cursor:pointer!important;
+ }
+ body:not(.mobile-product-menu) .product-add-floating-button{display:none!important}
+ body.mobile-product-menu .product-add-sheet-backdrop{
+  position:fixed!important;inset:0!important;z-index:1400!important;display:flex!important;
+  align-items:flex-end!important;justify-content:center!important;padding:0 10px calc(82px + env(safe-area-inset-bottom,0px))!important;
+  background:rgba(15,23,42,.38)!important;opacity:0!important;visibility:hidden!important;pointer-events:none!important;
+  transition:opacity .22s ease,visibility .22s ease!important;box-sizing:border-box!important;
+ }
+ body.mobile-product-menu .product-add-sheet-backdrop.open{opacity:1!important;visibility:visible!important;pointer-events:auto!important}
+ body.mobile-product-menu .product-add-sheet{
+  width:100%!important;max-width:560px!important;max-height:82dvh!important;overflow-y:auto!important;
+  background:#fff!important;border-radius:22px 22px 18px 18px!important;padding:12px 14px 18px!important;
+  box-shadow:0 16px 48px rgba(15,23,42,.24)!important;transform:translateY(105%)!important;
+  transition:transform .3s cubic-bezier(.22,.8,.25,1)!important;will-change:transform!important;
+ }
+ body.mobile-product-menu .product-add-sheet-backdrop.open .product-add-sheet{transform:translateY(0)!important}
+ body.mobile-product-menu .product-add-sheet.dragging{transition:none!important}
+ body.mobile-product-menu .product-add-sheet-head{
+  display:grid!important;grid-template-columns:1fr auto!important;align-items:center!important;gap:8px!important;
+  position:sticky!important;top:-12px!important;z-index:4!important;background:#fff!important;
+  padding:3px 0 12px!important;margin:0 0 10px!important;color:#172033!important;font-size:16px!important;
+  touch-action:none!important;user-select:none!important;
+ }
+ body.mobile-product-menu .product-add-sheet-grip{
+  grid-column:1/-1!important;justify-self:center!important;width:44px!important;height:5px!important;
+  border-radius:8px!important;background:#cbd5e1!important;margin:0 0 4px!important;
+ }
+ body.mobile-product-menu #productAddSheetClose{
+  grid-column:2!important;grid-row:2!important;width:34px!important;height:34px!important;border:0!important;
+  border-radius:50%!important;background:#f1f5f9!important;color:#334155!important;font-size:23px!important;
+ }
+ body.mobile-product-menu #productAddSheetMount .product-manager-toolbar{
+  display:grid!important;position:static!important;inset:auto!important;width:100%!important;height:auto!important;
+  min-height:0!important;grid-template-columns:1fr 1fr!important;gap:9px!important;padding:0!important;margin:0!important;
+  border:0!important;background:transparent!important;box-shadow:none!important;
+ }
+ body.mobile-product-menu #productAddSheetMount .product-manager-toolbar>*{
+  width:100%!important;min-width:0!important;height:46px!important;box-sizing:border-box!important;
+ }
+ body.mobile-product-menu #productAddSheetMount #createProductFolderBtn{
+  grid-column:1/-1!important;grid-row:1!important;order:-1!important;background:#eff6ff!important;
+  color:#1d4ed8!important;border:1px solid #bfdbfe!important;border-radius:12px!important;font-weight:600!important;
+ }
+ body.mobile-product-menu #productAddSheetMount #newProductName{grid-column:1/-1!important}
+ body.mobile-product-menu #productAddSheetMount .pm-photo{grid-column:1/-1!important;justify-content:flex-start!important;padding:0 12px!important}
+ body.mobile-product-menu #productAddSheetMount #saveProductBtn{
+  grid-column:1/-1!important;background:#2563eb!important;color:#fff!important;border:0!important;border-radius:12px!important;
+ }
+}
+@media screen and (orientation:landscape),(min-width:1101px){
+ #productAddFloatingButton,#productAddSheetBackdrop{display:none!important}
+}
+</style>
+
 </head>
 <body>
 <div class="stage">
@@ -2368,6 +2431,45 @@ restoreProductFolderOnStartup();
       profileButton.setAttribute('aria-expanded', 'false');
     }
   });
+})();
+</script>
+
+
+<div id="productAddSheetBackdrop" class="product-add-sheet-backdrop" aria-hidden="true">
+  <section id="productAddSheet" class="product-add-sheet" role="dialog" aria-modal="true" aria-label="Tambah Produk">
+    <div class="product-add-sheet-head" id="productAddSheetHandle">
+      <span class="product-add-sheet-grip"></span>
+      <strong>Tambah Produk</strong>
+      <button type="button" id="productAddSheetClose" aria-label="Tutup">×</button>
+    </div>
+    <div id="productAddSheetMount"></div>
+  </section>
+</div>
+<button type="button" id="productAddFloatingButton" class="product-add-floating-button" aria-label="Tambah Produk">＋</button>
+
+
+<script id="rekapinyu-product-add-sheet-mobile-js">
+(function(){
+ const $=id=>document.getElementById(id);
+ const toolbar=document.querySelector('.product-manager-toolbar');
+ const fab=$('productAddFloatingButton'),backdrop=$('productAddSheetBackdrop');
+ const sheet=$('productAddSheet'),handle=$('productAddSheetHandle'),mount=$('productAddSheetMount');
+ const close=$('productAddSheetClose');
+ if(!toolbar||!fab||!backdrop||!sheet||!handle||!mount)return;
+ const originalParent=toolbar.parentNode, originalNext=toolbar.nextSibling;
+ mount.appendChild(toolbar);
+ const open=()=>{backdrop.classList.add('open');backdrop.setAttribute('aria-hidden','false');sheet.style.transform='';};
+ const shut=()=>{backdrop.classList.remove('open');backdrop.setAttribute('aria-hidden','true');sheet.style.transform='';};
+ fab.addEventListener('click',open);close.addEventListener('click',shut);
+ backdrop.addEventListener('click',e=>{if(e.target===backdrop)shut();});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&backdrop.classList.contains('open'))shut();});
+ let active=false,lastY=0,offset=0;
+ const move=y=>{offset=Math.max(0,Math.min(offset+(y-lastY),Math.max(0,sheet.offsetHeight-100)));lastY=y;sheet.style.transform='translateY('+offset+'px)';};
+ handle.addEventListener('pointerdown',e=>{if(e.target.closest('#productAddSheetClose'))return;active=true;lastY=e.clientY;sheet.classList.add('dragging');handle.setPointerCapture(e.pointerId);});
+ handle.addEventListener('pointermove',e=>{if(active)move(e.clientY);});
+ const finish=()=>{if(!active)return;active=false;sheet.classList.remove('dragging');if(offset>sheet.offsetHeight*.35){offset=0;shut();}else{offset=0;sheet.style.transform='translateY(0)';}};
+ handle.addEventListener('pointerup',finish);handle.addEventListener('pointercancel',finish);
+ document.addEventListener('click',e=>{if(e.target.closest('#saveProductBtn'))shut();});
 })();
 </script>
 
