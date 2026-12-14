@@ -1355,6 +1355,7 @@ body { min-height: 100%; }
 }
 </style>
 
+<style id="product-fab-visibility-hard-fix">#productAddFloatingButton{display:none!important}body.mobile-product-menu #productAddFloatingButton{display:flex!important}</style>
 </head>
 <body>
 <div class="stage">
@@ -2384,6 +2385,42 @@ if (mobileLogoutButton) {
 }
 
 renderCategories();renderProducts();renderCart();
+
+// Keep the floating add-product control hidden everywhere except the actual Produk Kasir menu.
+(function(){
+ const fab=document.getElementById('productAddFloatingButton');
+ const backdrop=document.getElementById('productAddSheetBackdrop');
+ if(!fab)return;
+ const sync=()=>{
+  const visible=document.body.classList.contains('mobile-product-menu');
+  fab.style.setProperty('display',visible?'flex':'none','important');
+  fab.style.setProperty('visibility',visible?'visible':'hidden','important');
+  fab.style.setProperty('pointer-events',visible?'auto':'none','important');
+  if(!visible&&backdrop){backdrop.classList.remove('open');backdrop.setAttribute('aria-hidden','true');}
+ };
+ sync();
+ new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class']});
+ // The product-menu navigation tap is also the user gesture used to renew folder permission.
+ document.querySelectorAll('.mobile-nav button').forEach((button,index)=>{
+  if(index!==2)return;
+  button.addEventListener('click',async()=>{
+   sync();
+   if(!targetDirectoryHandle)return;
+   try{
+    const permission=await directoryPermission(targetDirectoryHandle,true);
+    if(permission!=='granted'){toast('Izinkan akses folder target agar JSON Produk Kasir dapat dibaca.');return;}
+    const productSubfolder=await ensureProductSubfolder(true);
+    const reportSubfolder=await ensureReportSubfolder(true);
+    if(!productSubfolder||!reportSubfolder)throw new Error('Subfolder tidak tersedia');
+    productDirectoryHandle=productSubfolder;reportDirectoryHandle=reportSubfolder;
+    await migrateLegacyProductFiles(productDirectoryHandle);
+    productFolderReady=true;lastJsonSignature='';
+    await refreshProductsFromFolder(true,true);
+   }catch(error){productFolderReady=false;renderProducts();toast('Gagal membaca JSON. Periksa izin folder target.');}
+  });
+ });
+})();
+
 restoreProductFolderOnStartup();
 </script>
 <script type="module">
