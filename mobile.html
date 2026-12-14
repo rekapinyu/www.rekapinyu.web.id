@@ -867,6 +867,81 @@ body { min-height: 100%; }
   .home-bottom-nav button:nth-child(5).is-active .material-symbols-rounded { background:#e5f7f8 !important; }
 }
 
+
+/* Mobile header profile, round logo, taller banner and floating capsule dock. */
+@media screen and (orientation:portrait) and (max-width:1100px) {
+  .home-top { position:relative; z-index:20; }
+  .home-logo {
+    display:grid!important; place-items:center!important;
+    flex:0 0 30px!important; width:30px!important; height:30px!important;
+    padding:0!important; border:0!important; border-radius:50%!important;
+    background:transparent!important; overflow:visible!important;
+  }
+  .home-logo img { display:none!important; }
+  .home-logo-circle {
+    display:block; width:27px; height:27px; border-radius:50%;
+    background:linear-gradient(145deg,#fff,#e8efff);
+    border:2px solid #fff; box-shadow:0 1px 5px #172b6540;
+    position:relative;
+  }
+  .home-logo-circle:before {
+    content:""; position:absolute; inset:5px; border-radius:50%;
+    border:2px solid #3d5bb6;
+  }
+  .home-logo-circle:after {
+    content:""; position:absolute; width:5px; height:5px;
+    right:1px; bottom:1px; border-radius:50%; background:#24b59b;
+    border:1px solid #fff;
+  }
+  .home-profile-wrap { position:relative; flex:0 0 32px; }
+  .home-profile-button {
+    display:grid; place-items:center; width:30px; height:30px;
+    padding:0; border:1.5px solid #fff; border-radius:50%;
+    background:transparent; color:#fff; cursor:pointer;
+  }
+  .home-profile-button svg {
+    width:19px; height:19px; fill:none; stroke:currentColor;
+    stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;
+  }
+  .home-profile-dropdown {
+    position:absolute; top:37px; right:0; z-index:50;
+    min-width:122px; padding:5px; border:1px solid #e6eaf2;
+    border-radius:11px; background:#fff; box-shadow:0 8px 24px #17264a30;
+  }
+  .home-profile-dropdown[hidden] { display:none!important; }
+  .home-role-option {
+    display:block; width:100%; padding:9px 12px; border:0;
+    border-radius:7px; background:#fff; color:#273451;
+    text-align:left; font-size:12px; cursor:pointer;
+  }
+  .home-role-option.is-selected { background:#edf2ff; color:#3155ad; font-weight:700; }
+  .home-banner { height:105px!important; }
+  .home-bottom-nav {
+    position:absolute!important; z-index:30!important;
+    left:50%!important; right:auto!important; bottom:max(12px,env(safe-area-inset-bottom))!important;
+    transform:translateX(-50%)!important;
+    width:min(285px,calc(100% - 44px))!important; height:56px!important;
+    display:grid!important; grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    padding:5px 9px!important; border:1px solid #e6eaf2!important;
+    border-radius:30px!important; background:#fff!important;
+    box-shadow:0 5px 20px #17264a26!important;
+  }
+  .home-bottom-nav button {
+    display:flex!important; flex-direction:column!important;
+    align-items:center!important; justify-content:center!important;
+    gap:1px!important; border:0!important; border-radius:22px!important;
+    background:transparent!important; color:#68748b!important;
+  }
+  .home-bottom-nav button .material-symbols-rounded {
+    display:grid!important; place-items:center!important;
+    width:26px!important; height:26px!important; border-radius:50%!important;
+    background:transparent!important; font-size:21px!important;
+  }
+  .home-bottom-nav button small { font-size:8px!important; line-height:1.1!important; }
+  .home-bottom-nav button.is-active { color:#3158b5!important; background:#edf2ff!important; }
+  .home-content { padding-bottom:82px!important; }
+}
+
 </style>
 </head>
 <body>
@@ -903,10 +978,17 @@ body { min-height: 100%; }
    <main class="main">
      <section class="mobile-home" id="mobileHome">
   <header class="home-top">
-    <div class="home-logo"><img src="https://raw.githubusercontent.com/rekapinyu/www.rekapinyu.web.id/main/Galery/Logo%20Mobile.png" alt="Logo"></div>
+    <div class="home-logo" aria-label="Logo Rekapinyu"><span class="home-logo-circle" aria-hidden="true"></span></div>
     <div class="home-search"><span>Cari...</span><span class="material-symbols-rounded">search</span></div>
-    <button class="home-top-icon" type="button" aria-label="Notifikasi"><span class="material-symbols-rounded">notifications</span></button>
-    <button class="home-top-icon" type="button" aria-label="Bagikan"><span class="material-symbols-rounded">share</span></button>
+    <div class="home-profile-wrap">
+      <button class="home-profile-button" id="homeProfileButton" type="button" aria-label="Profil" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"></circle><path d="M5 20c.4-3.5 3-5.7 7-5.7s6.6 2.2 7 5.7"></path></svg>
+      </button>
+      <div class="home-profile-dropdown" id="homeProfileDropdown" hidden>
+        <button type="button" class="home-role-option is-selected" data-home-role="Admin">Admin</button>
+        <button type="button" class="home-role-option" data-home-role="Karyawan">Karyawan</button>
+      </div>
+    </div>
   </header>
   <section class="home-welcome">
     <div class="home-greeting"><strong>Selamat datang,</strong><span>TOKO INOYA</span></div>
@@ -942,11 +1024,9 @@ body { min-height: 100%; }
     </div>
   </section>
   <nav class="home-bottom-nav" aria-label="Navigasi utama">
-    <button class="is-active" type="button" data-home-tab="beranda"><span class="material-symbols-rounded">account_balance_wallet</span><small>Depasment</small></button>
+    <button class="is-active" type="button" data-home-tab="beranda"><span class="material-symbols-rounded">home</span><small>Beranda</small></button>
     <button type="button" data-home-tab="kasir"><span class="material-symbols-rounded">point_of_sale</span><small>Kasir</small></button>
-    <button type="button" data-home-tab="produk"><span class="material-symbols-rounded">storefront</span><small>Deshop</small></button>
-    <button type="button" data-home-tab="laporan"><span class="material-symbols-rounded">inventory_2</span><small>Defood</small></button>
-    <button type="button" data-home-tab="akun"><span class="material-symbols-rounded">person</span><small>Akunmu</small></button>
+    <button type="button" data-home-tab="akun"><span class="material-symbols-rounded">person</span><small>Profil</small></button>
   </nav>
 </section>
     <div class="mobile-toolbar"><button class="mobile-bluetooth" id="mobileBluetooth" type="button" title="Cari dan hubungkan printer Bluetooth" aria-label="Cari dan hubungkan printer Bluetooth"><span class="material-symbols-rounded" id="bluetoothStatusIcon" aria-hidden="true">bluetooth_searching</span></button><button class="mobile-shift" id="shiftMobile">SHIFT</button><input id="mobileSearch" placeholder="cari produk" aria-label="Cari produk"><input id="mobileBarcode" placeholder="barcode" aria-label="Barcode"></div>
@@ -1934,5 +2014,38 @@ restoreProductFolderOnStartup();
     return false;
   });
 </script>
+
+<script>
+(function () {
+  const profileButton = document.getElementById('homeProfileButton');
+  const dropdown = document.getElementById('homeProfileDropdown');
+  if (!profileButton || !dropdown) return;
+
+  profileButton.addEventListener('click', function (event) {
+    event.stopPropagation();
+    const opening = dropdown.hidden;
+    dropdown.hidden = !opening;
+    profileButton.setAttribute('aria-expanded', String(opening));
+  });
+
+  dropdown.addEventListener('click', function (event) {
+    const option = event.target.closest('[data-home-role]');
+    if (!option) return;
+    dropdown.querySelectorAll('[data-home-role]').forEach(function (item) {
+      item.classList.toggle('is-selected', item === option);
+    });
+    dropdown.hidden = true;
+    profileButton.setAttribute('aria-expanded', 'false');
+  });
+
+  document.addEventListener('click', function (event) {
+    if (!event.target.closest('.home-profile-wrap')) {
+      dropdown.hidden = true;
+      profileButton.setAttribute('aria-expanded', 'false');
+    }
+  });
+})();
+</script>
+
 </body>
 </html>
