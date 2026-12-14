@@ -1328,14 +1328,6 @@ body { min-height: 100%; }
 @media screen and (orientation:landscape),(min-width:1101px){
  #productAddFloatingButton,#productAddSheetBackdrop{display:none!important}
 }
-
-@media screen and (orientation:portrait) and (max-width:1100px){
- body:not(.mobile-product-menu) #productAddFloatingButton,
- body:not(.mobile-product-menu) #productAddSheetBackdrop{
-  display:none!important;visibility:hidden!important;pointer-events:none!important;
- }
- body.mobile-product-menu #productAddFloatingButton{display:flex!important;visibility:visible!important}
-}
 </style>
 
 </head>
@@ -2464,11 +2456,22 @@ restoreProductFolderOnStartup();
  const sheet=$('productAddSheet'),handle=$('productAddSheetHandle'),mount=$('productAddSheetMount');
  const close=$('productAddSheetClose');
  if(!toolbar||!fab||!backdrop||!sheet||!handle||!mount)return;
+ const syncProductFab=()=>{
+  const active=document.body.classList.contains('mobile-product-menu');
+  fab.style.display=active?'flex':'none';
+  fab.style.visibility=active?'visible':'hidden';
+  fab.style.pointerEvents=active?'auto':'none';
+  if(!active){backdrop.classList.remove('open');backdrop.setAttribute('aria-hidden','true');}
+ };
+ const menuObserver=new MutationObserver(syncProductFab);
+ menuObserver.observe(document.body,{attributes:true,attributeFilter:['class']});
+ syncProductFab();
  const originalParent=toolbar.parentNode, originalNext=toolbar.nextSibling;
  mount.appendChild(toolbar);
  const open=()=>{backdrop.classList.add('open');backdrop.setAttribute('aria-hidden','false');sheet.style.transform='';};
  const shut=()=>{backdrop.classList.remove('open');backdrop.setAttribute('aria-hidden','true');sheet.style.transform='';};
- fab.addEventListener('click',open);close.addEventListener('click',shut);
+ fab.addEventListener('click',()=>{syncProductFab();if(document.body.classList.contains('mobile-product-menu'))open();});
+ close.addEventListener('click',shut);
  backdrop.addEventListener('click',e=>{if(e.target===backdrop)shut();});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&backdrop.classList.contains('open'))shut();});
  let active=false,lastY=0,offset=0;
