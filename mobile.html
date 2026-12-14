@@ -1328,6 +1328,31 @@ body { min-height: 100%; }
 @media screen and (orientation:landscape),(min-width:1101px){
  #productAddFloatingButton,#productAddSheetBackdrop{display:none!important}
 }
+
+@media screen and (orientation:portrait) and (max-width:1100px){
+ body.mobile-product-menu .mainhead,
+ body.mobile-product-menu .categories{display:none!important}
+ body.mobile-product-menu .main{padding-top:calc(env(safe-area-inset-top,0px) + 12px)!important}
+ body.mobile-product-menu .products{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:12px!important;padding:12px 12px 120px!important;align-items:start!important;
+ }
+ body.mobile-product-menu .products-empty{
+  grid-column:1/-1!important;margin:12px 4px!important;padding:22px 16px!important;
+  border-radius:16px!important;background:#fff!important;text-align:center!important;
+  color:#64748b!important;line-height:1.55!important;box-shadow:0 3px 14px rgba(15,23,42,.05)!important;
+ }
+ body.mobile-product-menu .products .product{
+  min-width:0!important;width:100%!important;cursor:default!important;
+  border-radius:16px!important;overflow:hidden!important;background:#fff!important;
+  box-shadow:0 3px 14px rgba(15,23,42,.07)!important;
+ }
+ body.mobile-product-menu .products .product .productpic{height:112px!important}
+ body.mobile-product-menu .products .product .productbody{padding:10px!important}
+ body.mobile-product-menu .products .product .add{display:none!important}
+ body.mobile-product-menu .products .product .product-admin-actions{display:flex!important;gap:7px!important}
+ body.mobile-product-menu .products .product .product-admin-actions button{flex:1!important;min-width:0!important}
+}
 </style>
 
 </head>
@@ -1820,7 +1845,7 @@ async function restoreProductFolderOnStartup(){
 function renderCategories(){document.getElementById('categories').innerHTML=categories.map(c=>`<button class="category ${activeCategory===c.name?'active':''}" data-cat="${c.name}"><span class="food">${c.icon}</span><span>${c.name}</span></button>`).join('');document.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{activeCategory=b.dataset.cat;renderCategories();renderProducts()})}
 function productPhotoSource(p){const saved=String(p.photo||'').trim();if(/^(data:image\/|https?:\/\/|blob:|file:)/i.test(saved))return saved;return p.folderPhoto||saved;}
 function renderProducts(){
- const isInventoryMenu=currentMobileMenu==='produk'&&window.matchMedia('(orientation: landscape) and (max-width: 1100px)').matches;
+ const isInventoryMenu=currentMobileMenu==='produk'&&window.matchMedia('(max-width: 1100px)').matches;
  const host=document.getElementById('products');
  if(!productFolderReady){host.innerHTML='<div class="products-empty">Pilih folder target melalui menu Produk untuk membuat subfolder Produk Kasir dan membaca data JSON.</div>';return;}
  if(!products.length){host.innerHTML=`<div class="products-empty">Belum ada produk di ${escapeHtml(selectedProductsPath())} (JSON).</div>`;return;}
