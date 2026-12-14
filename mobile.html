@@ -1474,6 +1474,67 @@ body { min-height: 100%; }
 }
 </style>
 
+
+<style id="kasir-produk-grid-reference-layout">
+@media screen and (orientation:portrait) and (max-width:1100px) {
+ body.mobile-cashier-menu .main,
+ body.mobile-product-menu .main {
+  display:block!important;position:relative!important;width:100%!important;height:100dvh!important;
+  min-height:0!important;overflow-x:hidden!important;overflow-y:auto!important;
+  padding:calc(env(safe-area-inset-top,0px) + 48px) 5px 112px!important;
+  background:#f4f5f8!important;box-sizing:border-box!important;
+ }
+ body.mobile-cashier-menu .mainhead,
+ body.mobile-product-menu .mainhead,
+ body.mobile-cashier-menu .categories,
+ body.mobile-product-menu .categories {display:none!important}
+ body.mobile-cashier-menu .products,
+ body.mobile-product-menu .products {
+  display:grid!important;width:100%!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:10px!important;align-content:start!important;align-items:stretch!important;
+  padding:8px 7px 115px!important;overflow:visible!important;box-sizing:border-box!important;
+ }
+ body.mobile-cashier-menu .products .product,
+ body.mobile-product-menu .products .product {
+  display:flex!important;flex-direction:column!important;gap:7px!important;
+  min-width:0!important;width:100%!important;height:auto!important;padding:10px!important;
+  border:1px solid #e1e6ee!important;border-radius:13px!important;background:#fff!important;
+  box-shadow:0 2px 6px rgba(18,35,62,.06)!important;overflow:hidden!important;
+ }
+ .rekapinyu-card-top {display:flex!important;align-items:center!important;gap:8px!important;min-width:0!important;min-height:74px!important}
+ body.mobile-cashier-menu .rekapinyu-card-top .productpic,
+ body.mobile-product-menu .rekapinyu-card-top .productpic {
+  display:grid!important;place-items:center!important;flex:0 0 72px!important;width:72px!important;
+  height:72px!important;min-width:72px!important;border:0!important;border-radius:5px!important;background:#f8fafc!important;
+ }
+ .rekapinyu-card-top .productpic::after{display:none!important}
+ .rekapinyu-card-top .productpic img{width:100%!important;height:100%!important;object-fit:contain!important}
+ .rekapinyu-card-title {display:flex!important;flex-direction:column!important;gap:4px!important;min-width:0!important;align-self:flex-start!important;padding-top:4px!important}
+ .rekapinyu-card-title .productname {display:block!important;min-height:0!important;font-size:12px!important;line-height:1.25!important;font-weight:750!important;white-space:normal!important;overflow-wrap:anywhere!important;color:#182033!important}
+ .rekapinyu-card-title small {font-size:10px!important;color:#8993a3!important}
+ .rekapinyu-unit-select {display:grid!important;grid-template-columns:1fr 1fr!important;height:30px!important;overflow:hidden!important;border:1px solid #f0d6aa!important;border-radius:7px!important;background:#fffaf2!important}
+ .rekapinyu-unit-select span,.rekapinyu-unit-select select {display:flex!important;align-items:center!important;justify-content:center!important;min-width:0!important;width:100%!important;height:100%!important;padding:0 5px!important;border:0!important;border-radius:0!important;background:transparent!important;color:#242424!important;text-align:center!important;font-size:9px!important;font-weight:750!important}
+ .rekapinyu-unit-select span {border-right:1px solid #f0d6aa!important}
+ .rekapinyu-unit-select select {appearance:auto!important}
+ .rekapinyu-stock-row {display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:3px!important}
+ .rekapinyu-stock-row div {display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;min-width:0!important;min-height:31px!important;padding:3px 1px!important;border:1px solid #f1d9b5!important;border-radius:6px!important;background:#fffaf5!important}
+ .rekapinyu-stock-row span {font-size:7px!important;line-height:1.1!important;color:#9a83a5!important;font-weight:700!important}
+ .rekapinyu-stock-row b {font-size:10px!important;line-height:1.2!important;color:#d94c50!important;font-weight:750!important}
+ .rekapinyu-value-box {display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;min-height:47px!important;padding:5px 3px!important;border:1px solid #c8def7!important;border-radius:8px!important;background:#eef6ff!important}
+ .rekapinyu-value-box small {font-size:7px!important;line-height:1.1!important;color:#8797ad!important;font-weight:700!important}
+ .rekapinyu-value-box b {font-size:11px!important;line-height:1.2!important;color:#1d5cc0!important;font-weight:750!important}
+ .rekapinyu-value-box.sell,.rekapinyu-value-box.profit {border-color:#c5efd9!important;background:#edfff5!important}
+ .rekapinyu-value-box.sell b,.rekapinyu-value-box.profit b {color:#07875f!important}
+ body.mobile-cashier-menu .rekapinyu-grid-card {cursor:pointer!important}
+ body.mobile-product-menu .rekapinyu-grid-card {cursor:default!important}
+ body.mobile-cashier-menu .rekapinyu-grid-card .product-admin-actions {display:none!important}
+ body.mobile-product-menu .rekapinyu-grid-card .product-admin-actions {display:flex!important;gap:5px!important;margin-top:0!important}
+ body.mobile-product-menu .rekapinyu-grid-card .product-admin-actions button {height:27px!important;font-size:9px!important}
+ body.mobile-cashier-menu .rekapinyu-grid-card .add {display:none!important}
+ body.mobile-product-menu .rekapinyu-grid-card .add {display:none!important}
+}
+</style>
+
 </head>
 <body>
 <div class="stage">
@@ -1652,8 +1713,9 @@ function normalizeProduct(raw,index=0){
  const cost=toUiAmount(source,['cost','hpp','HPP','hargaBeli','harga_beli','Harga Beli','Harga HPP','hargaPokok','harga_pokok'],['costInternal','hppInternal']);
  const stockManual=Math.max(0,numberValue(firstValue(source,['stockManual','stokManual','stok_manual','stock_manual','Stok Manual','stok manual','stok','stock'])??0));
  const stockBarcode=Math.max(0,numberValue(firstValue(source,['stockBarcode','stokBarcode','stok_barcode','stock_barcode','Stok Barcode','stok barcode','barcodeStock'])??0));
+ const stockEcer=Math.max(0,numberValue(firstValue(source,['stockEcer','stokEcer','stok_ecer','stock_ecer','Stok Ecer','stok ecer','ecerStock'])??0));
  const photo=String(firstValue(source,['photo','foto','Foto','Foto Produk','fotoProduk','foto_produk','imageUrl','image','gambar','urlFoto'])??'');
- return {...source,id,name,category,desc:String(firstValue(source,['desc','deskripsi','satuan','unit'])??'1 pcs'),price,cost,barcode,stockManual,stockBarcode,photo,icon:String(firstValue(source,['icon','emoji'])??'📦')};
+ return {...source,id,name,category,desc:String(firstValue(source,['desc','deskripsi','satuan','unit'])??'1 pcs'),price,cost,barcode,stockManual,stockBarcode,stockEcer,photo,icon:String(firstValue(source,['icon','emoji'])??'📦')};
 }
 function productIdentity(p){
  const barcode=String(p.barcode||'').trim().toLowerCase();
@@ -1954,31 +2016,51 @@ async function restoreProductFolderOnStartup(){
 function renderCategories(){}
 function productPhotoSource(p){const saved=String(p.photo||'').trim();if(/^(data:image\/|https?:\/\/|blob:|file:)/i.test(saved))return saved;return p.folderPhoto||saved;}
 function renderProducts(){
- const isInventoryMenu=currentMobileMenu==='produk'&&window.matchMedia('(max-width: 1100px)').matches;
+ const isMobileView=window.matchMedia('(max-width: 1100px)').matches;
+ const isInventoryMenu=currentMobileMenu==='produk'&&isMobileView;
  const host=document.getElementById('products');
- if(!productFolderReady){host.innerHTML='<div class="products-empty">Pilih folder target melalui menu Produk untuk membuat subfolder Produk Kasir dan membaca data JSON.</div>';return;}
+ if(!productFolderReady){host.innerHTML='<div class="products-empty">Pilih folder target melalui menu Produk untuk membaca data JSON.</div>';return;}
  if(!products.length){host.innerHTML=`<div class="products-empty">Belum ada produk di ${escapeHtml(selectedProductsPath())} (JSON).</div>`;return;}
  let filtered=[];
  if(isInventoryMenu){
-  const preferredOrder=products.map(p=>p.id);
-  const byId=new Map(products.map(p=>[String(p.id),p]));
-  filtered=preferredOrder.map(id=>byId.get(String(id))).filter(Boolean);
+  filtered=products.slice();
  }else{
   const q=(document.getElementById('mobileSearch')?.value||document.getElementById('search').value).toLowerCase();
   filtered=products.filter(p=>p.name.toLowerCase().includes(q));
-  if(!filtered.length)filtered=products.filter(p=>p.name.toLowerCase().includes(q));
  }
  host.innerHTML=filtered.map(p=>{
   const photoSrc=productPhotoSource(p);
+  const rawUnits=p.units??p.satuanList??p.daftarSatuan??p.unitOptions??p.satuan;
+  const units=Array.isArray(rawUnits)?rawUnits.map(x=>typeof x==='object'?(x.name||x.nama||x.unit||x.satuan||''):x).filter(Boolean):String(rawUnits||p.desc||'').split(/[;,|]/).map(x=>x.trim()).filter(Boolean);
+  const unitOptions=[...new Set(units.map(String))];
+  const options=`<option value="">PILIH</option>${unitOptions.map(u=>`<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join('')}`;
+  const ecer=Math.max(0,Number(p.stockEcer??p.stokEcer??0)||0);
+  const profit=Number(p.price||0)-Number(p.cost||0);
   const managementActions=isInventoryMenu?`<div class="product-admin-actions"><button type="button" class="product-edit-btn" data-edit-product="${escapeHtml(p.id)}">Edit</button><button type="button" class="product-delete-btn" data-delete-product="${escapeHtml(p.id)}">Hapus</button></div>`:'';
-  return `<article class="product" data-product-card="${escapeHtml(p.id)}"><div class="productpic">${photoSrc?`<img class="product-photo-img" src="${escapeHtml(photoSrc)}" alt="${escapeHtml(p.name)}" style="width:100%;height:100%;object-fit:contain;position:relative;z-index:1">`:`<span class="product-placeholder-icon" aria-hidden="true">▣</span>`}</div><div class="productbody"><div class="productname" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div><div class="inventory-state"><span>Stok Manual<br><b>${Math.floor(Number(p.stockManual)||0)}</b></span><span>Stok Barcode<br><b>${Math.floor(Number(p.stockBarcode)||0)}</b></span></div><div class="inventory-price"><span>Harga Beli<br><b>${money(p.cost??p.price*.8)}</b></span></div><div class="inventory-price sell"><span>Harga Jual<br><b>${money(p.price)}</b></span></div>${managementActions}<button class="add" data-add="${escapeHtml(p.id)}">＋ &nbsp;Add to cart</button></div></article>`;
+  return `<article class="product rekapinyu-grid-card" data-product-card="${escapeHtml(p.id)}">
+   <div class="rekapinyu-card-top">
+    <div class="productpic">${photoSrc?`<img class="product-photo-img" src="${escapeHtml(photoSrc)}" alt="${escapeHtml(p.name)}" style="width:100%;height:100%;object-fit:contain;position:relative;z-index:1">`:`<span class="product-placeholder-icon" aria-hidden="true">▣</span>`}</div>
+    <div class="rekapinyu-card-title"><div class="productname" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div><small>${escapeHtml(p.category||'')}</small></div>
+   </div>
+   <label class="rekapinyu-unit-select"><span>SATUAN</span><select aria-label="Pilih satuan produk" data-product-unit="${escapeHtml(p.id)}">${options}</select></label>
+   <div class="rekapinyu-stock-row">
+    <div><span>MANUAL</span><b>${Math.floor(Number(p.stockManual)||0)}</b></div>
+    <div><span>BARCODE</span><b>${Math.floor(Number(p.stockBarcode)||0)}</b></div>
+    <div><span>ECER</span><b>${ecer}</b></div>
+   </div>
+   <div class="rekapinyu-value-box hpp"><small>HARGA HPP</small><b>${money(p.cost)}</b></div>
+   <div class="rekapinyu-value-box sell"><small>HARGA JUAL</small><b>${money(p.price)}</b></div>
+   <div class="rekapinyu-value-box profit"><small>PROFIT / LABA</small><b>${money(profit)}</b></div>
+   ${managementActions}
+   <button class="add" data-add="${escapeHtml(p.id)}">＋ &nbsp;Tambah ke keranjang</button>
+  </article>`;
  }).join('');
  document.querySelectorAll('[data-add]').forEach(b=>b.onclick=e=>{e.stopPropagation();addToCart(b.dataset.add,'manual')});
  document.querySelectorAll('[data-edit-product]').forEach(b=>b.onclick=e=>{e.stopPropagation();openProductEdit(b.dataset.editProduct)});
  document.querySelectorAll('[data-delete-product]').forEach(b=>b.onclick=e=>{e.stopPropagation();deleteManagedProduct(b.dataset.deleteProduct)});
  document.querySelectorAll('[data-product-card]').forEach(card=>card.addEventListener('click',e=>{
-  if(e.target.closest('[data-add],[data-edit-product],[data-delete-product]'))return;
-  if(!isInventoryMenu&&(window.matchMedia('(orientation: landscape) and (max-width: 1100px)').matches||(document.body.classList.contains('mobile-cashier-menu')&&window.matchMedia('(orientation: portrait) and (max-width: 1100px)').matches)))addToCart(card.dataset.productCard,'manual');
+  if(e.target.closest('[data-add],[data-edit-product],[data-delete-product],select'))return;
+  if(!isInventoryMenu&&isMobileView)addToCart(card.dataset.productCard,'manual');
  }));
 }
 function findProductById(id){return products.find(p=>String(p.id)===String(id));}
