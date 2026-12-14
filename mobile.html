@@ -6,7 +6,7 @@
 </div>
 <div class="product-form-backdrop" id="productFormBackdrop">
   <div class="product-form-sheet" role="dialog" aria-modal="true" aria-label="Tambah Produk">
-    <div class="product-form-sheet-head"><strong>Tambah Produk</strong><button type="button" id="closeProductFormFab" aria-label="Tutup">×</button></div>
+    <div class="product-form-sheet-head"><div class="product-sheet-drag-area"><span class="product-sheet-handle"></span><strong>Tambah Produk</strong></div><button type="button" id="closeProductFormFab" aria-label="Tutup">×</button></div>
     <div id="productFormMount"></div>
   </div>
 </div>
@@ -1368,6 +1368,14 @@ body { min-height: 100%; }
  body.mobile-product-menu .product-mobile-actions{display:none}
 }
 @keyframes productSheetIn{from{transform:translateY(28px);opacity:.6}to{transform:translateY(0);opacity:1}}
+
+@media screen and (orientation:portrait) and (max-width:1100px){
+ body.mobile-product-menu .product-form-sheet{transform:translateY(0);transition:transform .28s cubic-bezier(.22,.8,.25,1);will-change:transform}
+ body.mobile-product-menu .product-form-sheet.dragging{transition:none!important}
+ body.mobile-product-menu .product-form-sheet-head{touch-action:none;user-select:none;cursor:grab}
+ body.mobile-product-menu .product-sheet-drag-area{display:flex;flex:1;min-width:0;flex-direction:column;align-items:center;gap:7px}
+ body.mobile-product-menu .product-sheet-handle{display:block;width:42px;height:5px;border-radius:9px;background:#cbd5e1;margin:0 auto 2px}
+}
 </style>
 </head>
 <body>
@@ -2493,6 +2501,28 @@ restoreProductFolderOnStartup();
  document.addEventListener('click',e=>{
   if(e.target.closest('#saveProductBtn'))backdrop.classList.remove('open');
  });
+ // Drag the bottom sheet smoothly up and down from its header/handle.
+ const sheet=backdrop.querySelector('.product-form-sheet');
+ const dragArea=backdrop.querySelector('.product-form-sheet-head');
+ let lastY=0,dragging=false,currentOffset=0;
+ const setOffset=v=>{currentOffset=Math.max(0,Math.min(v,Math.max(0,sheet.offsetHeight-150)));sheet.style.transform=`translateY(${currentOffset}px)`};
+ dragArea?.addEventListener('pointerdown',e=>{
+  if(e.target.closest('#closeProductFormFab'))return;
+  dragging=true;lastY=e.clientY;sheet.classList.add('dragging');
+  dragArea.setPointerCapture?.(e.pointerId);
+ });
+ dragArea?.addEventListener('pointermove',e=>{
+  if(!dragging)return;
+  const delta=e.clientY-lastY;lastY=e.clientY;setOffset(currentOffset+delta);
+ });
+ const endDrag=()=>{
+  if(!dragging)return;dragging=false;sheet.classList.remove('dragging');
+  if(currentOffset>sheet.offsetHeight*.42){backdrop.classList.remove('open');sheet.style.transform='translateY(0px)';currentOffset=0;}
+  else if(currentOffset<70){sheet.style.transform='translateY(0px)';currentOffset=0;}
+ };
+ dragArea?.addEventListener('pointerup',endDrag);
+ dragArea?.addEventListener('pointercancel',endDrag);
+ add.addEventListener('click',()=>{sheet.style.transform='translateY(0px)';currentOffset=0;});
 })();
 </script>
 </body>
