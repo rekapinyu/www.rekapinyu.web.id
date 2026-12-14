@@ -1583,6 +1583,88 @@ body { min-height: 100%; }
 }
 </style>
 
+
+<style id="kasir-produk-photo-full-frame">
+@media screen and (orientation:portrait) and (max-width:1100px) {
+  body.mobile-cashier-menu .rekapinyu-card-top .productpic,
+  body.mobile-product-menu .rekapinyu-card-top .productpic {
+    position:relative!important;
+    display:block!important;
+    flex:0 0 72px!important;
+    width:72px!important;
+    min-width:72px!important;
+    height:72px!important;
+    min-height:72px!important;
+    padding:0!important;
+    overflow:hidden!important;
+    background:#f8fafc!important;
+  }
+  body.mobile-cashier-menu .rekapinyu-card-top .productpic img,
+  body.mobile-product-menu .rekapinyu-card-top .productpic img {
+    display:block!important;
+    position:absolute!important;
+    inset:0!important;
+    width:100%!important;
+    height:100%!important;
+    max-width:none!important;
+    max-height:none!important;
+    padding:0!important;
+    object-fit:cover!important;
+    object-position:center!important;
+  }
+}
+</style>
+
+
+<style id="produk-kasir-sticky-search-capsule">
+@media screen and (orientation:portrait) and (max-width:1100px) {
+  body.mobile-product-menu .product-menu-search-capsule {
+    position:fixed!important;
+    top:max(12px,env(safe-area-inset-top))!important;
+    left:50%!important;
+    right:auto!important;
+    transform:translateX(-50%)!important;
+    z-index:1280!important;
+    display:flex!important;
+    align-items:center!important;
+    gap:10px!important;
+    width:min(285px,calc(100% - 44px))!important;
+    height:56px!important;
+    min-height:56px!important;
+    padding:0 17px!important;
+    border:1px solid #e6eaf2!important;
+    border-radius:30px!important;
+    background:#fff!important;
+    box-shadow:0 5px 20px #17264a26!important;
+    box-sizing:border-box!important;
+  }
+  body.mobile-product-menu .product-menu-search-capsule .material-symbols-rounded {
+    flex:0 0 auto!important;
+    font-size:21px!important;
+    color:#64748b!important;
+  }
+  body.mobile-product-menu .product-menu-search-capsule input {
+    flex:1 1 auto!important;
+    width:100%!important;
+    min-width:0!important;
+    height:38px!important;
+    padding:0!important;
+    border:0!important;
+    outline:0!important;
+    background:transparent!important;
+    color:#182033!important;
+    font:400 13px/1.2 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif!important;
+    box-shadow:none!important;
+  }
+  body.mobile-product-menu .product-menu-search-capsule input::placeholder {color:#929aaa!important}
+  body.mobile-product-menu .main {padding-top:calc(env(safe-area-inset-top,0px) + 78px)!important}
+  body.mobile-product-menu .products {padding-top:8px!important}
+}
+@media screen and (orientation:portrait) and (max-width:380px) {
+  body.mobile-product-menu .product-menu-search-capsule {width:calc(100% - 30px)!important}
+}
+</style>
+
 </head>
 <body>
 <div class="stage">
@@ -1667,6 +1749,7 @@ body { min-height: 100%; }
     </div>
     <div class="mainhead"><h1>Produk Kasir</h1><div class="searchrow"><input class="search" id="search" placeholder="⌕  Cari produk..." aria-label="Search products"></div></div>
     
+    <div class="product-menu-search-capsule" id="productMenuSearchCapsule"><span class="material-symbols-rounded" aria-hidden="true">search</span><input id="productMenuSearch" type="search" placeholder="Cari produk..." aria-label="Cari produk"></div>
     <div class="products" id="products"></div>
    </main>
    <aside class="order cart-drawer-panel" id="cartDrawer">
@@ -2071,7 +2154,8 @@ function renderProducts(){
  if(!products.length){host.innerHTML=`<div class="products-empty">Belum ada produk di ${escapeHtml(selectedProductsPath())} (JSON).</div>`;return;}
  let filtered=[];
  if(isInventoryMenu){
-  filtered=products.slice();
+  const q=(document.getElementById('productMenuSearch')?.value||'').trim().toLowerCase();
+  filtered=products.filter(p=>String(p.name||'').toLowerCase().includes(q)||String(p.category||'').toLowerCase().includes(q));
  }else{
   const q=(document.getElementById('mobileSearch')?.value||document.getElementById('search').value).toLowerCase();
   filtered=products.filter(p=>p.name.toLowerCase().includes(q));
@@ -2153,6 +2237,7 @@ function renderCart(){
 function toast(msg){let el=document.getElementById('toast');el.textContent=msg;el.style.display='block';clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>el.style.display='none',2200)}
 document.getElementById('search').addEventListener('input',renderProducts);
 document.getElementById('mobileSearch')?.addEventListener('input',renderProducts);
+document.getElementById('productMenuSearch')?.addEventListener('input',renderProducts);
 document.getElementById('clear').onclick=()=>{cart.clear();cartSources.clear();discount=0;renderCart();toast('Order cleared')};
 document.getElementById('apply').onclick=()=>{let code=document.getElementById('promo').value.trim().toUpperCase();let subtotal=[...cart.entries()].reduce((s,[id,q])=>s+(findProductById(id)?.price||0)*q,0);discount=0;renderCart();toast('Kode promo tidak tersedia')};
 
