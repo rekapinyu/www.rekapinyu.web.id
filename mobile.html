@@ -22,15 +22,15 @@ button,input,select{font:inherit}button{cursor:pointer}
 .main{padding:18px 18px 16px;min-width:0;display:flex;flex-direction:column;overflow:hidden}
 .mainhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px}.mainhead h1{font-size:17px;font-weight:650;margin:0;letter-spacing:-.4px}
 .searchrow{display:flex;gap:8px}.search{width:220px;max-width:26vw;border:1px solid #eff0f0;border-radius:7px;padding:8px 10px;outline:none}.filter{border:1px solid #eff0f0;background:#fff;border-radius:7px;padding:8px 12px;color:#5f6665}
-.categories{display:grid;grid-template-columns:repeat(7,minmax(68px,1fr));gap:9px;margin-bottom:14px}
-.category{border:1px solid #f0f1f1;border-radius:13px;background:#fff;min-width:0;padding:9px 4px 10px;text-align:center;color:#666d6b;display:flex;align-items:center;flex-direction:column;gap:7px;min-height:91px}
-.category .food{font-size:28px;line-height:34px;filter:drop-shadow(0 3px 2px #00000012)}.category span:last-child{font-size:10px;white-space:nowrap}
-.category.active{background:#e5f4f0;border-color:#e5f4f0;color:#171b19}
+
+
+
+
 .products{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;overflow:auto;padding:0 0 2px;align-content:start}
 .product{border:1px solid #eceeee;border-radius:13px;overflow:hidden;background:#fff;display:flex;flex-direction:column;min-width:0;box-shadow:0 2px 4px #00000003}
 .productpic{height:125px;background:linear-gradient(145deg,#fff,#fbfcfb);display:grid;place-items:center;border-bottom:1px solid #f3f3f3;position:relative;overflow:hidden}
 .productpic:after{content:"";position:absolute;bottom:18px;width:66%;height:14px;border-radius:50%;background:#b7b5a83b;filter:blur(7px)}
-.sushi{font-size:69px;z-index:1;filter:drop-shadow(0 5px 3px #00000017);transform:rotate(-7deg)}
+
 .productbody{padding:9px 9px 8px;display:flex;flex-direction:column;flex:1;gap:7px}.productname{font-size:11px;font-weight:650;line-height:1.35;min-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .productmeta{display:flex;justify-content:space-between;align-items:center;gap:4px;color:#7b8280;font-size:10px}.price{color:var(--green-dark);font-weight:650;font-size:11px;white-space:nowrap}
 .add{border:0;background:#e5f5f1;color:#0b9979;border-radius:7px;padding:7px 5px;margin-top:auto}.add:hover{background:#c9eee4}
@@ -236,7 +236,7 @@ body { min-height: 100%; }
     border-radius: 8px !important; background: #fff !important; overflow: hidden !important;
   }
   .productpic::after { display: none !important; }
-  .sushi { font-size: clamp(34px, 6vh, 48px) !important; line-height: 1 !important; transform: none !important; }
+  .product-placeholder-icon { font-size: clamp(34px, 6vh, 48px) !important; line-height: 1 !important; transform: none !important; }
   .productbody {
     display: flex !important; flex: 1 1 auto !important; flex-direction: column !important;
     gap: 4px !important; width: 100% !important; min-width: 0 !important;
@@ -360,7 +360,7 @@ body { min-height: 100%; }
     background:#fff; box-shadow:0 1px 2px rgba(15,23,42,.06); box-sizing:border-box;
   }
   /* Product thumbnail: enlarge the product icon inside the same light rounded box. */
-  .cart-item-photo .sushi {
+  .cart-item-photo .product-placeholder-icon {
     display:block; width:auto; height:auto; font-size:18px !important; line-height:1 !important;
     transform:none !important; filter:none !important; margin:0; padding:0;
   }
@@ -486,7 +486,6 @@ body { min-height: 100%; }
   .product-manager-toolbar .pm-photo span { display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .product-manager-toolbar .pm-photo input[type="file"] { position:absolute; inset:0; width:100%; height:100%; padding:0; opacity:0; cursor:pointer; }
   .product-manager-toolbar .pm-name { flex-grow:1.35; }
-  .product-manager-toolbar .pm-category { flex-grow:.85; appearance:auto; }
   .product-manager-toolbar .pm-hpp { flex-grow:1.05; }
   .product-manager-toolbar .pm-price { flex-grow:1; }
   .product-manager-toolbar .pm-barcode { flex-grow:1; }
@@ -537,7 +536,6 @@ body { min-height: 100%; }
   .product-manager-toolbar .pm-photo input[type="file"] { padding:0; }
   .product-manager-toolbar .pm-name { flex-grow:1.2; }
   .product-manager-toolbar .pm-photo { flex-grow:.62; }
-  .product-manager-toolbar .pm-category { flex-grow:.85; }
   .product-manager-toolbar .pm-hpp { flex-grow:1.05; }
   .product-manager-toolbar .pm-price { flex-grow:1; }
   .product-manager-toolbar .pm-barcode { flex-grow:1; }
@@ -1077,7 +1075,7 @@ body { min-height: 100%; }
   }
   body.mobile-cashier-menu .productpic:after {display:none!important}
   body.mobile-cashier-menu .product-photo-img {object-fit:contain!important}
-  body.mobile-cashier-menu .sushi {font-size:34px!important;transform:none!important}
+  body.mobile-cashier-menu .product-placeholder-icon {font-size:34px!important;transform:none!important}
   body.mobile-cashier-menu .productbody {
     display:flex!important; flex:1 1 auto!important; min-width:0!important;
     padding:0!important; gap:4px!important;
@@ -1331,7 +1329,7 @@ body { min-height: 100%; }
 
 @media screen and (orientation:portrait) and (max-width:1100px){
  body.mobile-product-menu .mainhead,
- body.mobile-product-menu .categories{display:none!important}
+ body.mobile-product-menu 
  body.mobile-product-menu .main{padding-top:calc(env(safe-area-inset-top,0px) + 12px)!important}
  body.mobile-product-menu .products{
   display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
@@ -1381,7 +1379,7 @@ body { min-height: 100%; }
 <body>
 <div class="stage">
  <div class="browser">
-  <div class="browserbar"><i class="dot red"></i><i class="dot yellow"></i><i class="dot green"></i><span class="browsericon">▣</span><span style="margin-left:8px">‹</span><span>›</span><div class="address">♙ https://sushiban/dashboard/order.com</div><span>⟳</span><span>⇧</span><span>＋</span><span>▢</span></div>
+  <div class="browserbar"><i class="dot red"></i><i class="dot yellow"></i><i class="dot green"></i><span class="browsericon">▣</span><span style="margin-left:8px">‹</span><span>›</span><div class="address">♙ https://produkban/dashboard/order.com</div><span>⟳</span><span>⇧</span><span>＋</span><span>▢</span></div>
   <div class="app">
    <aside class="sidebar">
     <div class="mobile-brand"><img src="https://raw.githubusercontent.com/rekapinyu/www.rekapinyu.web.id/main/Galery/Logo%20Mobile.png" alt="Logo Rekapinyu" /></div>
@@ -1405,7 +1403,7 @@ body { min-height: 100%; }
     <button class="mobile-logout" type="button" title="Logout" aria-label="Logout">
       <span class="material-symbols-rounded" aria-hidden="true">logout</span>
     </button>
-    <div class="logo">🍣</div>
+    <div class="logo" aria-label="Rekapinyu">▣</div>
     <button class="navbtn" title="Home">⌂</button><button class="navbtn active" title="Products">▦</button><button class="navbtn" title="Orders">▤</button><button class="navbtn" title="Customers">♧</button><button class="navbtn" title="Inventory">⬡</button><button class="navbtn" title="Reports">▥</button>
     <div class="navspacer"></div><button class="navbtn" title="Notifications">♟</button><button class="navbtn" title="Settings">⚙</button><div class="avatar">👩🏻</div>
    </aside>
@@ -1470,10 +1468,6 @@ body { min-height: 100%; }
         <span id="newProductPhotoLabel">Foto</span>
         <input id="newProductPhoto" type="file" accept="image/*" aria-label="Pilih foto produk">
       </label>
-      <select id="newProductCategory" class="pm-category" aria-label="Kategori">
-        <option value="" selected>Kategori</option>
-        <option>Kasir</option><option>Laporan Kasir</option><option>Input Data</option><option>Kasbon</option><option>Pengeluaran</option>
-      </select>
       <input id="newProductHpp" class="pm-hpp" type="number" min="0" step="100" placeholder="Hpp" aria-label="HPP">
       <input id="newProductPrice" class="pm-price" type="number" min="0" step="100" placeholder="Harga Jual" aria-label="Harga Jual">
       <input id="newProductBarcode" class="pm-barcode" type="text" placeholder="Barcode" aria-label="Barcode" autocomplete="off">
@@ -1481,7 +1475,7 @@ body { min-height: 100%; }
       <button id="createProductFolderBtn" class="pm-folder" type="button">Buat Folder</button>
     </div>
     <div class="mainhead"><h1>Produk Kasir</h1><div class="searchrow"><input class="search" id="search" placeholder="⌕  Cari produk..." aria-label="Search products"></div></div>
-    <div class="categories" id="categories" style="display:none!important"></div>
+    
     <div class="products" id="products"></div>
    </main>
    <aside class="order cart-drawer-panel" id="cartDrawer">
@@ -1518,7 +1512,7 @@ body { min-height: 100%; }
   <form id="productEditForm" class="product-edit-form">
    <div class="product-edit-grid">
     <label class="product-edit-field full">Nama Produk<input id="editProductName" type="text" required autocomplete="off"></label>
-    <label class="product-edit-field">Kategori<select id="editProductCategory" required><option value="">Pilih kategori</option></select></label>
+    
     <label class="product-edit-field">Barcode<input id="editProductBarcode" type="text" autocomplete="off"></label>
     <label class="product-edit-field">HPP (Rp)<input id="editProductHpp" type="number" min="0" step="1" required></label>
     <label class="product-edit-field">Harga Jual (Rp)<input id="editProductPrice" type="number" min="1" step="1" required></label>
@@ -1534,8 +1528,8 @@ body { min-height: 100%; }
  </section>
 </div>
 <script>
-const categories=[]; let products=[];
-let activeCategory='All',cart=new Map(),cartSources=new Map(),discount=0,currentMobileMenu='kasir';
+let products=[];
+let cart=new Map(),cartSources=new Map(),discount=0,currentMobileMenu='kasir';
 const PRODUCT_FOLDER_DB='rekapinyu-product-folder-handles';
 let targetDirectoryHandle=null,productDirectoryHandle=null,reportDirectoryHandle=null,productFolderReady=false,lastJsonSignature='',folderReadBusy=false;
 const money=n=>'Rp. '+Math.round(Number(n||0)*1000).toLocaleString('id-ID'); // UI values are in thousands of rupiah.
@@ -1582,8 +1576,8 @@ function normalizeProduct(raw,index=0){
 function productIdentity(p){
  const barcode=String(p.barcode||'').trim().toLowerCase();
  if(barcode)return 'barcode:'+barcode;
- const name=String(p.name||'').trim().toLowerCase(),category=String(p.category||'').trim().toLowerCase();
- if(name)return 'name:'+name+'|'+category;
+ const name=String(p.name||'').trim().toLowerCase();
+ if(name)return 'name:'+name;
  return 'id:'+String(p.id);
 }
 function extractProducts(parsed){
@@ -1678,15 +1672,29 @@ function updateProductFolderButton(handle=targetDirectoryHandle){
 }
 function selectedProductsPath(){return targetDirectoryHandle?`${targetDirectoryHandle.name}/Produk Kasir`:'Folder Target/Produk Kasir';}
 async function getJsonFileHandles(){
- const files=[];
- if(!productDirectoryHandle)return files;
- for await(const [name,handle] of productDirectoryHandle.entries())if(handle.kind==='file'&&name.toLowerCase().endsWith('.json'))files.push({name,handle});
+ const files=[],seen=new Set();
+ const collect=async(directory,path)=>{
+  if(!directory)return;
+  try{
+   for await(const [name,handle] of directory.entries()){
+    if(handle.kind!=='file'||!name.toLowerCase().endsWith('.json'))continue;
+    const key=path+'/'+name.toLowerCase();
+    if(seen.has(key))continue;
+    seen.add(key);files.push({name,handle,path});
+   }
+  }catch(error){console.warn('Folder JSON tidak dapat dibaca:',path,error);}
+ };
+ // Read JSON files placed directly in the folder selected by the user,
+ // and JSON files in its dedicated Produk Kasir subfolder.
+ await collect(targetDirectoryHandle,'Folder Pilihan');
+ if(productDirectoryHandle&&productDirectoryHandle!==targetDirectoryHandle)await collect(productDirectoryHandle,'Produk Kasir');
  files.sort((a,b)=>{
   const canonical=name=>['produk.json','produkkasir.json','products.json','produk-kasir.json'].includes(name.toLowerCase());
-  return Number(canonical(a.name))-Number(canonical(b.name))||a.name.localeCompare(b.name);
+  return Number(canonical(b.name))-Number(canonical(a.name))||a.name.localeCompare(b.name);
  });
  return files;
 }
+
 const PRODUCT_IMAGE_EXTENSIONS=/\.(jpe?g|png|webp|gif|bmp|avif|svg)$/i;
 async function getProductImageFileHandles(){
  const images=[];
@@ -1721,7 +1729,7 @@ function readImageAsDataUrl(file){
 }
 async function currentJsonSignature(files=null,imageFiles=null){
  const list=files||await getJsonFileHandles(),images=imageFiles||await getProductImageFileHandles(),parts=[];
- for(const item of list){try{const file=await item.handle.getFile();parts.push(`json:${item.name}:${file.size}:${file.lastModified}`);}catch(_){parts.push(`json:${item.name}:unreadable`);}}
+ for(const item of list){try{const file=await item.handle.getFile();parts.push(`json:${item.path||''}/${item.name}:${file.size}:${file.lastModified}`);}catch(_){parts.push(`json:${item.path||''}/${item.name}:unreadable`);}}
  for(const item of images){try{const file=await item.handle.getFile();parts.push(`img:${item.path}/${item.name}:${file.size}:${file.lastModified}`);}catch(_){parts.push(`img:${item.path}/${item.name}:unreadable`);}}
  return parts.join('|');
 }
@@ -1806,11 +1814,7 @@ async function refreshProductsFromFolder(force=false,showError=false){
 function canonicalProductData(p){
  const costActual=Math.round(Number(p.cost??p.price*.8)*1000),priceActual=Math.round(Number(p.price||0)*1000);
  const stockManual=Math.max(0,Math.floor(Number(p.stockManual)||0)),stockBarcode=Math.max(0,Math.floor(Number(p.stockBarcode)||0));
- return {id:p.id,name:p.name,namaProduk:p.name,category:p.category,kategori:p.category,desc:p.desc||'1 pcs',price:priceActual,priceInternal:Number(p.price)||0,hargaJual:priceActual,cost:costActual,costInternal:Number(p.cost??p.price*.8),hpp:costActual,barcode:p.barcode||'',stockManual,stokManual:stockManual,stockBarcode,stokBarcode:stockBarcode,photo:p.photo||'',icon:p.icon||'📦'};
-}
-async function writeProductsToJson(){
- if(!productFolderReady||!productDirectoryHandle)throw new Error('Folder target/Produk Kasir belum dipilih');
- const fileHandle=await productDirectoryHandle.getFileHandle('Produk.json',{create:true});
+ return {id:p.id,name:p.name,namaProduk:p.name,category:p);
  const writable=await fileHandle.createWritable();
  try{await writable.write(JSON.stringify({schemaVersion:1,updatedAt:new Date().toISOString(),products:products.map(canonicalProductData)},null,2));await writable.close();}
  catch(error){try{await writable.abort();}catch(_){}throw error;}
@@ -1861,7 +1865,7 @@ async function restoreProductFolderOnStartup(){
   await refreshProductsFromFolder(true,false);
  }catch(error){products=[];productFolderReady=false;renderProducts();renderCart();}
 }
-function renderCategories(){const host=document.getElementById('categories');if(host)host.innerHTML='';}
+function renderCategories(){}
 function productPhotoSource(p){const saved=String(p.photo||'').trim();if(/^(data:image\/|https?:\/\/|blob:|file:)/i.test(saved))return saved;return p.folderPhoto||saved;}
 function renderProducts(){
  const isInventoryMenu=currentMobileMenu==='produk'&&window.matchMedia('(max-width: 1100px)').matches;
@@ -1881,7 +1885,7 @@ function renderProducts(){
  host.innerHTML=filtered.map(p=>{
   const photoSrc=productPhotoSource(p);
   const managementActions=isInventoryMenu?`<div class="product-admin-actions"><button type="button" class="product-edit-btn" data-edit-product="${escapeHtml(p.id)}">Edit</button><button type="button" class="product-delete-btn" data-delete-product="${escapeHtml(p.id)}">Hapus</button></div>`:'';
-  return `<article class="product" data-product-card="${escapeHtml(p.id)}"><div class="productpic">${photoSrc?`<img class="product-photo-img" src="${escapeHtml(photoSrc)}" alt="${escapeHtml(p.name)}" style="width:100%;height:100%;object-fit:contain;position:relative;z-index:1">`:`<span class="sushi">${escapeHtml(p.icon)}</span>`}</div><div class="productbody"><div class="productname" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div><div class="inventory-state"><span>Stok Manual<br><b>${Math.floor(Number(p.stockManual)||0)}</b></span><span>Stok Barcode<br><b>${Math.floor(Number(p.stockBarcode)||0)}</b></span></div><div class="inventory-price"><span>Harga Beli<br><b>${money(p.cost??p.price*.8)}</b></span></div><div class="inventory-price sell"><span>Harga Jual<br><b>${money(p.price)}</b></span></div>${managementActions}<button class="add" data-add="${escapeHtml(p.id)}">＋ &nbsp;Add to cart</button></div></article>`;
+  return `<article class="product" data-product-card="${escapeHtml(p.id)}"><div class="productpic">${photoSrc?`<img class="product-photo-img" src="${escapeHtml(photoSrc)}" alt="${escapeHtml(p.name)}" style="width:100%;height:100%;object-fit:contain;position:relative;z-index:1">`:`<span class="product-placeholder-icon" aria-hidden="true">▣</span>`}</div><div class="productbody"><div class="productname" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div><div class="inventory-state"><span>Stok Manual<br><b>${Math.floor(Number(p.stockManual)||0)}</b></span><span>Stok Barcode<br><b>${Math.floor(Number(p.stockBarcode)||0)}</b></span></div><div class="inventory-price"><span>Harga Beli<br><b>${money(p.cost??p.price*.8)}</b></span></div><div class="inventory-price sell"><span>Harga Jual<br><b>${money(p.price)}</b></span></div>${managementActions}<button class="add" data-add="${escapeHtml(p.id)}">＋ &nbsp;Add to cart</button></div></article>`;
  }).join('');
  document.querySelectorAll('[data-add]').forEach(b=>b.onclick=e=>{e.stopPropagation();addToCart(b.dataset.add,'manual')});
  document.querySelectorAll('[data-edit-product]').forEach(b=>b.onclick=e=>{e.stopPropagation();openProductEdit(b.dataset.editProduct)});
@@ -1916,10 +1920,10 @@ function renderCart(){
  document.getElementById('cart').innerHTML=entries.length?entries.map(([id,qty])=>{
   const p=findProductById(id);if(!p)return '';
   if(compactDrawer){
-   const cartPhoto=productPhotoSource(p)||p.imageUrl||p.image;const photo=cartPhoto?`<img src="${escapeHtml(cartPhoto)}" alt="${escapeHtml(p.name)}">`:`<span class="sushi" aria-hidden="true">${escapeHtml(p.icon)}</span>`;
+   const cartPhoto=productPhotoSource(p)||p.imageUrl||p.image;const photo=cartPhoto?`<img src="${escapeHtml(cartPhoto)}" alt="${escapeHtml(p.name)}">`:`<span class="product-placeholder-icon" aria-hidden="true">▣</span>`;
    return `<div class="cartitem cartitem-compact"><div class="cart-item-photo">${photo}</div><div class="cart-item-info"><div class="cart-item-name" title="${p.name}">${p.name}</div><div class="cart-item-unit">${qty} x ${money(p.price)}</div><div class="cart-item-quantity"><span class="cart-item-quantity-label">Jumlah</span><button type="button" data-minus="${id}" aria-label="Kurangi ${p.name}">−</button><span class="cart-item-qty-num">${qty}</span><button type="button" data-plus="${id}" aria-label="Tambah ${p.name}">+</button></div></div><div class="cart-item-total">${money(p.price*qty)}</div></div>`;
   }
-  const cartPhoto=productPhotoSource(p);return `<div class="cartitem"><div class="carttop"><div class="cartpic">${cartPhoto?`<img src="${escapeHtml(cartPhoto)}" alt="${escapeHtml(p.name)}" style="width:100%;height:100%;object-fit:contain;border-radius:6px">`:escapeHtml(p.icon)}</div><div><div class="cartname">${p.name}</div><div class="cartdesc">${p.category}<br>${p.desc}</div></div></div><div class="cartbottom"><span class="cartprice">${money(p.price*qty)}</span><div class="qty"><button data-minus="${id}">−</button><span class="qtynum">${qty}</span><button class="plus" data-plus="${id}">＋</button></div></div></div>`;
+  const cartPhoto=productPhotoSource(p);return `<div class="cartitem"><div class="carttop"><div class="cartpic">${cartPhoto?`<img src="${escapeHtml(cartPhoto)}" alt="${escapeHtml(p.name)}" style="width:100%;height:100%;object-fit:contain;border-radius:6px">`:'▣'}</div><div><div class="cartname">${p.name}</div><div class="cartdesc">${p.desc}</div></div></div><div class="cartbottom"><span class="cartprice">${money(p.price*qty)}</span><div class="qty"><button data-minus="${id}">−</button><span class="qtynum">${qty}</span><button class="plus" data-plus="${id}">＋</button></div></div></div>`;
  }).join(''):'<div class="empty">Keranjang masih kosong.<br>Tambahkan produk untuk memulai.</div>';
  document.querySelectorAll('[data-minus]').forEach(b=>b.onclick=()=>changeQty(b.dataset.minus,-1));
  document.querySelectorAll('[data-plus]').forEach(b=>b.onclick=()=>changeQty(b.dataset.plus,1));
@@ -1934,7 +1938,7 @@ function toast(msg){let el=document.getElementById('toast');el.textContent=msg;e
 document.getElementById('search').addEventListener('input',renderProducts);
 document.getElementById('mobileSearch')?.addEventListener('input',renderProducts);
 document.getElementById('clear').onclick=()=>{cart.clear();cartSources.clear();discount=0;renderCart();toast('Order cleared')};
-document.getElementById('apply').onclick=()=>{let code=document.getElementById('promo').value.trim().toUpperCase();let subtotal=[...cart.entries()].reduce((s,[id,q])=>s+(findProductById(id)?.price||0)*q,0);if(code==='SUSHI10'&&subtotal>0){discount=subtotal*.1;renderCart();toast('10% discount applied')}else{discount=0;renderCart();toast('Kode promo tidak valid')}};
+document.getElementById('apply').onclick=()=>{let code=document.getElementById('promo').value.trim().toUpperCase();let subtotal=[...cart.entries()].reduce((s,[id,q])=>s+(findProductById(id)?.price||0)*q,0);discount=0;renderCart();toast('Kode promo tidak tersedia')};
 
 document.getElementById('place').onclick=()=>completeSale({requirePayment:true,closeDrawer:false});
 document.getElementById('mobileSearch').addEventListener('input',e=>{document.getElementById('search').value=e.target.value;renderProducts()});
@@ -2127,23 +2131,22 @@ document.getElementById('newProductPhoto').addEventListener('change', event => {
 async function saveManagedProduct(){
  if(!productFolderReady||!productDirectoryHandle){toast('Pilih folder target melalui menu Produk terlebih dahulu');return;}
  const name=document.getElementById('newProductName').value.trim();
- const category=document.getElementById('newProductCategory').value;
+ const category='Umum';
  const hppRaw=document.getElementById('newProductHpp').value.trim();
  const priceRaw=document.getElementById('newProductPrice').value.trim();
  const barcode=document.getElementById('newProductBarcode').value.trim();
  const hpp=Number(hppRaw.replace(/[^0-9]/g,''));
  const price=Number(priceRaw.replace(/[^0-9]/g,''));
  if(!name){toast('Masukkan nama produk');document.getElementById('newProductName').focus();return;}
- if(!category){toast('Pilih kategori produk');document.getElementById('newProductCategory').focus();return;}
  if(!hppRaw||!Number.isFinite(hpp)||hpp<0){toast('Masukkan HPP yang valid');document.getElementById('newProductHpp').focus();return;}
  if(!priceRaw||!Number.isFinite(price)||price<=0){toast('Masukkan harga jual yang valid');document.getElementById('newProductPrice').focus();return;}
- if(products.some(p=>p.name.toLowerCase()===name.toLowerCase()&&p.category===category)){toast('Produk dengan nama dan kategori ini sudah ada');return;}
+ if(products.some(p=>p.name.toLowerCase()===name.toLowerCase())){toast('Nama produk sudah digunakan');return;}
  const id=products.reduce((max,p)=>Math.max(max,Number(p.id)||0),0)+1;
  const product={id,name,category,desc:'1 pcs',price:price/1000,cost:hpp/1000,barcode,stockManual:0,stockBarcode:0,photo:selectedProductPhoto,icon:'📦'};
  products.push(product);
  try{await writeProductsToJson();}
  catch(error){products=products.filter(p=>String(p.id)!==String(id));renderProducts();toast('Gagal menyimpan Produk.json di subfolder Produk Kasir. Periksa izin folder target.');return;}
- document.getElementById('newProductName').value='';document.getElementById('newProductCategory').value='';document.getElementById('newProductHpp').value='';document.getElementById('newProductPrice').value='';document.getElementById('newProductBarcode').value='';document.getElementById('newProductPhoto').value='';selectedProductPhoto='';document.getElementById('newProductPhotoLabel').textContent='Foto';
+ document.getElementById('newProductName').value='';document.getElementById('newProductHpp').value='';document.getElementById('newProductPrice').value='';document.getElementById('newProductBarcode').value='';document.getElementById('newProductPhoto').value='';selectedProductPhoto='';document.getElementById('newProductPhotoLabel').textContent='Foto';
  toast(`Produk disimpan ke ${selectedProductsPath()}/Produk.json`);
 }
 document.getElementById('saveProductBtn').addEventListener('click',saveManagedProduct);
@@ -2161,12 +2164,6 @@ function openProductEdit(id){
  const product=findProductById(id);if(!product){toast('Produk tidak ditemukan');return;}
  editingProductId=product.id;editedPhotoDataUrl=null;
  document.getElementById('editProductName').value=product.name||'';
- const categorySelect=document.getElementById('editProductCategory');
- const categoryValue=product.category||'Lainnya';
- if(![...categorySelect.options].some(option=>option.value===categoryValue)){
-  const categoryOption=document.createElement('option');categoryOption.value=categoryValue;categoryOption.textContent=categoryValue;categorySelect.appendChild(categoryOption);
- }
- categorySelect.value=categoryValue;
  document.getElementById('editProductBarcode').value=product.barcode||'';
  document.getElementById('editProductHpp').value=String(Math.round(Number(product.cost??product.price*.8)*1000));
  document.getElementById('editProductPrice').value=String(Math.round(Number(product.price||0)*1000));
@@ -2198,7 +2195,7 @@ document.getElementById('productEditForm').addEventListener('submit',async event
  if(!productFolderReady||!productDirectoryHandle){toast('Subfolder Produk Kasir belum aktif');return;}
  const product=findProductById(editingProductId);if(!product){toast('Produk tidak ditemukan');closeProductEdit();return;}
  const name=document.getElementById('editProductName').value.trim();
- const category=document.getElementById('editProductCategory').value;
+ const category='Umum';
  const barcode=document.getElementById('editProductBarcode').value.trim();
  const hppRaw=document.getElementById('editProductHpp').value.trim();
  const priceRaw=document.getElementById('editProductPrice').value.trim();
@@ -2206,11 +2203,10 @@ document.getElementById('productEditForm').addEventListener('submit',async event
  const stockBarcodeRaw=document.getElementById('editProductStockBarcode').value;
  const hpp=Number(hppRaw),price=Number(priceRaw),stockManual=Number(stockManualRaw),stockBarcode=Number(stockBarcodeRaw);
  if(!name){toast('Nama produk wajib diisi');document.getElementById('editProductName').focus();return;}
- if(!category){toast('Kategori produk wajib dipilih');document.getElementById('editProductCategory').focus();return;}
  if(hppRaw===''||!Number.isFinite(hpp)||hpp<0){toast('HPP tidak valid');document.getElementById('editProductHpp').focus();return;}
  if(priceRaw===''||!Number.isFinite(price)||price<=0){toast('Harga jual tidak valid');document.getElementById('editProductPrice').focus();return;}
  if(!Number.isInteger(stockManual)||stockManual<0||!Number.isInteger(stockBarcode)||stockBarcode<0){toast('Stok harus berupa bilangan bulat nol atau lebih');return;}
- if(products.some(p=>String(p.id)!==String(editingProductId)&&p.name.toLowerCase()===name.toLowerCase()&&p.category===category)){toast('Produk dengan nama dan kategori tersebut sudah ada');return;}
+ if(products.some(p=>String(p.id)!==String(editingProductId)&&p.name.toLowerCase()===name.toLowerCase())){toast('Nama produk sudah digunakan');return;}
  const before={...product};
  Object.assign(product,{name,category,barcode,cost:hpp/1000,price:price/1000,stockManual,stockBarcode,photo:editedPhotoDataUrl!==null?editedPhotoDataUrl:(product.photo||'')});
  try{await writeProductsToJson();}
@@ -2236,6 +2232,8 @@ async function chooseProductTargetFolder(){
  try{
   // Always open the picker, so a different target folder can be selected later.
   const chosen=await window.showDirectoryPicker({mode:'readwrite',id:'rekapinyu-folder-target'});
+  const permission=await directoryPermission(chosen,true);
+  if(permission!=='granted'){toast('Izin membaca dan menulis folder belum diberikan. Pilih Izinkan lalu coba lagi.');return;}
   await setupProductFolder(chosen,true);
   updateProductFolderButton(chosen);
   toast(`Folder ${chosen.name} dipilih. Subfolder Produk Kasir dan Laporan Kasir dibuat otomatis; ${products.length} produk dibaca dari Produk Kasir.`);
