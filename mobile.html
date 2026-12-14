@@ -1399,14 +1399,77 @@ body { min-height: 100%; }
 </style>
 
 
-<style id="center-mobile-capsule-dock">
+
+
+
+<style id="same-beranda-dock-position-all-mobile-menus">
 @media screen and (orientation:portrait) and (max-width:1100px) {
+  /* Beranda keeps its original capsule layout; other menus expose the same dock as an overlay. */
+  body.mobile-cashier-menu .mobile-home,
+  body.mobile-product-menu .mobile-home {
+    display:block!important;
+    position:fixed!important;
+    inset:0!important;
+    width:100%!important;
+    height:100dvh!important;
+    background:transparent!important;
+    pointer-events:none!important;
+    z-index:1190!important;
+  }
+  body.mobile-cashier-menu .mobile-home > :not(.home-bottom-nav),
+  body.mobile-product-menu .mobile-home > :not(.home-bottom-nav) {
+    display:none!important;
+  }
+  body.mobile-cashier-menu .home-bottom-nav,
   body.mobile-product-menu .home-bottom-nav {
-    left: 50% !important;
-    right: auto !important;
-    width: min(284px, calc(100vw - 28px)) !important;
-    transform: translateX(-50%) !important;
-    border-radius: 999px !important;
+    position:fixed!important;
+    z-index:1300!important;
+    left:50%!important;
+    right:auto!important;
+    bottom:max(12px,env(safe-area-inset-bottom))!important;
+    transform:translateX(-50%)!important;
+    width:min(285px,calc(100% - 44px))!important;
+    height:56px!important;
+    display:grid!important;
+    grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    padding:5px 9px!important;
+    border:1px solid #e6eaf2!important;
+    border-radius:30px!important;
+    background:#fff!important;
+    box-shadow:0 5px 20px #17264a26!important;
+    pointer-events:auto!important;
+  }
+  body.mobile-cashier-menu .home-bottom-nav button,
+  body.mobile-product-menu .home-bottom-nav button {
+    display:flex!important;
+    flex-direction:column!important;
+    align-items:center!important;
+    justify-content:center!important;
+    gap:1px!important;
+    border:0!important;
+    border-radius:22px!important;
+    background:transparent!important;
+    color:#68748b!important;
+  }
+  body.mobile-cashier-menu .home-bottom-nav button .material-symbols-rounded,
+  body.mobile-product-menu .home-bottom-nav button .material-symbols-rounded {
+    display:grid!important;
+    place-items:center!important;
+    width:26px!important;
+    height:26px!important;
+    border-radius:50%!important;
+    background:transparent!important;
+    font-size:21px!important;
+  }
+  body.mobile-cashier-menu .home-bottom-nav button small,
+  body.mobile-product-menu .home-bottom-nav button small {
+    font-size:8px!important;
+    line-height:1.1!important;
+  }
+  body.mobile-cashier-menu .home-bottom-nav button.is-active,
+  body.mobile-product-menu .home-bottom-nav button.is-active {
+    color:#3158b5!important;
+    background:#edf2ff!important;
   }
 }
 </style>
