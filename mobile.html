@@ -1480,8 +1480,8 @@ body { min-height: 100%; }
       <button id="saveProductBtn" class="pm-save" type="button">Simpan</button>
       <button id="createProductFolderBtn" class="pm-folder" type="button">Buat Folder</button>
     </div>
-    <div class="mainhead"><h1>Time to Sushi!</h1><div class="searchrow"><input class="search" id="search" placeholder="⌕  Search sushi..." aria-label="Search products"><button class="filter" id="filterBtn">▽ &nbsp;Filter</button></div></div>
-    <div class="categories" id="categories"></div>
+    <div class="mainhead"><h1>Produk Kasir</h1><div class="searchrow"><input class="search" id="search" placeholder="⌕  Cari produk..." aria-label="Search products"></div></div>
+    <div class="categories" id="categories" style="display:none!important"></div>
     <div class="products" id="products"></div>
    </main>
    <aside class="order cart-drawer-panel" id="cartDrawer">
@@ -1518,7 +1518,7 @@ body { min-height: 100%; }
   <form id="productEditForm" class="product-edit-form">
    <div class="product-edit-grid">
     <label class="product-edit-field full">Nama Produk<input id="editProductName" type="text" required autocomplete="off"></label>
-    <label class="product-edit-field">Kategori<select id="editProductCategory" required><option value="">Pilih kategori</option><option>Nigiri Sushi</option><option>Maki Sushi</option><option>Uramaki Sushi</option><option>Gunkan Maki</option><option>Temaki Sushi</option><option>Oshi Sushi</option><option>Chirashi Sushi</option><option>Lainnya</option></select></label>
+    <label class="product-edit-field">Kategori<select id="editProductCategory" required><option value="">Pilih kategori</option></select></label>
     <label class="product-edit-field">Barcode<input id="editProductBarcode" type="text" autocomplete="off"></label>
     <label class="product-edit-field">HPP (Rp)<input id="editProductHpp" type="number" min="0" step="1" required></label>
     <label class="product-edit-field">Harga Jual (Rp)<input id="editProductPrice" type="number" min="1" step="1" required></label>
@@ -1534,11 +1534,8 @@ body { min-height: 100%; }
  </section>
 </div>
 <script>
-const categories=[
- {name:'Nigiri Sushi',icon:'🍣'},{name:'Maki Sushi',icon:'🍙'},{name:'Uramaki Sushi',icon:'🍘'},{name:'Gunkan Maki',icon:'🍱'},{name:'Temaki Sushi',icon:'🥗'},{name:'Oshi Sushi',icon:'🍣'},{name:'Chirashi Sushi',icon:'🍛'}
-];
-let products=[];
-let activeCategory='Nigiri Sushi',cart=new Map(),cartSources=new Map(),discount=0,currentMobileMenu='kasir';
+const categories=[]; let products=[];
+let activeCategory='All',cart=new Map(),cartSources=new Map(),discount=0,currentMobileMenu='kasir';
 const PRODUCT_FOLDER_DB='rekapinyu-product-folder-handles';
 let targetDirectoryHandle=null,productDirectoryHandle=null,reportDirectoryHandle=null,productFolderReady=false,lastJsonSignature='',folderReadBusy=false;
 const money=n=>'Rp. '+Math.round(Number(n||0)*1000).toLocaleString('id-ID'); // UI values are in thousands of rupiah.
@@ -1864,7 +1861,7 @@ async function restoreProductFolderOnStartup(){
   await refreshProductsFromFolder(true,false);
  }catch(error){products=[];productFolderReady=false;renderProducts();renderCart();}
 }
-function renderCategories(){document.getElementById('categories').innerHTML=categories.map(c=>`<button class="category ${activeCategory===c.name?'active':''}" data-cat="${c.name}"><span class="food">${c.icon}</span><span>${c.name}</span></button>`).join('');document.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{activeCategory=b.dataset.cat;renderCategories();renderProducts()})}
+function renderCategories(){const host=document.getElementById('categories');if(host)host.innerHTML='';}
 function productPhotoSource(p){const saved=String(p.photo||'').trim();if(/^(data:image\/|https?:\/\/|blob:|file:)/i.test(saved))return saved;return p.folderPhoto||saved;}
 function renderProducts(){
  const isInventoryMenu=currentMobileMenu==='produk'&&window.matchMedia('(max-width: 1100px)').matches;
@@ -1878,7 +1875,7 @@ function renderProducts(){
   filtered=preferredOrder.map(id=>byId.get(String(id))).filter(Boolean);
  }else{
   const q=(document.getElementById('mobileSearch')?.value||document.getElementById('search').value).toLowerCase();
-  filtered=products.filter(p=>(activeCategory==='All'||p.category===activeCategory)&&p.name.toLowerCase().includes(q));
+  filtered=products.filter(p=>p.name.toLowerCase().includes(q));
   if(!filtered.length)filtered=products.filter(p=>p.name.toLowerCase().includes(q));
  }
  host.innerHTML=filtered.map(p=>{
@@ -1923,7 +1920,7 @@ function renderCart(){
    return `<div class="cartitem cartitem-compact"><div class="cart-item-photo">${photo}</div><div class="cart-item-info"><div class="cart-item-name" title="${p.name}">${p.name}</div><div class="cart-item-unit">${qty} x ${money(p.price)}</div><div class="cart-item-quantity"><span class="cart-item-quantity-label">Jumlah</span><button type="button" data-minus="${id}" aria-label="Kurangi ${p.name}">−</button><span class="cart-item-qty-num">${qty}</span><button type="button" data-plus="${id}" aria-label="Tambah ${p.name}">+</button></div></div><div class="cart-item-total">${money(p.price*qty)}</div></div>`;
   }
   const cartPhoto=productPhotoSource(p);return `<div class="cartitem"><div class="carttop"><div class="cartpic">${cartPhoto?`<img src="${escapeHtml(cartPhoto)}" alt="${escapeHtml(p.name)}" style="width:100%;height:100%;object-fit:contain;border-radius:6px">`:escapeHtml(p.icon)}</div><div><div class="cartname">${p.name}</div><div class="cartdesc">${p.category}<br>${p.desc}</div></div></div><div class="cartbottom"><span class="cartprice">${money(p.price*qty)}</span><div class="qty"><button data-minus="${id}">−</button><span class="qtynum">${qty}</span><button class="plus" data-plus="${id}">＋</button></div></div></div>`;
- }).join(''):'<div class="empty">Your order is empty.<br>Add sushi to get started.</div>';
+ }).join(''):'<div class="empty">Keranjang masih kosong.<br>Tambahkan produk untuk memulai.</div>';
  document.querySelectorAll('[data-minus]').forEach(b=>b.onclick=()=>changeQty(b.dataset.minus,-1));
  document.querySelectorAll('[data-plus]').forEach(b=>b.onclick=()=>changeQty(b.dataset.plus,1));
  const subtotal=entries.reduce((sum,[id,qty])=>{const p=findProductById(id);return sum+(p?Number(p.price||0)*qty:0)},0),tax=subtotal*.1,total=Math.max(0,subtotal+tax-discount);
@@ -1937,8 +1934,8 @@ function toast(msg){let el=document.getElementById('toast');el.textContent=msg;e
 document.getElementById('search').addEventListener('input',renderProducts);
 document.getElementById('mobileSearch')?.addEventListener('input',renderProducts);
 document.getElementById('clear').onclick=()=>{cart.clear();cartSources.clear();discount=0;renderCart();toast('Order cleared')};
-document.getElementById('apply').onclick=()=>{let code=document.getElementById('promo').value.trim().toUpperCase();let subtotal=[...cart.entries()].reduce((s,[id,q])=>s+(findProductById(id)?.price||0)*q,0);if(code==='SUSHI10'&&subtotal>0){discount=subtotal*.1;renderCart();toast('10% discount applied')}else{discount=0;renderCart();toast('Use code SUSHI10 for 10% off')}};
-document.getElementById('filterBtn').onclick=()=>{activeCategory=activeCategory==='All'?'Nigiri Sushi':'All';renderCategories();renderProducts();toast(activeCategory==='All'?'Showing all categories':'Showing Nigiri Sushi')};
+document.getElementById('apply').onclick=()=>{let code=document.getElementById('promo').value.trim().toUpperCase();let subtotal=[...cart.entries()].reduce((s,[id,q])=>s+(findProductById(id)?.price||0)*q,0);if(code==='SUSHI10'&&subtotal>0){discount=subtotal*.1;renderCart();toast('10% discount applied')}else{discount=0;renderCart();toast('Kode promo tidak valid')}};
+
 document.getElementById('place').onclick=()=>completeSale({requirePayment:true,closeDrawer:false});
 document.getElementById('mobileSearch').addEventListener('input',e=>{document.getElementById('search').value=e.target.value;renderProducts()});
 document.getElementById('mobileBarcode').addEventListener('keydown',e=>{if(e.key==='Enter'){const code=e.target.value.trim();const p=products.find(x=>String(x.barcode||'').trim()===code);if(p){addToCart(p.id,'barcode');e.target.value=''}else toast('Barcode tidak ditemukan')}});
