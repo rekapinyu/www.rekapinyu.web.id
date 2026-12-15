@@ -3111,10 +3111,8 @@ async function saveManagedProduct(){
 function addNewProductBarcodeRow(code='',stock=0){
  const wrap=document.getElementById('newProductBarcodeRows');if(!wrap)return;
  const row=document.createElement('div');row.className='pm-barcode-row';
- row.innerHTML='<input class="pm-barcode-code" type="text" inputmode="numeric" placeholder="Masukkan barcode" aria-label="Kode barcode"><span>Stok</span><button type="button" class="pm-qty-minus" aria-label="Kurangi stok">−</button><input class="pm-barcode-qty" type="number" min="0" step="1" value="0" aria-label="Jumlah stok"><button type="button" class="pm-qty-plus" aria-label="Tambah stok">+</button><button type="button" class="pm-barcode-remove" aria-label="Hapus barcode">×</button>';
+ row.innerHTML='<input class="pm-barcode-code" type="text" inputmode="numeric" placeholder="Masukkan barcode" aria-label="Kode barcode"><span class="pm-barcode-stock-label">Stok</span><input class="pm-barcode-qty" type="number" min="0" step="1" value="0" aria-label="Jumlah stok barcode" placeholder="0"><button type="button" class="pm-barcode-remove" aria-label="Hapus barcode">×</button>';
  row.querySelector('.pm-barcode-code').value=code;row.querySelector('.pm-barcode-qty').value=stock;
- row.querySelector('.pm-qty-minus').addEventListener('click',()=>{const q=row.querySelector('.pm-barcode-qty');q.value=Math.max(0,(Number(q.value)||0)-1)});
- row.querySelector('.pm-qty-plus').addEventListener('click',()=>{const q=row.querySelector('.pm-barcode-qty');q.value=(Number(q.value)||0)+1});
  row.querySelector('.pm-barcode-remove').addEventListener('click',()=>{row.remove();if(!wrap.children.length)addNewProductBarcodeRow()});
  wrap.appendChild(row);
 }
@@ -4451,6 +4449,25 @@ body.mobile-transaction-menu #transactionKasirScreen .transaction-metric strong.
   display:block!important;width:100%!important;height:46px!important;min-width:0!important;padding:0 8px!important;
   border:1px solid #dbe3ee!important;border-radius:11px!important;background:#f8fafc!important;
   color:#687386!important;text-align:center!important;font-size:11px!important;font-weight:650!important;
+ }
+}
+</style>
+
+<style id="rekapinyu-barcode-stock-manual-input-mobile">
+@media screen and (orientation:portrait) and (max-width:1100px){
+ body.mobile-product-menu #productAddSheetMount .pm-barcode-row{gap:7px!important;padding:4px 7px!important}
+ body.mobile-product-menu #productAddSheetMount .pm-barcode-row .pm-barcode-code{flex:1 1 auto!important;width:0!important;min-width:0!important}
+ body.mobile-product-menu #productAddSheetMount .pm-barcode-row .pm-barcode-stock-label{flex:0 0 auto!important;font-size:10px!important;font-weight:700!important;color:#667085!important}
+ body.mobile-product-menu #productAddSheetMount .pm-barcode-row .pm-barcode-qty{
+  flex:0 0 76px!important;width:76px!important;min-width:76px!important;height:32px!important;padding:0 7px!important;
+  box-sizing:border-box!important;text-align:center!important;border:1px solid #cbd5e1!important;
+  border-radius:7px!important;background:#fff!important;color:#172033!important;font-size:14px!important;
+  font-weight:750!important;font-variant-numeric:tabular-nums!important;
+ }
+ body.mobile-product-menu #productAddSheetMount .pm-barcode-row .pm-barcode-remove{
+  flex:0 0 25px!important;width:25px!important;min-width:25px!important;height:28px!important;
+  border:1px solid #fee2e2!important;border-radius:7px!important;background:#fff!important;
+  color:#dc2626!important;font-size:18px!important;
  }
 }
 </style>
