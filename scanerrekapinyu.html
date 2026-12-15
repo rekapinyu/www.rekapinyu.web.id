@@ -157,7 +157,7 @@ header{flex-basis:calc(14.7vw + env(safe-area-inset-top));height:calc(14.7vw + e
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js';
 import {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut,setPersistence,browserLocalPersistence} from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js';
-import {getFirestore,doc,updateDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js';
+import {getFirestore,doc,setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js';
 
 const firebaseConfig={
   apiKey:'AIzaSyAyzAV68m4BRtwmn0iu2vDplZaJ9r_uQVk',
@@ -181,7 +181,7 @@ function message(el,text,kind=''){el.textContent=text;el.className='muted '+kind
 function beep(){if(!soundEnabled)return;try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=new C(),o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=1250;g.gain.value=.055;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.09);o.onended=()=>c.close()}catch{}}
 async function updateConnection(connected){
   if(!kasirRef)return;
-  await updateDoc(kasirRef,{'Seting.ScannerConnection':{connected,device:'Rekapinyu Scanner HTML',updatedAt:serverTimestamp()}});
+  await setDoc(kasirRef,{Seting:{ScannerConnection:{connected,device:'Rekapinyu Scanner HTML',updatedAt:serverTimestamp()}}},{merge:true});
 }
 async function sendBarcode(value){
   const code=String(value||'').trim();
@@ -191,10 +191,12 @@ async function sendBarcode(value){
   lastCode=code;lastScanTime=now;
   const eventId=now+'-'+Math.random().toString(36).slice(2,9);
   try{
-    await updateDoc(kasirRef,{
-      'Seting.ScannerLastScan':{id:eventId,barcode:code,device:'Rekapinyu Scanner HTML',createdAt:serverTimestamp(),clientTime:now},
-      'Seting.ScannerConnection':{connected:true,device:'Rekapinyu Scanner HTML',updatedAt:serverTimestamp()}
-    });
+    await setDoc(kasirRef,{
+      Seting:{
+        ScannerLastScan:{id:eventId,barcode:code,device:'Rekapinyu Scanner HTML',createdAt:serverTimestamp(),clientTime:now},
+        ScannerConnection:{connected:true,device:'Rekapinyu Scanner HTML',updatedAt:serverTimestamp()}
+      }
+    },{merge:true});
     sentCount++;$('sentCount').textContent=String(sentCount);
     $('lastCode').textContent=code;
     $('scanInfo').textContent='Barcode berhasil dikirim';
