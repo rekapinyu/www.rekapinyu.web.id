@@ -2037,12 +2037,15 @@ let targetDirectoryHandle=null,productDirectoryHandle=null,reportDirectoryHandle
 // are relative to that folder. Browser File System Access remains as desktop fallback.
 const PHONE_DATA_DIRS=['Produk Kasir','Transaksi Kasir','Input Data','Kasbon','Pengeluaran','Laporan Kasir'];
 let phoneStorageMode=false,phoneFolderName='';
+const PHONE_FOLDER_NAME_KEY='rekapinyu_selected_phone_folder_name_v1';
 function getPhoneFS(){return window.WebToApkFS&&typeof window.WebToApkFS.hasAccess==='function'?window.WebToApkFS:null;}
 function phoneFolderConnected(){const fs=getPhoneFS();return !!(fs&&fs.hasAccess());}
+function getSavedPhoneFolderName(){try{return String(localStorage.getItem(PHONE_FOLDER_NAME_KEY)||'').trim();}catch(_){return '';}}
+function savePhoneFolderName(name){const value=String(name||'').trim();if(!value)return;phoneFolderName=value;try{localStorage.setItem(PHONE_FOLDER_NAME_KEY,value);}catch(error){console.warn('Nama folder HP tidak dapat disimpan permanen:',error);}}
 function phoneWriteJson(relativePath,value){const fs=getPhoneFS();if(!fs||!fs.hasAccess())return false;return fs.writeText(relativePath,JSON.stringify(value,null,2))===true;}
 function phoneReadJson(relativePath,fallback){const fs=getPhoneFS();if(!fs||!fs.hasAccess())return fallback;try{const stat=fs.stat(relativePath);if(!stat||!stat.ok)return fallback;const raw=fs.readText(relativePath);return raw?JSON.parse(raw):fallback;}catch(error){console.warn('Gagal membaca JSON penyimpanan HP:',relativePath,error);return fallback;}}
 function ensurePhoneDataFolders(){const fs=getPhoneFS();if(!fs||!fs.hasAccess())return false;return PHONE_DATA_DIRS.every(name=>fs.mkdir(name)===true);}
-function phoneFolderLabel(uri){try{return decodeURIComponent(String(uri||'').split('/tree/')[1]||'').split(':').pop()||'Folder HP';}catch(_){return 'Folder HP';}}
+function phoneFolderLabel(uri){try{const raw=String(uri||'');const tree=raw.split('/tree/')[1]||raw.split('/document/')[1]||'';const label=decodeURIComponent(tree).split(':').pop().split('/')[0];return label||'';}catch(_){return '';}}
 
 const money=n=>'Rp. '+Math.round(Number(n||0)*1000).toLocaleString('id-ID'); // UI values are in thousands of rupiah.
 function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
@@ -2483,7 +2486,7 @@ async function restoreProductFolderOnStartup(){
  if(getPhoneFS()){
   phoneStorageMode=true;
   if(!phoneFolderConnected()){updateProductFolderButton(null);renderProducts();renderCart();return;}
-  try{if(!ensurePhoneDataFolders())throw new Error('Gagal membuat subfolder');phoneFolderName=phoneFolderName||'Folder HP';productFolderReady=true;lastJsonSignature='';updateProductFolderButton({name:phoneFolderName});await refreshProductsFromFolder(true,false);return;}
+  try{const savedUriName=phoneFolderLabel(phoneFS.getFolderAccessUri?.());const savedName=savedUriName||getSavedPhoneFolderName()||phoneFolderName||'Folder HP';savePhoneFolderName(savedName);if(!ensurePhoneDataFolders())throw new Error('Gagal membuat subfolder');productFolderReady=true;lastJsonSignature='';updateProductFolderButton({name:phoneFolderName});await refreshProductsFromFolder(true,false);return;}
   catch(error){productFolderReady=false;renderProducts();renderCart();console.warn('Pemulihan folder SAF gagal:',error);return;}
  }
 
@@ -3185,7 +3188,7 @@ async function chooseProductTargetFolder(){
    if(!phoneFS.hasAccess())result=await phoneFS.requestAccess();
    if(!result.success||!phoneFS.hasAccess()){toast('Pemilihan folder penyimpanan HP dibatalkan atau gagal.');return;}
    if(!ensurePhoneDataFolders())throw new Error('Subfolder gagal dibuat');
-   phoneFolderName=phoneFolderLabel(result.folderUri||phoneFS.getFolderAccessUri?.())||phoneFolderName||'Folder HP';
+   savePhoneFolderName(phoneFolderLabel(result.folderUri||phoneFS.getFolderAccessUri?.())||getSavedPhoneFolderName()||phoneFolderName||'Folder HP');
    targetDirectoryHandle={name:phoneFolderName};productDirectoryHandle={name:'Produk Kasir'};reportDirectoryHandle={name:'Laporan Kasir'};productFolderReady=true;lastJsonSignature='';
    updateProductFolderButton(targetDirectoryHandle);
    await refreshProductsFromFolder(true,true);
