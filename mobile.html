@@ -2594,25 +2594,47 @@ function handleKasirBarcodeEntry(input){
 let externalBarcodeQueue=Promise.resolve();
 window.addEventListener('rekapinyu:external-barcode',event=>{
  const code=String(event.detail?.barcode||'').trim();if(!code)return;
- // Serialkan scan dan pastikan data produk dibaca dari folder JSON lokal sebelum pencarian.
+ // Proses scan berurutan agar pembacaan folder JSON tidak saling bertabrakan.
  externalBarcodeQueue=externalBarcodeQueue.then(async()=>{
   const waitUntilFolderIdle=async()=>{
    const started=Date.now();
-   while(folderReadBusy&&Date.now()-started<5000)await new Promise(resolve=>setTimeout(resolve,50));
+   while(folderReadBusy&&Date.now()-started<15000)await new Promise(resolve=>setTimeout(resolve,50));
+   return !folderReadBusy;
   };
-  await waitUntilFolderIdle();
-  if(!productFolderReady||!productDirectoryHandle){
-   toast('Pilih/izinkan folder JSON Produk Kasir terlebih dahulu');
+  console.info('[Rekapinyu Scanner] Memproses barcode:',code);
+  if(!await waitUntilFolderIdle()){
+   toast('Folder Produk Kasir masih dibaca. Coba pindai ulang.');
    return;
   }
-  // Muat ulang JSON lokal agar barcode terbaru yang tersimpan ikut terbaca.
-  await refreshProductsFromFolder(true,false);
+  if(!productFolderReady||!productDirectoryHandle){
+   toast('Folder JSON Produk Kasir belum aktif di perangkat ini');
+   console.warn('[Rekapinyu Scanner] Folder JSON belum siap');
+   return;
+  }
+  // Paksa baca ulang JSON lokal sebelum mencari barcode.
+  const refreshed=await refreshProductsFromFolder(true,false);
+  if(!refreshed&&folderReadBusy){
+   if(!await waitUntilFolderIdle()){
+    toast('Gagal menunggu pembacaan folder Produk Kasir.');
+    return;
+   }
+   await refreshProductsFromFolder(true,false);
+  }
+  const product=findProductByBarcode(code);
+  if(!product){
+   toast('Barcode '+code+' tidak ditemukan di JSON Produk Kasir');
+   console.warn('[Rekapinyu Scanner] Barcode tidak ditemukan di data lokal:',code);
+   return;
+  }
   const target=document.getElementById('mobileBarcode')||document.getElementById('desktopBarcode');
   if(target)target.value=code;
   const accepted=handleKasirBarcodeEntry({value:code});
   if(accepted&&target)target.value='';
-  if(!accepted)toast('Barcode '+code+' tidak ditemukan atau stok barcode habis di JSON lokal');
- }).catch(error=>console.warn('Pemrosesan barcode scanner eksternal gagal:',error));
+  if(!accepted)console.warn('[Rekapinyu Scanner] Produk ditemukan, tetapi stok barcode tidak tersedia:',code,product);
+ }).catch(error=>{
+  console.error('Gagal memproses barcode scanner eksternal:',error);
+  toast('Barcode diterima tetapi gagal diproses. Periksa konsol aplikasi.');
+ });
 });
 window.addEventListener('rekapinyu:scanner-error',event=>{
  console.warn('Koneksi scanner Rekapinyu:',event.detail?.message||'tidak tersedia');
@@ -3393,16 +3415,14 @@ restoreProductFolderOnStartup();
         scannerSnapshotUnsubscribe = onSnapshot(kasirRef, snapshot => {
           const scannerEvent = snapshot.exists() ? snapshot.data()?.Seting?.ScannerLastScan : null;
           const eventId = String(scannerEvent?.id || '');
-          const eventTime = Number(scannerEvent?.clientTime || 0);
           if (!eventId || eventId === lastExternalScannerEventId) return;
 
-          // Abaikan hanya event lama yang sudah tersimpan sebelum penerima aktif.
-          // Event baru tetap diproses walaupun tiba pada snapshot pertama.
+          // Jangan membandingkan jam HP dan perangkat penerima.
+          // Perbedaan jam dapat membuang scan yang sebenarnya berhasil dikirim.
           lastExternalScannerEventId = eventId;
-          if (eventTime && eventTime < scannerListenerStartedAt - 5000) return;
-
           const barcode = String(scannerEvent?.barcode || '').trim();
           if (!barcode) return;
+          console.info('[Rekapinyu Scanner] Barcode diterima dari Firestore:', barcode, eventId);
           window.dispatchEvent(new CustomEvent('rekapinyu:external-barcode', {
             detail: { barcode, id: eventId, device: scannerEvent?.device || 'Rekapinyu Scanner HTML' }
           }));
