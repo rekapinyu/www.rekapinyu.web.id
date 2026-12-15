@@ -3640,10 +3640,12 @@ window.addEventListener('load',()=>restoreProductFolderOnStartup(),{once:true});
         scannerSnapshotUnsubscribe = onSnapshot(kasirRef, snapshot => {
           const data = snapshot.exists() ? snapshot.data() : null;
 
-          // Jalur desktop lama dipertahankan apa adanya.
+          // Pisahkan kanal berdasarkan viewport: desktop tetap memakai ScannerLastScan.
+          // Perangkat mobile hanya memproses ScannerMobileLastScan agar satu scan tidak masuk dua kali.
+          const isMobileReceiver = window.matchMedia('(max-width: 1100px)').matches;
           const scannerEvent = data?.Seting?.ScannerLastScan || null;
           const eventId = String(scannerEvent?.id || '');
-          if (eventId && eventId !== lastExternalScannerEventId) {
+          if (!isMobileReceiver && eventId && eventId !== lastExternalScannerEventId) {
             lastExternalScannerEventId = eventId;
             const barcode = String(scannerEvent?.barcode || '').trim();
             if (barcode) {
@@ -3655,10 +3657,9 @@ window.addEventListener('load',()=>restoreProductFolderOnStartup(),{once:true});
           }
 
           // Jalur khusus mobile: scanner menulis ke ScannerMobileLastScan.
-          // Hanya perangkat dengan viewport mobile yang memproses kanal ini.
+          // Breakpoint disamakan dengan layout mobile Rekapinyu (maksimum 1100px).
           const mobileEvent = data?.Seting?.ScannerMobileLastScan || null;
           const mobileEventId = String(mobileEvent?.id || '');
-          const isMobileReceiver = window.matchMedia('(max-width: 767px)').matches;
           if (isMobileReceiver && mobileEventId && mobileEventId !== lastMobileExternalScannerEventId) {
             lastMobileExternalScannerEventId = mobileEventId;
             const mobileBarcode = String(mobileEvent?.barcode || '').trim();
