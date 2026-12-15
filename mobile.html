@@ -2121,8 +2121,17 @@ function normalizeProduct(raw,index=0){
  const id=String(rawId).trim()!==''&&Number.isFinite(numericId)?numericId:String(rawId);
  const name=String(firstValue(source,['name','namaProduk','nama_produk','Nama Produk','nama produk','nama','productName'])??'').trim();
  const category=String(firstValue(source,['category','kategori','Kategori','jenisProduk','jenis_produk'])??'Lainnya').trim();
- const barcodeValue=firstValue(source,['barcodes','barcode','Barcode','barCode','kodeBarcode','kode_barcode','kode_batang']);
- const barcodes=[...new Set((Array.isArray(barcodeValue)?barcodeValue:String(barcodeValue??'').split(/[;,|]/)).map(v=>String(v??'').trim()).filter(Boolean))];
+ const barcodeCandidates=[];
+ for(const key of ['barcodes','barcode','Barcode','barCode','kodeBarcode','kode_barcode','kode_batang']){
+  const value=source[key];
+  if(Array.isArray(value)){
+   for(const entry of value){
+    const code=entry&&typeof entry==='object'?(entry.code??entry.barcode??entry.value??entry.kode??''):entry;
+    barcodeCandidates.push(...String(code??'').split(/[;,|]/));
+   }
+  }else if(value!==undefined&&value!==null&&value!=='')barcodeCandidates.push(...String(value).split(/[;,|]/));
+ }
+ const barcodes=[...new Set(barcodeCandidates.map(value=>String(value??'').trim()).filter(Boolean))];
  const barcode=barcodes[0]||'';
  const price=toUiAmount(source,['price','hargaJual','harga_jual','harga jual','Harga Jual'],['priceInternal','hargaJualInternal']);
  const cost=toUiAmount(source,['cost','hpp','HPP','hargaBeli','harga_beli','Harga Beli','Harga HPP','hargaPokok','harga_pokok'],['costInternal','hppInternal']);
@@ -2130,21 +2139,21 @@ function normalizeProduct(raw,index=0){
  const barcodeStockRaw=firstValue(source,['barcodeStock','stockBarcode','stokBarcode','stok_barcode','stock_barcode','Stok Barcode','stok barcode']);
  const stockEcer=Math.max(0,numberValue(firstValue(source,['ecerStock','pcsStock','stockEcer','stokEcer','stok_ecer','stock_ecer','Stok Ecer','stok ecer','stok_pcs','ecer'])??0));
  const rawBarcodeRows=Array.isArray(source.barcodeStocks)?source.barcodeStocks:(Array.isArray(source.barcodeStockRows)?source.barcodeStockRows:(Array.isArray(source.barcode_stocks)?source.barcode_stocks:null));
+ const legacyBarcodeTotal=barcodeStockRaw===undefined?0:Math.max(0,Math.floor(numberValue(barcodeStockRaw)));
  let barcodeStocks=[];
- if(rawBarcodeRows){
+ if(Array.isArray(rawBarcodeRows)&&rawBarcodeRows.length){
   const seen=new Set();
   rawBarcodeRows.forEach(row=>{
-   const code=String(row?.code??row?.barcode??row?.value??'').trim();
+   const code=String(row?.code??row?.barcode??row?.value??row?.kode??'').trim();
    if(!code||seen.has(code))return;
    seen.add(code);
-   barcodeStocks.push({code,stock:Math.max(0,Math.floor(numberValue(row?.stock??row?.qty??row?.quantity??0)))});
+   barcodeStocks.push({code,stock:Math.max(0,Math.floor(numberValue(row?.stock??row?.qty??row?.quantity??row?.jumlah??row?.stok??0)))});
   });
   for(const code of barcodes)if(!seen.has(code))barcodeStocks.push({code,stock:0});
- }else if(barcodes.length){
-  const legacyTotal=barcodeStockRaw===undefined?0:Math.max(0,Math.floor(numberValue(barcodeStockRaw)));
-  // Match desktop compatibility: when legacy JSON has only an aggregate count,
-  // assign it to the primary barcode only; never invent stock for other codes.
-  barcodeStocks=barcodes.map((code,i)=>({code,stock:i===0?legacyTotal:0}));
+ }
+ // A legacy file may have barcodeStocks: [] but still contain aggregate barcode stock.
+ if(!barcodeStocks.length&&barcodes.length){
+  barcodeStocks=barcodes.map((code,index)=>({code,stock:index===0?legacyBarcodeTotal:0}));
  }
  for(const row of barcodeStocks)if(row.code&&!barcodes.includes(row.code))barcodes.push(row.code);
  const stockBarcode=barcodeStocks.reduce((sum,row)=>sum+Math.max(0,Number(row.stock)||0),0);
@@ -2602,8 +2611,14 @@ function renderProducts(){
 }
 function findProductById(id){return products.find(p=>String(p.id)===String(id));}
 function getProductBarcodes(product){
- const values=Array.isArray(product?.barcodes)?product.barcodes:(product?.barcode?[String(product.barcode)]:[]);
- return [...new Set(values.map(value=>String(value||'').trim()).filter(Boolean))];
+ if(!product)return [];
+ const values=[];
+ if(Array.isArray(product.barcodes))values.push(...product.barcodes);
+ const scalar=String(product.barcode??'').trim();if(scalar)values.push(scalar);
+ return [...new Set(values.map(value=>{
+  const code=value&&typeof value==='object'?(value.code??value.barcode??value.value??''):value;
+  return String(code??'').trim();
+ }).filter(Boolean))];
 }
 function findProductByBarcode(value){
  const code=String(value||'').trim().toLowerCase();
@@ -2612,8 +2627,11 @@ function findProductByBarcode(value){
 }
 function getProductBarcodeRows(product){
  if(!product)return [];
- if(Array.isArray(product.barcodeStocks))return product.barcodeStocks;
- return getProductBarcodes(product).map((code,index)=>({code,stock:index===0?Math.max(0,Number(product.stockBarcode)||0):0}));
+ const rows=Array.isArray(product.barcodeStocks)?product.barcodeStocks.filter(row=>String(row?.code??row?.barcode??row?.value??'').trim()):[];
+ if(rows.length)return rows.map(row=>({code:String(row.code??row.barcode??row.value).trim(),stock:Math.max(0,Math.floor(Number(row.stock??row.qty??row.quantity??row.jumlah??row.stok)||0))}));
+ // Backward compatibility for JSON with an aggregate stock but no per-barcode rows.
+ const codes=getProductBarcodes(product),legacyTotal=Math.max(0,Math.floor(Number(product.stockBarcode??product.barcodeStock??product.stokBarcode)||0));
+ return codes.map((code,index)=>({code,stock:index===0?legacyTotal:0}));
 }
 function getProductBarcodeStock(product,code){
  const row=getProductBarcodeRows(product).find(item=>String(item?.code||'').toLowerCase()===String(code||'').trim().toLowerCase());
@@ -2798,7 +2816,8 @@ async function processExternalBarcode(detail,source){
  const code=String(detail?.barcode||'').trim();
  if(!code)return false;
  if(source==='mobile'&&!mobileBarcodeRadarButton?.classList.contains('is-scanning')){
-  console.info('[Rekapinyu Scanner Mobile] Scan diterima saat radar nonaktif; aktifkan radar lalu scan ulang.',detail?.id||'');
+  console.warn('[Rekapinyu Scanner Mobile] Barcode diterima, tetapi radar belum aktif.',detail?.id||'');
+  toast('Aktifkan titik radar merah sebelum memindai barcode.');
   return false;
  }
  const waitUntilFolderIdle=async()=>{
@@ -2817,21 +2836,28 @@ async function processExternalBarcode(detail,source){
   return false;
  }
  // Muat ulang JSON sebelum pencocokan agar barcode dan stok terbaru digunakan.
- let refreshed=await refreshProductsFromFolder(true,false);
- if(!refreshed&&folderReadBusy){
-  if(!await waitUntilFolderIdle()){
-   toast('Gagal menunggu pembacaan folder Produk Kasir.');
-   return false;
-  }
+ let refreshed=false;
+ const refreshStarted=Date.now();
+ do{
+  if(folderReadBusy&&!await waitUntilFolderIdle())break;
   refreshed=await refreshProductsFromFolder(true,false);
+  if(refreshed||!folderReadBusy)break;
+ }while(Date.now()-refreshStarted<15000);
+ if(!refreshed){
+  console.error('[Rekapinyu Scanner] Gagal memuat ulang JSON Produk Kasir sebelum scan.',{source,phoneStorageMode,productFolderReady});
+  toast('JSON Produk Kasir gagal dibaca. Periksa izin folder HP.');
+  return false;
  }
- const target=document.getElementById(source==='mobile'?'mobileBarcode':'desktopBarcode');
- if(target)target.value=code;
- // Satu pencarian produk dan satu panggilan ke fungsi keranjang yang sudah ada.
- const accepted=handleKasirBarcodeEntry({value:code});
- if(target)target.value='';
+ const product=findProductByBarcode(code);
+ if(!product){
+  console.warn('[Rekapinyu Scanner] Barcode diterima tetapi tidak ditemukan pada produk:',code);
+  toast(`Barcode ${code} diterima, tetapi tidak terdaftar di JSON Produk Kasir.`);
+  return false;
+ }
+ // Masukkan langsung melalui fungsi keranjang yang sudah ada.
+ const accepted=addToCart(product.id,'barcode',code);
  if(!accepted){
-  console.warn('[Rekapinyu Scanner] Barcode gagal masuk keranjang:',{code,source});
+  console.warn('[Rekapinyu Scanner] Produk ditemukan tetapi gagal ditambahkan:',{code,productId:product.id,barcodeStock:getProductBarcodeStock(product,code),product});
  }
  return accepted;
 }
@@ -3653,8 +3679,8 @@ window.addEventListener('load',()=>restoreProductFolderOnStartup(),{once:true});
         setDoc(kasirRef, { Seting: { ScannerReceiver: { enabled: true, device: 'Rekapinyu Kasir Desktop/Mobile', updatedAt: serverTimestamp() } } }, { merge: true })
           .catch(error => console.warn('Penerima scanner tidak dapat disiapkan:', error));
         // Batas waktu ini mencegah hasil scan lama diputar ulang saat aplikasi dibuka.
-        const scannerListenerStartedAt = Date.now();
         let lastMobileExternalScannerEventId = '';
+        let mobileScannerInitialSnapshotLoaded = false;
         scannerSnapshotUnsubscribe = onSnapshot(kasirRef, snapshot => {
           const data = snapshot.exists() ? snapshot.data() : null;
 
@@ -3678,16 +3704,22 @@ window.addEventListener('load',()=>restoreProductFolderOnStartup(),{once:true});
           // Breakpoint disamakan dengan layout mobile Rekapinyu (maksimum 1100px).
           const mobileEvent = data?.Seting?.ScannerMobileLastScan || null;
           const mobileEventId = String(mobileEvent?.id || '');
-          if (isMobileReceiver && mobileEventId && mobileEventId !== lastMobileExternalScannerEventId) {
-            lastMobileExternalScannerEventId = mobileEventId;
-            const mobileBarcode = String(mobileEvent?.barcode || '').trim();
-            const mobileClientTime = Number(mobileEvent?.clientTime || 0);
-            // Scanner HTML menambahkan clientTime pada setiap scan; hasil lama diabaikan.
-            if (mobileBarcode && mobileClientTime >= scannerListenerStartedAt - 1000) {
-              console.info('[Rekapinyu Scanner Mobile] Barcode diterima:', mobileBarcode, mobileEventId);
-              window.dispatchEvent(new CustomEvent('rekapinyu:mobile-external-barcode', {
-                detail: { barcode: mobileBarcode, id: mobileEventId, device: mobileEvent?.device || 'Rekapinyu Scanner HTML Mobile' }
-              }));
+          if (isMobileReceiver) {
+            // Abaikan snapshot awal agar scan lama tidak diputar ulang saat aplikasi dibuka.
+            // Setelah snapshot pertama, setiap ID baru diterima tanpa membandingkan jam perangkat.
+            if (!mobileScannerInitialSnapshotLoaded) {
+              lastMobileExternalScannerEventId = mobileEventId;
+              mobileScannerInitialSnapshotLoaded = true;
+              console.info('[Rekapinyu Scanner Mobile] Penerima Firebase siap.');
+            } else if (mobileEventId && mobileEventId !== lastMobileExternalScannerEventId) {
+              lastMobileExternalScannerEventId = mobileEventId;
+              const mobileBarcode = String(mobileEvent?.barcode || '').trim();
+              if (mobileBarcode) {
+                console.info('[Rekapinyu Scanner Mobile] Barcode diterima:', mobileBarcode, mobileEventId);
+                window.dispatchEvent(new CustomEvent('rekapinyu:mobile-external-barcode', {
+                  detail: { barcode: mobileBarcode, id: mobileEventId, device: mobileEvent?.device || 'Rekapinyu Scanner HTML Mobile' }
+                }));
+              }
             }
           }
         }, error => {
