@@ -18323,20 +18323,16 @@ async function initKasirViews(){
     clearMobileMenu();
     if(tab === 'kasir'){
       body.classList.add('mobile-cashier-menu');
-      document.querySelector('#nav-kasir')?.click();
     } else if(tab === 'produk'){
       body.classList.add('mobile-product-menu');
-      document.querySelector('#nav-produk-kasir')?.click();
     } else if(tab === 'transaksi'){
       body.classList.add('mobile-transaction-menu');
-      document.querySelector('#nav-laporan-kasir')?.click();
     } else if(tab === 'profil'){
       body.classList.add('mobile-profile-menu');
       const profileName = document.getElementById('profileUserName');
       const desktopName = document.querySelector('#profile-modal [data-profile-name], #profile-modal .profile-name');
       if(profileName && desktopName && desktopName.textContent.trim()) profileName.textContent = desktopName.textContent.trim();
     } else {
-      document.querySelector('#nav-beranda, #nav-home')?.click();
     }
     document.querySelectorAll('.home-bottom-nav [data-home-tab]').forEach(el=>{
       el.classList.toggle('is-active', el.dataset.homeTab === tab || (tab === 'kasir' && el.dataset.homeTab === 'kasir') || (tab === 'profil' && el.dataset.homeTab === 'akun'));
@@ -18354,7 +18350,7 @@ async function initKasirViews(){
   document.querySelectorAll('.home-bottom-nav [data-home-tab]').forEach(tab=>{
     tab.addEventListener('click',()=>{
       const value = tab.dataset.homeTab;
-      if(value === 'beranda') { clearMobileMenu(); document.querySelector('#nav-dashboard, #nav-beranda, #nav-home')?.click(); }
+      if(value === 'beranda') { clearMobileMenu(); }
       else if(value === 'kasir') activate('kasir');
       else if(value === 'akun') activate('profil');
     });
@@ -18368,4 +18364,4 @@ async function initKasirViews(){
 
 </body>
 </html>
-<!-- HAY PARA KONTOL KONTOL -->
+
