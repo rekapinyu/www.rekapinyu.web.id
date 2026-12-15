@@ -193,7 +193,9 @@ async function sendBarcode(value){
   try{
     await setDoc(kasirRef,{
       Seting:{
+        // Kanal desktop lama tetap dipertahankan persis; kanal mobile ditambahkan terpisah.
         ScannerLastScan:{id:eventId,barcode:code,device:'Rekapinyu Scanner HTML',createdAt:serverTimestamp(),clientTime:now},
+        ScannerMobileLastScan:{id:eventId,barcode:code,device:'Rekapinyu Scanner HTML Mobile',createdAt:serverTimestamp(),clientTime:now},
         ScannerConnection:{connected:true,device:'Rekapinyu Scanner HTML',updatedAt:serverTimestamp()}
       }
     },{merge:true});
