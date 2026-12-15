@@ -18307,6 +18307,65 @@ async function initKasirViews(){
 })();
 </script>
 
+
+<script id="rekapinyu-mobile-ui-desktop-logic-bridge">
+(function(){
+  'use strict';
+  const mobileQuery = window.matchMedia('(max-width: 767px)');
+  if (!mobileQuery.matches) return;
+
+  const body = document.body;
+  const mobileClasses = ['mobile-cashier-menu','mobile-product-menu','mobile-transaction-menu','mobile-profile-menu'];
+  function clearMobileMenu(){
+    body.classList.remove(...mobileClasses);
+  }
+  function activate(tab){
+    clearMobileMenu();
+    if(tab === 'kasir'){
+      body.classList.add('mobile-cashier-menu');
+      document.querySelector('#nav-kasir')?.click();
+    } else if(tab === 'produk'){
+      body.classList.add('mobile-product-menu');
+      document.querySelector('#nav-produk-kasir')?.click();
+    } else if(tab === 'transaksi'){
+      body.classList.add('mobile-transaction-menu');
+      document.querySelector('#nav-laporan-kasir')?.click();
+    } else if(tab === 'profil'){
+      body.classList.add('mobile-profile-menu');
+      const profileName = document.getElementById('profileUserName');
+      const desktopName = document.querySelector('#profile-modal [data-profile-name], #profile-modal .profile-name');
+      if(profileName && desktopName && desktopName.textContent.trim()) profileName.textContent = desktopName.textContent.trim();
+    } else {
+      document.querySelector('#nav-beranda, #nav-home')?.click();
+    }
+    document.querySelectorAll('.home-bottom-nav [data-home-tab]').forEach(el=>{
+      el.classList.toggle('is-active', el.dataset.homeTab === tab || (tab === 'kasir' && el.dataset.homeTab === 'kasir') || (tab === 'profil' && el.dataset.homeTab === 'akun'));
+    });
+  }
+
+  document.querySelectorAll('[data-home-menu]').forEach(tile=>{
+    tile.addEventListener('click',()=>{
+      const n = Number(tile.dataset.homeMenu);
+      if(n === 1) activate('kasir');
+      else if(n === 2) activate('produk');
+    });
+  });
+  document.querySelector('[data-transaction-kasir-open]')?.addEventListener('click',()=>activate('transaksi'));
+  document.querySelectorAll('.home-bottom-nav [data-home-tab]').forEach(tab=>{
+    tab.addEventListener('click',()=>{
+      const value = tab.dataset.homeTab;
+      if(value === 'beranda') { clearMobileMenu(); document.querySelector('#nav-dashboard, #nav-beranda, #nav-home')?.click(); }
+      else if(value === 'kasir') activate('kasir');
+      else if(value === 'akun') activate('profil');
+    });
+  });
+  document.getElementById('homeProfileButton')?.addEventListener('click',()=>activate('profil'));
+  document.getElementById('profileLogoutButton')?.addEventListener('click',()=>{
+    document.querySelector('#logout-btn, #logoutButton, [data-action="logout"]')?.click();
+  });
+})();
+</script>
+
 </body>
 </html>
 <!-- HAY PARA KONTOL KONTOL -->
