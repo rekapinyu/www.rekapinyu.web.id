@@ -4066,12 +4066,32 @@ body.mobile-transaction-menu #transactionKasirScreen .transaction-metric strong.
  loadImage('profileCoverInput','profileCoverImage','rekapinyu_profile_cover',null);
  $('profileLogoutButton')?.addEventListener('click',async()=>{
   if(!confirm('Yakin ingin keluar dari akun Rekapinyu?'))return;
+  const profileButton=$('profileLogoutButton');
+  if(profileButton){profileButton.disabled=true;profileButton.setAttribute('aria-busy','true');}
   try{
-   if(typeof window.rekapinyuFirebaseSignOut==='function')await window.rekapinyuFirebaseSignOut();
-   localStorage.removeItem('finance_active_session');
-   localStorage.removeItem('rekapinyu_active_session');
-   location.reload();
-  }catch(error){console.error('Logout gagal:',error);alert('Logout gagal. Silakan coba lagi.');}
+   // Gunakan proses logout utama aplikasi agar Firebase Auth dan sesi aplikasi
+   // dibersihkan bersama, lalu diarahkan ke halaman login.
+   if(window.rekapinyuFirebaseReady) await window.rekapinyuFirebaseReady;
+   if(typeof window.rekapinyuFirebaseSignOut!=='function'){
+    throw new Error('Firebase Authentication belum berhasil diinisialisasi.');
+   }
+   await window.rekapinyuFirebaseSignOut();
+   const authKeyPattern=/(^|[._:-])(auth|authtoken|token|session|login|loggedin|logged_in|currentuser|current_user|userdata|user_data|userid|user_id|access_token|refreshtoken|refresh_token|id_token|idtoken)([._:-]|$)/i;
+   const commonAuthKeys=new Set(['auth','authtoken','accessToken','access_token','refreshToken','refresh_token','idToken','id_token','token','session','user','userData','user_data','currentUser','current_user','userId','user_id','isLoggedIn','loggedIn','rekapinyuUser','rekapinyu_user','rekapinyuToken','rekapinyu_token','rekapinyuAuth','rekapinyu_auth','authUser','auth_user','supabase.auth.token','finance_active_session','rekapinyu_active_session']);
+   for(const storage of [window.localStorage,window.sessionStorage]){
+    const removeKeys=[];
+    for(let i=0;i<storage.length;i++){
+     const key=storage.key(i);
+     if(key&&(commonAuthKeys.has(key)||authKeyPattern.test(key)))removeKeys.push(key);
+    }
+    removeKeys.forEach(key=>storage.removeItem(key));
+   }
+   window.location.replace('https://rekapinyu.web.id/login');
+  }catch(error){
+   console.error('Logout profil gagal:',error);
+   if(profileButton){profileButton.disabled=false;profileButton.removeAttribute('aria-busy');}
+   alert('Logout gagal. Pastikan koneksi internet aktif, lalu coba lagi.');
+  }
  });
 })();
 </script>
