@@ -190,12 +190,13 @@ async function sendBarcode(value){
   if(code===lastCode&&now-lastScanTime<1100)return;
   lastCode=code;lastScanTime=now;
   const eventId=now+'-'+Math.random().toString(36).slice(2,9);
+  const scanEvent={id:eventId,barcode:code,createdAt:serverTimestamp(),clientTime:now};
   try{
+    // Satu hasil pembacaan dikirim ke dua field kanal; kanal desktop tetap kompatibel.
     await setDoc(kasirRef,{
       Seting:{
-        // Kanal desktop lama tetap dipertahankan persis; kanal mobile ditambahkan terpisah.
-        ScannerLastScan:{id:eventId,barcode:code,device:'Rekapinyu Scanner HTML',createdAt:serverTimestamp(),clientTime:now},
-        ScannerMobileLastScan:{id:eventId,barcode:code,device:'Rekapinyu Scanner HTML Mobile',createdAt:serverTimestamp(),clientTime:now},
+        ScannerLastScan:{...scanEvent,device:'Rekapinyu Scanner HTML'},
+        ScannerMobileLastScan:{...scanEvent,device:'Rekapinyu Scanner HTML Mobile'},
         ScannerConnection:{connected:true,device:'Rekapinyu Scanner HTML',updatedAt:serverTimestamp()}
       }
     },{merge:true});
