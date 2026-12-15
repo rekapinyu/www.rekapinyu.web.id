@@ -2132,6 +2132,54 @@ async function ensureReportSubfolder(create=false){
  if(!targetDirectoryHandle)return null;
  try{return await targetDirectoryHandle.getDirectoryHandle('Laporan Kasir',{create});}catch(_){return null;}
 }
+// Semua data mobile memakai satu folder target yang dipilih pengguna di HP.
+// Setiap jenis data memiliki subfolder sendiri dan handle dibangun ulang dari folder induk.
+const APP_DATA_FOLDER_NAMES=['Produk Kasir','Transaksi Kasir','Input Data','Kasbon','Pengeluaran','Laporan Kasir'];
+let appDataDirectories={};
+async function prepareAllAppDataFolders(create=true){
+ if(!targetDirectoryHandle)throw new Error('Folder penyimpanan HP belum dipilih');
+ const next={};
+ for(const name of APP_DATA_FOLDER_NAMES){
+  try{next[name]=await targetDirectoryHandle.getDirectoryHandle(name,{create});}
+  catch(error){throw new Error('Subfolder '+name+' tidak dapat dibuka/dibuat: '+(error?.message||error));}
+ }
+ appDataDirectories=next;
+ productDirectoryHandle=next['Produk Kasir'];
+ reportDirectoryHandle=next['Laporan Kasir'];
+ return next;
+}
+async function writeJsonFileToAppFolder(folderName,fileName,data){
+ const directory=appDataDirectories[folderName];
+ if(!directory)throw new Error('Subfolder '+folderName+' belum aktif');
+ const handle=await directory.getFileHandle(fileName,{create:true});
+ const writable=await handle.createWritable();
+ try{await writable.write(JSON.stringify(data,null,2));await writable.close();}
+ catch(error){try{await writable.abort();}catch(_){}throw error;}
+ const verify=await handle.getFile();
+ if(!verify.size)throw new Error('File '+fileName+' kosong setelah disimpan');
+ return {folder:folderName,file:fileName,path:(targetDirectoryHandle?.name||'Folder HP')+'/'+folderName+'/'+fileName};
+}
+async function appendJsonRecordToAppFolder(folderName,fileName,record){
+ const directory=appDataDirectories[folderName];
+ if(!directory)throw new Error('Subfolder '+folderName+' belum aktif');
+ let rows=[];
+ try{const h=await directory.getFileHandle(fileName,{create:false});const f=await h.getFile();const parsed=JSON.parse(await f.text());rows=Array.isArray(parsed)?parsed:[];}catch(_){}
+ rows.push(record);
+ return await writeJsonFileToAppFolder(folderName,fileName,rows);
+}
+// Jalur umum untuk modul Input Data, Kasbon, dan Pengeluaran pada tampilan mobile.
+// Modul dapat menyimpan data melalui event ini tanpa membuat file di luar folder HP pilihan.
+window.addEventListener('rekapinyu:save-local-data',async event=>{
+ const detail=event.detail||{};const folder=String(detail.folder||'');
+ if(!['Input Data','Kasbon','Pengeluaran','Transaksi Kasir'].includes(folder))return;
+ try{
+  if(!productFolderReady)throw new Error('Folder penyimpanan HP belum aktif');
+  const date=new Date(),stamp=date.toISOString().replace(/[:.]/g,'-');
+  const fileName=String(detail.fileName||folder.replace(/\s+/g,'_')+'_'+stamp+'.json');
+  const result=await appendJsonRecordToAppFolder(folder,fileName,detail.data??detail.record??{});
+  event.detail?.onSaved?.(result);
+ }catch(error){console.error('Penyimpanan lokal '+folder+' gagal:',error);toast('Gagal menyimpan '+folder+' ke folder HP: '+(error?.message||''));}
+});
 async function migrateLegacyProductFiles(destination){
  // Keep older installations working: if Produk Kasir has no canonical product JSON,
  // copy legacy JSON/photo files from the former Produk folder without deleting originals.
@@ -2337,10 +2385,8 @@ function canonicalProductData(p){
 }
 async function writeProductsToJson(){
  if(!productFolderReady||!productDirectoryHandle)throw new Error('Folder target/Produk Kasir belum dipilih');
- const fileHandle=await productDirectoryHandle.getFileHandle('Produk.json',{create:true});
- const writable=await fileHandle.createWritable();
- try{await writable.write(JSON.stringify({schemaVersion:1,updatedAt:new Date().toISOString(),products:products.map(canonicalProductData)},null,2));await writable.close();}
- catch(error){try{await writable.abort();}catch(_){}throw error;}
+ const payload={schemaVersion:1,updatedAt:new Date().toISOString(),products:products.map(canonicalProductData)};
+ await writeJsonFileToAppFolder('Produk Kasir','Produk.json',payload);
  lastJsonSignature='';
  await refreshProductsFromFolder(true,false);
 }
@@ -2358,13 +2404,8 @@ async function setupProductFolder(handle,create=true){
   const promo=document.getElementById('promo');if(promo)promo.value='';
  }
  await storeTargetHandle(handle);
- // Automatically create both required child folders inside the selected directory.
- const productSubfolder=await ensureProductSubfolder(true);
- const reportSubfolder=await ensureReportSubfolder(true);
- if(!productSubfolder)throw new Error('Subfolder Produk Kasir tidak dapat dibuat');
- if(!reportSubfolder)throw new Error('Subfolder Laporan Kasir tidak dapat dibuat');
- productDirectoryHandle=productSubfolder;
- reportDirectoryHandle=reportSubfolder;
+ // Buat seluruh struktur penyimpanan mobile sekali saat folder HP dipilih.
+ await prepareAllAppDataFolders(true);
  await migrateLegacyProductFiles(productDirectoryHandle);
  productFolderReady=true;lastJsonSignature='';
  await refreshProductsFromFolder(true,true);
@@ -2377,12 +2418,8 @@ async function restoreProductFolderOnStartup(){
   targetDirectoryHandle=handle;
   updateProductFolderButton(handle);
   if(await directoryPermission(handle,false)!=='granted'){renderProducts();renderCart();return;}
-  // Recreate a required folder if an existing target is missing it and permission remains granted.
-  const productSubfolder=await ensureProductSubfolder(true);
-  const reportSubfolder=await ensureReportSubfolder(true);
-  if(!productSubfolder||!reportSubfolder){productFolderReady=false;renderProducts();renderCart();return;}
-  productDirectoryHandle=productSubfolder;
-  reportDirectoryHandle=reportSubfolder;
+  // Pulihkan semua subfolder dari folder induk yang tersimpan di IndexedDB.
+  await prepareAllAppDataFolders(true);
   await migrateLegacyProductFiles(productDirectoryHandle);
   productFolderReady=true;lastJsonSignature='';
   await refreshProductsFromFolder(true,false);
@@ -2594,52 +2631,46 @@ function handleKasirBarcodeEntry(input){
 let externalBarcodeQueue=Promise.resolve();
 window.addEventListener('rekapinyu:external-barcode',event=>{
  const code=String(event.detail?.barcode||'').trim();if(!code)return;
- // Scanner eksternal sudah mengirim barcode; gunakan data produk yang telah dimuat
- // dari JSON HP. Jangan memaksa membaca ulang folder pada setiap pemindaian.
+ // Proses scan berurutan agar pembacaan folder JSON tidak saling bertabrakan.
  externalBarcodeQueue=externalBarcodeQueue.then(async()=>{
   const waitUntilFolderIdle=async()=>{
    const started=Date.now();
    while(folderReadBusy&&Date.now()-started<15000)await new Promise(resolve=>setTimeout(resolve,50));
    return !folderReadBusy;
   };
-  console.info('[Rekapinyu Scanner Mobile] Barcode diterima untuk diproses:',code,event.detail?.id||'');
+  console.info('[Rekapinyu Scanner] Memproses barcode:',code);
   if(!await waitUntilFolderIdle()){
-   toast('Data Produk Kasir masih dimuat. Coba pindai ulang.');
-   console.warn('[Rekapinyu Scanner Mobile] Pembacaan data produk belum selesai:',code);
+   toast('Folder Produk Kasir masih dibaca. Coba pindai ulang.');
    return;
   }
-  // Jika daftar produk belum terisi, coba pulihkan folder HP satu kali.
-  if(!Array.isArray(products)||products.length===0){
-   try{await restoreProductFolderOnStartup();}catch(error){console.warn('[Rekapinyu Scanner Mobile] Pemulihan folder gagal:',error);}
+  if(!productFolderReady||!productDirectoryHandle){
+   toast('Folder JSON Produk Kasir belum aktif di perangkat ini');
+   console.warn('[Rekapinyu Scanner] Folder JSON belum siap');
+   return;
+  }
+  // Paksa baca ulang JSON lokal sebelum mencari barcode.
+  const refreshed=await refreshProductsFromFolder(true,false);
+  if(!refreshed&&folderReadBusy){
    if(!await waitUntilFolderIdle()){
-    toast('Data Produk Kasir masih dimuat. Coba pindai ulang.');
+    toast('Gagal menunggu pembacaan folder Produk Kasir.');
     return;
    }
-  }
-  if(!Array.isArray(products)||products.length===0){
-   toast('Produk belum terbaca dari folder JSON di HP. Buka menu Produk Kasir terlebih dahulu.');
-   console.warn('[Rekapinyu Scanner Mobile] Data produk kosong; barcode belum dapat dicocokkan:',code);
-   return;
+   await refreshProductsFromFolder(true,false);
   }
   const product=findProductByBarcode(code);
   if(!product){
-   toast('Barcode '+code+' tidak terdaftar pada produk di HP');
-   console.warn('[Rekapinyu Scanner Mobile] Barcode tidak ditemukan:',code,'Jumlah produk:',products.length);
+   toast('Barcode '+code+' tidak ditemukan di JSON Produk Kasir');
+   console.warn('[Rekapinyu Scanner] Barcode tidak ditemukan di data lokal:',code);
    return;
   }
-  const barcodeStock=getProductBarcodeStock(product,code);
-  console.info('[Rekapinyu Scanner Mobile] Produk cocok:',product.name,'stok kode:',barcodeStock,'data barcode:',getProductBarcodeRows(product));
   const target=document.getElementById('mobileBarcode')||document.getElementById('desktopBarcode');
   if(target)target.value=code;
   const accepted=handleKasirBarcodeEntry({value:code});
   if(accepted&&target)target.value='';
-  if(!accepted){
-   if(barcodeStock<=0)toast('Barcode cocok, tetapi stok untuk kode ini 0. Periksa stok barcode produk.');
-   console.warn('[Rekapinyu Scanner Mobile] Produk ditemukan tetapi gagal masuk keranjang:',{code,productId:product.id,barcodeStock,barcodeStocks:product.barcodeStocks,stockBarcode:product.stockBarcode});
-  }
+  if(!accepted)console.warn('[Rekapinyu Scanner] Produk ditemukan, tetapi stok barcode tidak tersedia:',code,product);
  }).catch(error=>{
   console.error('Gagal memproses barcode scanner eksternal:',error);
-  toast('Barcode diterima tetapi gagal diproses. Coba pindai ulang.');
+  toast('Barcode diterima tetapi gagal diproses. Periksa konsol aplikasi.');
  });
 });
 window.addEventListener('rekapinyu:scanner-error',event=>{
@@ -3059,7 +3090,7 @@ async function chooseProductTargetFolder(){
   if(permission!=='granted'){toast('Izin membaca dan menulis folder belum diberikan. Pilih Izinkan lalu coba lagi.');return;}
   await setupProductFolder(chosen,true);
   updateProductFolderButton(chosen);
-  toast(`Folder ${chosen.name} dipilih. Subfolder Produk Kasir dan Laporan Kasir dibuat otomatis; ${products.length} produk dibaca dari Produk Kasir.`);
+  toast(`Folder ${chosen.name} siap. Subfolder Produk Kasir, Transaksi Kasir, Input Data, Kasbon, Pengeluaran, dan Laporan Kasir sudah disiapkan.`);
  }catch(error){if(error?.name!=='AbortError'){renderProducts();renderCart();toast('Folder target atau subfolder Produk Kasir/Laporan Kasir gagal disiapkan. Periksa izin folder.');}}
 }
 document.getElementById('createProductFolderBtn').addEventListener('click',chooseProductTargetFolder);
@@ -3118,7 +3149,15 @@ async function completeSale({requirePayment=false,closeDrawer=false}={}){
   const saved=JSON.parse(localStorage.getItem('rekapinyu_transaksi_kasir_ringkasan_v1')||'[]');
   saved.push({id:Date.now(),timestamp:now.toISOString(),dateKey:`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`,shift:shiftKey,cashier:'KASIR',omzet:Math.round(saleOmzet),items:saleItems,profit:Math.round(saleProfit)});
   localStorage.setItem('rekapinyu_transaksi_kasir_ringkasan_v1',JSON.stringify(saved.slice(-2000)));
- }catch(error){console.warn('Ringkasan transaksi kasir tidak dapat disimpan di perangkat ini:',error);}
+  const transactionRecord={
+   id:Date.now(),timestamp:now.toISOString(),dateKey:`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`,
+   shift:shiftKey,cashier:'KASIR',payment:document.getElementById('payment')?.value||'',
+   subtotal:[...cart.entries()].reduce((sum,[key,qty])=>sum+(Number(findProductById(getCartProductId(key))?.price)||0)*1000*(Number(qty)||0),0),
+   omzet:Math.round(saleOmzet),profit:Math.round(saleProfit),items:saleItems,
+   products:[...cart.entries()].map(([key,qty])=>{const product=findProductById(getCartProductId(key));const meta=getCartLineMeta(key);return {productId:meta.productId,name:product?.name||'',barcode:meta.source==='barcode'?(meta.usedBarcodes||[]):[],source:meta.source||'manual',quantity:Number(qty)||0,unitPrice:Math.round((Number(product?.price)||0)*1000)};})
+  };
+  await appendJsonRecordToAppFolder('Transaksi Kasir','Transaksi.json',transactionRecord);
+ }catch(error){console.warn('Data transaksi lokal tidak tersimpan lengkap:',error);toast('Stok tersimpan, tetapi file Transaksi Kasir gagal ditulis. Periksa izin folder HP.');}
  cart.clear();cartSources.clear();discount=0;
  const promo=document.getElementById('promo');if(promo)promo.value='';
  const payment=document.getElementById('payment');if(payment)payment.value='';
@@ -3360,10 +3399,7 @@ renderCategories();renderProducts();renderCart();
    try{
     const permission=await directoryPermission(targetDirectoryHandle,true);
     if(permission!=='granted'){toast('Izinkan akses folder target agar JSON Produk Kasir dapat dibaca.');return;}
-    const productSubfolder=await ensureProductSubfolder(true);
-    const reportSubfolder=await ensureReportSubfolder(true);
-    if(!productSubfolder||!reportSubfolder)throw new Error('Subfolder tidak tersedia');
-    productDirectoryHandle=productSubfolder;reportDirectoryHandle=reportSubfolder;
+    await prepareAllAppDataFolders(true);
     await migrateLegacyProductFiles(productDirectoryHandle);
     productFolderReady=true;lastJsonSignature='';
     await refreshProductsFromFolder(true,true);
