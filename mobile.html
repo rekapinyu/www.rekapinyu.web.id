@@ -3701,12 +3701,19 @@ window.addEventListener('load',()=>restoreProductFolderOnStartup(),{once:true});
  const sheet=$('productAddSheet'),handle=$('productAddSheetHandle'),mount=$('productAddSheetMount');
  const close=$('productAddSheetClose');
  if(!toolbar||!fab||!backdrop||!sheet||!handle||!mount)return;
+ let wasProductMenu=document.body.classList.contains('mobile-product-menu');
  const syncProductFab=()=>{
   const active=document.body.classList.contains('mobile-product-menu');
   fab.style.display=active?'flex':'none';
   fab.style.visibility=active?'visible':'hidden';
   fab.style.pointerEvents=active?'auto':'none';
-  if(!active){backdrop.classList.remove('open');backdrop.setAttribute('aria-hidden','true');}
+  // Entering Produk Kasir must never open the sheet automatically.
+  if(!active || !wasProductMenu){
+   backdrop.classList.remove('open');
+   backdrop.setAttribute('aria-hidden','true');
+   sheet.style.transform='';
+  }
+  wasProductMenu=active;
  };
  const menuObserver=new MutationObserver(syncProductFab);
  menuObserver.observe(document.body,{attributes:true,attributeFilter:['class']});
@@ -4374,6 +4381,17 @@ body.mobile-transaction-menu #transactionKasirScreen .transaction-metric strong.
  body.mobile-product-menu .product-add-sheet.dragging{
   transition:none!important;
   -webkit-transition:none!important;
+ }
+}
+</style>
+
+<style id="rekapinyu-product-add-sheet-explicit-open-only">
+@media screen and (orientation:portrait) and (max-width:1100px){
+ body.mobile-product-menu #productAddSheetBackdrop:not(.open){
+  opacity:0!important;visibility:hidden!important;pointer-events:none!important;
+ }
+ body.mobile-product-menu #productAddSheetBackdrop.open{
+  opacity:1!important;visibility:visible!important;pointer-events:auto!important;
  }
 }
 </style>
