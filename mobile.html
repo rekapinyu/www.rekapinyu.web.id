@@ -2594,44 +2594,52 @@ function handleKasirBarcodeEntry(input){
 let externalBarcodeQueue=Promise.resolve();
 window.addEventListener('rekapinyu:external-barcode',event=>{
  const code=String(event.detail?.barcode||'').trim();if(!code)return;
- // Barcode dari scanner eksternal diproses memakai data produk yang sudah dimuat
- // dari folder penyimpanan HP. Jangan memaksa akses ulang folder pada setiap scan:
- // Android WebView dapat mempertahankan data produk di memori meski handle folder
- // tidak dapat diminta ulang seperti pada Chrome desktop.
+ // Scanner eksternal sudah mengirim barcode; gunakan data produk yang telah dimuat
+ // dari JSON HP. Jangan memaksa membaca ulang folder pada setiap pemindaian.
  externalBarcodeQueue=externalBarcodeQueue.then(async()=>{
   const waitUntilFolderIdle=async()=>{
    const started=Date.now();
    while(folderReadBusy&&Date.now()-started<15000)await new Promise(resolve=>setTimeout(resolve,50));
    return !folderReadBusy;
   };
-  console.info('[Rekapinyu Scanner Mobile] Memproses barcode:',code);
+  console.info('[Rekapinyu Scanner Mobile] Barcode diterima untuk diproses:',code,event.detail?.id||'');
   if(!await waitUntilFolderIdle()){
    toast('Data Produk Kasir masih dimuat. Coba pindai ulang.');
+   console.warn('[Rekapinyu Scanner Mobile] Pembacaan data produk belum selesai:',code);
    return;
   }
-  // Jika data produk belum ada di memori, coba pulihkan akses folder HP satu kali.
-  if(!Array.isArray(products)||!products.length){
-   try{await restoreProductFolderOnStartup();}catch(error){console.warn('Pemulihan folder produk gagal:',error);}
+  // Jika daftar produk belum terisi, coba pulihkan folder HP satu kali.
+  if(!Array.isArray(products)||products.length===0){
+   try{await restoreProductFolderOnStartup();}catch(error){console.warn('[Rekapinyu Scanner Mobile] Pemulihan folder gagal:',error);}
+   if(!await waitUntilFolderIdle()){
+    toast('Data Produk Kasir masih dimuat. Coba pindai ulang.');
+    return;
+   }
   }
-  if(!Array.isArray(products)||!products.length){
-   toast('Data produk belum tersedia dari penyimpanan HP. Buka menu Produk Kasir dan pastikan folder produk aktif.');
-   console.warn('[Rekapinyu Scanner Mobile] Data produk belum dimuat; barcode tidak diproses:',code);
+  if(!Array.isArray(products)||products.length===0){
+   toast('Produk belum terbaca dari folder JSON di HP. Buka menu Produk Kasir terlebih dahulu.');
+   console.warn('[Rekapinyu Scanner Mobile] Data produk kosong; barcode belum dapat dicocokkan:',code);
    return;
   }
   const product=findProductByBarcode(code);
   if(!product){
-   toast('Barcode '+code+' tidak ditemukan di data Produk Kasir HP');
-   console.warn('[Rekapinyu Scanner Mobile] Barcode tidak ditemukan:',code);
+   toast('Barcode '+code+' tidak terdaftar pada produk di HP');
+   console.warn('[Rekapinyu Scanner Mobile] Barcode tidak ditemukan:',code,'Jumlah produk:',products.length);
    return;
   }
+  const barcodeStock=getProductBarcodeStock(product,code);
+  console.info('[Rekapinyu Scanner Mobile] Produk cocok:',product.name,'stok kode:',barcodeStock,'data barcode:',getProductBarcodeRows(product));
   const target=document.getElementById('mobileBarcode')||document.getElementById('desktopBarcode');
   if(target)target.value=code;
   const accepted=handleKasirBarcodeEntry({value:code});
   if(accepted&&target)target.value='';
-  if(!accepted)console.warn('[Rekapinyu Scanner Mobile] Produk ditemukan tetapi stok barcode tidak tersedia:',code,product);
+  if(!accepted){
+   if(barcodeStock<=0)toast('Barcode cocok, tetapi stok untuk kode ini 0. Periksa stok barcode produk.');
+   console.warn('[Rekapinyu Scanner Mobile] Produk ditemukan tetapi gagal masuk keranjang:',{code,productId:product.id,barcodeStock,barcodeStocks:product.barcodeStocks,stockBarcode:product.stockBarcode});
+  }
  }).catch(error=>{
   console.error('Gagal memproses barcode scanner eksternal:',error);
-  toast('Barcode diterima tetapi gagal diproses. Periksa data Produk Kasir.');
+  toast('Barcode diterima tetapi gagal diproses. Coba pindai ulang.');
  });
 });
 window.addEventListener('rekapinyu:scanner-error',event=>{
