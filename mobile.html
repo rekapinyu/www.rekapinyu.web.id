@@ -2745,14 +2745,53 @@ function handleKasirBarcodeEntry(input){
  const product=findProductByBarcode(code);
  if(!product){toast('Barcode tidak ditemukan atau belum terdaftar');return false;}
  const added=addToCart(product.id,'barcode',code);
- if(added&&input)input.value='';
+ if(added&&input&&'value' in input)input.value='';
  return added;
+}
+/* Satu pintu penerimaan barcode untuk scanner keyboard USB/Bluetooth. */
+const kasirBarcodeTimers=new Map();
+let lastKasirBarcodeValue='',lastKasirBarcodeAt=0;
+function processKasirBarcodeInput(input){
+ if(!input)return false;
+ const code=String(input.value||'').trim();if(!code)return false;
+ const now=Date.now();
+ if(code===lastKasirBarcodeValue&&now-lastKasirBarcodeAt<450){input.value='';return false;}
+ lastKasirBarcodeValue=code;lastKasirBarcodeAt=now;
+ const accepted=handleKasirBarcodeEntry(input);
+ if(!accepted){input.select?.();}
+ return accepted;
+}
+function scheduleKasirBarcodeInput(input,immediate=false){
+ if(!input)return;
+ const old=kasirBarcodeTimers.get(input.id);if(old)clearTimeout(old);
+ if(immediate){kasirBarcodeTimers.delete(input.id);processKasirBarcodeInput(input);return;}
+ const timer=setTimeout(()=>{kasirBarcodeTimers.delete(input.id);processKasirBarcodeInput(input);},180);
+ kasirBarcodeTimers.set(input.id,timer);
 }
 ['mobileBarcode','desktopBarcode'].forEach(id=>{
  const input=document.getElementById(id);if(!input)return;
- input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();handleKasirBarcodeEntry(input);}});
+ input.addEventListener('input',()=>{
+  if(id==='mobileBarcode'&&!document.getElementById('mobileBarcodeScanButton')?.classList.contains('is-scanning'))return;
+  scheduleKasirBarcodeInput(input,false);
+ });
+ input.addEventListener('keydown',event=>{
+  if(event.key==='Enter'||event.key==='NumpadEnter'){
+   event.preventDefault();scheduleKasirBarcodeInput(input,true);
+  }
+ });
 });
-let externalBarcodeQueue=Promise.resolve();
+const mobileBarcodeRadarButton=document.getElementById('mobileBarcodeScanButton');
+mobileBarcodeRadarButton?.addEventListener('click',()=>{
+ const active=mobileBarcodeRadarButton.classList.toggle('is-scanning');
+ const input=document.getElementById('mobileBarcode');
+ if(active){
+  if(input){input.setAttribute('inputmode','none');input.focus({preventScroll:true});}
+  toast('Radar aktif — siap menerima barcode dari scanner USB/Bluetooth.');
+ }else{
+  if(input)input.blur();
+  toast('Penerimaan barcode dijeda.');
+ }
+});
 window.addEventListener('rekapinyu:external-barcode',event=>{
  const code=String(event.detail?.barcode||'').trim();if(!code)return;
  // Proses scan berurutan agar pembacaan folder JSON tidak saling bertabrakan.
@@ -2907,18 +2946,6 @@ async function startMobileBarcodeScanner(){
   toast(message);
  }
 }
-document.getElementById('mobileBarcodeScanButton')?.addEventListener('click',()=>{
- const button=document.getElementById('mobileBarcodeScanButton');
- const active=button?.classList.toggle('is-scanning')||false;
- const input=document.getElementById('mobileBarcode');
- if(active){
-  if(input){input.setAttribute('inputmode','none');input.focus({preventScroll:true});}
-  toast('Radar aktif — siap menerima barcode dari scanner.');
- }else{
-  if(input)input.blur();
-  toast('Penerimaan barcode dijeda.');
- }
-});
 document.getElementById('desktopBarcodeScanButton')?.addEventListener('click',()=>startMobileBarcodeScanner());
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&document.getElementById('mobileBarcodeScanner'))closeMobileBarcodeScanner();});
 
