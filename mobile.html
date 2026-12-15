@@ -2517,8 +2517,12 @@ function handleKasirBarcodeEntry(input){
 });
 window.addEventListener('rekapinyu:external-barcode',event=>{
  const code=String(event.detail?.barcode||'').trim();if(!code)return;
+ // Scanner eksternal mengirim nilai pada event, bukan melalui input fisik.
+ // Isi input yang terlihat lalu teruskan ke jalur keranjang yang sama.
  const target=document.getElementById('mobileBarcode')||document.getElementById('desktopBarcode');
- const accepted=handleKasirBarcodeEntry(target||{value:code});
+ if(target)target.value=code;
+ const accepted=handleKasirBarcodeEntry({value:code});
+ if(accepted&&target)target.value='';
  if(!accepted)toast('Barcode dari Scanner Rekapinyu tidak dapat ditambahkan');
 });
 document.getElementById('shiftMobile').onclick=()=>toast('SHIFT');
