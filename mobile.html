@@ -2295,20 +2295,43 @@ async function attachFolderPhotos(productList,imageFiles){
   if(match)product.folderPhoto=match.dataUrl;
  }
 }
+const PRODUCT_FILE_INDEX='_rekapinyu_product_files.json';
+function productJsonFileName(product,index=0){
+ let base=String(product?.name||'Produk').normalize('NFKC').replace(/[\\/:*?"<>|\u0000-\u001f]/g,' ').replace(/\s+/g,' ').trim().replace(/[. ]+$/g,'');
+ if(!base||/^\.+$/.test(base))base='Produk';
+ if(base.length>90)base=base.slice(0,90).trim();
+ return base+'.json';
+}
+function readProductFileIndex(phone=false){
+ try{
+  if(phone)return phoneReadJson('Produk Kasir/'+PRODUCT_FILE_INDEX,{files:{}})||{files:{}};
+  const raw=productDirectoryHandle?null:null;
+  return {files:{}};
+ }catch(_){return {files:{}};}
+}
 async function refreshProductsFromFolder(force=false,showError=false){
  if(folderReadBusy)return false;
  if(phoneStorageMode&&phoneFolderConnected()){
   folderReadBusy=true;
   try{
-   const raw=getPhoneFS().readText('Produk Kasir/Produk.json');
-   const signature=raw||'__empty__';
+   const fs=getPhoneFS();
+   const entries=fs.list('Produk Kasir').filter(entry=>!entry.isDirectory&&/\.json$/i.test(entry.name)&&entry.name.toLowerCase()!==PRODUCT_FILE_INDEX.toLowerCase());
+   const rows=[];let signatureParts=[];let sequence=0;
+   for(const entry of entries){
+    try{
+     const raw=fs.readText('Produk Kasir/'+entry.name);signatureParts.push(entry.name+':'+raw);
+     if(!raw)continue;
+     const parsed=JSON.parse(raw);
+     for(const item of extractProducts(parsed)){const product=normalizeProduct(item,++sequence);if(product.name)rows.push(product);}
+    }catch(error){if(showError)console.warn('File produk JSON dilewati:',entry.name,error);}
+   }
+   const signature=signatureParts.sort().join('\n')||'__empty__';
    if(!force&&signature===lastJsonSignature)return false;
-   let parsed={};try{parsed=raw?JSON.parse(raw):{};}catch(error){if(showError)console.warn('Produk.json tidak valid:',error);throw error;}
-   const next=extractProducts(parsed).map((item,index)=>normalizeProduct(item,index)).filter(item=>item.name);
-   const used=new Set();let nextId=1;
+   const merged=new Map();for(const product of rows)merged.set(productIdentity(product),product);
+   const next=[...merged.values()],used=new Set();let nextId=1;
    for(const product of next){if(!Number.isFinite(Number(product.id))||used.has(String(product.id))){while(used.has(String(nextId)))nextId++;product.id=nextId++;}used.add(String(product.id));}
    products=next;lastJsonSignature=signature;renderProducts();renderCart();return true;
-  }catch(error){if(showError)toast('Gagal membaca Produk Kasir/Produk.json dari penyimpanan HP.');return false;}
+  }catch(error){if(showError)toast('Gagal membaca file JSON dari subfolder Produk Kasir.');return false;}
   finally{folderReadBusy=false;}
  }
 
@@ -2362,20 +2385,49 @@ function canonicalProductData(p){
  return {...p,id:p.id,name:p.name,namaProduk:p.name,category:p.category,kategori:p.category,desc:p.desc||'1 pcs',unit:p.unit||'',price:priceActual,priceInternal,hargaJual:priceActual,cost:costActual,costInternal,hpp:costActual,barcode:barcodes[0]||'',barcodes,barcodeStocks,barcodeStock,stockManual,manualStock:stockManual,stokManual:stockManual,stockBarcode:barcodeStock,stokBarcode:barcodeStock,stockEcer,ecerStock:stockEcer,pcsStock:stockEcer,photo:p.photo||'',icon:p.icon||'▣'};
 }
 async function writeProductsToJson(){
+ const updatedAt=new Date().toISOString();
+ const nextIndex={files:{}};
+ const usedNames=new Set();
+ const entries=products.map((product,index)=>{
+  let fileName=productJsonFileName(product,index);
+  const stem=fileName.replace(/\.json$/i,'');
+  if(usedNames.has(fileName.toLowerCase()))fileName=stem+'-'+String(product.id||index+1)+'.json';
+  usedNames.add(fileName.toLowerCase());
+  nextIndex.files[String(product.id)]=fileName;
+  return {product,fileName};
+ });
  if(phoneStorageMode){
   if(!phoneFolderConnected())throw new Error('Akses folder HP belum diberikan');
   if(!ensurePhoneDataFolders())throw new Error('Subfolder penyimpanan HP gagal dibuat');
-  const ok=phoneWriteJson('Produk Kasir/Produk.json',{schemaVersion:1,updatedAt:new Date().toISOString(),products:products.map(canonicalProductData)});
-  if(!ok)throw new Error('Gagal menulis Produk Kasir/Produk.json');
+  const fs=getPhoneFS();
+  const oldIndex=phoneReadJson('Produk Kasir/'+PRODUCT_FILE_INDEX,{files:{}})||{files:{}};
+  for(const item of entries){
+   const ok=phoneWriteJson('Produk Kasir/'+item.fileName,canonicalProductData(item.product));
+   if(!ok)throw new Error('Gagal menulis Produk Kasir/'+item.fileName);
+  }
+  if(!phoneWriteJson('Produk Kasir/'+PRODUCT_FILE_INDEX,nextIndex))throw new Error('Gagal memperbarui indeks file produk');
+  for(const [id,oldName] of Object.entries(oldIndex.files||{})){
+   if(!Object.values(nextIndex.files).includes(oldName))try{fs.delete('Produk Kasir/'+oldName);}catch(_){}
+  }
+  // Remove the former aggregate file after all individual product files are safely written.
+  try{if(fs.stat('Produk Kasir/Produk.json')?.ok)fs.delete('Produk Kasir/Produk.json');}catch(_){}
   lastJsonSignature='';await refreshProductsFromFolder(true,false);return;
  }
  if(!productFolderReady||!productDirectoryHandle)throw new Error('Folder target/Produk Kasir belum dipilih');
- const fileHandle=await productDirectoryHandle.getFileHandle('Produk.json',{create:true});
- const writable=await fileHandle.createWritable();
- try{await writable.write(JSON.stringify({schemaVersion:1,updatedAt:new Date().toISOString(),products:products.map(canonicalProductData)},null,2));await writable.close();}
- catch(error){try{await writable.abort();}catch(_){}throw error;}
- lastJsonSignature='';
- await refreshProductsFromFolder(true,false);
+ let oldIndex={files:{}};
+ try{const h=await productDirectoryHandle.getFileHandle(PRODUCT_FILE_INDEX,{create:false});oldIndex=JSON.parse(await (await h.getFile()).text())||oldIndex;}catch(_){}
+ for(const item of entries){
+  const fileHandle=await productDirectoryHandle.getFileHandle(item.fileName,{create:true});
+  const writable=await fileHandle.createWritable();
+  try{await writable.write(JSON.stringify(canonicalProductData(item.product),null,2));await writable.close();}
+  catch(error){try{await writable.abort();}catch(_){}throw error;}
+ }
+ const indexHandle=await productDirectoryHandle.getFileHandle(PRODUCT_FILE_INDEX,{create:true});
+ const indexWritable=await indexHandle.createWritable();
+ try{await indexWritable.write(JSON.stringify(nextIndex,null,2));await indexWritable.close();}catch(error){try{await indexWritable.abort();}catch(_){}throw error;}
+ for(const [id,oldName] of Object.entries(oldIndex.files||{}))if(!Object.values(nextIndex.files).includes(oldName))try{await productDirectoryHandle.removeEntry(oldName);}catch(_){}
+ try{await productDirectoryHandle.removeEntry('Produk.json');}catch(_){}
+ lastJsonSignature='';await refreshProductsFromFolder(true,false);
 }
 async function setupProductFolder(handle,create=true){
  const previousHandle=targetDirectoryHandle;
@@ -2989,9 +3041,9 @@ async function saveManagedProduct(){
  const product={id,name,category,desc:'1 pcs',unit:'',price:price/1000,cost:hpp/1000,barcode,barcodes:barcode?[barcode]:[],barcodeStocks:barcode?[{code:barcode,stock:0}]:[],barcodeStock:0,stockManual:0,manualStock:0,stockBarcode:0,stockEcer:0,ecerStock:0,pcsStock:0,photo:selectedProductPhoto,icon:'📦'};
  products.push(product);
  try{await writeProductsToJson();}
- catch(error){products=products.filter(p=>String(p.id)!==String(id));renderProducts();toast('Gagal menyimpan Produk.json di subfolder Produk Kasir. Periksa izin folder target.');return;}
+ catch(error){products=products.filter(p=>String(p.id)!==String(id));renderProducts();toast('Gagal menyimpan file JSON produk sesuai nama produk. Periksa izin folder target.');return;}
  document.getElementById('newProductName').value='';document.getElementById('newProductHpp').value='';document.getElementById('newProductPrice').value='';document.getElementById('newProductBarcode').value='';document.getElementById('newProductPhoto').value='';selectedProductPhoto='';document.getElementById('newProductPhotoLabel').textContent='Foto';
- toast(`Produk disimpan ke ${selectedProductsPath()}/Produk.json`);
+ toast(`Produk disimpan ke ${selectedProductsPath()}/${productJsonFileName(product)}`);
 }
 document.getElementById('saveProductBtn').addEventListener('click',saveManagedProduct);
 
@@ -3067,8 +3119,8 @@ document.getElementById('productEditForm').addEventListener('submit',async event
  const nextBarcodeTotal=nextRows.reduce((sum,row)=>sum+row.stock,0);
  Object.assign(product,{name,category,barcode:nextBarcodes[0]||'',barcodes:nextBarcodes,barcodeStocks:nextRows,barcodeStock:nextBarcodeTotal,cost:hpp/1000,price:price/1000,stockManual,manualStock:stockManual,stockBarcode:nextBarcodeTotal,photo:editedPhotoDataUrl!==null?editedPhotoDataUrl:(product.photo||'')});
  try{await writeProductsToJson();}
- catch(error){Object.assign(product,before);renderProducts();renderCart();toast('Edit gagal disimpan ke Produk Kasir/Produk.json. Periksa izin folder target.');return;}
- closeProductEdit();renderProducts();renderCart();toast(`Perubahan produk berhasil disimpan ke ${selectedProductsPath()}/Produk.json`);
+ catch(error){Object.assign(product,before);renderProducts();renderCart();toast('Edit gagal menyimpan file JSON sesuai nama produk. Periksa izin folder target.');return;}
+ closeProductEdit();renderProducts();renderCart();toast(`Perubahan produk berhasil disimpan ke ${selectedProductsPath()}/${productJsonFileName(product)}`);
 });
 async function deleteManagedProduct(id){
  const product=findProductById(id);if(!product){toast('Produk tidak ditemukan');return;}
@@ -3078,9 +3130,9 @@ async function deleteManagedProduct(id){
  const beforeCart=new Map(cart),beforeSources=new Map([...cartSources].map(([key,value])=>[key,{...value}]));
  products=products.filter(p=>String(p.id)!==String(id));
  try{await writeProductsToJson();}
- catch(error){products=beforeProducts;cart=beforeCart;cartSources=beforeSources;renderProducts();renderCart();toast('Hapus gagal disimpan ke Produk Kasir/Produk.json. Periksa izin folder target.');return;}
+ catch(error){products=beforeProducts;cart=beforeCart;cartSources=beforeSources;renderProducts();renderCart();toast('Hapus gagal memperbarui file JSON produk. Periksa izin folder target.');return;}
  for(const key of [...cart.keys()])if(String(getCartProductId(key))===String(id)){cart.delete(key);cartSources.delete(key);}
- renderProducts();renderCart();toast(`Produk berhasil dihapus dari ${selectedProductsPath()}/Produk.json`);
+ renderProducts();renderCart();toast('Produk berhasil dihapus dari file JSON produk.');
 }
 window.addEventListener('keydown',event=>{if(event.key==='Escape'&&productEditModal.classList.contains('is-open'))closeProductEdit();});
 
