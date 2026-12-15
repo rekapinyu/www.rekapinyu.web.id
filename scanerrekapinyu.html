@@ -149,7 +149,7 @@ header{flex-basis:calc(14.7vw + env(safe-area-inset-top));height:calc(14.7vw + e
     <div id="history" class="history"><div class="history-empty"><div class="history-illustration"><svg viewBox="0 0 64 64"><path d="M8 22V13a5 5 0 0 1 5-5h9M42 8h9a5 5 0 0 1 5 5v9M56 42v9a5 5 0 0 1-5 5h-9M22 56h-9a5 5 0 0 1-5-5v-9"/><path d="M22 21v22M28 19v26M34 19v26M40 19v26M46 21v22"/></svg></div><strong>Belum ada pemindaian</strong><p>Hasil pemindaian barcode akan<br>tampil di sini.</p></div></div>
   </div>
   <div class="controls"><button id="logoutButton" class="secondary">Keluar akun</button><button id="soundButton" class="secondary">Suara: Aktif</button></div>
-  <div class="hint">Pastikan Rekapinyu di PC sudah membuka penerimaan scanner. Kamera memerlukan izin dan alamat HTTPS.</div>
+  <div class="hint">Pastikan Rekapinyu Mobile aktif dengan akun yang sama dan radar merah sudah diaktifkan. Kamera memerlukan izin dan alamat HTTPS.</div>
   <div class="scanner-footer-wave" aria-hidden="true"><svg viewBox="0 0 700 100" preserveAspectRatio="none"><path fill="#acd8ff" d="M0 17 C100 0 155 37 250 39 C360 42 420 6 520 12 C605 17 650 42 700 24 L700 100 L0 100Z"/><path fill="#75b9f6" d="M0 40 C100 22 180 56 282 57 C395 59 465 24 560 32 C625 37 665 53 700 45 L700 100 L0 100Z"/><path fill="#d9edff" d="M0 65 C125 46 200 77 314 76 C435 75 500 52 590 58 C640 62 672 75 700 69 L700 100 L0 100Z"/></svg></div>
 </section>
 </main>
@@ -191,28 +191,54 @@ async function sendBarcode(value){
   lastCode=code;lastScanTime=now;
   const eventId=now+'-'+Math.random().toString(36).slice(2,9);
   const scanEvent={id:eventId,barcode:code,createdAt:serverTimestamp(),clientTime:now};
+  let desktopSent=false,mobileSent=false,desktopError=null,mobileError=null;
+
+  // Keep the legacy desktop write isolated and unchanged in its field names.
   try{
-    // Satu hasil pembacaan dikirim ke dua field kanal; kanal desktop tetap kompatibel.
     await setDoc(kasirRef,{
       Seting:{
         ScannerLastScan:{...scanEvent,device:'Rekapinyu Scanner HTML'},
-        ScannerMobileLastScan:{...scanEvent,device:'Rekapinyu Scanner HTML Mobile'},
         ScannerConnection:{connected:true,device:'Rekapinyu Scanner HTML',updatedAt:serverTimestamp()}
       }
     },{merge:true});
+    desktopSent=true;
+  }catch(error){
+    desktopError=error;
+    console.error('[Rekapinyu Scanner] Pengiriman kanal desktop gagal:',error);
+  }
+
+  // Write the mobile field independently. A Firestore rule rejecting this new field
+  // must not cancel or roll back the legacy desktop scanner write above.
+  try{
+    await setDoc(kasirRef,{
+      Seting:{ScannerMobileLastScan:{...scanEvent,device:'Rekapinyu Scanner HTML Mobile'}}
+    },{mergeFields:['Seting.ScannerMobileLastScan']});
+    mobileSent=true;
+  }catch(error){
+    mobileError=error;
+    console.error('[Rekapinyu Scanner] Pengiriman kanal mobile gagal:',error);
+  }
+
+  if(mobileSent){
     sentCount++;$('sentCount').textContent=String(sentCount);
     $('lastCode').textContent=code;
-    $('scanInfo').textContent='Barcode berhasil dikirim';
+    $('scanInfo').textContent=desktopSent?'Barcode berhasil dikirim ke Rekapinyu Mobile':'Barcode terkirim ke Mobile; kanal Desktop gagal';
     $('scanInfo').className='info success';
     $('cameraTip').textContent='Berhasil: '+code;
     navigator.vibrate?.(65);beep();
     historyItems.unshift({code,time:new Date().toLocaleTimeString('id-ID')});
     historyItems=historyItems.slice(0,30);renderHistory();
-  }catch(e){
-    $('scanInfo').textContent='Gagal mengirim barcode. Periksa koneksi internet.';
-    $('scanInfo').className='info error';
+    return;
   }
+
+  $('lastCode').textContent=code;
+  $('cameraTip').textContent='Kanal Mobile gagal: '+code;
+  $('scanInfo').textContent=desktopSent
+    ?'Terkirim ke Desktop, tetapi kanal Mobile ditolak Firebase ('+(mobileError?.code||mobileError?.message||'error')+').'
+    :'Gagal mengirim barcode ke Firebase ('+((mobileError||desktopError)?.code||(mobileError||desktopError)?.message||'error')+').';
+  $('scanInfo').className='info error';
 }
+
 function renderHistory(){
   const el=$('history');el.innerHTML='';
   if(!historyItems.length){
@@ -343,7 +369,7 @@ onAuthStateChanged(auth,async user=>{
   kasirRef=doc(db,'Kasir',user.uid);
   $('loginPanel').classList.add('hidden');$('scannerPanel').classList.remove('hidden');
   setStatus(true,'Akun terhubung');
-  $('connectionInfo').textContent='Akun terhubung. Pastikan penerima scanner aktif di PC.';
+  $('connectionInfo').textContent='Akun terhubung. Pastikan Rekapinyu Mobile aktif dengan akun yang sama dan radar merah menyala.';
   try{await updateConnection(true)}catch(e){$('connectionInfo').textContent='Login berhasil, tetapi status scanner tidak dapat diperbarui.'}
 });
 window.addEventListener('pagehide',()=>{stopScanner();updateConnection(false).catch(()=>{})});
