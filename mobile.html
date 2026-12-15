@@ -1799,6 +1799,40 @@ body { min-height: 100%; }
 .mobile-barcode-scan-control{bottom:calc(18px + env(safe-area-inset-bottom))!important;}
 @media (orientation:landscape) and (max-height:520px){.mobile-barcode-scanner-actions{bottom:84px}.mobile-barcode-scan-status{bottom:124px!important}}
 </style>
+
+<style>
+@media screen and (max-width:1100px){
+ .mobile-profile-screen{display:none;position:fixed;inset:0 0 62px;z-index:12;overflow-y:auto;background:#f4f6fb;padding:12px 14px 24px;box-sizing:border-box}
+ body.mobile-profile-menu .mobile-profile-screen{display:block}
+ body.mobile-profile-menu .mobile-home,body.mobile-profile-menu .main,body.mobile-profile-menu .transaction-kasir-screen{display:none!important}
+ body.mobile-profile-menu .mobile-toolbar,body.mobile-profile-menu .product-manager-toolbar{display:none!important}
+ .profile-cover{height:145px;border-radius:18px;background:linear-gradient(130deg,#244b9b,#7599d8 55%,#b9c9e8);position:relative;overflow:hidden}
+ .profile-cover>img{width:100%;height:100%;object-fit:cover}
+ .profile-cover-edit{position:absolute;right:10px;bottom:10px;display:flex;align-items:center;gap:5px;padding:7px 10px;border-radius:20px;background:#ffffffdf;color:#243b66;font-size:11px;font-weight:700}
+ .profile-cover-edit .material-symbols-rounded{font-size:16px}
+ .profile-main-card,.profile-info-card{background:#fff;border:1px solid #e7ebf2;border-radius:16px;padding:0 15px 14px;margin:0 0 12px;box-shadow:0 3px 12px #23365b0c}
+ .profile-main-card{margin-top:0;text-align:center;padding-top:0}
+ .profile-avatar-wrap{width:88px;height:88px;margin:-44px auto 8px;position:relative;border:4px solid #fff;border-radius:50%;background:#e9eef8;overflow:visible}
+ .profile-avatar-wrap>img,.profile-avatar-fallback{width:100%;height:100%;border-radius:50%;object-fit:cover;overflow:hidden}
+ .profile-avatar-fallback{display:grid;place-items:center;color:#5470a6}.profile-avatar-fallback .material-symbols-rounded{font-size:48px}
+ .profile-avatar-edit{position:absolute;right:-1px;bottom:0;width:29px;height:29px;border-radius:50%;display:grid;place-items:center;background:#2856ad;color:#fff;border:2px solid #fff}
+ .profile-avatar-edit .material-symbols-rounded{font-size:16px}
+ .profile-user-name{font-size:18px;font-weight:800;color:#1e2b43}
+ .profile-user-caption{font-size:11px;color:#8993a5;margin-top:3px}
+ .profile-actions{display:flex;justify-content:center;margin-top:12px}
+ .profile-actions button{border:1px solid #dce4f2;background:#f7f9fd;color:#31518c;border-radius:9px;padding:8px 13px;font-size:12px;font-weight:700;display:flex;align-items:center;gap:5px}
+ .profile-actions .material-symbols-rounded{font-size:16px}
+ .profile-info-card{padding:14px 15px}
+ .profile-info-heading{display:flex;align-items:center;gap:8px;color:#273a5e;font-size:13px;margin-bottom:12px}
+ .profile-info-heading .material-symbols-rounded{font-size:20px;color:#4569ad}
+ .profile-info-row{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid #eff1f5;font-size:12px;color:#7a8495}
+ .profile-info-row strong{color:#34425a;font-weight:700}
+ .profile-status{color:#16965b!important}
+ .profile-logout-button{width:100%;height:46px;border:1px solid #ffd8d8;border-radius:12px;background:#fff5f5;color:#c33d43;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px}
+ .profile-logout-button .material-symbols-rounded{font-size:19px}
+}
+</style>
+
 </head>
 <body>
 <div class="stage">
@@ -1866,6 +1900,33 @@ body { min-height: 100%; }
 <section class="transaction-kasir-screen" id="transactionKasirScreen" aria-label="Transaksi Kasir">
  <div class="transaction-kasir-list" id="transactionKasirList"></div>
 </section>
+
+  <section class="mobile-profile-screen" id="mobileProfileScreen" aria-label="Profil Pengguna">
+    <div class="profile-cover" id="profileCover">
+      <img id="profileCoverImage" alt="Foto sampul" hidden>
+      <label class="profile-cover-edit" for="profileCoverInput"><span class="material-symbols-rounded">photo_camera</span> Ganti Sampul</label>
+      <input id="profileCoverInput" type="file" accept="image/*" hidden>
+    </div>
+    <div class="profile-main-card">
+      <div class="profile-avatar-wrap">
+        <img id="profileAvatarImage" alt="Foto profil" hidden>
+        <div id="profileAvatarFallback" class="profile-avatar-fallback"><span class="material-symbols-rounded">person</span></div>
+        <label class="profile-avatar-edit" for="profileAvatarInput" aria-label="Ganti foto profil"><span class="material-symbols-rounded">photo_camera</span></label>
+        <input id="profileAvatarInput" type="file" accept="image/*" hidden>
+      </div>
+      <div class="profile-user-name" id="profileUserName">Pengguna Rekapinyu</div>
+      <div class="profile-user-caption">Profil akun Rekapinyu</div>
+      <div class="profile-actions">
+        <button type="button" id="profileEditName"><span class="material-symbols-rounded">edit</span> Ganti Nama</button>
+      </div>
+    </div>
+    <div class="profile-info-card">
+      <div class="profile-info-heading"><span class="material-symbols-rounded">account_circle</span><strong>Informasi Profil</strong></div>
+      <div class="profile-info-row"><span>Nama Pengguna</span><strong id="profileInfoName">Pengguna Rekapinyu</strong></div>
+      <div class="profile-info-row"><span>Status</span><strong class="profile-status">Aktif</strong></div>
+    </div>
+    <button type="button" class="profile-logout-button" id="profileLogoutButton"><span class="material-symbols-rounded">logout</span> Keluar dari Akun</button>
+  </section>
   <nav class="home-bottom-nav" aria-label="Navigasi utama">
     <button class="is-active" type="button" data-home-tab="beranda"><span class="material-symbols-rounded">home</span><small>Beranda</small></button>
     <button type="button" data-home-tab="kasir"><span class="material-symbols-rounded">point_of_sale</span><small>Kasir</small></button>
@@ -3137,7 +3198,13 @@ sidebarMenuButtons.forEach((button,index) => {
 });
 document.querySelectorAll('.home-bottom-nav button').forEach((tab,index) => {
   tab.addEventListener('click', () => {
-    document.body.classList.remove('mobile-transaction-menu');
+    document.body.classList.remove('mobile-transaction-menu','mobile-profile-menu');
+    if(index===2){
+      document.querySelectorAll('.home-bottom-nav button').forEach((item,i)=>item.classList.toggle('is-active',i===2));
+      document.body.classList.add('mobile-profile-menu');
+      closeMobileBarcodeScanner();
+      return;
+    }
     if (index < sidebarMenuButtons.length) sidebarMenuButtons[index].click();
   });
 });
@@ -3958,6 +4025,41 @@ body.mobile-transaction-menu #transactionKasirScreen .transaction-metric strong.
   }
 }
 </style>
+
+
+<script>
+(function(){
+ const $=id=>document.getElementById(id);
+ const nameEl=$('profileUserName'),infoName=$('profileInfoName'),fallback=$('profileAvatarFallback');
+ const greeting=document.querySelector('.home-greeting span');
+ const storedName=localStorage.getItem('rekapinyu_profile_name');
+ const initialName=storedName||String(greeting?.textContent||'Pengguna Rekapinyu').trim();
+ function setName(name){const clean=String(name||'').trim()||'Pengguna Rekapinyu';nameEl.textContent=clean;infoName.textContent=clean;localStorage.setItem('rekapinyu_profile_name',clean);}
+ setName(initialName);
+ $('profileEditName')?.addEventListener('click',()=>{const next=prompt('Masukkan nama profil:',nameEl.textContent);if(next!==null){setName(next);if(greeting)greeting.textContent=next;}});
+ function loadImage(inputId,imgId,storageKey,fallbackEl){
+  const input=$(inputId),img=$(imgId);const saved=localStorage.getItem(storageKey);
+  if(saved){img.src=saved;img.hidden=false;if(fallbackEl)fallbackEl.hidden=true;}
+  input?.addEventListener('change',()=>{
+   const file=input.files?.[0];if(!file)return;
+   if(!file.type.startsWith('image/')){alert('Pilih file gambar.');return;}
+   if(file.size>3*1024*1024){alert('Ukuran gambar maksimal 3 MB.');input.value='';return;}
+   const reader=new FileReader();reader.onload=()=>{try{localStorage.setItem(storageKey,String(reader.result));img.src=String(reader.result);img.hidden=false;if(fallbackEl)fallbackEl.hidden=true;}catch(e){alert('Foto terlalu besar untuk penyimpanan browser.');}};reader.readAsDataURL(file);
+  });
+ }
+ loadImage('profileAvatarInput','profileAvatarImage','rekapinyu_profile_avatar',fallback);
+ loadImage('profileCoverInput','profileCoverImage','rekapinyu_profile_cover',null);
+ $('profileLogoutButton')?.addEventListener('click',async()=>{
+  if(!confirm('Yakin ingin keluar dari akun Rekapinyu?'))return;
+  try{
+   if(typeof window.rekapinyuFirebaseSignOut==='function')await window.rekapinyuFirebaseSignOut();
+   localStorage.removeItem('finance_active_session');
+   localStorage.removeItem('rekapinyu_active_session');
+   location.reload();
+  }catch(error){console.error('Logout gagal:',error);alert('Logout gagal. Silakan coba lagi.');}
+ });
+})();
+</script>
 
 </body>
 </html>
