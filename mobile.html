@@ -2748,7 +2748,7 @@ function handleKasirBarcodeEntry(input){
  if(added&&input&&'value' in input)input.value='';
  return added;
 }
-/* Satu pintu penerimaan barcode untuk scanner keyboard USB/Bluetooth. */
+/* Desktop keyboard-scanner path is retained separately and unchanged in behavior. */
 const kasirBarcodeTimers=new Map();
 let lastKasirBarcodeValue='',lastKasirBarcodeAt=0;
 function processKasirBarcodeInput(input){
@@ -2768,74 +2768,93 @@ function scheduleKasirBarcodeInput(input,immediate=false){
  const timer=setTimeout(()=>{kasirBarcodeTimers.delete(input.id);processKasirBarcodeInput(input);},180);
  kasirBarcodeTimers.set(input.id,timer);
 }
-['mobileBarcode','desktopBarcode'].forEach(id=>{
- const input=document.getElementById(id);if(!input)return;
- input.addEventListener('input',()=>{
-  if(id==='mobileBarcode'&&!document.getElementById('mobileBarcodeScanButton')?.classList.contains('is-scanning'))return;
-  scheduleKasirBarcodeInput(input,false);
- });
- input.addEventListener('keydown',event=>{
+const desktopBarcodeInput=document.getElementById('desktopBarcode');
+if(desktopBarcodeInput){
+ desktopBarcodeInput.addEventListener('input',()=>scheduleKasirBarcodeInput(desktopBarcodeInput,false));
+ desktopBarcodeInput.addEventListener('keydown',event=>{
   if(event.key==='Enter'||event.key==='NumpadEnter'){
-   event.preventDefault();scheduleKasirBarcodeInput(input,true);
+   event.preventDefault();scheduleKasirBarcodeInput(desktopBarcodeInput,true);
   }
  });
-});
+}
 const mobileBarcodeRadarButton=document.getElementById('mobileBarcodeScanButton');
 mobileBarcodeRadarButton?.addEventListener('click',()=>{
  const active=mobileBarcodeRadarButton.classList.toggle('is-scanning');
  const input=document.getElementById('mobileBarcode');
  if(active){
-  if(input){input.setAttribute('inputmode','none');input.focus({preventScroll:true});}
-  toast('Radar aktif — siap menerima barcode dari scanner USB/Bluetooth.');
+  if(input)input.blur();
+  toast('Radar aktif — siap menerima barcode dari Scanner Rekapinyu.');
  }else{
   if(input)input.blur();
   toast('Penerimaan barcode dijeda.');
  }
 });
-window.addEventListener('rekapinyu:external-barcode',event=>{
- const code=String(event.detail?.barcode||'').trim();if(!code)return;
- // Proses scan berurutan agar pembacaan folder JSON tidak saling bertabrakan.
- externalBarcodeQueue=externalBarcodeQueue.then(async()=>{
-  const waitUntilFolderIdle=async()=>{
-   const started=Date.now();
-   while(folderReadBusy&&Date.now()-started<15000)await new Promise(resolve=>setTimeout(resolve,50));
-   return !folderReadBusy;
-  };
-  console.info('[Rekapinyu Scanner] Memproses barcode:',code);
+
+/* Satu antrean dan satu pemroses untuk event eksternal. Event desktop tetap memakai
+   rekapinyu:external-barcode; event aplikasi scanner HP memakai event mobile khusus. */
+let externalBarcodeQueue=Promise.resolve();
+const processedExternalBarcodeIds=new Set();
+async function processExternalBarcode(detail,source){
+ const code=String(detail?.barcode||'').trim();
+ if(!code)return false;
+ if(source==='mobile'&&!mobileBarcodeRadarButton?.classList.contains('is-scanning')){
+  console.info('[Rekapinyu Scanner Mobile] Scan diterima saat radar nonaktif; aktifkan radar lalu scan ulang.',detail?.id||'');
+  return false;
+ }
+ const waitUntilFolderIdle=async()=>{
+  const started=Date.now();
+  while(folderReadBusy&&Date.now()-started<15000)await new Promise(resolve=>setTimeout(resolve,50));
+  return !folderReadBusy;
+ };
+ console.info(`[Rekapinyu Scanner ${source==='mobile'?'Mobile':'Desktop'}] Memproses barcode:`,code,detail?.id||'');
+ if(!await waitUntilFolderIdle()){
+  toast('Folder Produk Kasir masih dibaca. Coba pindai ulang.');
+  return false;
+ }
+ if(!productFolderReady||(!phoneStorageMode&&!productDirectoryHandle)||(phoneStorageMode&&!phoneFolderConnected())){
+  toast('Folder JSON Produk Kasir belum aktif di perangkat ini');
+  console.warn('[Rekapinyu Scanner] Status folder belum siap:',{productFolderReady,phoneStorageMode,phoneFolderConnected:phoneFolderConnected(),hasProductDirectory:!!productDirectoryHandle});
+  return false;
+ }
+ // Muat ulang JSON sebelum pencocokan agar barcode dan stok terbaru digunakan.
+ let refreshed=await refreshProductsFromFolder(true,false);
+ if(!refreshed&&folderReadBusy){
   if(!await waitUntilFolderIdle()){
-   toast('Folder Produk Kasir masih dibaca. Coba pindai ulang.');
-   return;
+   toast('Gagal menunggu pembacaan folder Produk Kasir.');
+   return false;
   }
-  if(!productFolderReady||(!phoneStorageMode&&!productDirectoryHandle)||(phoneStorageMode&&!phoneFolderConnected())){
-   toast('Folder JSON Produk Kasir belum aktif di perangkat ini');
-   console.warn('[Rekapinyu Scanner] Folder JSON belum siap');
-   return;
+  refreshed=await refreshProductsFromFolder(true,false);
+ }
+ const target=document.getElementById(source==='mobile'?'mobileBarcode':'desktopBarcode');
+ if(target)target.value=code;
+ // Satu pencarian produk dan satu panggilan ke fungsi keranjang yang sudah ada.
+ const accepted=handleKasirBarcodeEntry({value:code});
+ if(target)target.value='';
+ if(!accepted){
+  console.warn('[Rekapinyu Scanner] Barcode gagal masuk keranjang:',{code,source});
+ }
+ return accepted;
+}
+function enqueueExternalBarcode(detail,source){
+ const eventId=String(detail?.id||'');
+ if(eventId&&processedExternalBarcodeIds.has(eventId))return;
+ if(eventId){
+  processedExternalBarcodeIds.add(eventId);
+  if(processedExternalBarcodeIds.size>200){
+   const oldest=processedExternalBarcodeIds.values().next().value;
+   processedExternalBarcodeIds.delete(oldest);
   }
-  // Paksa baca ulang JSON lokal sebelum mencari barcode.
-  const refreshed=await refreshProductsFromFolder(true,false);
-  if(!refreshed&&folderReadBusy){
-   if(!await waitUntilFolderIdle()){
-    toast('Gagal menunggu pembacaan folder Produk Kasir.');
-    return;
-   }
-   await refreshProductsFromFolder(true,false);
-  }
-  const product=findProductByBarcode(code);
-  if(!product){
-   toast('Barcode '+code+' tidak ditemukan di JSON Produk Kasir');
-   console.warn('[Rekapinyu Scanner] Barcode tidak ditemukan di data lokal:',code);
-   return;
-  }
-  const target=document.getElementById('mobileBarcode')||document.getElementById('desktopBarcode');
-  if(target)target.value=code;
-  const accepted=handleKasirBarcodeEntry({value:code});
-  if(accepted&&target)target.value='';
-  if(!accepted)console.warn('[Rekapinyu Scanner] Produk ditemukan, tetapi stok barcode tidak tersedia:',code,product);
- }).catch(error=>{
-  console.error('Gagal memproses barcode scanner eksternal:',error);
-  toast('Barcode diterima tetapi gagal diproses. Periksa konsol aplikasi.');
- });
-});
+ }
+ externalBarcodeQueue=externalBarcodeQueue
+  .then(()=>processExternalBarcode(detail,source))
+  .catch(error=>{
+   console.error('Gagal memproses barcode scanner eksternal:',error);
+   toast('Barcode diterima tetapi gagal diproses. Periksa konsol aplikasi.');
+  });
+ return externalBarcodeQueue;
+}
+window.addEventListener('rekapinyu:external-barcode',event=>enqueueExternalBarcode(event.detail,'desktop'));
+window.addEventListener('rekapinyu:mobile-external-barcode',event=>enqueueExternalBarcode(event.detail,'mobile'));
 window.addEventListener('rekapinyu:scanner-error',event=>{
  console.warn('Koneksi scanner Rekapinyu:',event.detail?.message||'tidak tersedia');
 });
@@ -3633,8 +3652,7 @@ window.addEventListener('load',()=>restoreProductFolderOnStartup(),{once:true});
         // Ensure the scanner app has an existing Kasir/{uid} document to update.
         setDoc(kasirRef, { Seting: { ScannerReceiver: { enabled: true, device: 'Rekapinyu Kasir Desktop/Mobile', updatedAt: serverTimestamp() } } }, { merge: true })
           .catch(error => console.warn('Penerima scanner tidak dapat disiapkan:', error));
-        // Catat waktu listener mulai agar scan yang masuk tepat saat snapshot
-        // pertama sedang dimuat tidak dianggap sebagai data lama.
+        // Batas waktu ini mencegah hasil scan lama diputar ulang saat aplikasi dibuka.
         const scannerListenerStartedAt = Date.now();
         let lastMobileExternalScannerEventId = '';
         scannerSnapshotUnsubscribe = onSnapshot(kasirRef, snapshot => {
@@ -3663,10 +3681,12 @@ window.addEventListener('load',()=>restoreProductFolderOnStartup(),{once:true});
           if (isMobileReceiver && mobileEventId && mobileEventId !== lastMobileExternalScannerEventId) {
             lastMobileExternalScannerEventId = mobileEventId;
             const mobileBarcode = String(mobileEvent?.barcode || '').trim();
-            if (mobileBarcode) {
+            const mobileClientTime = Number(mobileEvent?.clientTime || 0);
+            // Scanner HTML menambahkan clientTime pada setiap scan; hasil lama diabaikan.
+            if (mobileBarcode && mobileClientTime >= scannerListenerStartedAt - 1000) {
               console.info('[Rekapinyu Scanner Mobile] Barcode diterima:', mobileBarcode, mobileEventId);
-              window.dispatchEvent(new CustomEvent('rekapinyu:external-barcode', {
-                detail: { barcode: mobileBarcode, id: mobileEventId, device: mobileEvent?.device || 'Rekapinyu Scanner HTML' }
+              window.dispatchEvent(new CustomEvent('rekapinyu:mobile-external-barcode', {
+                detail: { barcode: mobileBarcode, id: mobileEventId, device: mobileEvent?.device || 'Rekapinyu Scanner HTML Mobile' }
               }));
             }
           }
