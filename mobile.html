@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300,0,0">
-<title>Rekapinyu -| Manajemen Kasir Toko Sembako, Grosir & Kelontong.</title>
+<title>Rekapinyu | Manajemen Kasir Toko Sembako, Grosir & Kelontong.</title>
 <style>
 :root{--green:#0aa883;--green-dark:#078b6d;--mint:#e5f5f1;--ink:#17191b;--muted:#858b8a;--line:#eceeed;--bg:#f3f5f4}
 *{box-sizing:border-box}body{margin:0;background:#fff;color:var(--ink);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-size:12px}
@@ -1781,6 +1781,24 @@ body { min-height: 100%; }
 }
 </style>
 
+<style id="rekapinyu-desktop-barcode-and-shared-scanner">
+@media screen and (min-width:1101px){
+ .desktop-barcode-toolbar{display:flex;align-items:end;gap:10px;margin:-5px 0 13px;padding:10px 12px;border:1px solid #e8edf3;border-radius:11px;background:#fbfcfe;}
+ .desktop-barcode-entry{display:flex;flex:1 1 auto;flex-direction:column;gap:5px;min-width:220px;color:#64748b;font-size:9px;font-weight:800;letter-spacing:.04em;}
+ .desktop-barcode-entry input{width:100%;height:37px;min-width:0;padding:0 11px;border:1px solid #dbe3ed;border-radius:8px;background:#fff;color:#172033;font:500 12px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;outline:none;}
+ .desktop-barcode-entry input:focus{border-color:#80a8ed;box-shadow:0 0 0 3px #2563eb12;}
+ .desktop-barcode-camera{display:flex;align-items:center;justify-content:center;gap:7px;flex:0 0 auto;height:37px;padding:0 13px;border:1px solid #bfd2f2;border-radius:8px;background:#eff6ff;color:#2459a8;font-size:11px;font-weight:750;}
+ .desktop-barcode-camera svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+ .desktop-barcode-toolbar>small{align-self:center;color:#8792a4;font-size:9px;white-space:nowrap;}
+}
+@media screen and (max-width:1100px){.desktop-barcode-toolbar{display:none!important}}
+.mobile-barcode-scanner-actions{position:absolute;left:12px;right:12px;bottom:calc(104px + env(safe-area-inset-bottom));z-index:4;display:flex;justify-content:center;gap:7px;pointer-events:auto;}
+.mobile-barcode-scanner-actions button{min-height:34px;padding:0 11px;border:1px solid rgba(255,255,255,.32);border-radius:999px;background:rgba(7,17,31,.68);color:#fff;font-size:10px;font-weight:750;backdrop-filter:blur(8px);}
+.mobile-barcode-scanner-actions button.is-on{background:#117a51;border-color:#35d69a;color:#fff;}
+.mobile-barcode-scan-status{bottom:calc(150px + env(safe-area-inset-bottom))!important;}
+.mobile-barcode-scan-control{bottom:calc(18px + env(safe-area-inset-bottom))!important;}
+@media (orientation:landscape) and (max-height:520px){.mobile-barcode-scanner-actions{bottom:84px}.mobile-barcode-scan-status{bottom:124px!important}}
+</style>
 </head>
 <body>
 <div class="stage">
@@ -1867,6 +1885,11 @@ body { min-height: 100%; }
       <button id="createProductFolderBtn" class="pm-folder" type="button">Buat Folder</button>
     </div>
     <div class="mainhead"><h1>Produk Kasir</h1><div class="searchrow"><input class="search" id="search" placeholder="⌕  Cari produk..." aria-label="Search products"></div></div>
+    <div class="desktop-barcode-toolbar" id="desktopBarcodeToolbar" aria-label="Pemindai barcode desktop">
+      <label class="desktop-barcode-entry"><span>SCAN BARCODE</span><input id="desktopBarcode" type="text" autocomplete="off" inputmode="none" placeholder="Scan atau ketik barcode produk" aria-label="Scan barcode produk"></label>
+      <button type="button" id="desktopBarcodeScanButton" class="desktop-barcode-camera" title="Scan barcode dengan kamera" aria-label="Scan barcode dengan kamera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8Z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Kamera</span></button>
+      <small>Scanner USB/Bluetooth atau kamera</small>
+    </div>
     
     <div class="product-menu-search-capsule" id="productMenuSearchCapsule"><span class="material-symbols-rounded" aria-hidden="true">search</span><input id="productMenuSearch" type="search" placeholder="Cari produk..." aria-label="Cari produk"></div>
     <div class="products" id="products"></div>
@@ -2480,18 +2503,35 @@ document.getElementById('apply').onclick=()=>{let code=document.getElementById('
 
 document.getElementById('place').onclick=()=>completeSale({requirePayment:true,closeDrawer:false});
 document.getElementById('mobileSearch').addEventListener('input',e=>{document.getElementById('search').value=e.target.value;renderProducts()});
-document.getElementById('mobileBarcode')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const code=e.currentTarget.value.trim();if(!code)return;const p=findProductByBarcode(code);if(!p){toast('Barcode tidak ditemukan atau belum terdaftar');return;}const added=addToCart(p.id,'barcode',code);if(added)e.currentTarget.value='';}});
+function handleKasirBarcodeEntry(input){
+ const code=String(input?.value||'').trim();if(!code)return false;
+ const product=findProductByBarcode(code);
+ if(!product){toast('Barcode tidak ditemukan atau belum terdaftar');return false;}
+ const added=addToCart(product.id,'barcode',code);
+ if(added&&input)input.value='';
+ return added;
+}
+['mobileBarcode','desktopBarcode'].forEach(id=>{
+ const input=document.getElementById(id);if(!input)return;
+ input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();handleKasirBarcodeEntry(input);}});
+});
+window.addEventListener('rekapinyu:external-barcode',event=>{
+ const code=String(event.detail?.barcode||'').trim();if(!code)return;
+ const target=document.getElementById('mobileBarcode')||document.getElementById('desktopBarcode');
+ const accepted=handleKasirBarcodeEntry(target||{value:code});
+ if(!accepted)toast('Barcode dari Scanner Rekapinyu tidak dapat ditambahkan');
+});
 document.getElementById('shiftMobile').onclick=()=>toast('SHIFT');
 
 
 // Barcode camera scanner: shares the exact product lookup/cart stock path with manual scanner input.
-let mobileCameraScanActive=false,mobileCameraStream=null,mobileCameraDetector=null,mobileCameraReader=null,mobileCameraFrame=0,mobileZxingPromise=null;
+let mobileCameraScanActive=false,mobileCameraStream=null,mobileCameraDetector=null,mobileCameraReader=null,mobileCameraFrame=0,mobileZxingPromise=null,mobileCameraFacingMode='environment',mobileCameraTorchEnabled=false,mobileCameraLastCode='',mobileCameraLastCodeAt=0;
 function closeMobileBarcodeScanner(){
  mobileCameraScanActive=false;
  if(mobileCameraFrame)cancelAnimationFrame(mobileCameraFrame);
  mobileCameraFrame=0;
  try{mobileCameraReader?.reset?.()}catch(_){}
- mobileCameraReader=null;mobileCameraDetector=null;
+ mobileCameraReader=null;mobileCameraDetector=null;mobileCameraTorchEnabled=false;
  if(mobileCameraStream){try{mobileCameraStream.getTracks().forEach(track=>track.stop())}catch(_){}mobileCameraStream=null;}
  document.getElementById('mobileBarcodeScanner')?.remove();
 }
@@ -2511,9 +2551,24 @@ function loadMobileZXing(){
 function openMobileBarcodeScanner(){
  closeMobileBarcodeScanner();
  const modal=document.createElement('div');modal.id='mobileBarcodeScanner';modal.className='mobile-barcode-scanner';
- modal.innerHTML='<div class="mobile-barcode-scanner-card"><div class="mobile-barcode-scanner-head"><div><strong>Scanner Rekapinyu</strong><small id="mobileBarcodeScannerStatus">Menghubungkan kamera...</small></div><button type="button" id="mobileBarcodeScannerClose" aria-label="Tutup scanner">×</button></div><div class="mobile-barcode-camera-wrap"><video id="mobileBarcodeScannerVideo" autoplay playsinline muted></video><span class="mobile-barcode-scan-status" id="mobileBarcodeScannerHint">Arahkan kamera ke barcode produk.</span><button type="button" class="mobile-barcode-scan-control" id="mobileBarcodeScannerControl" aria-label="Jeda scanner"><span class="material-symbols-rounded">barcode_scanner</span></button></div></div>';
+ modal.innerHTML='<div class="mobile-barcode-scanner-card"><div class="mobile-barcode-scanner-head"><div><strong>Scanner Rekapinyu</strong><small id="mobileBarcodeScannerStatus">Menghubungkan kamera...</small></div><button type="button" id="mobileBarcodeScannerClose" aria-label="Tutup scanner">×</button></div><div class="mobile-barcode-camera-wrap"><video id="mobileBarcodeScannerVideo" autoplay playsinline muted></video><span class="mobile-barcode-scan-status" id="mobileBarcodeScannerHint">Arahkan kamera ke barcode produk.</span><div class="mobile-barcode-scanner-actions"><button type="button" id="mobileBarcodeCameraSwitch">Ganti Kamera</button><button type="button" id="mobileBarcodeTorchButton">Senter</button><button type="button" id="mobileBarcodeManualButton">Input Manual</button></div><button type="button" class="mobile-barcode-scan-control" id="mobileBarcodeScannerControl" aria-label="Jeda scanner"><span class="material-symbols-rounded">barcode_scanner</span></button></div></div>';
  document.body.appendChild(modal);
  document.getElementById('mobileBarcodeScannerClose')?.addEventListener('click',closeMobileBarcodeScanner);
+ document.getElementById('mobileBarcodeCameraSwitch')?.addEventListener('click',()=>{
+  mobileCameraFacingMode=mobileCameraFacingMode==='environment'?'user':'environment';
+  mobileCameraScanActive=false;if(mobileCameraFrame)cancelAnimationFrame(mobileCameraFrame);mobileCameraFrame=0;
+  try{mobileCameraReader?.reset?.()}catch(_){}mobileCameraReader=null;mobileCameraDetector=null;
+  if(mobileCameraStream){try{mobileCameraStream.getTracks().forEach(track=>track.stop())}catch(_){}mobileCameraStream=null;}
+  const status=document.getElementById('mobileBarcodeScannerStatus');if(status)status.textContent=mobileCameraFacingMode==='user'?'Mengaktifkan kamera depan...':'Mengaktifkan kamera belakang...';
+  startMobileBarcodeScanner();
+ });
+ document.getElementById('mobileBarcodeTorchButton')?.addEventListener('click',async()=>{
+  const track=mobileCameraStream?.getVideoTracks?.()[0];
+  if(!track||!track.getCapabilities||!track.getCapabilities().torch){toast('Senter tidak didukung perangkat ini.');return;}
+  try{mobileCameraTorchEnabled=!mobileCameraTorchEnabled;await track.applyConstraints({advanced:[{torch:mobileCameraTorchEnabled}]});const button=document.getElementById('mobileBarcodeTorchButton');if(button){button.classList.toggle('is-on',mobileCameraTorchEnabled);button.textContent=mobileCameraTorchEnabled?'Senter Aktif':'Senter';}}
+  catch(_){mobileCameraTorchEnabled=false;toast('Senter tidak dapat diaktifkan.');}
+ });
+ document.getElementById('mobileBarcodeManualButton')?.addEventListener('click',()=>{const value=window.prompt('Masukkan barcode secara manual:');if(value&&value.trim()&&acceptMobileScannedBarcode(value.trim()))closeMobileBarcodeScanner();});
  document.getElementById('mobileBarcodeScannerControl')?.addEventListener('click',()=>{
   const control=document.getElementById('mobileBarcodeScannerControl');
   if(mobileCameraScanActive){
@@ -2543,13 +2598,13 @@ async function startMobileBarcodeScanner(){
   const video=document.getElementById('mobileBarcodeScannerVideo')||openMobileBarcodeScanner();
   mobileCameraScanActive=true;
   if(!mobileCameraStream){
-   const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
+   const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:mobileCameraFacingMode},width:{ideal:1280},height:{ideal:720}},audio:false});
    if(!mobileCameraScanActive){stream.getTracks().forEach(track=>track.stop());return;}
    mobileCameraStream=stream;
   }
   video.srcObject=mobileCameraStream;try{await video.play()}catch(_){}
   const status=document.getElementById('mobileBarcodeScannerStatus');if(status)status.textContent='Scanner aktif — arahkan kamera ke barcode.';
-  const handleCode=code=>{if(!code||!mobileCameraScanActive)return;acceptMobileScannedBarcode(code);closeMobileBarcodeScanner();};
+  const handleCode=code=>{if(!code||!mobileCameraScanActive)return;const clean=String(code).trim();const now=Date.now();if(clean===mobileCameraLastCode&&now-mobileCameraLastCodeAt<1300)return;mobileCameraLastCode=clean;mobileCameraLastCodeAt=now;if(acceptMobileScannedBarcode(clean)){closeMobileBarcodeScanner();}else{const hint=document.getElementById('mobileBarcodeScannerHint');if(hint)hint.textContent='Barcode tidak terdaftar atau stok habis. Arahkan ke barcode lain.';}};
   if('BarcodeDetector' in window){
    try{
     mobileCameraDetector=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128','code_39','code_93','itf','codabar','qr_code']});
@@ -2573,6 +2628,7 @@ async function startMobileBarcodeScanner(){
  }
 }
 document.getElementById('mobileBarcodeScanButton')?.addEventListener('click',()=>startMobileBarcodeScanner());
+document.getElementById('desktopBarcodeScanButton')?.addEventListener('click',()=>startMobileBarcodeScanner());
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&document.getElementById('mobileBarcodeScanner'))closeMobileBarcodeScanner();});
 
 // Printer Bluetooth pairing and best-effort reconnect for previously permitted BLE printers.
@@ -3191,6 +3247,7 @@ restoreProductFolderOnStartup();
 <script type="module">
   import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js';
   import { getAuth, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
+  import { getFirestore, doc, onSnapshot, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
   import { getAnalytics, isSupported as analyticsIsSupported } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-analytics.js';
 
   const firebaseConfig = {
@@ -3207,6 +3264,9 @@ restoreProductFolderOnStartup();
   window.rekapinyuFirebaseReady = (async () => {
     const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
     const auth = getAuth(app);
+    const db = getFirestore(app);
+    let scannerSnapshotUnsubscribe = null;
+    let lastExternalScannerEventId = '';
     // Analytics is optional and must not prevent Authentication from initializing.
     try {
       if (await analyticsIsSupported()) getAnalytics(app);
@@ -3218,8 +3278,26 @@ restoreProductFolderOnStartup();
     // If Firebase restores an existing signed-in session or a user signs in again on this page,
     // try reconnecting to the already-authorized printer without prompting for a new device.
     onAuthStateChanged(auth, user => {
-      if (user && typeof window.rekapinyuBluetoothReconnect === 'function') {
-        setTimeout(() => window.rekapinyuBluetoothReconnect(), 350);
+      if (scannerSnapshotUnsubscribe) { scannerSnapshotUnsubscribe(); scannerSnapshotUnsubscribe = null; }
+      lastExternalScannerEventId = '';
+      if (user) {
+        const kasirRef = doc(db, 'Kasir', user.uid);
+        // Ensure the scanner app has an existing Kasir/{uid} document to update.
+        setDoc(kasirRef, { Seting: { ScannerReceiver: { enabled: true, device: 'Rekapinyu Kasir Desktop/Mobile', updatedAt: serverTimestamp() } } }, { merge: true })
+          .catch(error => console.warn('Penerima scanner tidak dapat disiapkan:', error));
+        let initialSnapshot = true;
+        scannerSnapshotUnsubscribe = onSnapshot(kasirRef, snapshot => {
+          const scannerEvent = snapshot.exists() ? snapshot.data()?.Seting?.ScannerLastScan : null;
+          const eventId = String(scannerEvent?.id || '');
+          if (initialSnapshot) {
+            initialSnapshot = false;
+            lastExternalScannerEventId = eventId;
+          } else if (eventId && eventId !== lastExternalScannerEventId) {
+            lastExternalScannerEventId = eventId;
+            window.dispatchEvent(new CustomEvent('rekapinyu:external-barcode', { detail: { barcode: scannerEvent?.barcode || '', id: eventId } }));
+          }
+        }, error => console.warn('Penerimaan scanner eksternal tidak tersedia:', error));
+        if (typeof window.rekapinyuBluetoothReconnect === 'function') setTimeout(() => window.rekapinyuBluetoothReconnect(), 350);
       }
     });
     return true;
