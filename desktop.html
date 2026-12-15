@@ -4375,26 +4375,25 @@ body.mobile-transaction-menu #transactionKasirScreen .transaction-metric strong.
   }
 }
 </style>
-</link><style id="mobile-menu-blank-only">
-@media screen and (max-width: 767px) {
-  #rk-mobile-ui-source .main > *,
-  #rk-mobile-ui-source .main .mobile-home,
-  #rk-mobile-ui-source .main .home-bottom-nav,
+
+<style id="mobile-empty-menus-safe">
+@media (max-width:767px){
+  #rk-mobile-ui-source .mobile-home > :not(.home-top){display:none!important}
   #rk-mobile-ui-source .mobile-toolbar,
   #rk-mobile-ui-source .product-manager-toolbar,
   #rk-mobile-ui-source .mainhead,
   #rk-mobile-ui-source .desktop-barcode-toolbar,
   #rk-mobile-ui-source .products,
-  #rk-mobile-ui-source .order {
-    display: none !important;
-    visibility: hidden !important;
-    pointer-events: none !important;
-  }
-  #rk-mobile-ui-source .main {
-    background: #fff !important;
-  }
+  #rk-mobile-ui-source .order,
+  #rk-mobile-ui-source .transaction-kasir-screen,
+  #rk-mobile-ui-source .mobile-profile-screen,
+  #rk-mobile-ui-source .home-bottom-nav{display:none!important}
+  #rk-mobile-ui-source .main{display:block!important;min-height:100dvh!important;height:100dvh!important;background:#fff!important;overflow:hidden!important}
+  #rk-mobile-ui-source #mobileHome{display:block!important;height:100dvh!important;min-height:100dvh!important;padding:0!important;margin:0!important;background:#fff!important}
+  #rk-mobile-ui-source .home-top{display:flex!important}
 }
-</style></head>
+</style>
+</head>
 <body class="bg-slate-100 text-slate-800 flex h-screen overflow-hidden">
 <!-- MERGED MOBILE UI: original mobile markup; desktop remains canonical logic -->
 <div class="rk-mobile-ui-source" id="rk-mobile-ui-source"><div class="stage">
@@ -4411,7 +4410,20 @@ body.mobile-transaction-menu #transactionKasirScreen .transaction-metric strong.
 </div>
 </aside>
 <main class="main">
-<section aria-label="Beranda mobile kosong" class="mobile-home" id="mobileHome"></section>
+<section class="mobile-home" id="mobileHome">
+  <header class="home-top">
+    <div class="home-logo" aria-label="Logo Rekapinyu"><img src="https://raw.githubusercontent.com/rekapinyu/www.rekapinyu.web.id/main/Galery/Logo%20Mobile.png" alt="Logo"></div>
+    <div class="home-search"><span>Cari...</span><span class="material-symbols-rounded">search</span></div>
+    <div class="home-profile-wrap">
+      <button class="home-profile-button" id="homeProfileButton" type="button" aria-label="Profil" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"></circle><path d="M5 20c.4-3.5 3-5.7 7-5.7s6.6 2.2 7 5.7"></path></svg>
+      </button>
+      <div class="home-profile-dropdown" id="homeProfileDropdown" hidden>
+        <button type="button" class="home-role-option is-selected" data-home-role="Admin">Admin</button>
+        <button type="button" class="home-role-option" data-home-role="Karyawan">Karyawan</button>
+      </div>
+    </div>
+  </header></section>
 
 
 
