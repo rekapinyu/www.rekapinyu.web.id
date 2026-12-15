@@ -3164,7 +3164,15 @@ async function chooseProductTargetFolder(){
   toast(`Folder ${chosen.name} dipilih. Subfolder Produk Kasir dan Laporan Kasir dibuat otomatis; ${products.length} produk dibaca dari Produk Kasir.`);
  }catch(error){if(error?.name!=='AbortError'){renderProducts();renderCart();toast('Folder target atau subfolder Produk Kasir/Laporan Kasir gagal disiapkan. Periksa izin folder.');}}
 }
-document.getElementById('createProductFolderBtn').addEventListener('click',chooseProductTargetFolder);
+// Delegated capture handler: the mobile Tambah Produk sheet can move/rebuild
+// its toolbar, so bind at document level to keep the folder button clickable.
+document.addEventListener('click',function(event){
+ const folderButton=event.target&&event.target.closest?event.target.closest('#createProductFolderBtn'):null;
+ if(!folderButton)return;
+ event.preventDefault();
+ event.stopPropagation();
+ chooseProductTargetFolder();
+},true);
 
 async function completeSale({requirePayment=false,closeDrawer=false}={}){
  if(!cart.size){toast('Keranjang masih kosong');return false;}
