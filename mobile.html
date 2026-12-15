@@ -2186,26 +2186,27 @@ function updateProductFolderButton(handle=targetDirectoryHandle){
 }
 function selectedProductsPath(){return targetDirectoryHandle?`${targetDirectoryHandle.name}/Produk Kasir`:'Folder Target/Produk Kasir';}
 async function getJsonFileHandles(){
- const files=[];
- // Produk Kasir reads JSON only from the already-selected Produk Kasir folder.
- // This prevents unrelated JSON files in the parent folder (for example reports)
- // from being mixed into the product catalogue.
- const directory=productDirectoryHandle;
- if(!directory)return files;
- try{
-  for await(const [name,handle] of directory.entries()){
-   if(handle.kind==='file'&&name.toLowerCase().endsWith('.json'))files.push({name,handle,path:'Produk Kasir'});
-  }
- }catch(error){console.warn('Folder JSON Produk Kasir tidak dapat dibaca:',error);}
- // If the standard file exists, it is the single source of truth.
- // Otherwise, support existing installations that use another JSON filename.
- const canonical=name=>['produk.json','produkkasir.json','products.json','produk-kasir.json'].includes(name.toLowerCase());
- const preferred=files.filter(item=>canonical(item.name));
- if(preferred.length){
-  preferred.sort((a,b)=>Number(a.name.toLowerCase()!=='produk.json')-Number(b.name.toLowerCase()!=='produk.json')||a.name.localeCompare(b.name));
-  return [preferred[0]];
- }
- return files.sort((a,b)=>a.name.localeCompare(b.name));
+ const files=[],seen=new Set();
+ const collect=async(directory,path)=>{
+  if(!directory)return;
+  try{
+   for await(const [name,handle] of directory.entries()){
+    if(handle.kind!=='file'||!name.toLowerCase().endsWith('.json'))continue;
+    const key=path+'/'+name.toLowerCase();
+    if(seen.has(key))continue;
+    seen.add(key);files.push({name,handle,path});
+   }
+  }catch(error){console.warn('Folder JSON tidak dapat dibaca:',path,error);}
+ };
+ // Read JSON files placed directly in the folder selected by the user,
+ // and JSON files in its dedicated Produk Kasir subfolder.
+ await collect(targetDirectoryHandle,'Folder Pilihan');
+ if(productDirectoryHandle&&productDirectoryHandle!==targetDirectoryHandle)await collect(productDirectoryHandle,'Produk Kasir');
+ files.sort((a,b)=>{
+  const canonical=name=>['produk.json','produkkasir.json','products.json','produk-kasir.json'].includes(name.toLowerCase());
+  return Number(canonical(b.name))-Number(canonical(a.name))||a.name.localeCompare(b.name);
+ });
+ return files;
 }
 
 const PRODUCT_IMAGE_EXTENSIONS=/\.(jpe?g|png|webp|gif|bmp|avif|svg)$/i;
@@ -2320,7 +2321,7 @@ async function refreshProductsFromFolder(force=false,showError=false){
   renderProducts();renderCart();
   return true;
  }catch(error){
-  if(showError)toast('Gagal membaca JSON/foto dari folder Produk Kasir');
+  if(showError)toast('Gagal membaca JSON/foto dari subfolder Produk Kasir');
   return false;
  }finally{folderReadBusy=false;}
 }
@@ -2393,7 +2394,7 @@ function renderProducts(){
  const isMobileView=window.matchMedia('(max-width: 1100px)').matches;
  const isInventoryMenu=currentMobileMenu==='produk'&&isMobileView;
  const host=document.getElementById('products');
- if(!productFolderReady){host.innerHTML='<div class="products-empty">Pilih folder target melalui menu Produk Kasir untuk membaca JSON secara otomatis.</div>';return;}
+ if(!productFolderReady){host.innerHTML='<div class="products-empty">Pilih folder target melalui menu Produk untuk membaca data JSON.</div>';return;}
  if(!products.length){host.innerHTML=`<div class="products-empty">Belum ada produk di ${escapeHtml(selectedProductsPath())} (JSON).</div>`;return;}
  let filtered=[];
  if(isInventoryMenu){
