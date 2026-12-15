@@ -2594,46 +2594,44 @@ function handleKasirBarcodeEntry(input){
 let externalBarcodeQueue=Promise.resolve();
 window.addEventListener('rekapinyu:external-barcode',event=>{
  const code=String(event.detail?.barcode||'').trim();if(!code)return;
- // Proses scan berurutan agar pembacaan folder JSON tidak saling bertabrakan.
+ // Barcode dari scanner eksternal diproses memakai data produk yang sudah dimuat
+ // dari folder penyimpanan HP. Jangan memaksa akses ulang folder pada setiap scan:
+ // Android WebView dapat mempertahankan data produk di memori meski handle folder
+ // tidak dapat diminta ulang seperti pada Chrome desktop.
  externalBarcodeQueue=externalBarcodeQueue.then(async()=>{
   const waitUntilFolderIdle=async()=>{
    const started=Date.now();
    while(folderReadBusy&&Date.now()-started<15000)await new Promise(resolve=>setTimeout(resolve,50));
    return !folderReadBusy;
   };
-  console.info('[Rekapinyu Scanner] Memproses barcode:',code);
+  console.info('[Rekapinyu Scanner Mobile] Memproses barcode:',code);
   if(!await waitUntilFolderIdle()){
-   toast('Folder Produk Kasir masih dibaca. Coba pindai ulang.');
+   toast('Data Produk Kasir masih dimuat. Coba pindai ulang.');
    return;
   }
-  if(!productFolderReady||!productDirectoryHandle){
-   toast('Folder JSON Produk Kasir belum aktif di perangkat ini');
-   console.warn('[Rekapinyu Scanner] Folder JSON belum siap');
-   return;
+  // Jika data produk belum ada di memori, coba pulihkan akses folder HP satu kali.
+  if(!Array.isArray(products)||!products.length){
+   try{await restoreProductFolderOnStartup();}catch(error){console.warn('Pemulihan folder produk gagal:',error);}
   }
-  // Paksa baca ulang JSON lokal sebelum mencari barcode.
-  const refreshed=await refreshProductsFromFolder(true,false);
-  if(!refreshed&&folderReadBusy){
-   if(!await waitUntilFolderIdle()){
-    toast('Gagal menunggu pembacaan folder Produk Kasir.');
-    return;
-   }
-   await refreshProductsFromFolder(true,false);
+  if(!Array.isArray(products)||!products.length){
+   toast('Data produk belum tersedia dari penyimpanan HP. Buka menu Produk Kasir dan pastikan folder produk aktif.');
+   console.warn('[Rekapinyu Scanner Mobile] Data produk belum dimuat; barcode tidak diproses:',code);
+   return;
   }
   const product=findProductByBarcode(code);
   if(!product){
-   toast('Barcode '+code+' tidak ditemukan di JSON Produk Kasir');
-   console.warn('[Rekapinyu Scanner] Barcode tidak ditemukan di data lokal:',code);
+   toast('Barcode '+code+' tidak ditemukan di data Produk Kasir HP');
+   console.warn('[Rekapinyu Scanner Mobile] Barcode tidak ditemukan:',code);
    return;
   }
   const target=document.getElementById('mobileBarcode')||document.getElementById('desktopBarcode');
   if(target)target.value=code;
   const accepted=handleKasirBarcodeEntry({value:code});
   if(accepted&&target)target.value='';
-  if(!accepted)console.warn('[Rekapinyu Scanner] Produk ditemukan, tetapi stok barcode tidak tersedia:',code,product);
+  if(!accepted)console.warn('[Rekapinyu Scanner Mobile] Produk ditemukan tetapi stok barcode tidak tersedia:',code,product);
  }).catch(error=>{
   console.error('Gagal memproses barcode scanner eksternal:',error);
-  toast('Barcode diterima tetapi gagal diproses. Periksa konsol aplikasi.');
+  toast('Barcode diterima tetapi gagal diproses. Periksa data Produk Kasir.');
  });
 });
 window.addEventListener('rekapinyu:scanner-error',event=>{
