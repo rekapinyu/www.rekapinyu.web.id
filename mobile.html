@@ -2095,7 +2095,7 @@ function bindUserActionActivityTracking(){
 function filtered(){const q=String(search.value||'').trim().toLowerCase(),fd=String(dateSelect.value||''),fm=String(monthSelect.value||''),fy=String(yearSelect.value||'');return activityData.filter(item=>{const d=activityDate(item);if(fd&&String(d.getDate())!==fd)return false;if(fm&&String(d.getMonth()+1).padStart(2,'0')!==fm)return false;if(fy&&String(d.getFullYear())!==fy)return false;if(q){const hay=`${item.action||''} ${item.menu||''} ${dateText(d)}`.toLowerCase();if(!hay.includes(q))return false}return true})}
 function refreshFilterYears(){const old=String(yearSelect.value||''),years=[...new Set(activityData.map(x=>activityDate(x).getFullYear()))].sort((a,b)=>b-a);yearSelect.innerHTML='<option value="">Tahun</option>'+years.map(y=>`<option value="${y}">${y}</option>`).join('');yearSelect.value=years.includes(Number(old))?old:''}
 function bucketize(rows){const groups={};rows.forEach(item=>{const start=activityPeriodStart(activityDate(item).getTime()),id=String(start);if(!groups[id])groups[id]={start,items:[]};groups[id].items.push(item)});return Object.values(groups).sort((a,b)=>b.start-a.start)}
-function render(){if(view.classList.contains('hidden'))return;refreshFilterYears();const groups=bucketize(filtered()),now=Date.now(),currentStart=activityPeriodStart(now);if(!groups.some(g=>g.start===currentStart))groups.unshift({start:currentStart,items:[],virtual:true});grid.innerHTML=groups.length?groups.map(g=>{const a=new Date(g.start),current=g.virtual||now<periodEnd(g.start);return `<article class="rk-activity-24h-card${current?' is-current':''}"><div class="rk-activity-24h-head"><div class="rk-activity-24h-title">${esc(`${dayNames[a.getDay()]}, ${a.getDate()} ${monthNames[a.getMonth()]} ${a.getFullYear()}`)}</div><button type="button" class="rk-activity-view-btn" data-activity-24h="${esc(String(g.start))}" title="Lihat list aktifitas" aria-label="Lihat list aktifitas"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2.2 12s3.5-6.2 9.8-6.2 9.8 6.2 9.8 6.2-3.5 6.2-9.8 6.2S2.2 12 2.2 12Z"/><circle cx="12" cy="12" r="2.8"/></svg></button></div></article>`}).join(''):'<div class="rk-activity-empty">Tidak ada aktifitas sesuai filter.</div>'}
+function render(){if(view.classList.contains('hidden'))return;refreshFilterYears();const groups=bucketize(filtered()),now=Date.now(),currentStart=activityPeriodStart(now);if(!groups.some(g=>g.start===currentStart))groups.unshift({start:currentStart,items:[],virtual:true});grid.innerHTML=groups.length?groups.map(g=>{const a=new Date(g.start),current=g.virtual||now<periodEnd(g.start);return `<article class="rk-activity-24h-card${current?' is-current':''}"><div class="rk-activity-24h-head"><div class="rk-activity-24h-title">${esc(`${dayNames[a.getDay()]}, ${a.getDate()} ${monthNames[a.getMonth()]} ${a.getFullYear()}`)}</div><button type="button" class="rk-activity-view-btn" data-activity-24h="${esc(String(g.start))}" title="Lihat list aktifitas" aria-label="Lihat list aktifitas"><i class="fa-solid fa-eye"></i></button></div></article>`}).join(''):'<div class="rk-activity-empty">Tidak ada aktifitas sesuai filter.</div>'}
 function openActivityList(start){const s=Number(start),items=activityData.filter(x=>activityPeriodStart(activityDate(x).getTime())===s).sort((a,b)=>activityDate(b)-activityDate(a)),d=new Date(s);activityPopupTitle.textContent=`List History Aktifitas • ${dayNames[d.getDay()]}, ${d.getDate()} ${monthNames[d.getMonth()]} ${d.getFullYear()}`;activityPopupList.innerHTML=items.length?items.map(item=>{const dt=activityDate(item);return `<div class="rk-activity-item"><div class="rk-activity-time">${esc(timeText(dt))}</div><div class="rk-activity-action">${esc(String(item.action||''))}</div></div>`}).join(''):'<div class="rk-activity-list-empty">Belum ada aktifitas pada periode ini.</div>';activityPopup.classList.add('is-open');activityPopup.setAttribute('aria-hidden','false')}
 function closeActivityList(){activityPopup.classList.remove('is-open');activityPopup.setAttribute('aria-hidden','true')}
 function bind(){if(bound)return;bound=true;bindUserActionActivityTracking();document.addEventListener('submit',e=>{if(e.target?.id==='finance-form')window.__rekapinyuActivityInputPending=true},{capture:true});document.addEventListener('click',e=>{const btn=e.target.closest('.rk-activity-view-btn');if(btn){openActivityList(btn.getAttribute('data-activity-24h'));return}if(e.target.closest('#activity-popup-close')){closeActivityList();return}if(e.target===activityPopup){closeActivityList();return}if(e.target.closest('#pdf-modal button[onclick*="window.print"]')){addActivity('Mencetak Laporan Bulanan di Menu Laporan Bulanan','Laporan Bulanan');return}});document.addEventListener('keydown',e=>{if(e.key==='Escape')closeActivityList()});search.addEventListener('input',render);dateSelect.addEventListener('change',render);monthSelect.addEventListener('change',render);yearSelect.addEventListener('change',render);for(let i=1;i<=31;i++)dateSelect.insertAdjacentHTML('beforeend',`<option value="${i}">${i}</option>`);for(let i=0;i<12;i++)monthSelect.insertAdjacentHTML('beforeend',`<option value="${String(i+1).padStart(2,'0')}">${monthNames[i]}</option>`);const mo=new MutationObserver(()=>{if(!view.classList.contains('hidden')){load();render();startRealtime()}});mo.observe(view,{attributes:true,attributeFilter:['class']});window.addEventListener('storage',e=>{if(e.key===key()){setData(readLocal(),false);baseline=watchSnapshot()}});document.addEventListener('rekapinyu-activity-realtime-updated',()=>{if(!view.classList.contains('hidden'))render()});startRealtime();load()}
@@ -3078,9 +3078,6 @@ const sidebarMenuButtons = document.querySelectorAll('.mobile-nav button');
 sidebarMenuButtons.forEach((button,index) => {
   button.setAttribute('aria-pressed', 'false');
   button.addEventListener('click', () => {
-    // Leaving Aktifitas must always close its view before another menu is shown.
-    document.body.classList.remove('mobile-activity-menu', 'mobile-transaction-menu');
-    document.getElementById('activity-main-container')?.classList.add('hidden');
     sidebarMenuButtons.forEach(item => {
       const selected = item === button;
       item.classList.toggle('is-selected', selected);
@@ -3097,8 +3094,7 @@ sidebarMenuButtons.forEach((button,index) => {
 });
 document.querySelectorAll('.home-bottom-nav button').forEach((tab,index) => {
   tab.addEventListener('click', () => {
-    document.body.classList.remove('mobile-transaction-menu', 'mobile-activity-menu');
-    document.getElementById('activity-main-container')?.classList.add('hidden');
+    document.body.classList.remove('mobile-transaction-menu');
     if (index < sidebarMenuButtons.length) sidebarMenuButtons[index].click();
   });
 });
@@ -3110,8 +3106,7 @@ document.querySelectorAll('[data-home-menu]').forEach(tile => {
   });
 });
 document.querySelector('[data-transaction-kasir-open]')?.addEventListener('click',()=>{
- document.body.classList.remove('mobile-product-menu','mobile-cashier-menu','mobile-activity-menu');
- document.getElementById('activity-main-container')?.classList.add('hidden');
+ document.body.classList.remove('mobile-product-menu','mobile-cashier-menu');
  document.body.classList.add('mobile-transaction-menu');
  document.querySelectorAll('.home-bottom-nav button').forEach((tab,index)=>tab.classList.toggle('is-active',index===2));
  renderTransactionKasir();
@@ -3795,73 +3790,6 @@ restoreProductFolderOnStartup();
 }
 </style>
 
-
-<style id="mobile-activity-dock-centered-and-menu-reset">
-@media screen and (orientation:portrait) and (max-width:1100px) {
-  /* Aktifitas is hidden on every other menu; the screen is shown only in its own state. */
-  body:not(.mobile-activity-menu) #activity-main-container {display:none!important}
-  /* Keep the Beranda wrapper alive for the dock only while Aktifitas is open. */
-  body.mobile-activity-menu .mobile-home {
-    display:block!important;
-    position:fixed!important;
-    inset:0!important;
-    width:100%!important;
-    height:100dvh!important;
-    visibility:visible!important;
-    pointer-events:none!important;
-    z-index:1190!important;
-  }
-  body.mobile-activity-menu .mobile-home > :not(.home-bottom-nav) {display:none!important}
-  body.mobile-activity-menu .home-bottom-nav {
-    visibility:visible!important;
-    display:grid!important;
-    position:fixed!important;
-    z-index:1300!important;
-    left:50%!important;
-    right:auto!important;
-    bottom:max(12px,env(safe-area-inset-bottom))!important;
-    transform:translateX(-50%)!important;
-    width:min(285px,calc(100% - 44px))!important;
-    height:56px!important;
-    grid-template-columns:repeat(3,minmax(0,1fr))!important;
-    padding:5px 9px!important;
-    border:1px solid #e6eaf2!important;
-    border-radius:30px!important;
-    background:#fff!important;
-    box-shadow:0 5px 20px #17264a26!important;
-    pointer-events:auto!important;
-  }
-  body.mobile-activity-menu .home-bottom-nav button {
-    display:flex!important;
-    flex-direction:column!important;
-    align-items:center!important;
-    justify-content:center!important;
-    gap:1px!important;
-    border:0!important;
-    border-radius:22px!important;
-    background:transparent!important;
-    color:#68748b!important;
-  }
-  body.mobile-activity-menu .home-bottom-nav button .material-symbols-rounded {
-    display:grid!important;
-    place-items:center!important;
-    width:26px!important;
-    height:26px!important;
-    border-radius:50%!important;
-    background:transparent!important;
-    font-size:21px!important;
-  }
-  body.mobile-activity-menu .home-bottom-nav button small {
-    font-size:8px!important;
-    line-height:1.1!important;
-  }
-  body.mobile-activity-menu .home-bottom-nav button.is-active {
-    color:#3158b5!important;
-    background:#edf2ff!important;
-  }
-}
-</style>
-
 </body>
 </html>
 
@@ -3869,9 +3797,6 @@ restoreProductFolderOnStartup();
 <style id="mobile-activity-screen-integration">
 @media screen and (max-width:1100px){
  body.mobile-activity-menu .main{position:relative!important;height:100dvh!important;min-height:0!important;overflow:hidden!important;margin:0!important;padding:0!important;background:#f5f7fb!important}
- body.mobile-activity-menu .mobile-home{visibility:visible!important;pointer-events:none!important;z-index:100001!important}
- body.mobile-activity-menu .home-bottom-nav{position:fixed!important;left:0!important;right:0!important;bottom:0!important;z-index:100002!important;pointer-events:auto!important}
- body.mobile-activity-menu #activity-main-container .rk-activity-view-btn svg{width:17px!important;height:17px!important;display:block!important;fill:none!important;stroke:currentColor!important;stroke-width:1.9!important;stroke-linecap:round!important;stroke-linejoin:round!important}
  body.mobile-activity-menu .main>*:not(#activity-main-container):not(.mobile-home){display:none!important}
  body.mobile-activity-menu .mobile-home{display:block!important;position:fixed!important;inset:0!important;width:100%!important;height:100dvh!important;visibility:hidden!important;pointer-events:none!important;z-index:-1!important}
  body.mobile-activity-menu #activity-main-container{display:flex!important;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;margin:0!important;padding:14px 12px 100px!important;box-sizing:border-box!important;overflow-y:auto!important;overflow-x:hidden!important;gap:13px!important;background:#f5f7fb!important;-webkit-overflow-scrolling:touch}
