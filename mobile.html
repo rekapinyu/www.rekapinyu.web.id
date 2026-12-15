@@ -1277,6 +1277,20 @@ body { min-height: 100%; }
  .mobile-toolbar .mobile-barcode-camera{flex-basis:29px!important;width:29px!important;min-width:29px!important;height:35px!important;border-radius:6px!important}
  .mobile-toolbar .mobile-barcode-camera .material-symbols-rounded{font-size:17px!important}
 }
+@media screen and (max-width:1100px){
+ body.mobile-cashier-menu .mobile-toolbar .mobile-barcode-radar{
+  background:#fff5f5!important;border:1px solid #fecaca!important;color:#dc2626!important;
+  box-shadow:0 1px 3px rgba(220,38,38,.10)!important;
+ }
+ .mobile-barcode-radar .mobile-radar-icon{display:block;width:23px;height:23px;overflow:visible;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+ .mobile-barcode-radar .radar-ring{opacity:.95}
+ .mobile-barcode-radar .radar-axis{opacity:.25;stroke-width:1}
+ .mobile-barcode-radar .radar-sweep{fill:rgba(220,38,38,.2);stroke:#dc2626;stroke-width:1.2;transform-origin:16px 16px}
+ .mobile-barcode-radar .radar-center{fill:#dc2626;stroke:none}
+ .mobile-barcode-radar.is-scanning .radar-sweep{animation:rekapinyuRadarSweep 1.15s linear infinite}
+ .mobile-barcode-radar.is-scanning{background:#fee2e2!important;border-color:#ef4444!important;box-shadow:0 0 0 3px rgba(239,68,68,.14)!important}
+}
+@keyframes rekapinyuRadarSweep{to{transform:rotate(360deg)}}
 .mobile-barcode-scanner{position:fixed;inset:0;z-index:12000;background:#000;display:block;padding:0;box-sizing:border-box;overflow:hidden}
 .mobile-barcode-scanner-card{position:relative;width:100%;height:100dvh;min-height:100vh;background:#000;overflow:hidden}
 .mobile-barcode-scanner-head{position:absolute;left:0;right:0;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 14px) 16px 14px;background:linear-gradient(180deg,rgba(0,0,0,.72),rgba(0,0,0,0));color:#fff}
@@ -1947,7 +1961,7 @@ body { min-height: 100%; }
     <button type="button" data-home-tab="kasir"><span class="material-symbols-rounded">point_of_sale</span><small>Kasir</small></button>
     <button type="button" data-home-tab="akun"><span class="material-symbols-rounded">person</span><small>Profil</small></button>
   </nav>
-    <div class="mobile-toolbar"><button class="mobile-bluetooth" id="mobileBluetooth" type="button" title="Cari dan hubungkan printer Bluetooth" aria-label="Cari dan hubungkan printer Bluetooth"><span class="material-symbols-rounded" id="bluetoothStatusIcon" aria-hidden="true">bluetooth_searching</span></button><button class="mobile-shift" id="shiftMobile">SHIFT</button><input id="mobileSearch" placeholder="cari produk" aria-label="Cari produk"><input id="mobileBarcode" placeholder="barcode / scan" aria-label="Barcode" autocomplete="off"><button id="mobileBarcodeScanButton" class="mobile-barcode-camera" type="button" title="Scan barcode dengan kamera" aria-label="Scan barcode dengan kamera"><span class="material-symbols-rounded" aria-hidden="true">barcode_scanner</span></button></div>
+    <div class="mobile-toolbar"><button class="mobile-bluetooth" id="mobileBluetooth" type="button" title="Cari dan hubungkan printer Bluetooth" aria-label="Cari dan hubungkan printer Bluetooth"><span class="material-symbols-rounded" id="bluetoothStatusIcon" aria-hidden="true">bluetooth_searching</span></button><button class="mobile-shift" id="shiftMobile">SHIFT</button><input id="mobileSearch" placeholder="cari produk" aria-label="Cari produk"><input id="mobileBarcode" placeholder="barcode / scan" aria-label="Barcode" autocomplete="off"><button id="mobileBarcodeScanButton" class="mobile-barcode-camera mobile-barcode-radar" type="button" title="Aktifkan radar scanner barcode" aria-label="Aktifkan radar scanner barcode"><svg class="mobile-radar-icon" viewBox="0 0 32 32" aria-hidden="true"><circle class="radar-ring" cx="16" cy="16" r="12"/><circle class="radar-ring" cx="16" cy="16" r="7"/><path class="radar-axis" d="M16 4v24M4 16h24"/><path class="radar-sweep" d="M16 16V4A12 12 0 0 1 28 16Z"/><circle class="radar-center" cx="16" cy="16" r="2"/></svg></button></div>
     <div class="product-manager-toolbar" aria-label="Form Produk Kasir">
       <input id="newProductName" class="pm-name" type="text" placeholder="Nama Produk" aria-label="Nama Produk" autocomplete="off">
       <label class="pm-photo" for="newProductPhoto" aria-label="Foto produk">
@@ -2796,7 +2810,7 @@ document.getElementById('shiftMobile').onclick=()=>toast('SHIFT');
 // Barcode camera scanner: shares the exact product lookup/cart stock path with manual scanner input.
 let mobileCameraScanActive=false,mobileCameraStream=null,mobileCameraDetector=null,mobileCameraReader=null,mobileCameraFrame=0,mobileZxingPromise=null,mobileCameraFacingMode='environment',mobileCameraTorchEnabled=false,mobileCameraLastCode='',mobileCameraLastCodeAt=0;
 function closeMobileBarcodeScanner(){
- mobileCameraScanActive=false;
+ mobileCameraScanActive=false;document.getElementById('mobileBarcodeScanButton')?.classList.remove('is-scanning');
  if(mobileCameraFrame)cancelAnimationFrame(mobileCameraFrame);
  mobileCameraFrame=0;
  try{mobileCameraReader?.reset?.()}catch(_){}
@@ -2863,6 +2877,7 @@ function acceptMobileScannedBarcode(rawCode){
 }
 async function startMobileBarcodeScanner(){
  if(mobileCameraScanActive)return;
+ document.getElementById('mobileBarcodeScanButton')?.classList.add('is-scanning');
  try{
   const video=document.getElementById('mobileBarcodeScannerVideo')||openMobileBarcodeScanner();
   mobileCameraScanActive=true;
