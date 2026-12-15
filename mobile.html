@@ -2108,7 +2108,7 @@ bind();
     <button type="button" data-home-tab="kasir"><span class="material-symbols-rounded">point_of_sale</span><small>Kasir</small></button>
     <button type="button" data-home-tab="akun"><span class="material-symbols-rounded">person</span><small>Profil</small></button>
   </nav>
-    <div class="mobile-toolbar"><button class="mobile-bluetooth" id="mobileBluetooth" type="button" title="Cari dan hubungkan printer Bluetooth" aria-label="Cari dan hubungkan printer Bluetooth"><span class="material-symbols-rounded" id="bluetoothStatusIcon" aria-hidden="true">bluetooth_searching</span></button><button class="mobile-shift" id="shiftMobile">SHIFT</button><input id="mobileBarcode" placeholder="barcode" aria-label="Barcode"></div>
+    <div class="mobile-toolbar"><button class="mobile-bluetooth" id="mobileBluetooth" type="button" title="Cari dan hubungkan printer Bluetooth" aria-label="Cari dan hubungkan printer Bluetooth"><span class="material-symbols-rounded" id="bluetoothStatusIcon" aria-hidden="true">bluetooth_searching</span></button><button class="mobile-shift" id="shiftMobile">SHIFT</button><input id="mobileSearch" placeholder="cari produk" aria-label="Cari produk"><input id="mobileBarcode" placeholder="barcode" aria-label="Barcode"></div>
     <div class="product-manager-toolbar" aria-label="Form Produk Kasir">
       <input id="newProductName" class="pm-name" type="text" placeholder="Nama Produk" aria-label="Nama Produk" autocomplete="off">
       <label class="pm-photo" for="newProductPhoto" aria-label="Foto produk">
@@ -2638,7 +2638,7 @@ document.getElementById('clear').onclick=()=>{
 document.getElementById('apply').onclick=()=>{let code=document.getElementById('promo').value.trim().toUpperCase();let subtotal=[...cart.entries()].reduce((s,[id,q])=>s+(findProductById(id)?.price||0)*q,0);discount=0;renderCart();toast('Kode promo tidak tersedia')};
 
 document.getElementById('place').onclick=()=>completeSale({requirePayment:true,closeDrawer:false});
-document.getElementById('mobileSearch')?.addEventListener('input',e=>{document.getElementById('search').value=e.target.value;renderProducts()});
+document.getElementById('mobileSearch').addEventListener('input',e=>{document.getElementById('search').value=e.target.value;renderProducts()});
 document.getElementById('mobileBarcode').addEventListener('keydown',e=>{if(e.key==='Enter'){const code=e.target.value.trim();const p=products.find(x=>String(x.barcode||'').trim()===code);if(p){addToCart(p.id,'barcode');e.target.value=''}else toast('Barcode tidak ditemukan')}});
 document.getElementById('shiftMobile').onclick=()=>toast('SHIFT');
 
@@ -3862,27 +3862,6 @@ restoreProductFolderOnStartup();
 }
 </style>
 
-
-<style id="mobile-activity-layout-cleanup">
-@media screen and (max-width:560px){
-  body.mobile-activity-menu #activity-main-container{
-    width:100%!important;max-width:none!important;box-sizing:border-box!important;
-    padding:10px 12px 100px!important;gap:14px!important;
-  }
-  body.mobile-activity-menu #activity-main-container .rk-activity-grid{
-    width:100%!important;max-width:none!important;
-    grid-template-columns:minmax(0,1fr)!important;
-    grid-auto-rows:72px!important;gap:10px!important;
-    align-items:start!important;
-  }
-  body.mobile-activity-menu #activity-main-container .rk-activity-24h-card{
-    width:100%!important;min-width:0!important;box-sizing:border-box!important;
-  }
-  body.mobile-activity-menu #activity-main-container .rk-activity-final-filter-box{
-    width:100%!important;box-sizing:border-box!important;
-  }
-}
-</style>
 </body>
 </html>
 
