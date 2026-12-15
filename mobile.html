@@ -1561,7 +1561,11 @@ body { min-height: 100%; }
  .rekapinyu-value-box b {font-size:11px!important;line-height:1.2!important;color:#1d5cc0!important;font-weight:750!important}
  .rekapinyu-value-box.sell,.rekapinyu-value-box.profit {border-color:#c5efd9!important;background:#edfff5!important}
  .rekapinyu-value-box.sell b,.rekapinyu-value-box.profit b {color:#07875f!important}
- body.mobile-cashier-menu .rekapinyu-grid-card {cursor:pointer!important}
+ body.mobile-cashier-menu .rekapinyu-grid-card {
+  cursor:pointer!important;touch-action:manipulation!important;
+  -webkit-tap-highlight-color:transparent!important;user-select:none!important;
+ }
+ body.mobile-cashier-menu .rekapinyu-grid-card * { -webkit-tap-highlight-color:transparent; }
  body.mobile-product-menu .rekapinyu-grid-card {cursor:default!important}
  body.mobile-cashier-menu .rekapinyu-grid-card .product-admin-actions {display:none!important}
  body.mobile-product-menu .rekapinyu-grid-card .product-admin-actions {display:flex!important;gap:5px!important;margin-top:0!important}
@@ -2604,22 +2608,6 @@ function renderProducts(){
  document.querySelectorAll('[data-add]').forEach(b=>b.onclick=e=>{e.stopPropagation();addToCart(b.dataset.add,'manual')});
  document.querySelectorAll('[data-edit-product]').forEach(b=>b.onclick=e=>{e.stopPropagation();openProductEdit(b.dataset.editProduct)});
  document.querySelectorAll('[data-delete-product]').forEach(b=>b.onclick=e=>{e.stopPropagation();deleteManagedProduct(b.dataset.deleteProduct)});
- // Satu listener terdelegasi pada wadah produk: tetap aktif walau kartu dirender ulang.
- // Tap di kartu Kasir langsung menambahkan produk; kontrol satuan/tombol tidak ikut memicu.
- if(!host.dataset.mobileCartClickBound){
-  host.dataset.mobileCartClickBound='true';
-  host.addEventListener('click',event=>{
-   if(!document.body.classList.contains('mobile-cashier-menu'))return;
-   if(!window.matchMedia('(max-width: 1100px)').matches)return;
-   const target=event.target?.nodeType===1?event.target:event.target?.parentElement;
-   if(!target||target.closest('button,select,input,textarea,a,label,[data-edit-product],[data-delete-product]'))return;
-   const card=target.closest('[data-product-card]');
-   if(!card||!host.contains(card))return;
-   const productId=card.getAttribute('data-product-card');
-   if(productId===null||productId==='')return;
-   addToCart(productId,'manual');
-  },true);
- }
 }
 function findProductById(id){return products.find(p=>String(p.id)===String(id));}
 function getProductBarcodes(product){
@@ -2664,9 +2652,9 @@ function getCartLineKey(productId,source){
 }
 function getCartSourceStock(product,source){
  if(!product)return 0;
- if(source==='barcode')return Math.max(0,Math.floor(Number(product.stockBarcode??product.barcodeStock)||0));
- if(source==='ecer')return Math.max(0,Math.floor(Number(product.stockEcer??product.ecerStock??product.pcsStock)||0));
- return Math.max(0,Math.floor(Number(product.stockManual??product.manualStock)||0));
+ if(source==='barcode')return Math.max(0,Math.floor(Number(product.stockBarcode??product.barcodeStock??product.stokBarcode??product.stok_barcode)||0));
+ if(source==='ecer')return Math.max(0,Math.floor(Number(product.stockEcer??product.ecerStock??product.pcsStock??product.stokEcer??product.stok_ecer??product.stok_pcs)||0));
+ return Math.max(0,Math.floor(Number(product.stockManual??product.manualStock??product.stokManual??product.stok_manual??product.stock_manual??product.stok??product.stock)||0));
 }
 function trimCartUsedBarcodes(meta,qty){
  if(!meta)return;
@@ -2682,9 +2670,12 @@ function addToCart(id,source='manual',scannedBarcode=''){
  const current=Math.max(0,Number(cart.get(lineKey))||0);
  const meta=cartSources.get(lineKey)||{productId:String(product.id),source:selectedSource,manual:0,barcode:0,ecer:0,usedBarcodes:[]};
  if(selectedSource==='manual'&&[...cart.keys()].some(key=>{
-  const meta=getCartLineMeta(key);
-  return String(meta.productId)===String(product.id)&&String(meta.source)==='barcode';
- }))return false;
+  const existingMeta=getCartLineMeta(key);
+  return String(existingMeta.productId)===String(product.id)&&String(existingMeta.source)==='barcode';
+ })){
+  toast('Produk ini sudah ada di keranjang dari barcode. Kurangi atau hapus baris barcode terlebih dahulu.');
+  return false;
+ }
  if(selectedSource==='barcode'){
   if(!getProductBarcodes(product).some(value=>value.toLowerCase()===code.toLowerCase())){toast('Barcode tidak ditemukan atau belum terdaftar');return false;}
   const available=getProductBarcodeStock(product,code);
@@ -2707,6 +2698,32 @@ function addToCart(id,source='manual',scannedBarcode=''){
  toast(selectedSource==='barcode'?'Barcode berhasil ditambahkan ke keranjang':'Produk ditambahkan ke keranjang');
  return true;
 }
+
+/* SATU-SATUNYA jalur klik kartu produk untuk menu Kasir di HP.
+   Listener dipasang sekali pada document, bukan setiap kali kartu dirender,
+   sehingga tetap aktif setelah render awal, refresh JSON, dan pencarian. */
+(function bindSingleMobileKasirProductClick(){
+ if(window.__rekapinyuSingleMobileKasirProductClickBound)return;
+ window.__rekapinyuSingleMobileKasirProductClickBound=true;
+ document.addEventListener('click',event=>{
+  if(currentMobileMenu!=='kasir'&&!document.body.classList.contains('mobile-cashier-menu'))return;
+  if(!window.matchMedia('(max-width: 1100px)').matches)return;
+  const target=event.target instanceof Element?event.target:event.target?.parentElement;
+  if(!target)return;
+  const card=target.closest('#products [data-product-card]');
+  if(!card)return;
+  if(target.closest('button,select,input,textarea,a,[contenteditable="true"],.rekapinyu-unit-select,[data-edit-product],[data-delete-product]'))return;
+  const productId=String(card.getAttribute('data-product-card')||'').trim();
+  if(!productId)return;
+  const product=findProductById(productId);
+  if(!product){toast('Data produk tidak ditemukan. Muat ulang daftar Produk Kasir.');return;}
+  const selectedUnit=String(card.querySelector('[data-product-unit]')?.value||'').trim();
+  const effectiveUnit=selectedUnit||String(product.unit||product.satuan||'').trim();
+  const source=/^(ecer|pcs)$/i.test(effectiveUnit)?'ecer':'manual';
+  addToCart(product.id,source);
+ },true);
+})();
+
 function findCartKey(id){
  if(cart.has(id))return id;
  for(const [key] of cart.entries())if(String(getCartProductId(key))===String(id))return key;
