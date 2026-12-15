@@ -3430,11 +3430,12 @@ restoreProductFolderOnStartup();
             }
           }
 
-          // Jalur scanner HP: proses di semua ukuran viewport, termasuk HP landscape.
-          // Scanner HTML mengirim ke ScannerMobileLastScan melalui Firestore realtime.
+          // Jalur khusus mobile: scanner menulis ke ScannerMobileLastScan.
+          // Hanya perangkat dengan viewport mobile yang memproses kanal ini.
           const mobileEvent = data?.Seting?.ScannerMobileLastScan || null;
           const mobileEventId = String(mobileEvent?.id || '');
-          if (mobileEventId && mobileEventId !== lastMobileExternalScannerEventId) {
+          const isMobileReceiver = window.matchMedia('(max-width: 767px)').matches;
+          if (isMobileReceiver && mobileEventId && mobileEventId !== lastMobileExternalScannerEventId) {
             lastMobileExternalScannerEventId = mobileEventId;
             const mobileBarcode = String(mobileEvent?.barcode || '').trim();
             if (mobileBarcode) {
