@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!DOCTYPE html>
 
 <html lang="id">
 <head>
@@ -4299,6 +4300,79 @@ body.mobile-transaction-menu #transactionKasirScreen .transaction-metric strong.
 #rk-mobile-ui-source{display:none!important}
 @media (max-width:767px){
  #rk-mobile-ui-source{display:block!important;position:fixed!important;inset:0!important;z-index:80!important;overflow:auto!important;background:#fff!important}
+}
+</style>
+
+<style id="rk-mobile-fullscreen-no-scrollbar-fix">
+@media screen and (max-width:767px) {
+  html, body {
+    width:100% !important;
+    min-width:0 !important;
+    max-width:100% !important;
+    height:100% !important;
+    min-height:0 !important;
+    margin:0 !important;
+    padding:0 !important;
+    overflow:hidden !important;
+    overscroll-behavior:none !important;
+  }
+  body { position:fixed !important; inset:0 !important; }
+  #rk-mobile-ui-source {
+    display:block !important;
+    position:fixed !important;
+    inset:0 !important;
+    width:100% !important;
+    min-width:0 !important;
+    max-width:100% !important;
+    height:100dvh !important;
+    min-height:0 !important;
+    max-height:100dvh !important;
+    margin:0 !important;
+    padding:0 !important;
+    overflow:hidden !important;
+    overflow-x:hidden !important;
+    overflow-y:hidden !important;
+    box-sizing:border-box !important;
+    background:#fff !important;
+  }
+  #rk-mobile-ui-source .stage,
+  #rk-mobile-ui-source .browser,
+  #rk-mobile-ui-source .app,
+  #rk-mobile-ui-source .main,
+  #rk-mobile-ui-source #mobileHome {
+    display:block !important;
+    position:relative !important;
+    width:100% !important;
+    min-width:0 !important;
+    max-width:100% !important;
+    height:100% !important;
+    min-height:0 !important;
+    max-height:100% !important;
+    margin:0 !important;
+    padding:0 !important;
+    box-sizing:border-box !important;
+    overflow-x:hidden !important;
+  }
+  #rk-mobile-ui-source .browser { height:100dvh !important; }
+  #rk-mobile-ui-source #mobileHome {
+    display:flex !important;
+    flex-direction:column !important;
+    height:100dvh !important;
+    max-height:100dvh !important;
+    overflow-y:auto !important;
+    scrollbar-width:none !important;
+    -ms-overflow-style:none !important;
+  }
+  #rk-mobile-ui-source #mobileHome::-webkit-scrollbar,
+  #rk-mobile-ui-source *::-webkit-scrollbar {
+    display:none !important;
+    width:0 !important;
+    height:0 !important;
+  }
+  #rk-mobile-ui-source * {
+    box-sizing:border-box !important;
+    max-width:100%;
+  }
 }
 </style>
 </head>
@@ -18152,6 +18226,87 @@ async function initKasirViews(){
   font-weight:800!important;
 }
 </style>
+
+<style id="rekapinyu-mobile-menu-content-restore">
+@media screen and (max-width:767px){
+  #rk-mobile-ui-source{display:block!important}
+  #rk-mobile-ui-source.is-menu-hidden{display:none!important}
+  body{overflow:hidden!important}
+  #rk-mobile-ui-source .stage,
+  #rk-mobile-ui-source .browser,
+  #rk-mobile-ui-source .app{height:100dvh!important;min-height:0!important}
+  /* Desktop view containers remain visible when a mobile menu is selected. */
+  body:has(#rk-mobile-ui-source.is-menu-hidden) > .flex-1{
+    min-width:0!important;width:100%!important;height:100dvh!important;
+    overflow:hidden!important;
+  }
+}
+</style>
+<script id="rekapinyu-mobile-menu-content-restore-js">
+(function(){
+  if(window.__rekapinyuMobileMenuRestoreInstalled)return;
+  window.__rekapinyuMobileMenuRestoreInstalled=true;
+  const mobile=()=>window.matchMedia('(max-width:767px)').matches;
+  const shell=()=>document.getElementById('rk-mobile-ui-source');
+  function syncShell(){
+    const el=shell(); if(!el||!mobile())return;
+    const view=document.documentElement.getAttribute('data-mobile-view')||'home';
+    el.classList.toggle('is-menu-hidden',view!=='home');
+  }
+  const menuMap={
+    'Kasir':'kasir',
+    'Produk Kasir':'produk-kasir',
+    'Transaksi Kasir':'laporan-kasir',
+    'Aktifitas':'activity',
+    'Input Data':'input',
+    'History':'history',
+    'Laporan Bulanan':'report',
+    'Backup Otomatis':'backup',
+    'Kasbon':'kasbon',
+    'Pengeluaran':'pengeluaran',
+    'Seting':'settings',
+    'Cetak':'cetak'
+  };
+  document.addEventListener('click',function(event){
+    if(!mobile())return;
+    const tile=event.target.closest('#rk-mobile-ui-source .home-grid button');
+    if(tile){
+      const label=(tile.querySelector('strong')?.innerText||tile.innerText||'').replace(/\s+/g,' ').trim();
+      const tab=menuMap[label];
+      if(tab&&typeof window.switchTab==='function'){
+        event.preventDefault();event.stopImmediatePropagation();
+        window.switchTab(tab);
+        syncShell();
+      }
+      return;
+    }
+    const dock=event.target.closest('#rk-mobile-ui-source .home-bottom-nav button');
+    if(dock){
+      const label=(dock.innerText||'').replace(/\s+/g,' ').trim();
+      if(/^Beranda/i.test(label)){
+        event.preventDefault();event.stopImmediatePropagation();
+        if(typeof window.switchTab==='function')window.switchTab('home');
+        document.documentElement.setAttribute('data-mobile-view','home');
+        syncShell();
+      }else if(/^Kasir/i.test(label)){
+        event.preventDefault();event.stopImmediatePropagation();
+        if(typeof window.switchTab==='function')window.switchTab('kasir');
+        syncShell();
+      }else if(/^Profil/i.test(label)){
+        event.preventDefault();event.stopImmediatePropagation();
+        const profile=document.getElementById('profile-modal');
+        if(profile)profile.classList.remove('hidden');
+      }
+    }
+  },true);
+  const observer=new MutationObserver(syncShell);
+  observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-mobile-view']});
+  document.addEventListener('DOMContentLoaded',syncShell);
+  if(document.readyState!=='loading')syncShell();
+  window.addEventListener('resize',syncShell);
+})();
+</script>
+
 </body>
 </html>
 <!-- HAY PARA KONTOL KONTOL -->
