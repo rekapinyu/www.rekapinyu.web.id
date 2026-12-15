@@ -2757,7 +2757,7 @@ window.addEventListener('rekapinyu:external-barcode',event=>{
    toast('Folder Produk Kasir masih dibaca. Coba pindai ulang.');
    return;
   }
-  if(!productFolderReady||!productDirectoryHandle){
+  if(!productFolderReady||(!phoneStorageMode&&!productDirectoryHandle)||(phoneStorageMode&&!phoneFolderConnected())){
    toast('Folder JSON Produk Kasir belum aktif di perangkat ini');
    console.warn('[Rekapinyu Scanner] Folder JSON belum siap');
    return;
