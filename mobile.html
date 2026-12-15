@@ -2593,13 +2593,15 @@ function handleKasirBarcodeEntry(input){
 });
 window.addEventListener('rekapinyu:external-barcode',event=>{
  const code=String(event.detail?.barcode||'').trim();if(!code)return;
- // Scanner eksternal mengirim nilai pada event, bukan melalui input fisik.
- // Isi input yang terlihat lalu teruskan ke jalur keranjang yang sama.
+ // Gunakan jalur pencarian produk dan penambahan keranjang yang sama dengan input barcode.
  const target=document.getElementById('mobileBarcode')||document.getElementById('desktopBarcode');
  if(target)target.value=code;
  const accepted=handleKasirBarcodeEntry({value:code});
  if(accepted&&target)target.value='';
- if(!accepted)toast('Barcode dari Scanner Rekapinyu tidak dapat ditambahkan');
+ if(!accepted)toast('Barcode '+code+' tidak dapat ditambahkan. Pastikan produk dan stok barcode sudah terdaftar.');
+});
+window.addEventListener('rekapinyu:scanner-error',event=>{
+ console.warn('Koneksi scanner Rekapinyu:',event.detail?.message||'tidak tersedia');
 });
 document.getElementById('shiftMobile').onclick=()=>toast('SHIFT');
 
@@ -3371,18 +3373,29 @@ restoreProductFolderOnStartup();
         // Ensure the scanner app has an existing Kasir/{uid} document to update.
         setDoc(kasirRef, { Seting: { ScannerReceiver: { enabled: true, device: 'Rekapinyu Kasir Desktop/Mobile', updatedAt: serverTimestamp() } } }, { merge: true })
           .catch(error => console.warn('Penerima scanner tidak dapat disiapkan:', error));
-        let initialSnapshot = true;
+        // Catat waktu listener mulai agar scan yang masuk tepat saat snapshot
+        // pertama sedang dimuat tidak dianggap sebagai data lama.
+        const scannerListenerStartedAt = Date.now();
         scannerSnapshotUnsubscribe = onSnapshot(kasirRef, snapshot => {
           const scannerEvent = snapshot.exists() ? snapshot.data()?.Seting?.ScannerLastScan : null;
           const eventId = String(scannerEvent?.id || '');
-          if (initialSnapshot) {
-            initialSnapshot = false;
-            lastExternalScannerEventId = eventId;
-          } else if (eventId && eventId !== lastExternalScannerEventId) {
-            lastExternalScannerEventId = eventId;
-            window.dispatchEvent(new CustomEvent('rekapinyu:external-barcode', { detail: { barcode: scannerEvent?.barcode || '', id: eventId } }));
-          }
-        }, error => console.warn('Penerimaan scanner eksternal tidak tersedia:', error));
+          const eventTime = Number(scannerEvent?.clientTime || 0);
+          if (!eventId || eventId === lastExternalScannerEventId) return;
+
+          // Abaikan hanya event lama yang sudah tersimpan sebelum penerima aktif.
+          // Event baru tetap diproses walaupun tiba pada snapshot pertama.
+          lastExternalScannerEventId = eventId;
+          if (eventTime && eventTime < scannerListenerStartedAt - 1500) return;
+
+          const barcode = String(scannerEvent?.barcode || '').trim();
+          if (!barcode) return;
+          window.dispatchEvent(new CustomEvent('rekapinyu:external-barcode', {
+            detail: { barcode, id: eventId, device: scannerEvent?.device || 'Rekapinyu Scanner HTML' }
+          }));
+        }, error => {
+          console.warn('Penerimaan scanner eksternal tidak tersedia:', error);
+          window.dispatchEvent(new CustomEvent('rekapinyu:scanner-error', { detail: { message: error?.message || 'Koneksi scanner gagal' } }));
+        });
         if (typeof window.rekapinyuBluetoothReconnect === 'function') setTimeout(() => window.rekapinyuBluetoothReconnect(), 350);
       }
     });
