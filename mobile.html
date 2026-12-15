@@ -3519,25 +3519,12 @@ if (mobileLogoutButton) {
 
 renderCategories();renderProducts();renderCart();
 
-// Keep the floating add-product control hidden everywhere except the actual Produk Kasir menu.
+// Product add-sheet visibility is managed by its single dedicated controller.
+// Keep the original folder-permission refresh on the Produk Kasir navigation tap.
 (function(){
- const fab=document.getElementById('productAddFloatingButton');
- const backdrop=document.getElementById('productAddSheetBackdrop');
- if(!fab)return;
- const sync=()=>{
-  const visible=document.body.classList.contains('mobile-product-menu');
-  fab.style.setProperty('display',visible?'flex':'none','important');
-  fab.style.setProperty('visibility',visible?'visible':'hidden','important');
-  fab.style.setProperty('pointer-events',visible?'auto':'none','important');
-  if(!visible&&backdrop){backdrop.classList.remove('open');backdrop.setAttribute('aria-hidden','true');}
- };
- sync();
- new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class']});
- // The product-menu navigation tap is also the user gesture used to renew folder permission.
  document.querySelectorAll('.mobile-nav button').forEach((button,index)=>{
   if(index!==2)return;
   button.addEventListener('click',async()=>{
-   sync();
    if(!targetDirectoryHandle)return;
    try{
     const permission=await directoryPermission(targetDirectoryHandle,true);
@@ -3695,50 +3682,86 @@ window.addEventListener('load',()=>restoreProductFolderOnStartup(),{once:true});
 
 <script id="rekapinyu-product-add-sheet-mobile-js">
 (function(){
- const $=id=>document.getElementById(id);
+ const byId=id=>document.getElementById(id);
  const toolbar=document.querySelector('.product-manager-toolbar');
- const fab=$('productAddFloatingButton'),backdrop=$('productAddSheetBackdrop');
- const sheet=$('productAddSheet'),handle=$('productAddSheetHandle'),mount=$('productAddSheetMount');
- const close=$('productAddSheetClose');
- if(!toolbar||!fab||!backdrop||!sheet||!handle||!mount)return;
- let wasProductMenu=document.body.classList.contains('mobile-product-menu');
- const closeSheetForMenuNavigation=()=>{
+ const fab=byId('productAddFloatingButton');
+ const backdrop=byId('productAddSheetBackdrop');
+ const sheet=byId('productAddSheet');
+ const handle=byId('productAddSheetHandle');
+ const mount=byId('productAddSheetMount');
+ const close=byId('productAddSheetClose');
+ if(!toolbar||!fab||!backdrop||!sheet||!handle||!mount||!close)return;
+ let dragging=false,lastY=0,offset=0;
+ let previousMenuActive=document.body.classList.contains('mobile-product-menu');
+ const isProductMenu=()=>document.body.classList.contains('mobile-product-menu');
+ const hideSheet=()=>{
   backdrop.classList.remove('open');
   backdrop.removeAttribute('data-user-open');
   backdrop.setAttribute('aria-hidden','true');
+  backdrop.style.setProperty('display','none','important');
+  backdrop.style.setProperty('visibility','hidden','important');
+  backdrop.style.setProperty('opacity','0','important');
+  backdrop.style.setProperty('pointer-events','none','important');
+  sheet.style.transform='';
+  sheet.classList.remove('dragging');
+  dragging=false;offset=0;
+ };
+ const showSheet=()=>{
+  if(!isProductMenu())return;
+  backdrop.setAttribute('data-user-open','true');
+  backdrop.classList.add('open');
+  backdrop.setAttribute('aria-hidden','false');
+  backdrop.style.setProperty('display','flex','important');
+  backdrop.style.setProperty('visibility','visible','important');
+  backdrop.style.setProperty('opacity','1','important');
+  backdrop.style.setProperty('pointer-events','auto','important');
   sheet.style.transform='';
  };
- // Close synchronously before the Produk Kasir navigation handlers run.
- document.querySelectorAll('.mobile-nav button').forEach((button,index)=>{
-  if(index===2)button.addEventListener('click',closeSheetForMenuNavigation,true);
- });
- const syncProductFab=()=>{
-  const active=document.body.classList.contains('mobile-product-menu');
-  fab.style.display=active?'flex':'none';
-  fab.style.visibility=active?'visible':'hidden';
-  fab.style.pointerEvents=active?'auto':'none';
-  // A menu change must never open or retain the add-product sheet.
-  if(!active || !wasProductMenu)closeSheetForMenuNavigation();
-  wasProductMenu=active;
+ const syncMenuState=()=>{
+  const active=isProductMenu();
+  fab.style.setProperty('display',active?'flex':'none','important');
+  fab.style.setProperty('visibility',active?'visible':'hidden','important');
+  fab.style.setProperty('pointer-events',active?'auto':'none','important');
+  // Entering Produk Kasir is navigation only; it must never open the sheet.
+  if(!active||!previousMenuActive)hideSheet();
+  previousMenuActive=active;
  };
- const menuObserver=new MutationObserver(syncProductFab);
- menuObserver.observe(document.body,{attributes:true,attributeFilter:['class']});
- syncProductFab();
- const originalParent=toolbar.parentNode, originalNext=toolbar.nextSibling;
+ // Start hidden before any menu state or stylesheet can expose the backdrop.
+ hideSheet();
+ syncMenuState();
+ new MutationObserver(syncMenuState).observe(document.body,{attributes:true,attributeFilter:['class']});
+ // Any menu navigation closes the sheet before the app's own navigation handler.
+ document.querySelectorAll('.mobile-nav button').forEach(button=>{
+  button.addEventListener('click',hideSheet,true);
+ });
+ const originalParent=toolbar.parentNode;
+ const originalNext=toolbar.nextSibling;
  mount.appendChild(toolbar);
- const open=()=>{backdrop.setAttribute('data-user-open','true');backdrop.classList.add('open');backdrop.setAttribute('aria-hidden','false');sheet.style.transform='';};
- const shut=()=>{backdrop.classList.remove('open');backdrop.removeAttribute('data-user-open');backdrop.setAttribute('aria-hidden','true');sheet.style.transform='';};
- fab.addEventListener('click',()=>{syncProductFab();if(document.body.classList.contains('mobile-product-menu'))open();});
- close.addEventListener('click',shut);
- backdrop.addEventListener('click',e=>{if(e.target===backdrop)shut();});
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&backdrop.classList.contains('open'))shut();});
- let active=false,lastY=0,offset=0;
- const move=y=>{offset=Math.max(0,Math.min(offset+(y-lastY),Math.max(0,sheet.offsetHeight-100)));lastY=y;sheet.style.transform='translateY('+offset+'px)';};
- handle.addEventListener('pointerdown',e=>{if(e.target.closest('#productAddSheetClose'))return;active=true;lastY=e.clientY;sheet.classList.add('dragging');handle.setPointerCapture(e.pointerId);});
- handle.addEventListener('pointermove',e=>{if(active)move(e.clientY);});
- const finish=()=>{if(!active)return;active=false;sheet.classList.remove('dragging');if(offset>sheet.offsetHeight*.35){offset=0;shut();}else{offset=0;sheet.style.transform='translateY(0)';}};
- handle.addEventListener('pointerup',finish);handle.addEventListener('pointercancel',finish);
- document.addEventListener('click',e=>{if(e.target.closest('#saveProductBtn'))shut();});
+ fab.addEventListener('click',event=>{
+  event.preventDefault();event.stopPropagation();
+  if(isProductMenu())showSheet();
+ });
+ close.addEventListener('click',hideSheet);
+ backdrop.addEventListener('click',event=>{if(event.target===backdrop)hideSheet();});
+ document.addEventListener('keydown',event=>{if(event.key==='Escape'&&backdrop.classList.contains('open'))hideSheet();});
+ const move=y=>{
+  offset=Math.max(0,Math.min(offset+(y-lastY),Math.max(0,sheet.offsetHeight-100)));
+  lastY=y;sheet.style.transform='translate3d(0,'+offset+'px,0)';
+ };
+ handle.addEventListener('pointerdown',event=>{
+  if(event.target.closest('#productAddSheetClose'))return;
+  dragging=true;lastY=event.clientY;sheet.classList.add('dragging');
+  try{handle.setPointerCapture(event.pointerId);}catch(_){}
+ });
+ handle.addEventListener('pointermove',event=>{if(dragging)move(event.clientY);});
+ const finishDrag=()=>{
+  if(!dragging)return;dragging=false;sheet.classList.remove('dragging');
+  if(offset>sheet.offsetHeight*.35){hideSheet();return;}
+  offset=0;sheet.style.transform='translate3d(0,0,0)';
+ };
+ handle.addEventListener('pointerup',finishDrag);
+ handle.addEventListener('pointercancel',finishDrag);
+ document.addEventListener('click',event=>{if(event.target.closest('#saveProductBtn'))hideSheet();});
 })();
 </script>
 
@@ -4391,31 +4414,6 @@ body.mobile-transaction-menu #transactionKasirScreen .transaction-metric strong.
 }
 </style>
 
-<style id="rekapinyu-product-add-sheet-explicit-open-only">
-@media screen and (orientation:portrait) and (max-width:1100px){
- body.mobile-product-menu #productAddSheetBackdrop:not(.open){
-  opacity:0!important;visibility:hidden!important;pointer-events:none!important;
- }
- body.mobile-product-menu #productAddSheetBackdrop.open{
-  opacity:1!important;visibility:visible!important;pointer-events:auto!important;
- }
-}
-</style>
-
-
-<style id="rekapinyu-product-add-sheet-explicit-open-only">
-@media screen and (orientation:portrait) and (max-width:1100px){
- body.mobile-product-menu #productAddSheetBackdrop:not([data-user-open="true"]){
-  display:block!important;opacity:0!important;visibility:hidden!important;pointer-events:none!important;
- }
- body.mobile-product-menu #productAddSheetBackdrop[data-user-open="true"].open{
-  display:block!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important;
- }
- body.mobile-product-menu #productAddSheetBackdrop:not([data-user-open="true"]) .product-add-sheet{
-  transform:translate3d(0,105%,0)!important;
- }
-}
-</style>
 </body>
 </html>
 
