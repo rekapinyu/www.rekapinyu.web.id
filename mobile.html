@@ -3164,14 +3164,27 @@ async function chooseProductTargetFolder(){
   toast(`Folder ${chosen.name} dipilih. Subfolder Produk Kasir dan Laporan Kasir dibuat otomatis; ${products.length} produk dibaca dari Produk Kasir.`);
  }catch(error){if(error?.name!=='AbortError'){renderProducts();renderCart();toast('Folder target atau subfolder Produk Kasir/Laporan Kasir gagal disiapkan. Periksa izin folder.');}}
 }
-// Delegated capture handler: the mobile Tambah Produk sheet can move/rebuild
-// its toolbar, so bind at document level to keep the folder button clickable.
-document.addEventListener('click',function(event){
+// Keep the folder action reachable after the mobile Tambah Produk toolbar is moved.
+// Android WebViews can miss the synthesized click on a moved button, so handle
+// touch/pointer release directly and retain click as the mouse/keyboard fallback.
+let folderActionStartedAt=0;
+function runFolderButtonAction(event){
  const folderButton=event.target&&event.target.closest?event.target.closest('#createProductFolderBtn'):null;
- if(!folderButton)return;
+ if(!folderButton)return false;
  event.preventDefault();
  event.stopPropagation();
+ const now=Date.now();
+ if(now-folderActionStartedAt<650)return true;
+ folderActionStartedAt=now;
  chooseProductTargetFolder();
+ return true;
+}
+document.addEventListener('pointerup',function(event){
+ if(event.pointerType==='touch'||event.pointerType==='pen')runFolderButtonAction(event);
+},true);
+document.addEventListener('click',function(event){
+ if(event.detail===0||!('PointerEvent' in window)||event.pointerType==='mouse')runFolderButtonAction(event);
+ else runFolderButtonAction(event);
 },true);
 
 async function completeSale({requirePayment=false,closeDrawer=false}={}){
