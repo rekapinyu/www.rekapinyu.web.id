@@ -2604,10 +2604,22 @@ function renderProducts(){
  document.querySelectorAll('[data-add]').forEach(b=>b.onclick=e=>{e.stopPropagation();addToCart(b.dataset.add,'manual')});
  document.querySelectorAll('[data-edit-product]').forEach(b=>b.onclick=e=>{e.stopPropagation();openProductEdit(b.dataset.editProduct)});
  document.querySelectorAll('[data-delete-product]').forEach(b=>b.onclick=e=>{e.stopPropagation();deleteManagedProduct(b.dataset.deleteProduct)});
- document.querySelectorAll('[data-product-card]').forEach(card=>card.addEventListener('click',e=>{
-  if(e.target.closest('[data-add],[data-edit-product],[data-delete-product],select'))return;
-  if(!isInventoryMenu&&isMobileView)addToCart(card.dataset.productCard,'manual');
- }));
+ // Satu listener terdelegasi pada wadah produk: tetap aktif walau kartu dirender ulang.
+ // Tap di kartu Kasir langsung menambahkan produk; kontrol satuan/tombol tidak ikut memicu.
+ if(!host.dataset.mobileCartClickBound){
+  host.dataset.mobileCartClickBound='true';
+  host.addEventListener('click',event=>{
+   if(!document.body.classList.contains('mobile-cashier-menu'))return;
+   if(!window.matchMedia('(max-width: 1100px)').matches)return;
+   const target=event.target?.nodeType===1?event.target:event.target?.parentElement;
+   if(!target||target.closest('button,select,input,textarea,a,label,[data-edit-product],[data-delete-product]'))return;
+   const card=target.closest('[data-product-card]');
+   if(!card||!host.contains(card))return;
+   const productId=card.getAttribute('data-product-card');
+   if(productId===null||productId==='')return;
+   addToCart(productId,'manual');
+  },true);
+ }
 }
 function findProductById(id){return products.find(p=>String(p.id)===String(id));}
 function getProductBarcodes(product){
