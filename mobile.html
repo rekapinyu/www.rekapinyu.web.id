@@ -1105,7 +1105,7 @@ body { min-height: 100%; }
   body.mobile-cashier-menu .cart-fab {
     display:grid!important; position:fixed!important; z-index:1190!important;
     left:auto!important; right:max(16px,env(safe-area-inset-right))!important;
-    bottom:82px!important; transform:none!important; width:58px!important;height:58px!important;
+    bottom:104px!important; transform:none!important; width:58px!important;height:58px!important;
     border:0!important;border-radius:50%!important;background:#2563eb!important;color:#fff!important;
     box-shadow:0 5px 16px #1d4ed84a!important;
     padding:0!important;place-items:center!important;align-content:center!important;justify-content:center!important;
@@ -3724,17 +3724,10 @@ async function saveCartDrawer(){
  if(done)cartDrawerSnapshot=null;
 }
 function cancelCartDrawer(){
- if(cartDrawerSnapshot){
-  cart=new Map(cartDrawerSnapshot.cart);
-  cartSources=new Map([...(cartDrawerSnapshot.cartSources||new Map())].map(([id,value])=>[id,{...value,usedBarcodes:[...(value?.usedBarcodes||[])]}]));
-  discount=cartDrawerSnapshot.discount;
-  document.getElementById('promo').value=cartDrawerSnapshot.promo;
-  document.getElementById('payment').value=cartDrawerSnapshot.payment;
-  renderCart();
- }
+ // Menutup drawer hanya menyembunyikan panel; isi keranjang tetap dipertahankan.
+ // Keranjang hanya dikosongkan setelah transaksi berhasil disimpan.
  cartDrawerSnapshot=null;
  closeCartDrawer();
- toast('Perubahan keranjang dibatalkan');
 }
 // Transaksi Kasir: ringkasan harian per shift, mengikuti susunan kartu pada referensi.
 const TRANSAKSI_KASIR_STORAGE_KEY='rekapinyu_transaksi_kasir_ringkasan_v1';
@@ -5347,6 +5340,41 @@ body.home-role-auth-open {overflow:hidden!important}
 </style>
 
 </body>
+
+<style id="mobile-role-popup-center-and-cart-position-fix">
+@media screen and (max-width:1100px) {
+  #homeRoleAuthOverlay.home-role-auth-overlay,
+  .home-role-auth-overlay {
+    position:fixed!important;
+    inset:0!important;
+    width:100vw!important;
+    height:100dvh!important;
+    min-height:100vh!important;
+    display:none!important;
+    align-items:center!important;
+    justify-content:center!important;
+    padding:20px!important;
+    box-sizing:border-box!important;
+    z-index:2147483646!important;
+  }
+  #homeRoleAuthOverlay.home-role-auth-overlay.is-visible {
+    display:flex!important;
+  }
+  #homeRoleAuthOverlay .home-role-auth-card {
+    position:relative!important;
+    margin:auto!important;
+    left:auto!important;
+    right:auto!important;
+    top:auto!important;
+    bottom:auto!important;
+    transform:none!important;
+    width:min(100%,365px)!important;
+    max-height:calc(100dvh - 40px)!important;
+    overflow-y:auto!important;
+  }
+}
+</style>
+
 </html>
 
 
