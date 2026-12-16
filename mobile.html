@@ -2641,12 +2641,25 @@ async function setupProductFolder(handle,create=true){
 }
 async function restoreProductFolderOnStartup(){
  products=[];productFolderReady=false;productDirectoryHandle=null;reportDirectoryHandle=null;targetDirectoryHandle=null;
- if(getPhoneFS()){
+ const phoneFS=getPhoneFS();
+ if(phoneFS){
   phoneStorageMode=true;
   if(!phoneFolderConnected()){updateProductFolderButton(null);renderProducts();renderCart();return;}
-  try{const savedName=readPhoneFolderMeta()||getSavedPhoneFolderName()||phoneFolderLabel(phoneFS.getFolderAccessUri?.())||phoneFolderName;if(savedName)savePhoneFolderName(savedName);else phoneFolderName='';if(!ensurePhoneDataFolders())throw new Error('Gagal membuat subfolder');productFolderReady=true;lastJsonSignature='';updateProductFolderButton({name:phoneFolderName||'Folder HP'});await refreshProductsFromFolder(true,false);return;}
-  catch(error){productFolderReady=false;renderProducts();renderCart();console.warn('Pemulihan folder SAF gagal:',error);return;}
+  try{
+   const savedName=readPhoneFolderMeta()||getSavedPhoneFolderName()||
+    phoneFolderLabel(typeof phoneFS.getFolderAccessUri==='function'?phoneFS.getFolderAccessUri():'')||phoneFolderName;
+   if(savedName)savePhoneFolderName(savedName);else phoneFolderName='';
+   if(!ensurePhoneDataFolders())throw new Error('Gagal membuat subfolder');
+   targetDirectoryHandle={name:phoneFolderName||'Folder HP'};
+   productDirectoryHandle={name:'Produk Kasir'};
+   reportDirectoryHandle={name:'Laporan Kasir'};
+   productFolderReady=true;lastJsonSignature='';
+   updateProductFolderButton(targetDirectoryHandle);
+   await refreshProductsFromFolder(true,false);
+   return;
+  }catch(error){productFolderReady=false;renderProducts();renderCart();console.warn('Pemulihan folder SAF gagal:',error);return;}
  }
+ phoneStorageMode=false;
 
  try{
   const handle=await getStoredTargetHandle();
@@ -3837,6 +3850,43 @@ renderCategories();renderProducts();renderCart();
 })();
 
 window.addEventListener('load',()=>restoreProductFolderOnStartup(),{once:true});
+
+/* Pemulihan keadaan setelah APK/WebView kembali dari background, reload,
+   pemulihan halaman (bfcache), atau sesi login dipulihkan. Event tombol tidak
+   didaftarkan ulang: handler yang sudah ada tetap menjadi satu-satunya handler. */
+let rekapinyuLifecycleRestorePromise=null;
+async function resumeRekapinyuAfterLifecycle(){
+ if(document.hidden)return;
+ if(rekapinyuLifecycleRestorePromise)return rekapinyuLifecycleRestorePromise;
+ rekapinyuLifecycleRestorePromise=(async()=>{
+  try{
+   if(!isProductStorageReady()){
+    await restoreProductFolderOnStartup();
+   }else{
+    if(phoneStorageMode){
+     const fs=getPhoneFS();
+     if(!fs||!fs.hasAccess()){
+      productFolderReady=false;renderProducts();renderCart();return;
+     }
+     if(!ensurePhoneDataFolders())throw new Error('Subfolder Produk Kasir tidak tersedia');
+    }
+    await refreshProductsFromFolder(false,false);
+   }
+   if(document.body.classList.contains('mobile-cashier-menu')&&isProductStorageReady()){
+    await refreshProductsFromFolder(false,false);
+   }
+  }catch(error){
+   console.warn('Pemulihan aplikasi setelah lifecycle gagal:',error);
+   renderProducts();renderCart();
+  }
+ })().finally(()=>{rekapinyuLifecycleRestorePromise=null;});
+ return rekapinyuLifecycleRestorePromise;
+}
+window.addEventListener('pageshow',()=>{resumeRekapinyuAfterLifecycle();});
+window.addEventListener('focus',()=>{resumeRekapinyuAfterLifecycle();});
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden)resumeRekapinyuAfterLifecycle();
+});
 </script>
 <script type="module">
   import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js';
