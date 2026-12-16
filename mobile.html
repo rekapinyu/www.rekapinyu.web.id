@@ -2177,6 +2177,28 @@ function numberValue(value){
  if(Number.isFinite(decimal))return decimal;
  return Number(str.replace(/[^\d-]/g,''))||0;
 }
+/* Input nominal Rupiah: tampilkan pemisah ribuan Indonesia (20.000),
+   tetapi saat diedit kembalikan digit polos agar perhitungan lama tetap numerik. */
+function formatRupiahInputValue(value){
+ const digits=String(value??'').replace(/[^0-9]/g,'');
+ return digits?Number(digits).toLocaleString('id-ID'):'';
+}
+function bindRupiahNominalInputs(){
+ const selectors=[
+  '#newProductHpp','#newProductPrice','#editProductHpp','#editProductPrice',
+  'input[data-nominal]','input.nominal-input','input.currency-input'
+ ].join(',');
+ document.querySelectorAll(selectors).forEach(input=>{
+  if(input.dataset.rupiahNominalBound==='1')return;
+  input.dataset.rupiahNominalBound='1';
+  input.type='text';input.inputMode='numeric';input.autocomplete='off';
+  input.addEventListener('focus',()=>{input.value=String(input.value||'').replace(/[^0-9]/g,'');});
+  input.addEventListener('input',()=>{input.value=String(input.value||'').replace(/[^0-9]/g,'');});
+  input.addEventListener('blur',()=>{input.value=formatRupiahInputValue(input.value);});
+ });
+}
+document.addEventListener('DOMContentLoaded',bindRupiahNominalInputs);
+bindRupiahNominalInputs();
 function firstValue(obj,keys){for(const key of keys){if(obj&&obj[key]!==undefined&&obj[key]!==null&&obj[key]!=='')return obj[key]}return undefined;}
 function toUiAmount(obj,keys,internalKeys){
  const internal=firstValue(obj,internalKeys||[]);
@@ -2916,7 +2938,7 @@ function renderCart(){
  }).join(''):'<div class="empty">Keranjang masih kosong.<br>Tambahkan produk untuk memulai.</div>';
  document.querySelectorAll('#cart [data-minus]').forEach(button=>button.onclick=()=>changeQty(button.dataset.minus,-1));
  document.querySelectorAll('#cart [data-plus]').forEach(button=>button.onclick=()=>changeQty(button.dataset.plus,1));
- const subtotal=entries.reduce((sum,[key,qty])=>{const product=findProductById(getCartProductId(key));return sum+(product?Number(product.price||0)*qty:0)},0),tax=subtotal*.1,total=Math.max(0,subtotal+tax-discount);
+ const subtotal=entries.reduce((sum,[key,qty])=>{const product=findProductById(getCartProductId(key));return sum+(product?Number(product.price||0)*qty:0)},0),tax=0,total=Math.max(0,subtotal-discount);
  document.getElementById('subtotal').textContent=money(subtotal);
  document.getElementById('tax').textContent=money(tax);
  document.getElementById('discount').textContent=money(discount);
@@ -3882,7 +3904,7 @@ async function resumeRekapinyuAfterLifecycle(){
  })().finally(()=>{rekapinyuLifecycleRestorePromise=null;});
  return rekapinyuLifecycleRestorePromise;
 }
-window.addEventListener('pageshow',()=>{resumeRekapinyuAfterLifecycle();});
+window.addEventListener('pageshow',()=>{bindRupiahNominalInputs();resumeRekapinyuAfterLifecycle();});
 window.addEventListener('focus',()=>{resumeRekapinyuAfterLifecycle();});
 document.addEventListener('visibilitychange',()=>{
  if(!document.hidden)resumeRekapinyuAfterLifecycle();
