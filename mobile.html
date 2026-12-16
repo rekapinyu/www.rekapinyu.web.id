@@ -4046,7 +4046,10 @@ document.addEventListener('visibilitychange',()=>{
         // Batas waktu ini mencegah hasil scan lama diputar ulang saat aplikasi dibuka.
         let lastMobileExternalScannerEventId = '';
         let mobileScannerInitialSnapshotLoaded = false;
-        scannerSnapshotUnsubscribe = onSnapshot(kasirRef, snapshot => {
+        let scannerReconnectTimer = null;
+        let scannerReconnectDelay = 1000;
+        const handleScannerSnapshot = snapshot => {
+          scannerReconnectDelay = 1000;
           const data = snapshot.exists() ? snapshot.data() : null;
 
           // Pisahkan kanal berdasarkan viewport: desktop tetap memakai ScannerLastScan.
@@ -4087,10 +4090,26 @@ document.addEventListener('visibilitychange',()=>{
               }
             }
           }
-        }, error => {
-          console.warn('Penerimaan scanner eksternal tidak tersedia:', error);
-          window.dispatchEvent(new CustomEvent('rekapinyu:scanner-error', { detail: { message: error?.message || 'Koneksi scanner gagal' } }));
-        });
+        };
+        const handleScannerListenerError = error => {
+          console.warn('Penerimaan scanner eksternal terputus; mencoba menyambungkan kembali:', error);
+          window.dispatchEvent(new CustomEvent('rekapinyu:scanner-error', { detail: { message: error?.message || 'Koneksi scanner terputus; menyambungkan kembali.' } }));
+          if (scannerReconnectTimer) clearTimeout(scannerReconnectTimer);
+          const wait = scannerReconnectDelay;
+          scannerReconnectDelay = Math.min(scannerReconnectDelay * 2, 15000);
+          scannerReconnectTimer = setTimeout(() => {
+            if (auth.currentUser?.uid !== user.uid) return;
+            try {
+              if (scannerSnapshotUnsubscribe) scannerSnapshotUnsubscribe();
+              scannerSnapshotUnsubscribe = onSnapshot(kasirRef, handleScannerSnapshot, handleScannerListenerError);
+              console.info('[Rekapinyu Scanner] Mencoba mengaktifkan kembali penerima barcode.');
+            } catch (reconnectError) {
+              console.warn('[Rekapinyu Scanner] Gagal memasang ulang listener:', reconnectError);
+              handleScannerListenerError(reconnectError);
+            }
+          }, wait);
+        };
+        scannerSnapshotUnsubscribe = onSnapshot(kasirRef, handleScannerSnapshot, handleScannerListenerError);
         if (typeof window.rekapinyuBluetoothReconnect === 'function') setTimeout(() => window.rekapinyuBluetoothReconnect(), 350);
       }
     });
