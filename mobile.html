@@ -3810,7 +3810,11 @@ sidebarMenuButtons.forEach((button,index) => {
     document.body.classList.toggle('mobile-cashier-menu', index===1);
     if(index!==1)closeMobileBarcodeScanner();
     document.querySelectorAll('.home-bottom-nav button').forEach((tab,tabIndex) => tab.classList.toggle('is-active', tabIndex===index));
-    renderProducts();
+    // Jangan membangun ulang seluruh grid produk saat membuka Beranda/menu lain.
+    // Render hanya saat halaman yang membutuhkan daftar produk benar-benar dibuka.
+    if(index===1||index===2){
+      requestAnimationFrame(()=>renderProducts());
+    }
     if(index===1&&isProductStorageReady()&&!folderReadBusy){
       // Refresh otomatis dari Produk Kasir saat menu Kasir dibuka; file yang tidak berubah tidak diparse ulang.
       refreshProductsFromFolder(false,false).catch(error=>console.warn('Penyegaran JSON Kasir gagal:',error));
@@ -5337,6 +5341,24 @@ body.home-role-auth-open {overflow:hidden!important}
     display:none !important;
     visibility:hidden !important;
     pointer-events:none !important;
+  }
+}
+</style>
+
+
+
+<style id="mobile-menu-switch-speed-optimization">
+@media screen and (orientation:portrait) and (max-width:1100px) {
+  .mobile-home .home-content,
+  .mobile-home .home-services,
+  .mobile-home .home-grid-rekap,
+  .mobile-home .home-grid-kasir,
+  .mobile-nav,
+  .home-bottom-nav,
+  body.mobile-cashier-menu #products,
+  body.mobile-product-menu #products {
+    transition-duration: .08s !important;
+    animation-duration: .08s !important;
   }
 }
 </style>
