@@ -8341,6 +8341,27 @@ window.__rekapinyuKasirTotalProfit=0;
 window.__rekapinyuActivityData=[];
 window.__rekapinyuProdukKasirData=[];
 window.__rekapinyuProdukKasirLoaded=false;
+window.__rekapinyuSyncProdukBarcodeCollection=async function(rows){
+  const owner=String(auth.currentUser?.uid||'').trim();
+  if(!owner||!Array.isArray(rows))return false;
+  const writes=[];
+  for(const product of rows){
+    if(!product||typeof product!=='object')continue;
+    const name=String(product.name||product.nama_produk||'').trim();
+    const unit=String(product.unit||product.satuan||'ManualStok').trim()||'ManualStok';
+    const list=Array.isArray(product.barcodeStocks)?product.barcodeStocks:
+      (Array.isArray(product.barcodes)?product.barcodes.map(code=>({code,stock:0})):
+      (product.barcode?[{code:product.barcode,stock:Number(product.barcodeStock)||0}]:[]));
+    for(const row of list){
+      const code=String(row?.code||row?.barcode||'').trim(); if(!code)continue;
+      writes.push(setDoc(doc(db,'ProdukBarcode',owner,'Desktop',code),{
+        barcode:code,NamaProduk:name,JenisStok:unit,Stok:Math.max(0,Number(row?.stock)||0),
+        Sumber:'Desktop',updatedAt:serverTimestamp()
+      },{merge:true}));
+    }
+  }
+  await Promise.all(writes); return true;
+};
 window.__rekapinyuSettingData=JSON.parse(JSON.stringify(SETTING_DEFAULTS));
 
 function cloudUid(){return auth.currentUser?.uid||currentSessionUser?.uid||null;}
@@ -9127,9 +9148,11 @@ function realtime(uid){
       }
       const nestedScan=setting.ScannerLastScan&&typeof setting.ScannerLastScan==="object"?setting.ScannerLastScan:{};
       const rootScan=d.ScannerLastScan&&typeof d.ScannerLastScan==="object"?d.ScannerLastScan:{};
+      const mobileScan=setting.ScannerMobileLastScan&&typeof setting.ScannerMobileLastScan==="object"?setting.ScannerMobileLastScan:{};
       const useRootScan=!!String(rootScan.id||"")&&!String(nestedScan.id||"");
-      const scan=useRootScan?rootScan:nestedScan;
-      const processed=String(useRootScan?d.ScannerLastProcessedId:setting.ScannerLastProcessedId||"");
+      const useMobileScan=!String((useRootScan?rootScan:nestedScan).id||"")&&!!String(mobileScan.id||"");
+      const scan=useRootScan?rootScan:(useMobileScan?mobileScan:nestedScan);
+      const processed=String(useRootScan?d.ScannerLastProcessedId:(useMobileScan?setting.ScannerMobileLastProcessedId:setting.ScannerLastProcessedId)||"");
       const scanId=String(scan.id||"");
       const barcode=String(scan.barcode||"").trim();
       /* Fungsi Kasir berada di dalam IIFE, jadi listener Firebase harus
@@ -9141,7 +9164,9 @@ function realtime(uid){
           setDoc(s.ref,{ScannerLastProcessedId:scanId,ScannerLastProcessedAt:new Date().toISOString()},{merge:true})
             .catch(e=>console.warn("Scanner HP ack gagal",e));
         }else if(accepted){
-          const ack={...setting,ScannerLastProcessedId:scanId,ScannerLastProcessedAt:new Date().toISOString()};
+          const ack=useMobileScan
+            ?{...setting,ScannerMobileLastProcessedId:scanId,ScannerMobileLastProcessedAt:new Date().toISOString()}
+            :{...setting,ScannerLastProcessedId:scanId,ScannerLastProcessedAt:new Date().toISOString()};
           saveSettingCloud(ack).catch(e=>console.warn("Scanner HP ack gagal",e));
         }
       }
@@ -10686,6 +10711,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     window.__rekapinyuProdukKasirLoaded=true;
     const folderSaved=await syncProdukKasirJson(products);
     if(folderSaved!==true)throw new Error('Subfolder Produk Kasir belum tersedia atau belum diberi izin akses.');
+    try{await window.__rekapinyuSyncProdukBarcodeCollection?.(products)}catch(error){console.warn('Indeks barcode Firestore Desktop gagal disinkronkan:',error)}
     render();
     try{window.__initKasirViews?.()}catch(_){}
     return products;
@@ -11495,6 +11521,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     window.__rekapinyuProdukKasirData=kasirProducts;
     window.__rekapinyuKasirTransactionsRealtime=kasirTransactions;
     try{window.__rekapinyuSaveProdukKasir?.(kasirProducts)}catch(e){console.warn('Rekapinyu: ProdukKasir gagal disimpan.',e)}
+    try{window.__rekapinyuSyncProdukBarcodeCollection?.(kasirProducts)}catch(e){console.warn('Rekapinyu: indeks barcode Desktop gagal disimpan.',e)}
     try{window.__rekapinyuSaveKasirTransactionsCloud?.(kasirTransactions)}catch(e){console.warn('Rekapinyu: TransaksiKasir gagal disimpan.',e)}
   }
   window.__rekapinyuSetKasirTransactionsRealtime=function(value){kasirTransactions=Array.isArray(value)?value:[];window.__rekapinyuKasirTransactionsRealtime=kasirTransactions;try{renderTransactions()}catch{}}
