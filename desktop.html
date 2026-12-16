@@ -8343,24 +8343,32 @@ window.__rekapinyuProdukKasirData=[];
 window.__rekapinyuProdukKasirLoaded=false;
 window.__rekapinyuSyncProdukBarcodeCollection=async function(rows){
   const owner=String(auth.currentUser?.uid||'').trim();
-  if(!owner||!Array.isArray(rows))return false;
+  if(!owner)throw new Error('Sesi Firebase belum aktif; data ProdukBarcode Desktop belum dapat disimpan.');
+  if(!Array.isArray(rows))throw new Error('Daftar Produk Kasir tidak valid untuk sinkronisasi barcode.');
   const writes=[];
   for(const product of rows){
     if(!product||typeof product!=='object')continue;
     const name=String(product.name||product.nama_produk||'').trim();
     const unit=String(product.unit||product.satuan||'ManualStok').trim()||'ManualStok';
-    const list=Array.isArray(product.barcodeStocks)?product.barcodeStocks:
+    const sourceRows=Array.isArray(product.barcodeStocks)?product.barcodeStocks:[];
+    const list=sourceRows.length?sourceRows:
       (Array.isArray(product.barcodes)?product.barcodes.map(code=>({code,stock:0})):
       (product.barcode?[{code:product.barcode,stock:Number(product.barcodeStock)||0}]:[]));
     for(const row of list){
-      const code=String(row?.code||row?.barcode||'').trim(); if(!code)continue;
+      const code=String(row?.code||row?.barcode||'').trim();
+      if(!code)continue;
       writes.push(setDoc(doc(db,'ProdukBarcode',owner,'Desktop',code),{
-        barcode:code,NamaProduk:name,JenisStok:unit,Stok:Math.max(0,Number(row?.stock)||0),
-        Sumber:'Desktop',updatedAt:serverTimestamp()
+        barcode:code,
+        NamaProduk:name,
+        JenisStok:unit,
+        Stok:Math.max(0,Number(row?.stock)||0),
+        Sumber:'Desktop',
+        updatedAt:serverTimestamp()
       },{merge:true}));
     }
   }
-  await Promise.all(writes); return true;
+  await Promise.all(writes);
+  return {success:true,count:writes.length,path:`ProdukBarcode/${owner}/Desktop`};
 };
 window.__rekapinyuSettingData=JSON.parse(JSON.stringify(SETTING_DEFAULTS));
 
@@ -10709,9 +10717,23 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     normalizeAll();
     window.__rekapinyuProdukKasirData=products;
     window.__rekapinyuProdukKasirLoaded=true;
+
+    /* Simpan seluruh produk ke subfolder yang SUDAH dipilih/dibuat.
+       Tidak membuat folder baru otomatis dan tidak mengubah jalur folder lain. */
     const folderSaved=await syncProdukKasirJson(products);
-    if(folderSaved!==true)throw new Error('Subfolder Produk Kasir belum tersedia atau belum diberi izin akses.');
-    try{await window.__rekapinyuSyncProdukBarcodeCollection?.(products)}catch(error){console.warn('Indeks barcode Firestore Desktop gagal disinkronkan:',error)}
+    if(folderSaved!==true)throw new Error('Subfolder Produk Kasir belum tersedia atau izin akses folder belum diberikan. Buka menu Produk Kasir lalu pilih/buat folder toko yang sudah digunakan.');
+
+    /* Setelah file JSON berhasil disimpan, sinkronkan indeks barcode ke cabang Desktop Firestore. */
+    if(typeof window.__rekapinyuSyncProdukBarcodeCollection!=='function'){
+      throw new Error('Fungsi sinkronisasi Firestore ProdukBarcode Desktop tidak tersedia.');
+    }
+    try{
+      await window.__rekapinyuSyncProdukBarcodeCollection(products);
+    }catch(error){
+      console.error('Indeks barcode Firestore Desktop gagal disinkronkan:',error);
+      throw new Error('Produk tersimpan di subfolder Produk Kasir, tetapi sinkronisasi Firestore ProdukBarcode/Desktop gagal: '+(error?.message||'Periksa koneksi dan Rules Firestore.'));
+    }
+
     render();
     try{window.__initKasirViews?.()}catch(_){}
     return products;
