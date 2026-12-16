@@ -2790,12 +2790,14 @@ function renderCart(){
   const product=findProductById(id);if(!product)return '';
   const photoSrc=productPhotoSource(product)||product.imageUrl||product.image;
   const photo=photoSrc?`<img src="${escapeHtml(photoSrc)}" alt="${escapeHtml(product.name)}">`:`<span class="product-placeholder-icon" aria-hidden="true">▣</span>`;
-  const unitLabel=source==='barcode'?`BARCODE${meta.usedBarcodes?.length?` · ${meta.usedBarcodes.map(escapeHtml).join(', ')}`:''}`:source==='ecer'?'ECER / PCS':String(product.unit||product.desc||'MANUAL').toUpperCase();
+  // Barcode tetap dipakai untuk identifikasi dan pengurangan stok, tetapi kode
+  // barcode tidak ditampilkan pada keterangan item keranjang.
+  const unitLabel=source==='barcode'?'':source==='ecer'?'ECER / PCS':String(product.unit||product.desc||'MANUAL').toUpperCase();
   const plusButton=source==='barcode'?'':'<button type="button" data-plus="'+escapeHtml(key)+'" aria-label="Tambah '+escapeHtml(product.name)+'">+</button>';
   if(compactDrawer){
-   return `<div class="cartitem cartitem-compact"><div class="cart-item-photo">${photo}</div><div class="cart-item-info"><div class="cart-item-name" title="${escapeHtml(product.name)}">${escapeHtml(product.name)}</div><div class="cart-item-unit">${qty} x ${money(product.price)} · ${unitLabel}</div><div class="cart-item-quantity"><span class="cart-item-quantity-label">Jumlah</span><button type="button" data-minus="${escapeHtml(key)}" aria-label="Kurangi ${escapeHtml(product.name)}">−</button><span class="cart-item-qty-num">${qty}</span>${plusButton}</div></div><div class="cart-item-total">${money(product.price*qty)}</div></div>`;
+   return `<div class="cartitem cartitem-compact"><div class="cart-item-photo">${photo}</div><div class="cart-item-info"><div class="cart-item-name" title="${escapeHtml(product.name)}">${escapeHtml(product.name)}</div><div class="cart-item-unit">${money(product.price)}</div><div class="cart-item-quantity"><span class="cart-item-quantity-label">Jumlah</span><button type="button" data-minus="${escapeHtml(key)}" aria-label="Kurangi ${escapeHtml(product.name)}">−</button><span class="cart-item-qty-num">${qty}</span>${plusButton}</div></div><div class="cart-item-total">${money(product.price*qty)}</div></div>`;
   }
-  return `<div class="cartitem"><div class="carttop"><div class="cartpic">${photo}</div><div><div class="cartname">${escapeHtml(product.name)}</div><div class="cartdesc">${unitLabel}</div></div></div><div class="cartbottom"><span class="cartprice">${money(product.price*qty)}</span><div class="qty"><button type="button" data-minus="${escapeHtml(key)}">−</button><span class="qtynum">${qty}</span>${plusButton}</div></div></div>`;
+  return `<div class="cartitem"><div class="carttop"><div class="cartpic">${photo}</div><div><div class="cartname">${escapeHtml(product.name)}</div>${unitLabel?`<div class="cartdesc">${unitLabel}</div>`:''}</div></div><div class="cartbottom"><span class="cartprice">${money(product.price*qty)}</span><div class="qty"><button type="button" data-minus="${escapeHtml(key)}">−</button><span class="qtynum">${qty}</span>${plusButton}</div></div></div>`;
  }).join(''):'<div class="empty">Keranjang masih kosong.<br>Tambahkan produk untuk memulai.</div>';
  document.querySelectorAll('#cart [data-minus]').forEach(button=>button.onclick=()=>changeQty(button.dataset.minus,-1));
  document.querySelectorAll('#cart [data-plus]').forEach(button=>button.onclick=()=>changeQty(button.dataset.plus,1));
