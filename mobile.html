@@ -4132,6 +4132,8 @@ document.addEventListener('visibilitychange',()=>{
   const roleButton = document.getElementById('homeRoleDockButton');
   const roleLabel = document.getElementById('homeRoleDockLabel');
   const dropdown = document.getElementById('homeProfileDropdown');
+  /* Render the role picker directly under body so fixed centering is relative to the phone viewport, not the dock. */
+  if (dropdown && dropdown.parentElement !== document.body) document.body.appendChild(dropdown);
   const PASSWORD_PREFIX = 'rekapinyu_role_password_v1_';
   const ACTIVE_ROLE_KEY = 'rekapinyu_dock_active_role';
   if (refreshButton) refreshButton.addEventListener('click', function () { window.location.reload(); });
@@ -4352,7 +4354,7 @@ document.addEventListener('visibilitychange',()=>{
     openRole(option.dataset.homeRole);
   });
   document.addEventListener('click', function (event) {
-    if (!event.target.closest('.home-role-dock-wrap')) {
+    if (!dropdown.contains(event.target) && !roleButton.contains(event.target)) {
       dropdown.hidden = true;
       roleButton.setAttribute('aria-expanded', 'false');
     }
@@ -5438,7 +5440,24 @@ body.home-role-auth-open {overflow:hidden!important}
 }
 </style>
 
-</html>
+
+<style id="mobile-role-picker-viewport-center-final">
+@media screen and (max-width:1100px) {
+  body > #homeProfileDropdown.home-role-dock-dropdown:not([hidden]) {
+    position:fixed!important;
+    inset:50% auto auto 50%!important;
+    margin:0!important;
+    transform:translate(-50%,-50%)!important;
+    width:min(300px,calc(100vw - 48px))!important;
+    max-width:calc(100vw - 48px)!important;
+    max-height:calc(100dvh - 64px)!important;
+    overflow-y:auto!important;
+    z-index:2147483647!important;
+  }
+  body > #homeProfileDropdown.home-role-dock-dropdown[hidden] {display:none!important}
+}
+</style>
+\n</html>
 
 
 <style id="rekapinyu-product-add-sheet-exact-layout">
