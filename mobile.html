@@ -3371,8 +3371,13 @@ document.getElementById('newProductPhoto').addEventListener('change', event => {
 async function saveManagedProduct(){
  const saveButton=document.getElementById('saveProductBtn');
  if(saveButton?.disabled)return;
+ // Ubah status tombol pada awal klik, sebelum pemeriksaan dan proses penyimpanan.
+ if(saveButton){saveButton.disabled=true;saveButton.textContent='Sedang menyimpan...';}
+ const resetSaveButton=()=>{if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan';}};
+ let saved=false;
  if(!isProductStorageReady()){
   toast('Pilih atau sambungkan folder penyimpanan terlebih dahulu.');
+  resetSaveButton();
   return;
  }
  const name=document.getElementById('newProductName').value.trim();
@@ -3385,10 +3390,10 @@ async function saveManagedProduct(){
  const barcode=barcodeRows[0]?.code||'';
  const hpp=Number(hppRaw.replace(/[^0-9]/g,''));
  const price=Number(priceRaw.replace(/[^0-9]/g,''));
- if(!name){toast('Masukkan nama produk');document.getElementById('newProductName').focus();return;}
- if(!hppRaw||!Number.isFinite(hpp)||hpp<0){toast('Masukkan HPP yang valid');document.getElementById('newProductHpp').focus();return;}
- if(!priceRaw||!Number.isFinite(price)||price<=0){toast('Masukkan harga jual yang valid');document.getElementById('newProductPrice').focus();return;}
- if(products.some(p=>p.name.toLowerCase()===name.toLowerCase())){toast('Nama produk sudah digunakan');return;}
+ if(!name){toast('Masukkan nama produk');document.getElementById('newProductName').focus();resetSaveButton();return;}
+ if(!hppRaw||!Number.isFinite(hpp)||hpp<0){toast('Masukkan HPP yang valid');document.getElementById('newProductHpp').focus();resetSaveButton();return;}
+ if(!priceRaw||!Number.isFinite(price)||price<=0){toast('Masukkan harga jual yang valid');document.getElementById('newProductPrice').focus();resetSaveButton();return;}
+ if(products.some(p=>p.name.toLowerCase()===name.toLowerCase())){toast('Nama produk sudah digunakan');resetSaveButton();return;}
  const id=products.reduce((max,p)=>Math.max(max,Number(p.id)||0),0)+1;
  const stockManual=Math.max(0,Math.floor(Number(document.getElementById('newProductStockManual').value)||0));
  const stockEcer=Math.max(0,Math.floor(Number(document.getElementById('newProductStockEcer').value)||0));
@@ -3396,7 +3401,6 @@ async function saveManagedProduct(){
  const product={id,name,category,desc:'1 pcs',unit,price:price/1000,cost:hpp/1000,barcode,barcodes:barcodeRows.map(row=>row.code),barcodeStocks:barcodeRows,barcodeStock:barcodeRows.reduce((sum,row)=>sum+row.stock,0),stockManual,manualStock:stockManual,stockBarcode:barcodeRows.reduce((sum,row)=>sum+row.stock,0),stockEcer,ecerStock:stockEcer,pcsStock:stockEcer,photo:selectedProductPhoto,icon:'📦'};
  const previousProducts=products.slice();
  products.push(product);
- if(saveButton){saveButton.disabled=true;saveButton.textContent='Menyimpan...';}
  try{
   // Pastikan folder tujuan benar-benar subfolder Produk Kasir sebelum menulis file.
   if(phoneStorageMode){
@@ -3418,6 +3422,8 @@ async function saveManagedProduct(){
   selectedProductPhoto='';
   document.getElementById('newProductPhotoLabel').textContent='Foto';
   toast(`Produk ${name} berhasil disimpan ke subfolder Produk Kasir.`);
+  saved=true;
+  if(saveButton)saveButton.textContent='Tersimpan';
   document.dispatchEvent(new CustomEvent('rekapinyu-product-saved'));
   return true;
  }catch(error){
@@ -3428,7 +3434,7 @@ async function saveManagedProduct(){
   toast(`Gagal menyimpan ke Produk Kasir: ${error?.message||'Periksa izin folder.'}`);
   return false;
  }finally{
-  if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan';}
+  if(saveButton){saveButton.disabled=false;if(!saved)saveButton.textContent='Simpan';}
  }
 }
 function addNewProductBarcodeRow(code='',stock=0){
