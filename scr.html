@@ -19,7 +19,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px}.b
 .info{font-size:12px;font-weight:750;text-align:center;color:#e4edf7;min-height:18px}.last{display:flex;justify-content:space-between;gap:12px;align-items:center}.last strong{font-size:12px}.code{font-size:17px;font-weight:850;letter-spacing:1px;overflow-wrap:anywhere;margin-top:5px}.counter{font-size:23px;font-weight:900;color:var(--green);font-variant-numeric:tabular-nums}
 .history-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.history-head strong{font-size:13px}.history{display:flex;flex-direction:column;gap:7px;max-height:170px;overflow:auto}.history-item{display:flex;justify-content:space-between;gap:10px;font-size:11px;padding:9px 10px;border-radius:10px;background:#0b1725;color:#dce7f2}.history-item span:last-child{color:var(--muted);white-space:nowrap}.hint{font-size:10px;color:var(--muted);line-height:1.5;text-align:center}
 .hidden{display:none!important}.error{color:#ff8b87}.success{color:#72e6b0}
-@media(min-width:600px){.screen{padding-top:28px}.camera-panel{max-height:480px}}
+
 
 /* UI scanner: tata letak mengikuti foto acuan terbaru */
 :root{color-scheme:light;--bg:#f5f8fc;--panel:#fff;--line:#e7edf5;--muted:#7d8795;--blue:#0879df;--navy:#14233b}
@@ -67,37 +67,22 @@ header{flex:0 0 14.7vw;height:14.7vw;min-height:0;padding-left:5.3%;padding-righ
 .scanner-footer-wave svg{display:block;width:100%;height:100%}
 #loginPanel{background:#fff;border:0;border-radius:0;box-shadow:none;color:#111}
 #loginPanel h2{color:#111}#loginPanel .muted{color:#777}#loginPanel .field label{color:#555}#loginPanel .field input{background:#fff;color:#111;border:1px solid #ddd}#loginPanel .primary{background:#168bce;color:#fff;border-radius:10px}
-@media(min-width:600px){
-  .screen{width:min(100%,520px);height:100dvh}
-  header{flex-basis:76px;height:76px;padding-left:24px;padding-right:18px}
-  .brand-logo{width:240px;height:37px}
-  .status{min-width:132px;padding:8px 9px;font-size:11px}
-  .dot{width:7px;height:7px;flex-basis:7px}
-  .camera-panel{flex-basis:245px;height:245px}
-  #scanButton,.camera-switch-btn{width:52px;height:52px;top:13px;right:13px}
-  .reference-actions{flex-basis:76px;margin:12px 6px 0;gap:10px}
-  .reference-actions button{height:76px;border-radius:20px}
-  .reference-actions .action-icon{width:26px;height:26px}
-  .reference-actions b{font-size:13px}
-  #historyPanel{margin:12px 8px 60px;border-radius:20px}
-  .history-head{flex-basis:64px;height:64px}
-  .history-head strong{padding-left:32px;font-size:16px}
-  .history-head strong:before{width:22px;height:22px}
-  #clearHistory{height:36px!important;padding:0 8px!important;border-radius:9px!important;font-size:11px!important}
-  #clearHistory:before{width:14px;height:14px}
-  .history-illustration{width:132px;height:118px;margin-bottom:10px}
-  .history-empty strong{font-size:18px;top:5px}
-  .history-empty p{font-size:16px;top:5px;margin-top:7px}
-  .scanner-footer-wave{height:62px}
-}
+
 
 /* Perbaikan khusus header: logo proporsional dan latar putih sampai tepi atas */
 body{padding-top:0}
 header{flex-basis:calc(14.7vw + env(safe-area-inset-top));height:calc(14.7vw + env(safe-area-inset-top));padding-top:env(safe-area-inset-top)}
 .brand-logo{width:48.5vw;height:auto;max-height:48px;object-fit:contain;flex:0 1 auto}
-@media(min-width:600px){
-  header{flex-basis:calc(76px + env(safe-area-inset-top));height:calc(76px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top)}
-  .brand-logo{width:240px;height:auto;max-height:48px;object-fit:contain}
+
+
+@media (min-width:600px){
+  body:before{
+    content:"Rekapinyu Scanner khusus HP. Silakan buka aplikasi ini melalui browser di handphone.";
+    position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;
+    padding:32px;background:#f5f8fc;color:#14233b;text-align:center;
+    font:700 18px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;
+  }
+  .screen{visibility:hidden!important;pointer-events:none!important}
 }
 </style>
 </head>
@@ -110,7 +95,7 @@ header{flex-basis:calc(14.7vw + env(safe-area-inset-top));height:calc(14.7vw + e
 
 <section id="loginPanel" class="panel login">
   <h2>Hubungkan Scanner</h2>
-  <div class="muted">Masuk menggunakan akun Rekapinyu yang sama dengan akun kasir di komputer.</div>
+  <div class="muted">Masuk menggunakan akun Rekapinyu yang sama dengan akun kasir di HP.</div>
   <div class="field"><label for="phone">NOMOR HP</label><input id="phone" type="tel" inputmode="numeric" autocomplete="username" placeholder="Nomor HP akun Rekapinyu"></div>
   <div class="field"><label for="password">KATA SANDI</label><input id="password" type="password" autocomplete="current-password" placeholder="Kata sandi"></div>
   <button id="loginButton" class="primary">Hubungkan ke Rekapinyu</button>
@@ -119,7 +104,7 @@ header{flex-basis:calc(14.7vw + env(safe-area-inset-top));height:calc(14.7vw + e
 
 <section id="scannerPanel" class="hidden">
   <div class="panel" style="margin-bottom:12px">
-    <div class="last"><div><strong>STATUS PENGIRIMAN</strong><div id="connectionInfo" class="muted">Akun terhubung. Menunggu penerima di PC.</div></div><div style="text-align:right"><div id="sentCount" class="counter">0</div><div class="muted">terkirim</div></div></div>
+    <div class="last"><div><strong>STATUS PENGIRIMAN</strong><div id="connectionInfo" class="muted">Akun terhubung. Menunggu aplikasi Rekapinyu di HP.</div></div><div style="text-align:right"><div id="sentCount" class="counter">0</div><div class="muted">terkirim</div></div></div>
   </div>
   <div class="scanner-titlebar">
     <span class="scanner-nav-icon scanner-nav-back" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></span>
@@ -149,7 +134,7 @@ header{flex-basis:calc(14.7vw + env(safe-area-inset-top));height:calc(14.7vw + e
     <div id="history" class="history"><div class="history-empty"><div class="history-illustration"><svg viewBox="0 0 64 64"><path d="M8 22V13a5 5 0 0 1 5-5h9M42 8h9a5 5 0 0 1 5 5v9M56 42v9a5 5 0 0 1-5 5h-9M22 56h-9a5 5 0 0 1-5-5v-9"/><path d="M22 21v22M28 19v26M34 19v26M40 19v26M46 21v22"/></svg></div><strong>Belum ada pemindaian</strong><p>Hasil pemindaian barcode akan<br>tampil di sini.</p></div></div>
   </div>
   <div class="controls"><button id="logoutButton" class="secondary">Keluar akun</button><button id="soundButton" class="secondary">Suara: Aktif</button></div>
-  <div class="hint">Pastikan Rekapinyu Mobile aktif dengan akun yang sama dan radar merah sudah diaktifkan. Kamera memerlukan izin dan alamat HTTPS.</div>
+  <div class="hint">Pastikan aplikasi Rekapinyu di HP aktif dengan akun yang sama dan radar scanner menyala. Kamera memerlukan izin dan alamat HTTPS.</div>
   <div class="scanner-footer-wave" aria-hidden="true"><svg viewBox="0 0 700 100" preserveAspectRatio="none"><path fill="#acd8ff" d="M0 17 C100 0 155 37 250 39 C360 42 420 6 520 12 C605 17 650 42 700 24 L700 100 L0 100Z"/><path fill="#75b9f6" d="M0 40 C100 22 180 56 282 57 C395 59 465 24 560 32 C625 37 665 53 700 45 L700 100 L0 100Z"/><path fill="#d9edff" d="M0 65 C125 46 200 77 314 76 C435 75 500 52 590 58 C640 62 672 75 700 69 L700 100 L0 100Z"/></svg></div>
 </section>
 </main>
@@ -181,7 +166,7 @@ function message(el,text,kind=''){el.textContent=text;el.className='muted '+kind
 function beep(){if(!soundEnabled)return;try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=new C(),o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=1250;g.gain.value=.055;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.09);o.onended=()=>c.close()}catch{}}
 async function updateConnection(connected){
   if(!kasirRef)return;
-  await setDoc(kasirRef,{Seting:{ScannerConnection:{connected,device:'Rekapinyu Scanner HTML',updatedAt:serverTimestamp()}}},{merge:true});
+  await setDoc(kasirRef,{Seting:{ScannerConnection:{connected,device:'Rekapinyu Scanner HTML Mobile',updatedAt:serverTimestamp()}}},{merge:true});
 }
 async function sendBarcode(value){
   const code=String(value||'').trim();
@@ -191,52 +176,28 @@ async function sendBarcode(value){
   lastCode=code;lastScanTime=now;
   const eventId=now+'-'+Math.random().toString(36).slice(2,9);
   const scanEvent={id:eventId,barcode:code,createdAt:serverTimestamp(),clientTime:now};
-  let desktopSent=false,mobileSent=false,desktopError=null,mobileError=null;
-
-  // Keep the legacy desktop write isolated and unchanged in its field names.
   try{
     await setDoc(kasirRef,{
       Seting:{
-        ScannerLastScan:{...scanEvent,device:'Rekapinyu Scanner HTML'},
-        ScannerConnection:{connected:true,device:'Rekapinyu Scanner HTML',updatedAt:serverTimestamp()}
+        ScannerMobileLastScan:{...scanEvent,device:'Rekapinyu Scanner HTML Mobile'},
+        ScannerLastScan:{...scanEvent,device:'Rekapinyu Scanner HTML Mobile'}
       }
     },{merge:true});
-    desktopSent=true;
-  }catch(error){
-    desktopError=error;
-    console.error('[Rekapinyu Scanner] Pengiriman kanal desktop gagal:',error);
-  }
-
-  // Write the mobile field independently. A Firestore rule rejecting this new field
-  // must not cancel or roll back the legacy desktop scanner write above.
-  try{
-    await setDoc(kasirRef,{
-      Seting:{ScannerMobileLastScan:{...scanEvent,device:'Rekapinyu Scanner HTML Mobile'}}
-    },{mergeFields:['Seting.ScannerMobileLastScan']});
-    mobileSent=true;
-  }catch(error){
-    mobileError=error;
-    console.error('[Rekapinyu Scanner] Pengiriman kanal mobile gagal:',error);
-  }
-
-  if(mobileSent){
     sentCount++;$('sentCount').textContent=String(sentCount);
     $('lastCode').textContent=code;
-    $('scanInfo').textContent=desktopSent?'Barcode berhasil dikirim ke Rekapinyu Mobile':'Barcode terkirim ke Mobile; kanal Desktop gagal';
+    $('scanInfo').textContent='Barcode berhasil dikirim ke Rekapinyu HP';
     $('scanInfo').className='info success';
     $('cameraTip').textContent='Berhasil: '+code;
     navigator.vibrate?.(65);beep();
     historyItems.unshift({code,time:new Date().toLocaleTimeString('id-ID')});
     historyItems=historyItems.slice(0,30);renderHistory();
-    return;
+  }catch(error){
+    console.error('[Rekapinyu Scanner Mobile] Pengiriman barcode gagal:',error);
+    $('lastCode').textContent=code;
+    $('cameraTip').textContent='Gagal mengirim: '+code;
+    $('scanInfo').textContent='Gagal mengirim barcode ke Firebase ('+(error?.code||error?.message||'error')+').';
+    $('scanInfo').className='info error';
   }
-
-  $('lastCode').textContent=code;
-  $('cameraTip').textContent='Kanal Mobile gagal: '+code;
-  $('scanInfo').textContent=desktopSent
-    ?'Terkirim ke Desktop, tetapi kanal Mobile ditolak Firebase ('+(mobileError?.code||mobileError?.message||'error')+').'
-    :'Gagal mengirim barcode ke Firebase ('+((mobileError||desktopError)?.code||(mobileError||desktopError)?.message||'error')+').';
-  $('scanInfo').className='info error';
 }
 
 function renderHistory(){
@@ -369,7 +330,7 @@ onAuthStateChanged(auth,async user=>{
   kasirRef=doc(db,'Kasir',user.uid);
   $('loginPanel').classList.add('hidden');$('scannerPanel').classList.remove('hidden');
   setStatus(true,'Akun terhubung');
-  $('connectionInfo').textContent='Akun terhubung. Pastikan Rekapinyu Mobile aktif dengan akun yang sama dan radar merah menyala.';
+  $('connectionInfo').textContent='Akun terhubung. Pastikan aplikasi Rekapinyu di HP aktif, memakai akun yang sama, dan radar scanner menyala.';
   try{await updateConnection(true)}catch(e){$('connectionInfo').textContent='Login berhasil, tetapi status scanner tidak dapat diperbarui.'}
 });
 window.addEventListener('pagehide',()=>{stopScanner();updateConnection(false).catch(()=>{})});
