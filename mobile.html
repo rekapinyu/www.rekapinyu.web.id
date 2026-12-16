@@ -2142,7 +2142,13 @@ function normalizeProduct(raw,index=0){
  const stockManual=Math.max(0,numberValue(firstValue(source,['manualStock','stockManual','stokManual','stok_manual','stock_manual','Stok Manual','stok manual','stok','stock'])??0));
  const barcodeStockRaw=firstValue(source,['barcodeStock','stockBarcode','stokBarcode','stok_barcode','stock_barcode','Stok Barcode','stok barcode']);
  const stockEcer=Math.max(0,numberValue(firstValue(source,['ecerStock','pcsStock','stockEcer','stokEcer','stok_ecer','stock_ecer','Stok Ecer','stok ecer','stok_pcs','ecer'])??0));
- const rawBarcodeRows=Array.isArray(source.barcodeStocks)?source.barcodeStocks:(Array.isArray(source.barcodeStockRows)?source.barcodeStockRows:(Array.isArray(source.barcode_stocks)?source.barcode_stocks:null));
+ const rawBarcodeRows=Array.isArray(source.barcodeStocks)?source.barcodeStocks:
+  (Array.isArray(source.barcodeStockRows)?source.barcodeStockRows:
+  (Array.isArray(source.barcode_stocks)?source.barcode_stocks:
+  (Array.isArray(source.daftarBarcode)?source.daftarBarcode:
+  (Array.isArray(source.barcodeList)?source.barcodeList:
+  (Array.isArray(source.barcodeStockList)?source.barcodeStockList:
+  (Array.isArray(source.barcodes)&&source.barcodes.some(row=>row&&typeof row==='object'&&('stock'in row||'stok'in row||'qty'in row))?source.barcodes:null))))));
  const legacyBarcodeTotal=barcodeStockRaw===undefined?0:Math.max(0,Math.floor(numberValue(barcodeStockRaw)));
  let barcodeStocks=[];
  if(Array.isArray(rawBarcodeRows)&&rawBarcodeRows.length){
@@ -2175,7 +2181,10 @@ function productIdentity(p){
 function extractProducts(parsed){
  if(Array.isArray(parsed))return parsed;
  if(!parsed||typeof parsed!=='object')return [];
- for(const key of ['products','produk','Produk','daftarProduk','daftar_produk','dataProduk','data_produk','items','data','list'])if(Array.isArray(parsed[key]))return parsed[key];
+ for(const key of ['products','produk','Produk','daftarProduk','daftar_produk','dataProduk','data_produk','items','data','list','product','produkKasir'])if(Array.isArray(parsed[key]))return parsed[key];
+ if(parsed.data&&typeof parsed.data==='object'){
+  for(const key of ['products','produk','items','list'])if(Array.isArray(parsed.data[key]))return parsed.data[key];
+ }
  if(firstValue(parsed,['name','nama','namaProduk','nama_produk','productName']))return [parsed];
  return [];
 }
@@ -2455,18 +2464,30 @@ function productDataForStockType(product,type){
 function mergeTypedProduct(merged,raw,fileName,sequence){
  const product=normalizeProduct(raw,sequence);
  if(!product.name)return;
- const match=/_(Manual|Barcode|Ecer)\.json$/i.exec(fileName||'');
- const type=String(raw?.typeStok||raw?.stockType||match?.[1]||'').toLowerCase();
- const key=product.id!==undefined&&product.id!==null&&String(product.id)!==''?`id:${product.id}`:productIdentity(product);
+ const match=/(?:_|-)(Manual|Barcode|Ecer)\.json$/i.exec(fileName||'');
+ const type=String(raw?.typeStok||raw?.stockType||raw?.jenisStok||match?.[1]||'').toLowerCase();
+ // IDs in independently generated stock-type JSON files are not always present
+ // or consistent. Prefer an explicit ID; otherwise merge by normalized name.
+ const explicitId=firstValue(raw,['id','idProduk','id_produk','productId','kodeProduk','kode_produk','sku']);
+ const key=explicitId!==undefined?`id:${String(explicitId).trim()}`:`name:${String(product.name).trim().toLocaleLowerCase('id-ID')}`;
  if(!merged.has(key)){merged.set(key,product);return;}
  const current=merged.get(key);
  if(type==='manual'){
-  current.stockManual=product.stockManual;current.manualStock=product.stockManual;
+  current.stockManual=product.stockManual;current.manualStock=product.stockManual;current.stokManual=product.stockManual;
+  if(!current.category||current.category==='Lainnya')current.category=product.category;
+  if(!current.unit)current.unit=product.unit;
+  if(!current.photo)current.photo=product.photo;
  }else if(type==='barcode'){
   current.barcode=product.barcode;current.barcodes=product.barcodes;current.barcodeStocks=product.barcodeStocks;
   current.stockBarcode=product.stockBarcode;current.barcodeStock=product.stockBarcode;
+  if(!current.category||current.category==='Lainnya')current.category=product.category;
+  if(!current.unit)current.unit=product.unit;
+  if(!current.photo)current.photo=product.photo;
  }else if(type==='ecer'){
   current.stockEcer=product.stockEcer;current.ecerStock=product.stockEcer;current.pcsStock=product.stockEcer;
+  if(!current.category||current.category==='Lainnya')current.category=product.category;
+  if(!current.unit)current.unit=product.unit;
+  if(!current.photo)current.photo=product.photo;
  }else{
   Object.assign(current,product);
  }
@@ -2621,6 +2642,7 @@ function getProductBarcodes(product){
  if(!product)return [];
  const values=[];
  if(Array.isArray(product.barcodes))values.push(...product.barcodes);
+ if(Array.isArray(product.barcodeStocks))values.push(...product.barcodeStocks.map(row=>row?.code??row?.barcode??row?.value??''));
  const scalar=String(product.barcode??'').trim();if(scalar)values.push(scalar);
  return [...new Set(values.map(value=>{
   const code=value&&typeof value==='object'?(value.code??value.barcode??value.value??''):value;
@@ -2659,7 +2681,11 @@ function getCartLineKey(productId,source){
 }
 function getCartSourceStock(product,source){
  if(!product)return 0;
- if(source==='barcode')return Math.max(0,Math.floor(Number(product.stockBarcode??product.barcodeStock??product.stokBarcode??product.stok_barcode)||0));
+ if(source==='barcode'){
+  const rows=getProductBarcodeRows(product);
+  if(rows.length)return rows.reduce((sum,row)=>sum+Math.max(0,Math.floor(Number(row.stock)||0)),0);
+  return Math.max(0,Math.floor(Number(product.stockBarcode??product.barcodeStock??product.stokBarcode??product.stok_barcode)||0));
+ }
  if(source==='ecer')return Math.max(0,Math.floor(Number(product.stockEcer??product.ecerStock??product.pcsStock??product.stokEcer??product.stok_ecer??product.stok_pcs)||0));
  return Math.max(0,Math.floor(Number(product.stockManual??product.manualStock??product.stokManual??product.stok_manual??product.stock_manual??product.stok??product.stock)||0));
 }
