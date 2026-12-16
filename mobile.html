@@ -2490,7 +2490,7 @@ async function writeProductsToJson(){
     try{fs.delete(`Produk Kasir/${entry.name}`);}catch(_){}
    }
   }
-  lastJsonSignature='';await refreshProductsFromFolder(true,false);return;
+  lastJsonSignature='';await refreshProductsFromFolder(true,false);try{await window.__rekapinyuSyncProdukBarcodeCollection?.(products)}catch(error){console.warn('Indeks barcode Firestore MobileApk gagal disinkronkan:',error)}return;
  }
  if(!productFolderReady||!productDirectoryHandle)throw new Error('Folder target/Produk Kasir belum dipilih');
  const wanted=new Set();
@@ -2510,6 +2510,7 @@ async function writeProductsToJson(){
  }
  lastJsonSignature='';
  await refreshProductsFromFolder(true,false);
+ try{await window.__rekapinyuSyncProdukBarcodeCollection?.(products)}catch(error){console.warn('Indeks barcode Firestore MobileApk gagal disinkronkan:',error)}
 }
 async function setupProductFolder(handle,create=true){
  const previousHandle=targetDirectoryHandle;
@@ -3687,6 +3688,27 @@ window.addEventListener('load',()=>restoreProductFolderOnStartup(),{once:true});
     const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getFirestore(app);
+    window.__rekapinyuSyncProdukBarcodeCollection=async function(rows){
+      const owner=String(auth.currentUser?.uid||'').trim();
+      if(!owner||!Array.isArray(rows))return false;
+      const writes=[];
+      for(const product of rows){
+        if(!product||typeof product!=='object')continue;
+        const name=String(product.name||product.nama_produk||'').trim();
+        const unit=String(product.unit||product.satuan||'ManualStok').trim()||'ManualStok';
+        const list=Array.isArray(product.barcodeStocks)?product.barcodeStocks:
+          (Array.isArray(product.barcodes)?product.barcodes.map(code=>({code,stock:0})):
+          (product.barcode?[{code:product.barcode,stock:Number(product.barcodeStock)||0}]:[]));
+        for(const row of list){
+          const code=String(row?.code||row?.barcode||'').trim(); if(!code)continue;
+          writes.push(setDoc(doc(db,'ProdukBarcode',owner,'MobileApk',code),{
+            barcode:code,NamaProduk:name,JenisStok:unit,Stok:Math.max(0,Number(row?.stock)||0),
+            Sumber:'MobileApk',updatedAt:serverTimestamp()
+          },{merge:true}));
+        }
+      }
+      await Promise.all(writes); return true;
+    };
     let scannerSnapshotUnsubscribe = null;
     let lastExternalScannerEventId = '';
     // Analytics is optional and must not prevent Authentication from initializing.
