@@ -1958,13 +1958,9 @@ body { min-height: 100%; }
     <div class="home-logo" aria-label="Logo Rekapinyu"><img src="https://raw.githubusercontent.com/rekapinyu/www.rekapinyu.web.id/main/Galery/Logo%20Mobile.png" alt="Logo"></div>
     <div class="home-search"><span>Cari...</span><span class="material-symbols-rounded">search</span></div>
     <div class="home-profile-wrap">
-      <button class="home-profile-button" id="homeProfileButton" type="button" aria-label="Profil" aria-expanded="false">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"></circle><path d="M5 20c.4-3.5 3-5.7 7-5.7s6.6 2.2 7 5.7"></path></svg>
+      <button class="home-profile-button" id="homeProfileButton" type="button" aria-label="Refresh halaman" title="Refresh halaman">
+        <span class="material-symbols-rounded" aria-hidden="true">refresh</span>
       </button>
-      <div class="home-profile-dropdown" id="homeProfileDropdown" hidden>
-        <button type="button" class="home-role-option is-selected" data-home-role="Admin">Admin</button>
-        <button type="button" class="home-role-option" data-home-role="Karyawan">Karyawan</button>
-      </div>
     </div>
   </header>
   <section class="home-welcome">
@@ -2035,6 +2031,13 @@ body { min-height: 100%; }
     <button class="is-active" type="button" data-home-tab="beranda"><span class="material-symbols-rounded">home</span><small>Beranda</small></button>
     <button type="button" data-home-tab="kasir"><span class="material-symbols-rounded">point_of_sale</span><small>Kasir</small></button>
     <button type="button" data-home-tab="akun"><span class="material-symbols-rounded">person</span><small>Profil</small></button>
+    <div class="home-role-dock-wrap">
+      <button type="button" class="home-role-dock-button" id="homeRoleDockButton" aria-label="Pilih Admin atau Karyawan" aria-expanded="false"><span class="material-symbols-rounded" aria-hidden="true">admin_panel_settings</span><small id="homeRoleDockLabel">Admin</small></button>
+      <div class="home-profile-dropdown home-role-dock-dropdown" id="homeProfileDropdown" hidden>
+        <button type="button" class="home-role-option is-selected" data-home-role="Admin">Admin</button>
+        <button type="button" class="home-role-option" data-home-role="Karyawan">Karyawan</button>
+      </div>
+    </div>
   </nav>
     <div class="mobile-toolbar"><button class="mobile-bluetooth" id="mobileBluetooth" type="button" title="Cari dan hubungkan printer Bluetooth" aria-label="Cari dan hubungkan printer Bluetooth"><span class="material-symbols-rounded" id="bluetoothStatusIcon" aria-hidden="true">bluetooth_searching</span></button><button class="mobile-shift" id="shiftMobile">SHIFT</button><input id="mobileSearch" placeholder="cari produk" aria-label="Cari produk"><input id="mobileBarcode" placeholder="barcode / scan" aria-label="Barcode" autocomplete="off"><button id="mobileBarcodeScanButton" class="mobile-barcode-camera mobile-barcode-radar" type="button" title="Aktifkan radar scanner barcode" aria-label="Aktifkan radar scanner barcode"><span class="mobile-radar-dot" aria-hidden="true"></span></button></div>
     <div class="product-manager-toolbar" aria-label="Form Produk Kasir">
@@ -4132,31 +4135,31 @@ document.addEventListener('visibilitychange',()=>{
 
 <script>
 (function () {
-  const profileButton = document.getElementById('homeProfileButton');
+  const refreshButton = document.getElementById('homeProfileButton');
+  const roleButton = document.getElementById('homeRoleDockButton');
+  const roleLabel = document.getElementById('homeRoleDockLabel');
   const dropdown = document.getElementById('homeProfileDropdown');
-  if (!profileButton || !dropdown) return;
-
-  profileButton.addEventListener('click', function (event) {
+  if (refreshButton) refreshButton.addEventListener('click', function () { window.location.reload(); });
+  if (!roleButton || !dropdown) return;
+  roleButton.addEventListener('click', function (event) {
     event.stopPropagation();
     const opening = dropdown.hidden;
     dropdown.hidden = !opening;
-    profileButton.setAttribute('aria-expanded', String(opening));
+    roleButton.setAttribute('aria-expanded', String(opening));
   });
-
   dropdown.addEventListener('click', function (event) {
     const option = event.target.closest('[data-home-role]');
     if (!option) return;
-    dropdown.querySelectorAll('[data-home-role]').forEach(function (item) {
-      item.classList.toggle('is-selected', item === option);
-    });
+    dropdown.querySelectorAll('[data-home-role]').forEach(function (item) { item.classList.toggle('is-selected', item === option); });
+    if (roleLabel) roleLabel.textContent = option.dataset.homeRole;
+    roleButton.setAttribute('aria-label', 'Mode ' + option.dataset.homeRole);
     dropdown.hidden = true;
-    profileButton.setAttribute('aria-expanded', 'false');
+    roleButton.setAttribute('aria-expanded', 'false');
   });
-
   document.addEventListener('click', function (event) {
-    if (!event.target.closest('.home-profile-wrap')) {
+    if (!event.target.closest('.home-role-dock-wrap')) {
       dropdown.hidden = true;
-      profileButton.setAttribute('aria-expanded', 'false');
+      roleButton.setAttribute('aria-expanded', 'false');
     }
   });
 })();
@@ -4914,6 +4917,30 @@ body.mobile-transaction-menu #transactionKasirScreen .transaction-metric strong.
 
 <!-- Tampilan keranjang portrait diselaraskan dengan foto referensi; hanya CSS drawer Kasir. -->
 
+
+
+<style id="mobile-dock-size-role-refresh-adjustment">
+@media screen and (orientation:portrait) and (max-width:1100px) {
+  .home-bottom-nav, body.mobile-cashier-menu .home-bottom-nav, body.mobile-product-menu .home-bottom-nav, body.mobile-transaction-menu main.main > nav.home-bottom-nav {
+    width:min(340px,calc(100% - 28px))!important; height:68px!important; min-height:68px!important;
+    padding:5px 8px!important; display:flex!important; flex-direction:row!important; align-items:center!important; justify-content:space-around!important; column-gap:2px!important;
+  }
+  .home-bottom-nav > button, .home-bottom-nav .home-role-dock-wrap { flex:1 1 0!important; min-width:0!important; height:100%!important; }
+  .home-bottom-nav > button { gap:2px!important; }
+  .home-bottom-nav > button .material-symbols-rounded, .home-bottom-nav .home-role-dock-button .material-symbols-rounded { width:34px!important; height:34px!important; font-size:27px!important; }
+  .home-bottom-nav > button small, .home-bottom-nav .home-role-dock-button small { font-size:9px!important; line-height:1.1!important; white-space:nowrap!important; }
+  .home-role-dock-wrap { position:relative!important; display:flex!important; align-items:stretch!important; justify-content:center!important; }
+  .home-role-dock-button { width:100%!important; display:flex!important; flex-direction:column!important; align-items:center!important; justify-content:center!important; gap:2px!important; padding:0!important; border:0!important; border-radius:22px!important; background:transparent!important; color:#7c3aed!important; -webkit-tap-highlight-color:transparent!important; }
+  .home-role-dock-button .material-symbols-rounded { color:#7c3aed!important; background:#f1eaff!important; border-radius:50%!important; }
+  .home-role-dock-dropdown { position:absolute!important; left:50%!important; right:auto!important; top:auto!important; bottom:calc(100% + 10px)!important; transform:translateX(-50%)!important; z-index:2147483647!important; min-width:132px!important; padding:6px!important; border:1px solid #e3d8ff!important; border-radius:13px!important; background:#fff!important; box-shadow:0 8px 25px #24134a35!important; }
+  .home-role-dock-dropdown[hidden] { display:none!important; }
+  .home-role-dock-dropdown .home-role-option { font-size:12px!important; }
+  .home-role-dock-dropdown .home-role-option[data-home-role="Admin"] { color:#2563eb!important; }
+  .home-role-dock-dropdown .home-role-option[data-home-role="Karyawan"] { color:#0f9b72!important; }
+  .home-role-dock-dropdown .home-role-option.is-selected { background:#f0eaff!important; font-weight:800!important; }
+  .home-profile-button .material-symbols-rounded { font-size:21px!important; line-height:1!important; }
+}
+</style>
 
 </body>
 </html>
