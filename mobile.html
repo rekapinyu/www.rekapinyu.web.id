@@ -42,6 +42,8 @@ button,input,select{font:inherit}button{cursor:pointer}
 .summary{padding:12px 14px 13px;border-top:1px solid #f0f1f1}.sumrow{display:flex;justify-content:space-between;color:#747b79;font-size:10px;margin:0 0 9px}.sumrow.total{color:#171b19;font-size:11px;font-weight:700;margin:13px 0 0}.promo{display:flex;gap:7px;margin-top:14px}.promo input{min-width:0;flex:1;border:1px solid #eff0f0;border-radius:7px;padding:8px 10px}.promo button{border:1px solid #eff0f0;border-radius:7px;background:#fff;color:#6e7473;padding:0 12px}.payment{width:100%;border:1px solid #eff0f0;background:#fff;border-radius:7px;padding:8px 10px;margin-top:9px;color:#737977;text-align:left}.placeorder{width:100%;border:1px solid #087c62;background:var(--green);color:#fff;border-radius:7px;padding:9px;margin-top:10px;font-weight:600;box-shadow:0 2px 3px #008d6b24}.placeorder:hover{background:var(--green-dark)}
 .empty{padding:30px 8px;text-align:center;color:#9ba19f;font-size:11px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#18201e;color:#fff;border-radius:9px;padding:11px 16px;box-shadow:0 8px 30px #0002;display:none;z-index:10}
+/* Barcode scan notifications stay centered on screen, clear of the mobile dock. */
+.toast.barcode-toast{left:50%;top:50%;bottom:auto;transform:translate(-50%,-50%);z-index:15000;max-width:calc(100vw - 36px);text-align:center}
 /* Desktop rule retained exactly; all responsive rules below are consolidated. */
 @media (min-width: 1101px) {
   .browser { width: min(1400px, 100%); height: min(880px, calc(100vh - 64px)); }
@@ -2945,7 +2947,7 @@ function renderCart(){
  document.getElementById('total').textContent=money(total);
  updateCartFabCount();
 }
-function toast(msg){let el=document.getElementById('toast');el.textContent=msg;el.style.display='block';clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>el.style.display='none',2200)}
+function toast(msg){let el=document.getElementById('toast');el.textContent=msg;el.classList.toggle('barcode-toast',/barcode|radar|pemindaian|scanner|scan/i.test(String(msg)));el.style.display='block';clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>{el.style.display='none';el.classList.remove('barcode-toast')},2200)}
 document.getElementById('search').addEventListener('input',renderProducts);
 document.getElementById('mobileSearch')?.addEventListener('input',renderProducts);
 document.getElementById('productMenuSearch')?.addEventListener('input',renderProducts);
@@ -3567,7 +3569,15 @@ async function chooseProductTargetFolder(){
   toast(`Folder ${chosen.name} dipilih. Subfolder Produk Kasir dan Laporan Kasir dibuat otomatis; ${products.length} produk dibaca dari Produk Kasir.`);
  }catch(error){if(error?.name!=='AbortError'){renderProducts();renderCart();toast('Folder target atau subfolder Produk Kasir/Laporan Kasir gagal disiapkan. Periksa izin folder.');}}
 }
-document.getElementById('createProductFolderBtn').addEventListener('click',chooseProductTargetFolder);
+// Delegated capture handler keeps the folder action clickable after the toolbar
+// is moved into the mobile add-product sheet. Stop any competing sheet handlers.
+document.addEventListener('click',event=>{
+ const folderButton=event.target.closest&&event.target.closest('#createProductFolderBtn');
+ if(!folderButton)return;
+ event.preventDefault();
+ event.stopImmediatePropagation();
+ chooseProductTargetFolder();
+},true);
 
 async function writeKasirStockProductsToJson(changedProducts){
  const types=['Manual','Barcode','Ecer'];
