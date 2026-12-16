@@ -3369,12 +3369,19 @@ document.getElementById('newProductPhoto').addEventListener('change', event => {
  reader.readAsDataURL(file);
 });
 async function saveManagedProduct(){
- if(!productFolderReady||!productDirectoryHandle){toast('Pilih folder target melalui menu Produk terlebih dahulu');return;}
+ const saveButton=document.getElementById('saveProductBtn');
+ if(saveButton?.disabled)return;
+ if(!isProductStorageReady()){
+  toast('Pilih atau sambungkan folder penyimpanan terlebih dahulu.');
+  return;
+ }
  const name=document.getElementById('newProductName').value.trim();
  const category='Umum';
  const hppRaw=document.getElementById('newProductHpp').value.trim();
  const priceRaw=document.getElementById('newProductPrice').value.trim();
- const barcodeRows=[...document.querySelectorAll('#newProductBarcodeRows .pm-barcode-row')].map(row=>({code:row.querySelector('.pm-barcode-code').value.trim(),stock:Math.max(0,Math.floor(Number(row.querySelector('.pm-barcode-qty').value)||0))})).filter(row=>row.code);
+ const barcodeRows=[...document.querySelectorAll('#newProductBarcodeRows .pm-barcode-row')]
+  .map(row=>({code:row.querySelector('.pm-barcode-code').value.trim(),stock:Math.max(0,Math.floor(Number(row.querySelector('.pm-barcode-qty').value)||0))}))
+  .filter(row=>row.code);
  const barcode=barcodeRows[0]?.code||'';
  const hpp=Number(hppRaw.replace(/[^0-9]/g,''));
  const price=Number(priceRaw.replace(/[^0-9]/g,''));
@@ -3387,11 +3394,42 @@ async function saveManagedProduct(){
  const stockEcer=Math.max(0,Math.floor(Number(document.getElementById('newProductStockEcer').value)||0));
  const unit=document.getElementById('newProductUnit').value;
  const product={id,name,category,desc:'1 pcs',unit,price:price/1000,cost:hpp/1000,barcode,barcodes:barcodeRows.map(row=>row.code),barcodeStocks:barcodeRows,barcodeStock:barcodeRows.reduce((sum,row)=>sum+row.stock,0),stockManual,manualStock:stockManual,stockBarcode:barcodeRows.reduce((sum,row)=>sum+row.stock,0),stockEcer,ecerStock:stockEcer,pcsStock:stockEcer,photo:selectedProductPhoto,icon:'📦'};
+ const previousProducts=products.slice();
  products.push(product);
- try{await writeProductsToJson();}
- catch(error){products=products.filter(p=>String(p.id)!==String(id));renderProducts();toast('Gagal menyimpan file JSON stok produk. Periksa izin folder target.');return;}
- document.getElementById('newProductName').value='';document.getElementById('newProductHpp').value='';document.getElementById('newProductPrice').value='';document.getElementById('newProductBarcode').value='';document.getElementById('newProductStockManual').value='';document.getElementById('newProductStockEcer').value='';document.getElementById('newProductUnit').value='';document.getElementById('newProductBarcodeRows').replaceChildren();addNewProductBarcodeRow();document.getElementById('newProductPhoto').value='';selectedProductPhoto='';document.getElementById('newProductPhotoLabel').textContent='Foto';
- toast(`File JSON Manual, Barcode, dan Ecer untuk ${name} berhasil disimpan.`);
+ if(saveButton){saveButton.disabled=true;saveButton.textContent='Menyimpan...';}
+ try{
+  // Pastikan folder tujuan benar-benar subfolder Produk Kasir sebelum menulis file.
+  if(phoneStorageMode){
+   if(!phoneFolderConnected()||!ensurePhoneDataFolders())throw new Error('Subfolder Produk Kasir di penyimpanan HP belum dapat diakses.');
+  }else{
+   if(!targetDirectoryHandle)throw new Error('Folder utama belum dipilih.');
+   if(!productDirectoryHandle){
+    const subfolder=await ensureProductSubfolder(true);
+    if(!subfolder)throw new Error('Subfolder Produk Kasir gagal dibuat.');
+    productDirectoryHandle=subfolder;
+   }
+   productFolderReady=true;
+  }
+  await writeProductsToJson();
+  const fields=['newProductName','newProductHpp','newProductPrice','newProductBarcode','newProductStockManual','newProductStockEcer','newProductUnit','newProductPhoto'];
+  fields.forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  document.getElementById('newProductBarcodeRows').replaceChildren();
+  addNewProductBarcodeRow();
+  selectedProductPhoto='';
+  document.getElementById('newProductPhotoLabel').textContent='Foto';
+  toast(`Produk ${name} berhasil disimpan ke subfolder Produk Kasir.`);
+  document.dispatchEvent(new CustomEvent('rekapinyu-product-saved'));
+  return true;
+ }catch(error){
+  products=previousProducts;
+  try{await refreshProductsFromFolder(true,false);}catch(_){}
+  renderProducts();
+  console.error('Gagal menyimpan produk ke subfolder Produk Kasir:',error);
+  toast(`Gagal menyimpan ke Produk Kasir: ${error?.message||'Periksa izin folder.'}`);
+  return false;
+ }finally{
+  if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan';}
+ }
 }
 function addNewProductBarcodeRow(code='',stock=0){
  const wrap=document.getElementById('newProductBarcodeRows');if(!wrap)return;
@@ -4184,7 +4222,7 @@ document.addEventListener('visibilitychange',()=>{
  };
  handle.addEventListener('pointerup',finishDrag);
  handle.addEventListener('pointercancel',finishDrag);
- document.addEventListener('click',event=>{if(event.target.closest('#saveProductBtn'))hideSheet();});
+ document.addEventListener('rekapinyu-product-saved',hideSheet);
 })();
 </script>
 
