@@ -2473,15 +2473,16 @@ function mergeTypedProduct(merged,raw,fileName,sequence){
 }
 async function writeProductsToJson(){
  const types=['Manual','Barcode','Ecer'];
+ /* Simpan JSON ke subfolder Produk Kasir pada folder HP yang telah diizinkan. */
  if(phoneStorageMode){
-  if(!phoneFolderConnected())throw new Error('Akses folder HP belum diberikan');
-  if(!ensurePhoneDataFolders())throw new Error('Subfolder penyimpanan HP gagal dibuat');
+  if(!phoneFolderConnected())throw new Error('Akses folder HP belum diberikan.');
+  if(!ensurePhoneDataFolders())throw new Error('Subfolder Produk Kasir gagal disiapkan.');
   const fs=getPhoneFS(),wanted=new Set();
   for(const product of products){
    for(const type of types){
     const name=productTypeJsonFileName(product,type),path=`Produk Kasir/${name}`;
     wanted.add(name);
-    if(!phoneWriteJson(path,productDataForStockType(product,type)))throw new Error(`Gagal menulis ${name}`);
+    if(!phoneWriteJson(path,productDataForStockType(product,type)))throw new Error(`Gagal menyimpan ${path}`);
    }
   }
   const entries=fs.list('Produk Kasir')||[];
@@ -2490,9 +2491,14 @@ async function writeProductsToJson(){
     try{fs.delete(`Produk Kasir/${entry.name}`);}catch(_){}
    }
   }
-  lastJsonSignature='';await refreshProductsFromFolder(true,false);try{await window.__rekapinyuSyncProdukBarcodeCollection?.(products)}catch(error){console.warn('Indeks barcode Firestore MobileApk gagal disinkronkan:',error)}return;
+  lastJsonSignature='';
+  await refreshProductsFromFolder(true,false);
+  await window.__rekapinyuSyncProdukBarcodeCollection(products);
+  return;
  }
- if(!productFolderReady||!productDirectoryHandle)throw new Error('Folder target/Produk Kasir belum dipilih');
+
+ /* Mode browser: wajib menulis ke handle subfolder Produk Kasir, bukan folder induk. */
+ if(!productFolderReady||!productDirectoryHandle)throw new Error('Folder target dan subfolder Produk Kasir belum dipilih.');
  const wanted=new Set();
  for(const product of products){
   for(const type of types){
@@ -2510,7 +2516,7 @@ async function writeProductsToJson(){
  }
  lastJsonSignature='';
  await refreshProductsFromFolder(true,false);
- try{await window.__rekapinyuSyncProdukBarcodeCollection?.(products)}catch(error){console.warn('Indeks barcode Firestore MobileApk gagal disinkronkan:',error)}
+ await window.__rekapinyuSyncProdukBarcodeCollection(products);
 }
 async function setupProductFolder(handle,create=true){
  const previousHandle=targetDirectoryHandle;
@@ -3689,25 +3695,52 @@ window.addEventListener('load',()=>restoreProductFolderOnStartup(),{once:true});
     const auth = getAuth(app);
     const db = getFirestore(app);
     window.__rekapinyuSyncProdukBarcodeCollection=async function(rows){
-      const owner=String(auth.currentUser?.uid||'').trim();
-      if(!owner||!Array.isArray(rows))return false;
+      if(!Array.isArray(rows))throw new Error('Data produk MobileApk tidak valid.');
+      let owner=String(auth.currentUser?.uid||'').trim();
+      if(!owner){
+        owner=await new Promise((resolve,reject)=>{
+          let unsubscribe=null;
+          const timeout=setTimeout(()=>{
+            if(unsubscribe)unsubscribe();
+            reject(new Error('Sesi Firebase belum aktif. Silakan login kembali lalu simpan produk.'));
+          },12000);
+          unsubscribe=onAuthStateChanged(auth,user=>{
+            if(!user)return;
+            clearTimeout(timeout);
+            if(unsubscribe)unsubscribe();
+            resolve(String(user.uid||'').trim());
+          },error=>{
+            clearTimeout(timeout);
+            if(unsubscribe)unsubscribe();
+            reject(error);
+          });
+        });
+      }
+      if(!owner)throw new Error('UID Firebase tidak ditemukan.');
       const writes=[];
       for(const product of rows){
         if(!product||typeof product!=='object')continue;
-        const name=String(product.name||product.nama_produk||'').trim();
-        const unit=String(product.unit||product.satuan||'ManualStok').trim()||'ManualStok';
-        const list=Array.isArray(product.barcodeStocks)?product.barcodeStocks:
+        const name=String(product.name||product.namaProduk||product.nama_produk||'').trim();
+        const unit=String(product.unit||product.satuan||product.typeStok||'ManualStok').trim()||'ManualStok';
+        const barcodeRows=Array.isArray(product.barcodeStocks)?product.barcodeStocks:[];
+        const list=barcodeRows.length?barcodeRows:
           (Array.isArray(product.barcodes)?product.barcodes.map(code=>({code,stock:0})):
-          (product.barcode?[{code:product.barcode,stock:Number(product.barcodeStock)||0}]:[]));
+          (product.barcode?[{code:product.barcode,stock:Number(product.barcodeStock||product.stockBarcode)||0}]:[]));
         for(const row of list){
-          const code=String(row?.code||row?.barcode||'').trim(); if(!code)continue;
+          const code=String(row?.code||row?.barcode||'').trim();
+          if(!code)continue;
           writes.push(setDoc(doc(db,'ProdukBarcode',owner,'MobileApk',code),{
-            barcode:code,NamaProduk:name,JenisStok:unit,Stok:Math.max(0,Number(row?.stock)||0),
-            Sumber:'MobileApk',updatedAt:serverTimestamp()
+            barcode:code,
+            NamaProduk:name,
+            JenisStok:unit,
+            Stok:Math.max(0,Number(row?.stock)||0),
+            Sumber:'MobileApk',
+            updatedAt:serverTimestamp()
           },{merge:true}));
         }
       }
-      await Promise.all(writes); return true;
+      await Promise.all(writes);
+      return {success:true,count:writes.length,path:`ProdukBarcode/${owner}/MobileApk`};
     };
     let scannerSnapshotUnsubscribe = null;
     let lastExternalScannerEventId = '';
