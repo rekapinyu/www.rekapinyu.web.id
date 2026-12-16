@@ -9010,16 +9010,46 @@ window.handleLogout=async()=>{
   try{window.__rekapinyuKasirBluetoothDisconnect?.()}catch(e){}
   window.__rekapinyuHidePackageGate?.();
   document.body.classList.remove('rk-package-expired');
+
+  // Batas waktu agar proses simpan yang lambat/tidak merespons tidak menahan logout.
+  const waitForLogoutTask=(task,limit,label)=>{
+    let timer;
+    const timeout=new Promise(resolve=>{
+      timer=setTimeout(()=>{
+        console.warn(`Rekapinyu: ${label} melewati batas ${limit} ms; logout dilanjutkan.`);
+        resolve({timedOut:true});
+      },limit);
+    });
+    return Promise.race([
+      Promise.resolve().then(()=>typeof task==='function'?task():task)
+        .then(value=>({value}),error=>({error})),
+      timeout
+    ]).finally(()=>clearTimeout(timer));
+  };
+
   try{
-    showModal("Keluar","Sedang menyimpan data dan mengakhiri sesi...","fa-solid fa-spinner fa-spin text-emerald-600");
-    await window.__rekapinyuSaveLocalRekap?.();
-    await window.__rekapinyuSaveCloudData?.();
+    showModal("Keluar","Menyelesaikan penyimpanan terakhir...","fa-solid fa-spinner fa-spin text-emerald-600");
+
+    // Simpan lokal dan cloud tetap dicoba, tetapi masing-masing tidak boleh menggantung logout.
+    const localResult=await waitForLogoutTask(
+      ()=>window.__rekapinyuSaveLocalRekap?.(),1800,'penyimpanan lokal'
+    );
+    if(localResult.error)log("penyimpanan lokal saat logout gagal",localResult.error);
+
+    const cloudResult=await waitForLogoutTask(
+      ()=>window.__rekapinyuSaveCloudData?.(),1800,'sinkronisasi cloud'
+    );
+    if(cloudResult.error)log("penyimpanan cloud saat logout gagal",cloudResult.error);
+
     const logoutUid=auth.currentUser?.uid||currentSessionUser?.uid;
     if(logoutUid){
-      try{await setPenggunaPresence(logoutUid,false)}
-      catch(presenceError){log("status logout gagal ditulis ke koleksi Pengguna",presenceError);notify("Status Logout","Sesi akan diakhiri, tetapi status tidak aktif gagal disimpan ke Firestore Pengguna. Periksa izin tulis koleksi Pengguna.","fa-solid fa-triangle-exclamation text-amber-600")}
+      const presenceResult=await waitForLogoutTask(
+        ()=>setPenggunaPresence(logoutUid,false),1500,'pembaruan status offline'
+      );
+      if(presenceResult.error)log("status logout gagal ditulis ke koleksi Pengguna",presenceResult.error);
     }
-    await signOut(auth);
+
+    await waitForLogoutTask(()=>signOut(auth),2000,'Firebase signOut');
   }catch(e){
     log("logout",e);
   }finally{
@@ -9030,7 +9060,6 @@ window.handleLogout=async()=>{
     nativeRemove.call(localStorage,"finance_active_session");
     refs.pengguna=refs.kasir=refs.rekap=refs.aktifitas=null;
     refCache.clear();
-    await new Promise(r=>setTimeout(r,350));
     window.location.replace("https://www.rekapinyu.web.id/login");
   }
 };
