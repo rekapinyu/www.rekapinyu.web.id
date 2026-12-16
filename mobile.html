@@ -2807,13 +2807,15 @@ function addToCart(id,source='manual',scannedBarcode=''){
  return true;
 }
 
-/* SATU-SATUNYA jalur klik kartu produk untuk menu Kasir di HP.
-   Listener dipasang sekali pada document, bukan setiap kali kartu dirender,
-   sehingga tetap aktif setelah render awal, refresh JSON, dan pencarian. */
-(function bindSingleMobileKasirProductClick(){
- if(window.__rekapinyuSingleMobileKasirProductClickBound)return;
- window.__rekapinyuSingleMobileKasirProductClickBound=true;
- document.addEventListener('click',event=>{
+/* SATU jalur aktivasi kartu produk Kasir mobile.
+   Pointer-up menangani sentuhan WebView/Android secara langsung; click tetap
+   tersedia untuk akses keyboard dan perangkat yang tidak mengirim PointerEvent. */
+(function bindSingleMobileKasirProductActivation(){
+ if(window.__rekapinyuSingleMobileKasirProductActivationBound)return;
+ window.__rekapinyuSingleMobileKasirProductActivationBound=true;
+
+ let lastActivation={id:'',time:0};
+ function activateCard(event){
   if(currentMobileMenu!=='kasir'&&!document.body.classList.contains('mobile-cashier-menu'))return;
   if(!window.matchMedia('(max-width: 1100px)').matches)return;
   const target=event.target instanceof Element?event.target:event.target?.parentElement;
@@ -2821,17 +2823,44 @@ function addToCart(id,source='manual',scannedBarcode=''){
   const card=target.closest('#products [data-product-card]');
   if(!card)return;
   if(target.closest('button,select,input,textarea,a,[contenteditable="true"],.rekapinyu-unit-select,[data-edit-product],[data-delete-product]'))return;
+
   const productId=String(card.getAttribute('data-product-card')||'').trim();
   if(!productId)return;
+  const now=Date.now();
+  if(lastActivation.id===productId&&now-lastActivation.time<450)return;
+  lastActivation={id:productId,time:now};
+
   const product=findProductById(productId);
   if(!product){toast('Data produk tidak ditemukan. Muat ulang daftar Produk Kasir.');return;}
   const selectedUnit=String(card.querySelector('[data-product-unit]')?.value||'').trim();
   const effectiveUnit=selectedUnit||String(product.unit||product.satuan||'').trim();
-  const source=/^(ecer|pcs)$/i.test(effectiveUnit)?'ecer':'manual';
+  let source=/^(ecer|pcs)$/i.test(effectiveUnit)?'ecer':'manual';
+
+  // Default PILIH: gunakan stok yang memang tersedia. Bila stok manual/ecer
+  // kosong, ambil satu unit dari barcode pertama yang masih memiliki stok.
+  if(!selectedUnit&&!/^(ecer|pcs)$/i.test(effectiveUnit)){
+   if(getCartSourceStock(product,'manual')<=Math.max(0,Number(cart.get(getCartLineKey(product.id,'manual')))||0)){
+    if(getCartSourceStock(product,'ecer')>Math.max(0,Number(cart.get(getCartLineKey(product.id,'ecer')))||0)){
+     source='ecer';
+    }else{
+     const barcodeRow=getProductBarcodeRows(product).find(row=>row.code&&row.stock>0);
+     if(barcodeRow){
+      addToCart(product.id,'barcode',barcodeRow.code);
+      return;
+     }
+    }
+   }
+  }
   addToCart(product.id,source);
+ }
+ document.addEventListener('pointerup',event=>{
+  if(event.pointerType==='touch'||event.pointerType==='pen'||event.pointerType==='mouse')activateCard(event);
+ },true);
+ document.addEventListener('click',event=>{
+  // Click fallback for keyboard activation; touch-generated click is deduplicated.
+  activateCard(event);
  },true);
 })();
-
 function findCartKey(id){
  if(cart.has(id))return id;
  for(const [key] of cart.entries())if(String(getCartProductId(key))===String(id))return key;
