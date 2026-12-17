@@ -37,5 +37,22 @@
     allow="camera; microphone; geolocation; clipboard-read; clipboard-write"
     allowfullscreen>
   </iframe>
+
+  <script>
+    (function () {
+      var frame = document.getElementById('appFrame');
+      if (!frame) return;
+
+      // Hanya layar ponsel yang memakai halaman mobile.
+      // Komputer dan tablet tetap memakai desktop.html.
+      var isMobile = window.matchMedia('(max-width: 767px)').matches;
+      var targetPage = isMobile ? '/login.html' : '/desktop.html';
+
+      if (frame.getAttribute('src') !== targetPage) {
+        frame.setAttribute('src', targetPage);
+      }
+    })();
+  </script>
+
 </body>
 </html>
