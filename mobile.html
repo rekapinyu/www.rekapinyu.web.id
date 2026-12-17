@@ -5837,6 +5837,8 @@ body.home-role-auth-open {overflow:hidden!important}
 
   // ── Device ────────────────────────────────────────────────────────────────
   var devices = {};
+  // Shared in-memory registry so Kasir printing can reuse the exact paired device object.
+  window.__rekapinyuBleDevices = devices;
   function Device(id, name) {
     Emitter.call(this);
     this.id = id;
@@ -6002,6 +6004,7 @@ body.home-role-auth-open {overflow:hidden!important}
     state.device = device;
     state.disconnectHandler = function () {
       if (state.device !== device) return;
+      window.__rekapinyuSelectedPrinter = device;
       setButtonState(
         'error',
         'Printer terputus — klik Bluetooth untuk menyambungkan kembali',
@@ -6012,11 +6015,26 @@ body.home-role-auth-open {overflow:hidden!important}
   }
 
   window.ensureBluetoothPrinterConnected = async function () {
-    const device = state.device;
-    if (!device || !device.gatt) {
-      throw new Error('Pilih printer melalui ikon Bluetooth di menu Kasir terlebih dahulu.');
+    let device = state.device || window.__rekapinyuSelectedPrinter || null;
+
+    // Recover the same in-memory BLE Device object selected by the native APK
+    // chooser if a module reference was lost during the Kasir/payment flow.
+    if (!device) {
+      let savedId = '';
+      try { savedId = localStorage.getItem('rekapinyu_selected_printer_id') || ''; } catch (_) {}
+      const registry = window.__rekapinyuBleDevices;
+      if (savedId && registry && registry[savedId]) {
+        device = registry[savedId];
+        state.device = device;
+        attachDisconnect(device);
+      }
     }
 
+    if (!device || !device.gatt) {
+      throw new Error('Printer belum dipilih dari ikon Bluetooth Rekapinyu. Ketuk ikon Bluetooth sekali untuk memilih printer.');
+    }
+
+    window.__rekapinyuSelectedPrinter = device;
     if (!device.gatt.connected) await device.gatt.connect();
     if (!device.gatt.connected) throw new Error('Printer Bluetooth belum berhasil tersambung.');
 
@@ -6071,6 +6089,10 @@ body.home-role-auth-open {overflow:hidden!important}
       await device.gatt.connect();
 
       if (!device.gatt.connected) throw new Error('Printer tidak berhasil tersambung.');
+
+      // Share the live selected device with the payment/receipt module.
+      window.__rekapinyuSelectedPrinter = device;
+      try { localStorage.setItem('rekapinyu_selected_printer_id', String(device.id || '')); } catch (_) {}
 
       setButtonState(
         'connected',
