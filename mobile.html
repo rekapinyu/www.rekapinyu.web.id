@@ -57,6 +57,22 @@ button,input,select{font:inherit}button{cursor:pointer}
 .kasir-payment-actions button{flex:1;min-height:39px;border-radius:8px;font:650 11px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
 #kasirPaymentCancel{border:1px solid #cbd5e1;background:#f8fafc;color:#475569}#kasirPaymentSavePrint{border:1px solid #087c62;background:#0aa883;color:#fff}
 #kasirPaymentSavePrint:disabled{opacity:.65;cursor:wait}
+/* Popup koneksi printer Bluetooth — hanya untuk menu Kasir. */
+.bluetooth-connection-modal{position:fixed;inset:0;z-index:6500;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(15,23,42,.48)}
+.bluetooth-connection-modal.is-open{display:flex}
+.bluetooth-connection-dialog{width:min(340px,100%);border:1px solid #e5eaf1;border-radius:16px;background:#fff;box-shadow:0 18px 55px rgba(15,23,42,.25);color:#172033;overflow:hidden}
+.bluetooth-connection-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid #edf1f5;font-size:14px;font-weight:700}
+.bluetooth-connection-head button{width:30px;height:30px;border:1px solid #e5eaf1;border-radius:8px;background:#fff;color:#64748b;font-size:20px}
+.bluetooth-connection-body{display:flex;flex-direction:column;align-items:center;gap:9px;text-align:center;padding:25px 20px 22px}
+.bluetooth-connection-symbol{display:grid;place-items:center;width:66px;height:66px;border-radius:50%;background:#fff1f2;color:#dc2626}
+.bluetooth-connection-symbol .material-symbols-rounded{font-size:38px;line-height:1}
+.bluetooth-connection-symbol.is-connected{background:#dcfce7;color:#16a34a}
+.bluetooth-connection-symbol.is-scanning{background:#eff6ff;color:#2563eb}
+.bluetooth-connection-body strong{font-size:15px}
+.bluetooth-connection-body p{margin:0;color:#64748b;font-size:12px;line-height:1.5}
+.bluetooth-connection-actions{padding:0 16px 16px}
+.bluetooth-connection-actions button{width:100%;min-height:42px;border:0;border-radius:9px;background:#2563eb;color:#fff;font-size:12px;font-weight:700}
+.bluetooth-connection-actions button:disabled{opacity:.65;cursor:wait}
 
 /* Barcode scan notifications stay centered on screen, clear of the mobile dock. */
 .toast.barcode-toast{left:50%;top:50%;bottom:auto;transform:translate(-50%,-50%);z-index:15000;max-width:calc(100vw - 36px);text-align:center}
@@ -2063,6 +2079,17 @@ body { min-height: 100%; }
   <footer class="kasir-payment-actions"><button type="button" id="kasirPaymentCancel">Batal</button><button type="button" id="kasirPaymentSavePrint">Simpan dan Cetak</button></footer>
  </section>
 </div>
+<div id="bluetoothConnectionModal" class="bluetooth-connection-modal" aria-hidden="true">
+ <section class="bluetooth-connection-dialog" role="dialog" aria-modal="true" aria-labelledby="bluetoothConnectionTitle">
+  <header class="bluetooth-connection-head"><span id="bluetoothConnectionTitle">Bluetooth Printer</span><button type="button" id="bluetoothConnectionClose" aria-label="Tutup">×</button></header>
+  <div class="bluetooth-connection-body">
+   <div class="bluetooth-connection-symbol" id="bluetoothConnectionSymbol"><span class="material-symbols-rounded" id="bluetoothConnectionIcon">bluetooth_searching</span></div>
+   <strong id="bluetoothConnectionStatus">Hubungkan Printer</strong>
+   <p id="bluetoothConnectionMessage">Tekan tombol di bawah untuk mencari perangkat Bluetooth di sekitar.</p>
+  </div>
+  <footer class="bluetooth-connection-actions"><button type="button" id="bluetoothConnectionAction">Pindai Perangkat</button></footer>
+ </section>
+</div>
 <div id="productEditModal" class="product-edit-modal" aria-hidden="true">
  <section class="product-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="productEditTitle">
   <div class="product-edit-heading"><h2 id="productEditTitle">Edit Produk</h2><button type="button" class="product-edit-close" id="productEditClose" aria-label="Tutup">×</button></div>
@@ -3220,10 +3247,16 @@ async function startMobileBarcodeScanner(){
 document.getElementById('desktopBarcodeScanButton')?.addEventListener('click',()=>startMobileBarcodeScanner());
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&document.getElementById('mobileBarcodeScanner'))closeMobileBarcodeScanner();});
 
-// Printer Bluetooth pairing and best-effort reconnect for previously permitted BLE printers.
-// Web Bluetooth requires HTTPS and does not support every classic Bluetooth/SPP printer.
+// Printer Bluetooth pairing and automatic reconnect for the printer selected in Kasir.
+// Web Bluetooth uses the browser device chooser and supports BLE GATT printers.
 const mobileBluetoothButton = document.getElementById('mobileBluetooth');
 const bluetoothStatusIcon = document.getElementById('bluetoothStatusIcon');
+const bluetoothConnectionModal = document.getElementById('bluetoothConnectionModal');
+const bluetoothConnectionSymbol = document.getElementById('bluetoothConnectionSymbol');
+const bluetoothConnectionIcon = document.getElementById('bluetoothConnectionIcon');
+const bluetoothConnectionStatus = document.getElementById('bluetoothConnectionStatus');
+const bluetoothConnectionMessage = document.getElementById('bluetoothConnectionMessage');
+const bluetoothConnectionAction = document.getElementById('bluetoothConnectionAction');
 const BLUETOOTH_PRINTER_STORAGE_KEY = 'rekapinyu.bluetoothPrinter.v1';
 let selectedBluetoothPrinter = null;
 let bluetoothDisconnectHandler = null;
@@ -3231,13 +3264,45 @@ let bluetoothReconnectTimer = null;
 let bluetoothReconnectAttempts = 0;
 let bluetoothReconnectInProgress = false;
 const BLUETOOTH_RECONNECT_DELAYS = [1500, 2500, 4000, 7000, 12000, 20000, 30000];
+function setBluetoothModalView(mode, title, message, actionText, iconName) {
+  if (!bluetoothConnectionModal) return;
+  bluetoothConnectionModal.dataset.mode = mode;
+  if (bluetoothConnectionStatus) bluetoothConnectionStatus.textContent = title;
+  if (bluetoothConnectionMessage) bluetoothConnectionMessage.textContent = message;
+  if (bluetoothConnectionAction) {
+    bluetoothConnectionAction.textContent = actionText;
+    bluetoothConnectionAction.disabled = mode === 'scanning';
+  }
+  if (bluetoothConnectionSymbol) bluetoothConnectionSymbol.classList.toggle('is-connected', mode === 'connected');
+  if (bluetoothConnectionSymbol) bluetoothConnectionSymbol.classList.toggle('is-scanning', mode === 'scanning');
+  if (bluetoothConnectionIcon) bluetoothConnectionIcon.textContent = iconName || (mode === 'connected' ? 'bluetooth_connected' : mode === 'scanning' ? 'bluetooth_searching' : 'bluetooth_disabled');
+}
+function openBluetoothConnectionModal() {
+  const connected = !!(selectedBluetoothPrinter && selectedBluetoothPrinter.gatt && selectedBluetoothPrinter.gatt.connected);
+  if (connected) setBluetoothModalView('connected', 'Bluetooth tersambung', 'Printer siap di cetak', 'OK', 'bluetooth_connected');
+  else setBluetoothModalView('ready', 'Hubungkan Printer', 'Tekan tombol di bawah untuk mencari perangkat Bluetooth di sekitar.', 'Pindai Perangkat', 'bluetooth_searching');
+  bluetoothConnectionModal?.classList.add('is-open');
+  bluetoothConnectionModal?.setAttribute('aria-hidden', 'false');
+}
+function closeBluetoothConnectionModal() {
+  bluetoothConnectionModal?.classList.remove('is-open');
+  bluetoothConnectionModal?.setAttribute('aria-hidden', 'true');
+}
 function setBluetoothButtonState(state, title, iconName) {
-  if (!mobileBluetoothButton) return;
-  mobileBluetoothButton.classList.remove('is-scanning','is-connected','is-error');
-  if (state) mobileBluetoothButton.classList.add('is-' + state);
-  mobileBluetoothButton.title = title;
-  mobileBluetoothButton.setAttribute('aria-label', title);
-  if (bluetoothStatusIcon && iconName) bluetoothStatusIcon.textContent = iconName;
+  if (mobileBluetoothButton) {
+    mobileBluetoothButton.classList.remove('is-scanning','is-connected','is-error');
+    if (state) mobileBluetoothButton.classList.add('is-' + state);
+    mobileBluetoothButton.title = title;
+    mobileBluetoothButton.setAttribute('aria-label', title);
+  }
+  if (bluetoothStatusIcon) {
+    bluetoothStatusIcon.textContent = iconName || (state === 'connected' ? 'bluetooth_connected' : state === 'scanning' ? 'bluetooth_searching' : 'bluetooth_disabled');
+  }
+  if (bluetoothConnectionModal?.classList.contains('is-open')) {
+    if (state === 'connected') setBluetoothModalView('connected', 'Bluetooth tersambung', 'Printer siap di cetak', 'OK', 'bluetooth_connected');
+    else if (state === 'scanning') setBluetoothModalView('scanning', 'Memindai perangkat Bluetooth', 'Pilih printer dari daftar perangkat yang muncul.', 'Memindai...', 'bluetooth_searching');
+    else if (state === 'error') setBluetoothModalView('error', 'Bluetooth belum tersambung', title || 'Periksa printer lalu coba pindai kembali.', 'Coba Lagi', 'bluetooth_disabled');
+  }
 }
 function getSavedBluetoothPrinter() {
   try {
@@ -3264,7 +3329,7 @@ function bindBluetoothPrinterDisconnect(device) {
   selectedBluetoothPrinter = device;
   bluetoothDisconnectHandler = () => {
     if (selectedBluetoothPrinter !== device) return;
-    setBluetoothButtonState('', 'Printer terputus — mencoba menyambungkan kembali…','bluetooth_disabled');
+    setBluetoothButtonState('error', 'Printer terputus — mencoba menyambungkan kembali…', 'bluetooth_disabled');
     scheduleBluetoothAutoReconnect();
   };
   device.addEventListener('gattserverdisconnected', bluetoothDisconnectHandler);
@@ -3293,7 +3358,7 @@ async function reconnectSavedBluetoothPrinter(options = {}) {
   const silent = options.silent !== false;
   if (bluetoothReconnectInProgress || !navigator.bluetooth || !window.isSecureContext) return false;
   if (selectedBluetoothPrinter && selectedBluetoothPrinter.gatt && selectedBluetoothPrinter.gatt.connected) {
-    setBluetoothButtonState('connected', 'Terhubung: ' + (selectedBluetoothPrinter.name || 'Printer Bluetooth') + ' — klik untuk memilih perangkat lain', 'bluetooth_connected');
+    setBluetoothButtonState('connected', 'Bluetooth tersambung — Printer siap di cetak', 'bluetooth_connected');
     return true;
   }
   const saved = getSavedBluetoothPrinter();
@@ -3303,7 +3368,7 @@ async function reconnectSavedBluetoothPrinter(options = {}) {
     const permittedDevices = await navigator.bluetooth.getDevices();
     const device = permittedDevices.find(item => item && item.id === saved.id);
     if (!device) {
-      setBluetoothButtonState('', 'Printer tersimpan belum tersedia bagi situs ini — klik untuk pairing ulang', 'bluetooth_searching');
+      setBluetoothButtonState('', 'Printer tersimpan belum tersedia — klik Bluetooth untuk pairing ulang', 'bluetooth_disabled');
       return false;
     }
     setBluetoothButtonState('scanning', 'Menyambungkan ulang ' + (device.name || saved.name || 'printer Bluetooth') + '…', 'bluetooth_searching');
@@ -3312,12 +3377,12 @@ async function reconnectSavedBluetoothPrinter(options = {}) {
     if (!device.gatt.connected) await device.gatt.connect();
     clearBluetoothReconnectTimer();
     bluetoothReconnectAttempts = 0;
-    setBluetoothButtonState('connected', 'Terhubung: ' + (device.name || saved.name || 'Printer Bluetooth') + ' — klik untuk memilih perangkat lain', 'bluetooth_connected');
-    if (!silent) toast('Printer Bluetooth tersambung kembali: ' + (device.name || saved.name || 'Printer'));
+    setBluetoothButtonState('connected', 'Bluetooth tersambung — Printer siap di cetak', 'bluetooth_connected');
+    if (!silent) toast('Printer Bluetooth tersambung: ' + (device.name || saved.name || 'Printer'));
     return true;
   } catch (error) {
     console.warn('Penyambungan ulang printer Bluetooth belum berhasil:', error);
-    setBluetoothButtonState('error', 'Belum tersambung — mencoba ulang otomatis atau klik untuk pairing', 'bluetooth_disabled');
+    setBluetoothButtonState('error', 'Printer belum tersambung — klik Bluetooth untuk mencoba lagi', 'bluetooth_disabled');
     scheduleBluetoothAutoReconnect();
     return false;
   } finally {
@@ -3325,17 +3390,16 @@ async function reconnectSavedBluetoothPrinter(options = {}) {
   }
 }
 async function scanAndPairBluetoothPrinter() {
-  if (!mobileBluetoothButton || mobileBluetoothButton.disabled) return;
+  if (bluetoothConnectionModal?.dataset.mode === 'scanning') return;
   if (!window.isSecureContext || !navigator.bluetooth || typeof navigator.bluetooth.requestDevice !== 'function') {
-    setBluetoothButtonState('error','Bluetooth tidak didukung di browser ini','bluetooth_disabled');
-    toast('Bluetooth Web memerlukan HTTPS dan browser yang mendukung Web Bluetooth (misalnya Chrome/Edge).');
+    setBluetoothButtonState('error', 'Bluetooth tidak didukung di browser ini', 'bluetooth_disabled');
+    setBluetoothModalView('error', 'Bluetooth tidak tersedia', 'Gunakan Chrome/Edge melalui HTTPS dan pastikan izin Bluetooth aktif pada perangkat.', 'Coba Lagi', 'bluetooth_disabled');
     return;
   }
   const previousPrinter = selectedBluetoothPrinter;
   clearBluetoothReconnectTimer();
-  mobileBluetoothButton.disabled = true;
-  setBluetoothButtonState('scanning','Mencari printer Bluetooth…','bluetooth_searching');
-  toast('Pilih printer Bluetooth dari daftar perangkat.');
+  if (mobileBluetoothButton) mobileBluetoothButton.disabled = true;
+  setBluetoothButtonState('scanning', 'Mencari printer Bluetooth…', 'bluetooth_searching');
   try {
     const device = await navigator.bluetooth.requestDevice({
       acceptAllDevices: true,
@@ -3347,34 +3411,43 @@ async function scanAndPairBluetoothPrinter() {
         '0000ff00-0000-1000-8000-00805f9b34fb'
       ]
     });
+    if (!device.gatt) throw new Error('Perangkat tidak menyediakan koneksi BLE GATT. Printer Bluetooth klasik/SPP mungkin memerlukan dukungan native Android.');
     bindBluetoothPrinterDisconnect(device);
     saveBluetoothPrinterPreference(device);
-    if (!device.gatt) throw new Error('Perangkat tidak menyediakan koneksi BLE GATT. Printer Bluetooth klasik mungkin memerlukan aplikasi Android atau penghubung native.');
     if (!device.gatt.connected) await device.gatt.connect();
     clearBluetoothReconnectTimer();
     bluetoothReconnectAttempts = 0;
-    setBluetoothButtonState('connected', 'Terhubung: ' + (device.name || 'Printer Bluetooth') + ' — klik untuk memilih perangkat lain','bluetooth_connected');
+    setBluetoothButtonState('connected', 'Bluetooth tersambung — Printer siap di cetak', 'bluetooth_connected');
+    if (bluetoothConnectionModal?.classList.contains('is-open')) setBluetoothModalView('connected', 'Bluetooth tersambung', 'Printer siap di cetak', 'OK', 'bluetooth_connected');
     toast('Printer Bluetooth terhubung: ' + (device.name || 'Printer'));
   } catch (error) {
     console.warn('Pairing printer Bluetooth gagal/dibatalkan:', error);
     if (previousPrinter && previousPrinter.gatt && previousPrinter.gatt.connected) {
       bindBluetoothPrinterDisconnect(previousPrinter);
-      setBluetoothButtonState('connected','Terhubung: ' + (previousPrinter.name || 'Printer Bluetooth'),'bluetooth_connected');
+      setBluetoothButtonState('connected', 'Bluetooth tersambung — Printer siap di cetak', 'bluetooth_connected');
     } else {
       selectedBluetoothPrinter = null;
       const cancelled = error && ['NotFoundError','AbortError','NotAllowedError'].includes(error.name);
-      setBluetoothButtonState(cancelled ? '' : 'error', cancelled ? 'Cari printer Bluetooth' : 'Koneksi Bluetooth gagal — mencoba ulang otomatis atau klik untuk pairing', cancelled ? 'bluetooth_searching' : 'bluetooth_disabled');
+      setBluetoothButtonState(cancelled ? '' : 'error', cancelled ? 'Bluetooth belum tersambung — klik untuk memindai' : 'Koneksi Bluetooth gagal — coba pindai kembali', cancelled ? 'bluetooth_disabled' : 'bluetooth_disabled');
+      if (cancelled) setBluetoothModalView('ready', 'Belum memilih perangkat', 'Pilih printer dari daftar Bluetooth untuk menyambungkan.', 'Pindai Perangkat', 'bluetooth_disabled');
+      else setBluetoothModalView('error', 'Koneksi gagal', bluetoothErrorMessage(error), 'Coba Lagi', 'bluetooth_disabled');
       if (!cancelled) toast(bluetoothErrorMessage(error));
       if (!cancelled && getSavedBluetoothPrinter()) scheduleBluetoothAutoReconnect(1800);
     }
   } finally {
-    mobileBluetoothButton.disabled = false;
+    if (mobileBluetoothButton) mobileBluetoothButton.disabled = false;
   }
 }
-if (mobileBluetoothButton) mobileBluetoothButton.addEventListener('click', scanAndPairBluetoothPrinter);
-
-// On reload/reopen and when the page returns to the foreground, reconnect to the last printer
-// that this site was already permitted to access. No new permission dialog is shown automatically.
+mobileBluetoothButton?.addEventListener('click', openBluetoothConnectionModal);
+bluetoothConnectionAction?.addEventListener('click', () => {
+  const mode = bluetoothConnectionModal?.dataset.mode;
+  if (mode === 'connected') closeBluetoothConnectionModal();
+  else scanAndPairBluetoothPrinter();
+});
+document.getElementById('bluetoothConnectionClose')?.addEventListener('click', closeBluetoothConnectionModal);
+bluetoothConnectionModal?.addEventListener('click', event => { if (event.target === bluetoothConnectionModal) closeBluetoothConnectionModal(); });
+// The same selected printer connection is reused by the payment receipt action.
+setBluetoothButtonState('', 'Bluetooth belum tersambung — klik untuk mencari printer', 'bluetooth_disabled');
 setTimeout(() => reconnectSavedBluetoothPrinter({ silent:true }), 650);
 window.addEventListener('pageshow', () => {
   if (document.visibilityState === 'visible') setTimeout(() => reconnectSavedBluetoothPrinter({ silent:true }), 250);
@@ -3687,7 +3760,11 @@ function buildKasirReceipt(data){
  return lines.join('\\n');
 }
 async function printKasirReceipt(receiptText){
- const device=selectedBluetoothPrinter;
+ let device=selectedBluetoothPrinter;
+ if(!device||!device.gatt||!device.gatt.connected){
+  await reconnectSavedBluetoothPrinter({silent:true});
+  device=selectedBluetoothPrinter;
+ }
  if(!device||!device.gatt||!device.gatt.connected)throw new Error('Printer Bluetooth belum tersambung. Hubungkan melalui tombol Bluetooth di menu Kasir.');
  const services=await device.gatt.getPrimaryServices();let writable=null;
  for(const service of services){let chars=[];try{chars=await service.getCharacteristics();}catch(_){}writable=chars.find(ch=>ch.properties?.writeWithoutResponse||ch.properties?.write);if(writable)break;}
