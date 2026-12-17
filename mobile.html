@@ -1932,6 +1932,21 @@ body { min-height: 100%; }
 }
 </style>
 
+
+<style id="rekapinyu-settings-receipt-preview-style">
+@media screen and (max-width:1100px) {
+ .settings-receipt-preview-wrap { margin-top:15px; padding-top:14px; border-top:1px solid #edf0f4; }
+ .settings-receipt-preview-heading { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; color:#334155; font-size:12px; }
+ .settings-receipt-preview-heading span { color:#94a3b8; font-size:10px; font-weight:600; }
+ .settings-receipt-paper { width:min(100%, 310px); min-height:230px; margin:0 auto; padding:15px 13px; box-sizing:border-box; background:#fff; color:#111; border:1px solid #e2e8f0; box-shadow:0 4px 14px #0f172a12; font-family:"Courier New",monospace; font-size:10px; line-height:1.42; white-space:pre-wrap; overflow-wrap:anywhere; }
+ .settings-receipt-preview-note { margin:9px 0 0; color:#94a3b8; font-size:9px; line-height:1.45; text-align:center; }
+}
+@media screen and (min-width:1101px) {
+ .settings-receipt-preview-wrap { margin-top:15px; }
+ .settings-receipt-paper { max-width:310px; margin:auto; padding:15px; background:#fff; color:#111; border:1px solid #e2e8f0; font:10px/1.42 "Courier New",monospace; white-space:pre-wrap; }
+}
+</style>
+
 </head>
 <body>
 <div class="stage">
@@ -2015,6 +2030,14 @@ body { min-height: 100%; }
     <label>Nomor HP<input id="settingsStorePhone" type="tel" maxlength="24" placeholder="Contoh: 081234567890"></label>
     <label>Alamat Toko<textarea id="settingsStoreAddress" rows="2" maxlength="180" placeholder="Masukkan alamat toko"></textarea></label>
     <label>Keterangan Footer Struk<textarea id="settingsReceiptFooter" rows="2" maxlength="180" placeholder="Contoh: Terima kasih sudah berbelanja"></textarea></label>
+    <div class="settings-receipt-preview-wrap">
+      <div class="settings-receipt-preview-heading">
+        <strong>Preview Struk Cetak</strong>
+        <span>58 mm · RPP02N</span>
+      </div>
+      <div class="settings-receipt-paper" id="settingsReceiptPreview" aria-label="Pratinjau struk yang akan dicetak"></div>
+      <p class="settings-receipt-preview-note">Pratinjau mengikuti nama toko, nomor HP, alamat, dan footer di atas. Format ini juga digunakan saat mencetak transaksi.</p>
+    </div>
   </section>
 
   <section class="settings-card" aria-labelledby="settingsEmployeeTitle">
@@ -3597,15 +3620,51 @@ function updateKasirPaymentPreview(){
  document.getElementById('kasirPaymentChange').textContent=rupiahLabel(Math.max(0,received-total));
  return {subtotal,discount:Math.min(subtotal,discRaw),total,received,change:Math.max(0,received-total)};
 }
+function formatKasirReceiptText(data, items, storeSettings){
+ const settings=storeSettings||{};
+ const line='--------------------------------';
+ const lines=[
+  String(settings.storeName||'REKAPINYU').trim(),
+  String(settings.storeAddress||'').trim(),
+  String(settings.storePhone||'').trim(),
+  line,
+  `ID Struk: ${data.id||'INV-0001'}`,
+  `Nama Pelanggan: ${data.customer||'-'}`,
+  `Nama Kasir: ${data.cashier||'SHIFT'}`,
+  `Tanggal: ${data.date||new Date().toLocaleString('id-ID')}`,
+  line
+ ].filter((value,index)=>index===0||String(value).trim()!=='');
+ for(const item of (items||[])){
+  lines.push(String(item.name||'Produk'));
+  lines.push(`${Number(item.qty)||0} x ${rupiahLabel(item.price)} = ${rupiahLabel((Number(item.qty)||0)*(Number(item.price)||0))}`);
+ }
+ lines.push(
+  line,
+  `Total Belanja: ${rupiahLabel(data.total)}`,
+  `Uang diterima: ${rupiahLabel(data.received)}`,
+  `Diskon: ${rupiahLabel(data.discount)}`,
+  `Kembalian: ${rupiahLabel(data.change)}`,
+  line,
+  String(settings.receiptFooter||'Terima kasih sudah berbelanja').trim(),
+  '',
+  ''
+ );
+ return lines.join('\n');
+}
+window.formatKasirReceiptText=formatKasirReceiptText;
+
 function buildKasirReceipt(data){
  const storeSettings=window.getRekapinyuKasirSettings?window.getRekapinyuKasirSettings():{};
- const lines=[String(storeSettings.storeName||'REKAPINYU'),String(storeSettings.storePhone||'').trim(),String(storeSettings.storeAddress||'').trim(),'STRUK PEMBAYARAN','--------------------------------',`Pelanggan: ${data.customer||'-'}`,`Kasir: ${data.cashier||'SHIFT'}`,`Tanggal: ${new Date().toLocaleString('id-ID')}`,'--------------------------------'].filter((line,index)=>index<1||String(line).trim()!=='');
+ const items=[];
  for(const [key,qty] of cart.entries()){
   const product=findProductById(getCartProductId(key));
-  if(product)lines.push(String(product.name||'Produk'),`${qty} x ${rupiahLabel((Number(product.price)||0)*1000)} = ${rupiahLabel((Number(product.price)||0)*Number(qty)*1000)}`);
+  if(product)items.push({
+   name:String(product.name||'Produk'),
+   qty:Number(qty)||0,
+   price:(Number(product.price)||0)*1000
+  });
  }
- lines.push('--------------------------------',`Total: ${rupiahLabel(data.total)}`,`Uang diterima: ${rupiahLabel(data.received)}`,`Diskon: ${rupiahLabel(data.discount)}`,`Kembalian: ${rupiahLabel(data.change)}`,'',String(storeSettings.receiptFooter||'Terima kasih sudah berbelanja'),'\\n\\n');
- return lines.join('\\n');
+ return formatKasirReceiptText(data,items,storeSettings);
 }
 async function printKasirReceipt(receiptText) {
   // Keep the already-working native Bluetooth connection implementation unchanged.
@@ -6399,6 +6458,7 @@ body.home-role-auth-open {overflow:hidden!important}
   window.saveRekapinyuSettings=function(){
     try{
       writeSettings();
+      if(window.updateSettingsReceiptPreview)window.updateSettingsReceiptPreview();
       const feedback=document.getElementById('settingsSaveFeedback');
       if(feedback)feedback.textContent='Pengaturan berhasil disimpan.';
       refreshSettingsPrinterStatus();
@@ -6428,6 +6488,68 @@ body.home-role-auth-open {overflow:hidden!important}
       setTimeout(refreshSettingsPrinterStatus,1800);
     }
   },true);
+})();
+</script>
+
+
+<script id="rekapinyu-settings-receipt-preview-controller">
+(function(){
+ 'use strict';
+ function readSettings(){
+  return window.getRekapinyuKasirSettings?window.getRekapinyuKasirSettings():{};
+ }
+ function render(){
+  const preview=document.getElementById('settingsReceiptPreview');
+  if(!preview)return;
+  const settings=readSettings();
+  const sampleItems=[
+   {name:'Telor Ayam',qty:1,price:28000},
+   {name:'Kapal Api',qty:1,price:2000},
+   {name:'Gas Melon',qty:1,price:20000},
+   {name:'Beras',qty:1,price:17000}
+  ];
+  const sampleData={
+   id:'INV-0001',
+   customer:'Ibu Maemunah',
+   cashier:(settings.employee1||'Nama Kasir'),
+   date:new Date().toLocaleString('id-ID'),
+   total:67000,
+   received:70000,
+   discount:0,
+   change:3000
+  };
+  const formatter=window.formatKasirReceiptText;
+  if(typeof formatter==='function'){
+   preview.textContent=formatter(sampleData,sampleItems,settings);
+  }else{
+   preview.textContent=[
+    settings.storeName||'NAMA TOKO',
+    settings.storeAddress||'Alamat toko',
+    settings.storePhone||'Nomor HP',
+    '--------------------------------',
+    'ID Struk: INV-0001',
+    'Nama Pelanggan: Ibu Maemunah',
+    'Nama Kasir: '+sampleData.cashier,
+    'Telor Ayam  1 x Rp 28.000',
+    'Kapal Api   1 x Rp 2.000',
+    'Total Belanja: Rp 67.000',
+    settings.receiptFooter||'Terima kasih sudah berbelanja'
+   ].join('\n');
+  }
+ }
+ window.updateSettingsReceiptPreview=render;
+ document.addEventListener('input',function(event){
+  if(event.target&&event.target.closest&&event.target.closest('#rekapinyuSettingsScreen'))render();
+ });
+ document.addEventListener('change',function(event){
+  if(event.target&&event.target.closest&&event.target.closest('#rekapinyuSettingsScreen'))render();
+ });
+ document.addEventListener('click',function(event){
+  if(event.target.closest('#settingsSaveButton'))setTimeout(render,0);
+  if(event.target.closest('[data-settings-open]'))setTimeout(render,0);
+ });
+ document.addEventListener('DOMContentLoaded',render);
+ render();
 })();
 </script>
 
