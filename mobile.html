@@ -663,6 +663,11 @@ body { min-height: 100%; }
  .home-bestsellers div{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
  .home-bestsellers span{display:grid;place-items:center;width:31px;height:31px;border-radius:50%;background:#f8fafc;font-size:21px}
  .home-bestsellers small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:6px;color:#4a5262}
+ .home-bottom-nav{position:absolute;z-index:5;left:0;right:0;bottom:0;height:49px;display:grid;grid-template-columns:repeat(5,1fr);padding:3px 4px max(3px,env(safe-area-inset-bottom));border-top:1px solid #e9edf2;background:#fff;box-shadow:0 -2px 9px #1b2b4a12}
+ .home-bottom-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0;border:0;background:transparent;color:#52617d}
+ .home-bottom-nav button .material-symbols-rounded{display:grid;place-items:center;width:28px;height:27px;border-radius:8px;font-size:21px}
+ .home-bottom-nav button small{font-size:7px;line-height:1}
+ .home-bottom-nav button.is-active .material-symbols-rounded{background:#e9efff;color:#254da7}
 }
 @media screen and (orientation:portrait) and (max-width:380px){.home-welcome{flex-basis:127px}.home-content{padding-left:7px;padding-right:7px}.home-services{grid-auto-rows:60px}}
 @media screen and (orientation:landscape),(min-width:1101px){.mobile-home{display:none!important}}
@@ -719,17 +724,91 @@ body { min-height: 100%; }
  .home-rekap-title{height:69px;align-items:center;padding-top:4px}
  .home-grid-rekap{row-gap:17px;padding-top:0;padding-bottom:18px}
  .home-grid-rekap button{height:110px}
+ .home-bottom-nav{height:55px;grid-template-columns:repeat(5,1fr);padding:3px 4px max(3px,env(safe-area-inset-bottom));border-top:2px solid #eef0f4;box-shadow:none}
+ .home-bottom-nav button .material-symbols-rounded{width:28px;height:29px;font-size:23px}
+ .home-bottom-nav button small{font-size:8px;color:#8590a3}
+ .home-bottom-nav button.is-active .material-symbols-rounded{background:#edf2ff;color:#365cae}
 }
 
 
 /* Requested Beranda-only refinements: larger daily labels and colorful dock icons. */
 @media screen and (orientation:portrait) and (max-width:1100px) {
   .home-stat small { font-size:9px !important; line-height:1.2 !important; }
+  .home-bottom-nav button .material-symbols-rounded {
+    width:32px !important;
+    height:32px !important;
+    font-size:27px !important;
+  }
+  .home-bottom-nav button:nth-child(1) .material-symbols-rounded {
+    color:#315bb5 !important; background:#e8efff !important;
+  }
+  .home-bottom-nav button:nth-child(2) .material-symbols-rounded {
+    color:#168653 !important; background:#e7f7ee !important;
+  }
+  .home-bottom-nav button:nth-child(3) .material-symbols-rounded {
+    color:#8b52d6 !important; background:#f2eaff !important;
+  }
+  .home-bottom-nav button:nth-child(4) .material-symbols-rounded {
+    color:#d47a21 !important; background:#fff1df !important;
+  }
+  .home-bottom-nav button:nth-child(5) .material-symbols-rounded {
+    color:#168d9b !important; background:#e5f7f8 !important;
+  }
 }
 
 
 /* Dock sizing and interaction refinement — portrait Beranda only. */
 @media screen and (orientation:portrait) and (max-width:1100px) {
+  .home-bottom-nav {
+    height:62px !important;
+    padding:4px 10px max(4px, env(safe-area-inset-bottom)) !important;
+    grid-template-columns:repeat(5,minmax(0,1fr)) !important;
+    column-gap:0 !important;
+    align-items:center !important;
+    background:#fff !important;
+  }
+  .home-bottom-nav button {
+    min-width:0 !important;
+    gap:0 !important;
+    justify-content:center !important;
+    border:0 !important;
+    outline:0 !important;
+    background:transparent !important;
+    box-shadow:none !important;
+    -webkit-tap-highlight-color:transparent !important;
+    transition:color .16s ease, transform .16s ease !important;
+  }
+  .home-bottom-nav button .material-symbols-rounded {
+    width:36px !important;
+    height:36px !important;
+    font-size:30px !important;
+    border-radius:50% !important;
+    background:transparent !important;
+    transition:color .16s ease, transform .16s ease !important;
+  }
+  .home-bottom-nav button:nth-child(1) .material-symbols-rounded {color:#315bb5 !important}
+  .home-bottom-nav button:nth-child(2) .material-symbols-rounded {color:#168653 !important}
+  .home-bottom-nav button:nth-child(3) .material-symbols-rounded {color:#8b52d6 !important}
+  .home-bottom-nav button:nth-child(4) .material-symbols-rounded {color:#d47a21 !important}
+  .home-bottom-nav button:nth-child(5) .material-symbols-rounded {color:#168d9b !important}
+  .home-bottom-nav button small {font-size:8px !important;line-height:1.1 !important}
+  .home-bottom-nav button.is-active,
+  .home-bottom-nav button:hover,
+  .home-bottom-nav button:active,
+  .home-bottom-nav button:focus,
+  .home-bottom-nav button:focus-visible {
+    background:transparent !important;
+    color:inherit !important;
+    outline:none !important;
+    box-shadow:none !important;
+  }
+  .home-bottom-nav button:active .material-symbols-rounded {
+    transform:scale(1.08) !important;
+  }
+  .home-bottom-nav button.is-active .material-symbols-rounded {
+    background:transparent !important;
+    filter:drop-shadow(0 1px 2px #00000020) !important;
+  }
 }
 
 
@@ -765,6 +844,27 @@ body { min-height: 100%; }
 
 /* Dock icon circles appear only on hover or the currently selected/tapped tab. */
 @media screen and (orientation:portrait) and (max-width:1100px) {
+  .home-bottom-nav button .material-symbols-rounded {
+    background:transparent !important;
+    border-radius:50% !important;
+    filter:none !important;
+    transition:background-color .16s ease, transform .16s ease !important;
+  }
+  .home-bottom-nav button:nth-child(1):hover .material-symbols-rounded,
+  .home-bottom-nav button:nth-child(1):active .material-symbols-rounded,
+  .home-bottom-nav button:nth-child(1).is-active .material-symbols-rounded { background:#e8efff !important; }
+  .home-bottom-nav button:nth-child(2):hover .material-symbols-rounded,
+  .home-bottom-nav button:nth-child(2):active .material-symbols-rounded,
+  .home-bottom-nav button:nth-child(2).is-active .material-symbols-rounded { background:#e7f7ee !important; }
+  .home-bottom-nav button:nth-child(3):hover .material-symbols-rounded,
+  .home-bottom-nav button:nth-child(3):active .material-symbols-rounded,
+  .home-bottom-nav button:nth-child(3).is-active .material-symbols-rounded { background:#f2eaff !important; }
+  .home-bottom-nav button:nth-child(4):hover .material-symbols-rounded,
+  .home-bottom-nav button:nth-child(4):active .material-symbols-rounded,
+  .home-bottom-nav button:nth-child(4).is-active .material-symbols-rounded { background:#fff1df !important; }
+  .home-bottom-nav button:nth-child(5):hover .material-symbols-rounded,
+  .home-bottom-nav button:nth-child(5):active .material-symbols-rounded,
+  .home-bottom-nav button:nth-child(5).is-active .material-symbols-rounded { background:#e5f7f8 !important; }
 }
 
 
@@ -816,6 +916,29 @@ body { min-height: 100%; }
   }
   .home-role-option.is-selected { background:#edf2ff; color:#3155ad; font-weight:700; }
   .home-banner { height:105px!important; }
+  .home-bottom-nav {
+    position:absolute!important; z-index:30!important;
+    left:50%!important; right:auto!important; bottom:max(12px,env(safe-area-inset-bottom))!important;
+    transform:translateX(-50%)!important;
+    width:min(285px,calc(100% - 44px))!important; height:56px!important;
+    display:grid!important; grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    padding:5px 9px!important; border:1px solid #e6eaf2!important;
+    border-radius:30px!important; background:#fff!important;
+    box-shadow:0 5px 20px #17264a26!important;
+  }
+  .home-bottom-nav button {
+    display:flex!important; flex-direction:column!important;
+    align-items:center!important; justify-content:center!important;
+    gap:1px!important; border:0!important; border-radius:22px!important;
+    background:transparent!important; color:#68748b!important;
+  }
+  .home-bottom-nav button .material-symbols-rounded {
+    display:grid!important; place-items:center!important;
+    width:26px!important; height:26px!important; border-radius:50%!important;
+    background:transparent!important; font-size:21px!important;
+  }
+  .home-bottom-nav button small { font-size:8px!important; line-height:1.1!important; }
+  .home-bottom-nav button.is-active { color:#3158b5!important; background:#edf2ff!important; }
   .home-content { padding-bottom:82px!important; }
 }
 
@@ -860,6 +983,29 @@ body { min-height: 100%; }
 /* Kasir portrait: susunan produk dan transaksi mengikuti isi Kasir desktop,
    dengan proporsi layar tegak. Area lain tetap memakai tampilan sebelumnya. */
 @media screen and (orientation:portrait) and (max-width:1100px) {
+  .home-bottom-nav {
+    position:fixed!important; z-index:1200!important;
+    left:50%!important; right:auto!important; bottom:max(12px,env(safe-area-inset-bottom))!important;
+    transform:translateX(-50%)!important;
+    width:min(285px,calc(100% - 44px))!important; height:56px!important;
+    display:grid!important; grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    padding:5px 9px!important; border:1px solid #e6eaf2!important;
+    border-radius:30px!important; background:#fff!important;
+    box-shadow:0 5px 20px #17264a26!important;
+  }
+  .home-bottom-nav button {
+    display:flex!important; flex-direction:column!important;
+    align-items:center!important; justify-content:center!important;
+    gap:1px!important; border:0!important; border-radius:22px!important;
+    background:transparent!important; color:#68748b!important;
+  }
+  .home-bottom-nav button .material-symbols-rounded {
+    display:grid!important; place-items:center!important;
+    width:26px!important; height:26px!important; border-radius:50%!important;
+    background:transparent!important; font-size:21px!important;
+  }
+  .home-bottom-nav button small {font-size:8px!important;line-height:1.1!important}
+  .home-bottom-nav button.is-active {color:#3158b5!important;background:#edf2ff!important}
 
   body.mobile-cashier-menu {overflow:hidden!important;background:#f5f7fb!important}
   body.mobile-cashier-menu .mobile-home {display:none!important}
@@ -1276,6 +1422,13 @@ body { min-height: 100%; }
     width:100%!important; height:100dvh!important; background:transparent!important;
     pointer-events:none!important; z-index:1000!important;
   }
+  body.mobile-product-menu .mobile-home > :not(.home-bottom-nav) {
+    display:none!important;
+  }
+  body.mobile-product-menu .home-bottom-nav {
+    display:grid!important; position:fixed!important; left:0!important; right:0!important;
+    bottom:0!important; z-index:1300!important; pointer-events:auto!important;
+  }
   body.mobile-product-menu #productAddFloatingButton {
     display:flex!important; visibility:visible!important; pointer-events:auto!important;
     z-index:1350!important;
@@ -1300,6 +1453,61 @@ body { min-height: 100%; }
     background:transparent!important;
     pointer-events:none!important;
     z-index:1190!important;
+  }
+  body.mobile-cashier-menu .mobile-home > :not(.home-bottom-nav),
+  body.mobile-product-menu .mobile-home > :not(.home-bottom-nav) {
+    display:none!important;
+  }
+  body.mobile-cashier-menu .home-bottom-nav,
+  body.mobile-product-menu .home-bottom-nav {
+    position:fixed!important;
+    z-index:1300!important;
+    left:50%!important;
+    right:auto!important;
+    bottom:max(12px,env(safe-area-inset-bottom))!important;
+    transform:translateX(-50%)!important;
+    width:min(285px,calc(100% - 44px))!important;
+    height:56px!important;
+    display:grid!important;
+    grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    padding:5px 9px!important;
+    border:1px solid #e6eaf2!important;
+    border-radius:30px!important;
+    background:#fff!important;
+    box-shadow:0 5px 20px #17264a26!important;
+    pointer-events:auto!important;
+  }
+  body.mobile-cashier-menu .home-bottom-nav button,
+  body.mobile-product-menu .home-bottom-nav button {
+    display:flex!important;
+    flex-direction:column!important;
+    align-items:center!important;
+    justify-content:center!important;
+    gap:1px!important;
+    border:0!important;
+    border-radius:22px!important;
+    background:transparent!important;
+    color:#68748b!important;
+  }
+  body.mobile-cashier-menu .home-bottom-nav button .material-symbols-rounded,
+  body.mobile-product-menu .home-bottom-nav button .material-symbols-rounded {
+    display:grid!important;
+    place-items:center!important;
+    width:26px!important;
+    height:26px!important;
+    border-radius:50%!important;
+    background:transparent!important;
+    font-size:21px!important;
+  }
+  body.mobile-cashier-menu .home-bottom-nav button small,
+  body.mobile-product-menu .home-bottom-nav button small {
+    font-size:8px!important;
+    line-height:1.1!important;
+  }
+  body.mobile-cashier-menu .home-bottom-nav button.is-active,
+  body.mobile-product-menu .home-bottom-nav button.is-active {
+    color:#3158b5!important;
+    background:#edf2ff!important;
   }
 }
 </style>
@@ -1733,71 +1941,84 @@ body { min-height: 100%; }
 <style id="mobile-dock-one-source-all-menus">
 /* Dock mobile tunggal: patokan ukuran Beranda diterapkan identik pada semua tampilan. */
 @media screen and (orientation:portrait) and (max-width:1100px) {
-}
-</style>
-
-<style id="mobile-dock-single-source-of-truth">
-@media screen and (orientation:portrait) and (max-width:1100px){
-  html body nav.home-bottom-nav{
-    box-sizing:border-box!important; position:fixed!important; z-index:2147483000!important;
-    left:50%!important; right:auto!important; top:auto!important; bottom:max(12px,env(safe-area-inset-bottom))!important;
-    transform:translateX(-50%)!important; width:min(610px,calc(100% - 40px))!important;
-    min-width:0!important; max-width:610px!important; height:68px!important; min-height:68px!important; max-height:68px!important;
-    display:flex!important; flex-direction:row!important; align-items:center!important; justify-content:space-around!important;
-    gap:0!important; padding:5px 10px!important; margin:0!important;
-    border:1px solid #e6eaf2!important; border-radius:40px!important; background:#fff!important;
-    box-shadow:0 5px 24px rgba(23,38,74,.14)!important; overflow:visible!important;
-    visibility:visible!important; opacity:1!important; pointer-events:auto!important;
+  html body nav.home-bottom-nav,
+  html body.mobile-cashier-menu nav.home-bottom-nav,
+  html body.mobile-product-menu nav.home-bottom-nav,
+  html body.mobile-transaction-menu nav.home-bottom-nav,
+  html body.mobile-transaction-menu main.main > nav.home-bottom-nav:not(#transactionKasirScreen) {
+    box-sizing:border-box!important;
+    position:fixed!important;
+    left:50%!important; right:auto!important; top:auto!important;
+    bottom:max(12px,env(safe-area-inset-bottom))!important;
+    transform:translateX(-50%)!important;
+    width:min(340px,calc(100vw - 28px))!important;
+    min-width:0!important; max-width:340px!important;
+    height:68px!important; min-height:68px!important; max-height:68px!important;
+    padding:5px 8px!important;
+    display:flex!important; flex-flow:row nowrap!important;
+    align-items:center!important; justify-content:space-between!important; gap:2px!important;
+    border:1px solid #e6eaf2!important; border-radius:34px!important;
+    background:#fff!important; box-shadow:0 5px 20px #17264a26!important;
+    overflow:visible!important; visibility:visible!important; opacity:1!important;
+    pointer-events:auto!important; z-index:2147483000!important;
   }
-  html body nav.home-bottom-nav>button,
-  html body nav.home-bottom-nav>.home-role-dock-wrap{
-    box-sizing:border-box!important; display:flex!important; flex:1 1 0!important;
-    min-width:0!important; max-width:none!important; height:100%!important; min-height:0!important;
-    flex-direction:column!important; align-items:center!important; justify-content:center!important;
-    gap:2px!important; margin:0!important; padding:0!important;
-    border:0!important; border-radius:28px!important; background:transparent!important;
-    color:#87909e!important; box-shadow:none!important; transform:none!important;
-    visibility:visible!important; opacity:1!important; pointer-events:auto!important;
+  html body nav.home-bottom-nav > button,
+  html body nav.home-bottom-nav > .home-role-dock-wrap {
+    box-sizing:border-box!important; flex:1 1 0!important;
+    width:25%!important; min-width:0!important; max-width:25%!important;
+    height:100%!important; min-height:0!important; max-height:100%!important;
+    margin:0!important; padding:0!important;
+    display:flex!important; flex-flow:column nowrap!important;
+    align-items:center!important; justify-content:center!important; gap:2px!important;
+    border:0!important; border-radius:24px!important;
+    background:transparent!important; box-shadow:none!important;
+    color:#52617d!important; -webkit-tap-highlight-color:transparent!important;
   }
-  html body nav.home-bottom-nav .home-role-dock-wrap{position:relative!important; overflow:visible!important}
-  html body nav.home-bottom-nav .home-role-dock-button{
-    box-sizing:border-box!important; display:flex!important; width:100%!important; height:100%!important;
-    flex-direction:column!important; align-items:center!important; justify-content:center!important;
-    gap:2px!important; margin:0!important; padding:0!important; border:0!important;
-    border-radius:28px!important; background:transparent!important; color:#87909e!important;
+  html body nav.home-bottom-nav .home-role-dock-wrap {position:relative!important; overflow:visible!important}
+  html body nav.home-bottom-nav .home-role-dock-button {
+    box-sizing:border-box!important; width:100%!important; height:100%!important;
+    min-width:0!important; min-height:0!important; margin:0!important; padding:0!important;
+    display:flex!important; flex-flow:column nowrap!important;
+    align-items:center!important; justify-content:center!important; gap:2px!important;
+    border:0!important; border-radius:24px!important; background:transparent!important;
+    box-shadow:none!important; color:#7c3aed!important;
   }
-  html body nav.home-bottom-nav>button .material-symbols-rounded,
-  html body nav.home-bottom-nav .home-role-dock-button .material-symbols-rounded{
+  html body nav.home-bottom-nav > button .material-symbols-rounded,
+  html body nav.home-bottom-nav .home-role-dock-button .material-symbols-rounded {
     box-sizing:border-box!important; display:grid!important; place-items:center!important;
     flex:0 0 34px!important; width:34px!important; min-width:34px!important; max-width:34px!important;
     height:34px!important; min-height:34px!important; max-height:34px!important;
-    margin:0!important; padding:0!important; border-radius:50%!important; background:transparent!important;
-    font-size:27px!important; line-height:1!important; transition:background-color .16s ease!important;
+    margin:0!important; padding:0!important; border-radius:50%!important;
+    background:transparent!important; font-size:27px!important; line-height:1!important;
   }
-  html body nav.home-bottom-nav>button small,
-  html body nav.home-bottom-nav .home-role-dock-button small{
-    display:block!important; margin:0!important; padding:0!important; font-size:9px!important;
-    line-height:1.1!important; font-weight:600!important; white-space:nowrap!important;
+  html body nav.home-bottom-nav > button small,
+  html body nav.home-bottom-nav .home-role-dock-button small {
+    display:block!important; margin:0!important; padding:0!important;
+    font-size:9px!important; line-height:1.1!important; font-weight:600!important; white-space:nowrap!important;
   }
-  html body nav.home-bottom-nav>button:nth-child(1) .material-symbols-rounded{color:#315bb5!important}
-  html body nav.home-bottom-nav>button:nth-child(2) .material-symbols-rounded{color:#168653!important}
-  html body nav.home-bottom-nav>button:nth-child(3) .material-symbols-rounded{color:#8b52d6!important}
-  html body nav.home-bottom-nav .home-role-dock-button .material-symbols-rounded{color:#7c3aed!important}
-  html body nav.home-bottom-nav>button:nth-child(1):hover .material-symbols-rounded,
-  html body nav.home-bottom-nav>button:nth-child(1).is-active .material-symbols-rounded{background:#e8efff!important}
-  html body nav.home-bottom-nav>button:nth-child(2):hover .material-symbols-rounded,
-  html body nav.home-bottom-nav>button:nth-child(2).is-active .material-symbols-rounded{background:#e7f7ee!important}
-  html body nav.home-bottom-nav>button:nth-child(3):hover .material-symbols-rounded,
-  html body nav.home-bottom-nav>button:nth-child(3).is-active .material-symbols-rounded{background:#f2eaff!important}
+  html body nav.home-bottom-nav > button:nth-child(1) .material-symbols-rounded {color:#315bb5!important}
+  html body nav.home-bottom-nav > button:nth-child(2) .material-symbols-rounded {color:#168653!important}
+  html body nav.home-bottom-nav > button:nth-child(3) .material-symbols-rounded {color:#8b52d6!important}
+  html body nav.home-bottom-nav .home-role-dock-button .material-symbols-rounded {color:#7c3aed!important}
+  html body nav.home-bottom-nav > button:nth-child(1):hover .material-symbols-rounded,
+  html body nav.home-bottom-nav > button:nth-child(1).is-active .material-symbols-rounded {background:#e8efff!important}
+  html body nav.home-bottom-nav > button:nth-child(2):hover .material-symbols-rounded,
+  html body nav.home-bottom-nav > button:nth-child(2).is-active .material-symbols-rounded {background:#e7f7ee!important}
+  html body nav.home-bottom-nav > button:nth-child(3):hover .material-symbols-rounded,
+  html body nav.home-bottom-nav > button:nth-child(3).is-active .material-symbols-rounded {background:#f2eaff!important}
   html body nav.home-bottom-nav .home-role-dock-button:hover .material-symbols-rounded,
-  html body nav.home-bottom-nav .home-role-dock-button[aria-expanded="true"] .material-symbols-rounded{background:#f1eaff!important}
-  html body nav.home-bottom-nav>button:focus,
-  html body nav.home-bottom-nav>button:focus-visible,
-  html body nav.home-bottom-nav>button:hover,
-  html body nav.home-bottom-nav>button:active,
-  html body nav.home-bottom-nav>button.is-active,
+  html body nav.home-bottom-nav .home-role-dock-button[aria-expanded="true"] .material-symbols-rounded {background:#f1eaff!important}
+  html body nav.home-bottom-nav > button:active,
+  html body nav.home-bottom-nav .home-role-dock-button:active {transform:scale(.98)!important}
+  html body nav.home-bottom-nav > button:hover,
+  html body nav.home-bottom-nav > button:active,
+  html body nav.home-bottom-nav > button.is-active,
+  html body nav.home-bottom-nav > button:focus,
+  html body nav.home-bottom-nav > button:focus-visible,
   html body nav.home-bottom-nav .home-role-dock-button:hover,
-  html body nav.home-bottom-nav .home-role-dock-button:active{background:transparent!important;box-shadow:none!important;outline:none!important}
+  html body nav.home-bottom-nav .home-role-dock-button:active {
+    background:transparent!important; box-shadow:none!important; outline:none!important;
+  }
 }
 </style>
 </head>
@@ -4569,6 +4790,8 @@ document.addEventListener('visibilitychange',()=>{
  body.mobile-transaction-menu .main>*:not(#transactionKasirScreen):not(.mobile-home){display:none!important}
  body.mobile-transaction-menu #transactionKasirScreen{display:block!important;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;overflow-y:auto!important;overflow-x:hidden!important;padding:12px 10px 92px!important;box-sizing:border-box!important;background:#f3f5f8!important;-webkit-overflow-scrolling:touch}
  body.mobile-transaction-menu .mobile-home{display:block!important;position:fixed!important;inset:0!important;width:100%!important;height:100dvh!important;background:transparent!important;pointer-events:none!important;z-index:1190!important}
+ body.mobile-transaction-menu .mobile-home>:not(.home-bottom-nav){display:none!important}
+ body.mobile-transaction-menu .home-bottom-nav{display:grid!important;position:fixed!important;z-index:1300!important;left:50%!important;right:auto!important;bottom:max(12px,env(safe-area-inset-bottom))!important;transform:translateX(-50%)!important;width:min(285px,calc(100% - 44px))!important;height:56px!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;padding:5px 9px!important;border:1px solid #e6eaf2!important;border-radius:30px!important;background:#fff!important;box-shadow:0 5px 20px #17264a26!important;pointer-events:auto!important}
  .transaction-kasir-list{display:flex;flex-direction:column;gap:13px;width:100%;max-width:720px;margin:0 auto}
  .transaction-day-card{width:100%;padding:12px 11px 11px;border:1px solid #edf0f3;border-radius:13px;background:#fff;box-shadow:0 3px 12px rgba(26,42,68,.07);box-sizing:border-box}
  .transaction-day-id{margin:0 0 6px;color:#9aa3b1;font-size:7px;line-height:1.2;font-weight:500}
@@ -4897,6 +5120,8 @@ body.mobile-transaction-menu #transactionKasirScreen .transaction-metric strong.
 <style id="transaction-kasir-restore-bottom-dock">
 @media screen and (orientation:portrait) and (max-width:1100px){
   /* Keep the main content hidden, but explicitly preserve the floating bottom dock. */
+  body.mobile-transaction-menu .main>*:not(#transactionKasirScreen):not(.mobile-home):not(.home-bottom-nav){display:none!important}
+  body.mobile-transaction-menu .main>.home-bottom-nav{display:grid!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}
 }
 </style>
 
@@ -4906,6 +5131,44 @@ body.mobile-transaction-menu #transactionKasirScreen .transaction-metric strong.
 @media screen and (orientation:portrait) and (max-width:1100px){
   /* The dock is a direct sibling of mobile-home and transactionKasirScreen inside main.
      Force that exact capsule to remain visible above the transaction screen. */
+  html body.mobile-transaction-menu main.main > nav.home-bottom-nav{
+    display:flex!important;
+    flex-direction:row!important;
+    align-items:center!important;
+    justify-content:space-around!important;
+    visibility:visible!important;
+    opacity:1!important;
+    position:fixed!important;
+    left:50%!important;
+    right:auto!important;
+    top:auto!important;
+    bottom:max(12px,env(safe-area-inset-bottom))!important;
+    transform:translateX(-50%)!important;
+    width:min(285px,calc(100% - 44px))!important;
+    height:56px!important;
+    padding:5px 9px!important;
+    box-sizing:border-box!important;
+    border:1px solid #e6eaf2!important;
+    border-radius:30px!important;
+    background:#fff!important;
+    box-shadow:0 5px 20px #17264a26!important;
+    z-index:2147483000!important;
+    pointer-events:auto!important;
+    clip-path:none!important;
+    overflow:visible!important;
+  }
+  html body.mobile-transaction-menu main.main > nav.home-bottom-nav > button{
+    display:flex!important;
+    flex:1 1 0!important;
+    min-width:0!important;
+    height:100%!important;
+    flex-direction:column!important;
+    align-items:center!important;
+    justify-content:center!important;
+    gap:1px!important;
+    visibility:visible!important;
+    opacity:1!important;
+  }
 }
 </style>
 
@@ -4914,6 +5177,33 @@ body.mobile-transaction-menu #transactionKasirScreen .transaction-metric strong.
 <style id="transaction-kasir-dock-specific-visibility-fix">
 @media screen and (orientation:portrait) and (max-width:1100px){
   /* Override the broad sibling-hiding rule specifically for the actual dock nav. */
+  body.mobile-transaction-menu .main > nav.home-bottom-nav:not(#transactionKasirScreen):not(#mobileHome){
+    display:flex!important;
+    visibility:visible!important;
+    opacity:1!important;
+    position:fixed!important;
+    left:50%!important; right:auto!important; top:auto!important;
+    bottom:max(12px,env(safe-area-inset-bottom))!important;
+    transform:translateX(-50%)!important;
+    width:min(285px,calc(100% - 44px))!important;
+    height:56px!important; min-height:56px!important;
+    padding:5px 9px!important; box-sizing:border-box!important;
+    flex-direction:row!important; align-items:center!important; justify-content:space-around!important;
+    grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    border:1px solid #e6eaf2!important; border-radius:30px!important;
+    background:#fff!important; box-shadow:0 5px 20px #17264a26!important;
+    z-index:2147483647!important; pointer-events:auto!important;
+    clip-path:none!important; overflow:visible!important;
+  }
+  body.mobile-transaction-menu .main > nav.home-bottom-nav:not(#transactionKasirScreen):not(#mobileHome) > button{
+    display:flex!important; visibility:visible!important; opacity:1!important;
+    flex:1 1 0!important; min-width:0!important; height:100%!important;
+    flex-direction:column!important; align-items:center!important; justify-content:center!important;
+    gap:1px!important; padding:0!important;
+  }
+  body.mobile-transaction-menu .main > nav.home-bottom-nav:not(#transactionKasirScreen):not(#mobileHome) > button small{
+    display:block!important; visibility:visible!important; opacity:1!important;
+  }
 }
 </style>
 
@@ -5204,7 +5494,14 @@ body.home-role-auth-open {overflow:hidden!important}
 
 <style id="mobile-menu-switch-speed-optimization">
 @media screen and (orientation:portrait) and (max-width:1100px) {
-  .mobile-home .home-content,.mobile-home .home-services,.mobile-home .home-grid-rekap,.mobile-home .home-grid-kasir,.mobile-nav,body.mobile-cashier-menu #products,body.mobile-product-menu #products {
+  .mobile-home .home-content,
+  .mobile-home .home-services,
+  .mobile-home .home-grid-rekap,
+  .mobile-home .home-grid-kasir,
+  .mobile-nav,
+  .home-bottom-nav,
+  body.mobile-cashier-menu #products,
+  body.mobile-product-menu #products {
     transition-duration: .08s !important;
     animation-duration: .08s !important;
   }
@@ -5250,6 +5547,9 @@ body.home-role-auth-open {overflow:hidden!important}
 
 <style id="mobile-admin-karyawan-dropdown-true-center-fix">
 @media screen and (max-width:1100px) {
+  .home-role-dock-wrap {
+    position:static!important;
+  }
   #homeProfileDropdown.home-role-dock-dropdown {
     position:fixed!important;
     left:50%!important;
