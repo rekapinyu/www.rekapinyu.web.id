@@ -6415,11 +6415,61 @@ body.home-role-auth-open {overflow:hidden!important}
     }
   };
 
-  setButtonState(
-    '',
-    'Bluetooth belum tersambung — klik untuk mencari printer',
-    'bluetooth_disabled'
-  );
+  // Pulihkan status printer yang sebelumnya dipilih tanpa membuka pemindai.
+  // Browser hanya dapat mengenali perangkat yang sudah diberi izin melalui
+  // pemilih Bluetooth Rekapinyu; perangkat yang sekadar dipasangkan di Android
+  // tidak dapat didaftar otomatis oleh halaman web.
+  async function restoreKnownPrinterConnection() {
+    const registry = window.__rekapinyuBleDevices || {};
+    let savedId = '';
+    try { savedId = localStorage.getItem('rekapinyu_selected_printer_id') || ''; } catch (_) {}
+
+    const device =
+      window.__rekapinyuNativeSelectedDevice ||
+      window.__rekapinyuSelectedPrinter ||
+      (savedId && registry[savedId]) ||
+      null;
+
+    if (!device || !device.gatt) {
+      setButtonState('', 'Bluetooth belum tersambung — ketuk untuk memilih printer', 'bluetooth_disabled');
+      return false;
+    }
+
+    attachDisconnect(device);
+    window.__rekapinyuNativeSelectedDevice = device;
+    window.__rekapinyuSelectedPrinter = device;
+    window.__rekapinyuNativeSelectedDeviceId = String(device.id || '');
+
+    if (device.gatt.connected) {
+      setButtonState('connected', 'Bluetooth tersambung — Printer siap dicetak', 'bluetooth_connected');
+      return true;
+    }
+
+    // Coba sambungkan kembali hanya ke printer yang sebelumnya dipilih/diizinkan.
+    try {
+      await device.gatt.connect();
+      if (device.gatt.connected) {
+        setButtonState('connected', 'Bluetooth tersambung — Printer siap dicetak', 'bluetooth_connected');
+        return true;
+      }
+    } catch (error) {
+      console.info('[Rekapinyu Bluetooth] Pemulihan otomatis belum berhasil:', error);
+    }
+
+    setButtonState('', 'Printer belum tersambung — ketuk Bluetooth untuk menyambungkan', 'bluetooth_disabled');
+    return false;
+  }
+
+  setButtonState('', 'Memeriksa koneksi printer Bluetooth…', 'bluetooth_searching');
+  restoreKnownPrinterConnection();
+
+  // Perbarui indikator ketika pengguna kembali ke aplikasi atau halaman aktif.
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) restoreKnownPrinterConnection();
+  });
+  window.addEventListener('focus', function () {
+    restoreKnownPrinterConnection();
+  });
 })();
 </script>
 
