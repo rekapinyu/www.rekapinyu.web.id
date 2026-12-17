@@ -43,10 +43,9 @@
       var frame = document.getElementById('appFrame');
       if (!frame) return;
 
-      // Hanya layar ponsel yang memakai halaman mobile.
-      // Komputer dan tablet tetap memakai desktop.html.
-      var isMobile = window.matchMedia('(max-width: 767px)').matches;
-      var targetPage = isMobile ? '/login.html' : '/desktop.html';
+      var userAgent = navigator.userAgent || '';
+      var isPhone = /iPhone|iPod|Windows Phone|IEMobile|Opera Mini|Android.*Mobile|Mobile.*Android/i.test(userAgent);
+      var targetPage = isPhone ? '/login.html' : '/desktop.html';
 
       if (frame.getAttribute('src') !== targetPage) {
         frame.setAttribute('src', targetPage);
