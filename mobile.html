@@ -4000,10 +4000,42 @@ document.addEventListener('visibilitychange',()=>{
     measurementId: "G-4KSJC9ENH8"
   };
 
+  // Penanda hanya dibuat saat dokumen benar-benar meninggalkan halaman (pagehide).
+  // Berpindah aplikasi ke latar belakang tidak memicu logout; kembali dari BFCache
+  // juga membatalkan penanda agar sesi tetap berjalan saat multitasking.
+  const APP_CLOSE_MARKER = 'rekapinyu_app_closed_for_relogin_v1';
+  window.addEventListener('pagehide', () => {
+    try { localStorage.setItem(APP_CLOSE_MARKER, '1'); } catch (error) {
+      console.warn('Penanda penutupan aplikasi tidak dapat disimpan:', error);
+    }
+  });
+  window.addEventListener('pageshow', event => {
+    if (!event.persisted) return;
+    try { localStorage.removeItem(APP_CLOSE_MARKER); } catch (_) {}
+  });
+
   window.rekapinyuFirebaseReady = (async () => {
     const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getFirestore(app);
+
+    // Jika halaman dibuka kembali setelah dokumen sebelumnya ditutup,
+    // akhiri sesi Firebase dan arahkan pengguna ke halaman login.
+    let appWasClosed = false;
+    try {
+      const navigationEntry = performance.getEntriesByType('navigation')[0];
+      const isPageReload = navigationEntry?.type === 'reload';
+      appWasClosed = localStorage.getItem(APP_CLOSE_MARKER) === '1' && !isPageReload;
+      localStorage.removeItem(APP_CLOSE_MARKER);
+    } catch (error) {
+      console.warn('Status penutupan aplikasi tidak dapat dibaca:', error);
+    }
+    if (appWasClosed) {
+      try { await signOut(auth); }
+      catch (error) { console.error('Logout otomatis setelah aplikasi ditutup gagal:', error); }
+      window.location.replace('https://rekapinyu.web.id/login');
+      return true;
+    }
     window.__rekapinyuSyncProdukBarcodeCollection=async function(rows){
       if(!Array.isArray(rows))throw new Error('Data produk MobileApk tidak valid.');
       let owner=String(auth.currentUser?.uid||'').trim();
