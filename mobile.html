@@ -3985,7 +3985,7 @@ document.addEventListener('visibilitychange',()=>{
 </script>
 <script type="module">
   import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js';
-  import { getAuth, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
+  import { getAuth, signOut, onAuthStateChanged, setPersistence, browserSessionPersistence } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
   import { getFirestore, doc, onSnapshot, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
   import { getAnalytics, isSupported as analyticsIsSupported } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-analytics.js';
 
@@ -4000,39 +4000,31 @@ document.addEventListener('visibilitychange',()=>{
     measurementId: "G-4KSJC9ENH8"
   };
 
-  // Penanda hanya dibuat saat dokumen benar-benar meninggalkan halaman (pagehide).
-  // Berpindah aplikasi ke latar belakang tidak memicu logout; kembali dari BFCache
-  // juga membatalkan penanda agar sesi tetap berjalan saat multitasking.
-  const APP_CLOSE_MARKER = 'rekapinyu_app_closed_for_relogin_v1';
-  window.addEventListener('pagehide', () => {
-    try { localStorage.setItem(APP_CLOSE_MARKER, '1'); } catch (error) {
-      console.warn('Penanda penutupan aplikasi tidak dapat disimpan:', error);
-    }
-  });
-  window.addEventListener('pageshow', event => {
-    if (!event.persisted) return;
-    try { localStorage.removeItem(APP_CLOSE_MARKER); } catch (_) {}
-  });
-
   window.rekapinyuFirebaseReady = (async () => {
     const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getFirestore(app);
 
-    // Jika halaman dibuka kembali setelah dokumen sebelumnya ditutup,
-    // akhiri sesi Firebase dan arahkan pengguna ke halaman login.
-    let appWasClosed = false;
-    try {
-      const navigationEntry = performance.getEntriesByType('navigation')[0];
-      const isPageReload = navigationEntry?.type === 'reload';
-      appWasClosed = localStorage.getItem(APP_CLOSE_MARKER) === '1' && !isPageReload;
-      localStorage.removeItem(APP_CLOSE_MARKER);
-    } catch (error) {
-      console.warn('Status penutupan aplikasi tidak dapat dibaca:', error);
-    }
-    if (appWasClosed) {
-      try { await signOut(auth); }
-      catch (error) { console.error('Logout otomatis setelah aplikasi ditutup gagal:', error); }
+    // Satu-satunya kebijakan sesi: sesi berlaku selama konteks aplikasi/tab aktif.
+    // Berpindah ke latar belakang atau reload tidak menghapus sessionStorage;
+    // saat konteks aplikasi benar-benar berakhir, sesi browser-session berakhir.
+    await setPersistence(auth, browserSessionPersistence);
+
+    // Tunggu status autentikasi Firebase yang pertama agar tidak salah
+    // mengarahkan pengguna ketika Firebase masih memulihkan sesi.
+    const activeUser = await new Promise((resolve, reject) => {
+      let unsubscribe = null;
+      unsubscribe = onAuthStateChanged(auth, user => {
+        if (unsubscribe) unsubscribe();
+        resolve(user || null);
+      }, error => {
+        if (unsubscribe) unsubscribe();
+        reject(error);
+      });
+    });
+
+    // Tidak ada sesi aktif berarti wajib kembali ke halaman login.
+    if (!activeUser) {
       window.location.replace('https://rekapinyu.web.id/login');
       return true;
     }
