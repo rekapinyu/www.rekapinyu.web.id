@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300,0,0">
-<title>Rekapinyu - Manajemen Kasir Toko Sembako, Grosir & Kelontong.</title>
+<title>Rekapinyu | Manajemen Kasir Toko Sembako, Grosir & Kelontong.</title>
 <style>
 :root{--green:#0aa883;--green-dark:#078b6d;--mint:#e5f5f1;--ink:#17191b;--muted:#858b8a;--line:#eceeed;--bg:#f3f5f4}
 *{box-sizing:border-box}body{margin:0;background:#fff;color:var(--ink);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-size:12px}
@@ -42,23 +42,6 @@ button,input,select{font:inherit}button{cursor:pointer}
 .summary{padding:12px 14px 13px;border-top:1px solid #f0f1f1}.sumrow{display:flex;justify-content:space-between;color:#747b79;font-size:10px;margin:0 0 9px}.sumrow.total{color:#171b19;font-size:11px;font-weight:700;margin:13px 0 0}.promo{display:flex;gap:7px;margin-top:14px}.promo input{min-width:0;flex:1;border:1px solid #eff0f0;border-radius:7px;padding:8px 10px}.promo button{border:1px solid #eff0f0;border-radius:7px;background:#fff;color:#6e7473;padding:0 12px}.payment{width:100%;border:1px solid #eff0f0;background:#fff;border-radius:7px;padding:8px 10px;margin-top:9px;color:#737977;text-align:left}.placeorder{width:100%;border:1px solid #087c62;background:var(--green);color:#fff;border-radius:7px;padding:9px;margin-top:10px;font-weight:600;box-shadow:0 2px 3px #008d6b24}.placeorder:hover{background:var(--green-dark)}
 .empty{padding:30px 8px;text-align:center;color:#9ba19f;font-size:11px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#18201e;color:#fff;border-radius:9px;padding:11px 16px;box-shadow:0 8px 30px #0002;display:none;z-index:10}
-.kasir-payment-modal{position:fixed;inset:0;z-index:5000;display:none;align-items:center;justify-content:center;padding:14px;background:rgba(15,23,42,.5);box-sizing:border-box}
-.kasir-payment-modal.is-open{display:flex}
-.kasir-payment-dialog{width:min(390px,100%);max-height:calc(100dvh - 28px);overflow:auto;border:1px solid #e5eaf1;border-radius:14px;background:#fff;box-shadow:0 18px 55px rgba(15,23,42,.25);color:#172033}
-.kasir-payment-head{display:flex;align-items:center;justify-content:space-between;padding:13px 15px;border-bottom:1px solid #edf1f5;font-size:14px}
-.kasir-payment-head button{width:28px;height:28px;border:1px solid #e5eaf1;border-radius:7px;background:#fff;color:#64748b;font-size:20px}
-.kasir-payment-body{display:flex;flex-direction:column;gap:10px;padding:14px}
-.kasir-payment-body label{display:flex;flex-direction:column;gap:5px;color:#586273;font-size:10px;font-weight:650}
-.kasir-payment-body input{width:100%;height:38px;padding:0 10px;border:1px solid #dce4ee;border-radius:8px;outline:none;background:#fff;color:#172033;font:500 12px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;box-sizing:border-box}
-.kasir-payment-body input:focus{border-color:#8fb4ff;box-shadow:0 0 0 2px #2563eb14}
-.kasir-payment-total,.kasir-payment-change{display:flex;align-items:center;justify-content:space-between;padding:10px 11px;border-radius:8px;background:#f3f7ff;color:#344256;font-size:11px}
-.kasir-payment-total strong{color:#1d4ed8;font-size:14px}.kasir-payment-change{background:#effbf3}.kasir-payment-change strong{color:#078b6d;font-size:14px}
-.kasir-payment-actions{display:flex;gap:8px;padding:10px 14px 14px;border-top:1px solid #edf1f5}
-.kasir-payment-actions button{flex:1;min-height:39px;border-radius:8px;font:650 11px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
-#kasirPaymentCancel{border:1px solid #cbd5e1;background:#f8fafc;color:#475569}#kasirPaymentSavePrint{border:1px solid #087c62;background:#0aa883;color:#fff}
-#kasirPaymentSavePrint:disabled{opacity:.65;cursor:wait}
-/* Barcode scan notifications stay centered on screen, clear of the mobile dock. */
-.toast.barcode-toast{left:50%;top:50%;bottom:auto;transform:translate(-50%,-50%);z-index:15000;max-width:calc(100vw - 36px);text-align:center}
 /* Desktop rule retained exactly; all responsive rules below are consolidated. */
 @media (min-width: 1101px) {
   .browser { width: min(1400px, 100%); height: min(880px, calc(100vh - 64px)); }
@@ -678,6 +661,11 @@ body { min-height: 100%; }
  .home-bestsellers div{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
  .home-bestsellers span{display:grid;place-items:center;width:31px;height:31px;border-radius:50%;background:#f8fafc;font-size:21px}
  .home-bestsellers small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:6px;color:#4a5262}
+ .home-bottom-nav{position:absolute;z-index:5;left:0;right:0;bottom:0;height:49px;display:grid;grid-template-columns:repeat(5,1fr);padding:3px 4px max(3px,env(safe-area-inset-bottom));border-top:1px solid #e9edf2;background:#fff;box-shadow:0 -2px 9px #1b2b4a12}
+ .home-bottom-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0;border:0;background:transparent;color:#52617d}
+ .home-bottom-nav button .material-symbols-rounded{display:grid;place-items:center;width:28px;height:27px;border-radius:8px;font-size:21px}
+ .home-bottom-nav button small{font-size:7px;line-height:1}
+ .home-bottom-nav button.is-active .material-symbols-rounded{background:#e9efff;color:#254da7}
 }
 @media screen and (orientation:portrait) and (max-width:380px){.home-welcome{flex-basis:127px}.home-content{padding-left:7px;padding-right:7px}.home-services{grid-auto-rows:60px}}
 @media screen and (orientation:landscape),(min-width:1101px){.mobile-home{display:none!important}}
@@ -734,15 +722,92 @@ body { min-height: 100%; }
  .home-rekap-title{height:69px;align-items:center;padding-top:4px}
  .home-grid-rekap{row-gap:17px;padding-top:0;padding-bottom:18px}
  .home-grid-rekap button{height:110px}
+ .home-bottom-nav{height:55px;grid-template-columns:repeat(5,1fr);padding:3px 4px max(3px,env(safe-area-inset-bottom));border-top:2px solid #eef0f4;box-shadow:none}
+ .home-bottom-nav button .material-symbols-rounded{width:28px;height:29px;font-size:23px}
+ .home-bottom-nav button small{font-size:8px;color:#8590a3}
+ .home-bottom-nav button.is-active .material-symbols-rounded{background:#edf2ff;color:#365cae}
 }
 
 
 /* Requested Beranda-only refinements: larger daily labels and colorful dock icons. */
 @media screen and (orientation:portrait) and (max-width:1100px) {
   .home-stat small { font-size:9px !important; line-height:1.2 !important; }
+  .home-bottom-nav button .material-symbols-rounded {
+    width:32px !important;
+    height:32px !important;
+    font-size:27px !important;
+  }
+  .home-bottom-nav button:nth-child(1) .material-symbols-rounded {
+    color:#315bb5 !important; background:#e8efff !important;
+  }
+  .home-bottom-nav button:nth-child(2) .material-symbols-rounded {
+    color:#168653 !important; background:#e7f7ee !important;
+  }
+  .home-bottom-nav button:nth-child(3) .material-symbols-rounded {
+    color:#8b52d6 !important; background:#f2eaff !important;
+  }
+  .home-bottom-nav button:nth-child(4) .material-symbols-rounded {
+    color:#d47a21 !important; background:#fff1df !important;
+  }
+  .home-bottom-nav button:nth-child(5) .material-symbols-rounded {
+    color:#168d9b !important; background:#e5f7f8 !important;
+  }
 }
 
 
+/* Dock sizing and interaction refinement — portrait Beranda only. */
+@media screen and (orientation:portrait) and (max-width:1100px) {
+  .home-bottom-nav {
+    height:62px !important;
+    padding:4px 10px max(4px, env(safe-area-inset-bottom)) !important;
+    grid-template-columns:repeat(5,minmax(0,1fr)) !important;
+    column-gap:0 !important;
+    align-items:center !important;
+    background:#fff !important;
+  }
+  .home-bottom-nav button {
+    min-width:0 !important;
+    gap:0 !important;
+    justify-content:center !important;
+    border:0 !important;
+    outline:0 !important;
+    background:transparent !important;
+    box-shadow:none !important;
+    -webkit-tap-highlight-color:transparent !important;
+    transition:color .16s ease, transform .16s ease !important;
+  }
+  .home-bottom-nav button .material-symbols-rounded {
+    width:36px !important;
+    height:36px !important;
+    font-size:30px !important;
+    border-radius:50% !important;
+    background:transparent !important;
+    transition:color .16s ease, transform .16s ease !important;
+  }
+  .home-bottom-nav button:nth-child(1) .material-symbols-rounded {color:#315bb5 !important}
+  .home-bottom-nav button:nth-child(2) .material-symbols-rounded {color:#168653 !important}
+  .home-bottom-nav button:nth-child(3) .material-symbols-rounded {color:#8b52d6 !important}
+  .home-bottom-nav button:nth-child(4) .material-symbols-rounded {color:#d47a21 !important}
+  .home-bottom-nav button:nth-child(5) .material-symbols-rounded {color:#168d9b !important}
+  .home-bottom-nav button small {font-size:8px !important;line-height:1.1 !important}
+  .home-bottom-nav button.is-active,
+  .home-bottom-nav button:hover,
+  .home-bottom-nav button:active,
+  .home-bottom-nav button:focus,
+  .home-bottom-nav button:focus-visible {
+    background:transparent !important;
+    color:inherit !important;
+    outline:none !important;
+    box-shadow:none !important;
+  }
+  .home-bottom-nav button:active .material-symbols-rounded {
+    transform:scale(1.08) !important;
+  }
+  .home-bottom-nav button.is-active .material-symbols-rounded {
+    background:transparent !important;
+    filter:drop-shadow(0 1px 2px #00000020) !important;
+  }
+}
 
 
 /* Beranda menu cards: remove blue tap/focus highlight, matching the dock interaction. */
@@ -775,6 +840,30 @@ body { min-height: 100%; }
 }
 
 
+/* Dock icon circles appear only on hover or the currently selected/tapped tab. */
+@media screen and (orientation:portrait) and (max-width:1100px) {
+  .home-bottom-nav button .material-symbols-rounded {
+    background:transparent !important;
+    border-radius:50% !important;
+    filter:none !important;
+    transition:background-color .16s ease, transform .16s ease !important;
+  }
+  .home-bottom-nav button:nth-child(1):hover .material-symbols-rounded,
+  .home-bottom-nav button:nth-child(1):active .material-symbols-rounded,
+  .home-bottom-nav button:nth-child(1).is-active .material-symbols-rounded { background:#e8efff !important; }
+  .home-bottom-nav button:nth-child(2):hover .material-symbols-rounded,
+  .home-bottom-nav button:nth-child(2):active .material-symbols-rounded,
+  .home-bottom-nav button:nth-child(2).is-active .material-symbols-rounded { background:#e7f7ee !important; }
+  .home-bottom-nav button:nth-child(3):hover .material-symbols-rounded,
+  .home-bottom-nav button:nth-child(3):active .material-symbols-rounded,
+  .home-bottom-nav button:nth-child(3).is-active .material-symbols-rounded { background:#f2eaff !important; }
+  .home-bottom-nav button:nth-child(4):hover .material-symbols-rounded,
+  .home-bottom-nav button:nth-child(4):active .material-symbols-rounded,
+  .home-bottom-nav button:nth-child(4).is-active .material-symbols-rounded { background:#fff1df !important; }
+  .home-bottom-nav button:nth-child(5):hover .material-symbols-rounded,
+  .home-bottom-nav button:nth-child(5):active .material-symbols-rounded,
+  .home-bottom-nav button:nth-child(5).is-active .material-symbols-rounded { background:#e5f7f8 !important; }
+}
 
 
 /* Mobile header profile, round logo, taller banner and floating capsule dock. */
@@ -825,6 +914,29 @@ body { min-height: 100%; }
   }
   .home-role-option.is-selected { background:#edf2ff; color:#3155ad; font-weight:700; }
   .home-banner { height:105px!important; }
+  .home-bottom-nav {
+    position:absolute!important; z-index:30!important;
+    left:50%!important; right:auto!important; bottom:max(12px,env(safe-area-inset-bottom))!important;
+    transform:translateX(-50%)!important;
+    width:min(285px,calc(100% - 44px))!important; height:56px!important;
+    display:grid!important; grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    padding:5px 9px!important; border:1px solid #e6eaf2!important;
+    border-radius:30px!important; background:#fff!important;
+    box-shadow:0 5px 20px #17264a26!important;
+  }
+  .home-bottom-nav button {
+    display:flex!important; flex-direction:column!important;
+    align-items:center!important; justify-content:center!important;
+    gap:1px!important; border:0!important; border-radius:22px!important;
+    background:transparent!important; color:#68748b!important;
+  }
+  .home-bottom-nav button .material-symbols-rounded {
+    display:grid!important; place-items:center!important;
+    width:26px!important; height:26px!important; border-radius:50%!important;
+    background:transparent!important; font-size:21px!important;
+  }
+  .home-bottom-nav button small { font-size:8px!important; line-height:1.1!important; }
+  .home-bottom-nav button.is-active { color:#3158b5!important; background:#edf2ff!important; }
   .home-content { padding-bottom:82px!important; }
 }
 
@@ -869,8 +981,32 @@ body { min-height: 100%; }
 /* Kasir portrait: susunan produk dan transaksi mengikuti isi Kasir desktop,
    dengan proporsi layar tegak. Area lain tetap memakai tampilan sebelumnya. */
 @media screen and (orientation:portrait) and (max-width:1100px) {
+  .home-bottom-nav {
+    position:fixed!important; z-index:1200!important;
+    left:50%!important; right:auto!important; bottom:max(12px,env(safe-area-inset-bottom))!important;
+    transform:translateX(-50%)!important;
+    width:min(285px,calc(100% - 44px))!important; height:56px!important;
+    display:grid!important; grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    padding:5px 9px!important; border:1px solid #e6eaf2!important;
+    border-radius:30px!important; background:#fff!important;
+    box-shadow:0 5px 20px #17264a26!important;
+  }
+  .home-bottom-nav button {
+    display:flex!important; flex-direction:column!important;
+    align-items:center!important; justify-content:center!important;
+    gap:1px!important; border:0!important; border-radius:22px!important;
+    background:transparent!important; color:#68748b!important;
+  }
+  .home-bottom-nav button .material-symbols-rounded {
+    display:grid!important; place-items:center!important;
+    width:26px!important; height:26px!important; border-radius:50%!important;
+    background:transparent!important; font-size:21px!important;
+  }
+  .home-bottom-nav button small {font-size:8px!important;line-height:1.1!important}
+  .home-bottom-nav button.is-active {color:#3158b5!important;background:#edf2ff!important}
 
   body.mobile-cashier-menu {overflow:hidden!important;background:#f5f7fb!important}
+  body.mobile-cashier-menu .mobile-home {display:none!important}
   body.mobile-cashier-menu .sidebar {display:none!important}
   body.mobile-cashier-menu .mobile-toolbar {
     display:flex!important; position:fixed!important; z-index:1050!important;
@@ -967,7 +1103,7 @@ body { min-height: 100%; }
   body.mobile-cashier-menu .cart-fab {
     display:grid!important; position:fixed!important; z-index:1190!important;
     left:auto!important; right:max(16px,env(safe-area-inset-right))!important;
-    bottom:104px!important; transform:none!important; width:58px!important;height:58px!important;
+    bottom:82px!important; transform:none!important; width:58px!important;height:58px!important;
     border:0!important;border-radius:50%!important;background:#2563eb!important;color:#fff!important;
     box-shadow:0 5px 16px #1d4ed84a!important;
     padding:0!important;place-items:center!important;align-content:center!important;justify-content:center!important;
@@ -1257,6 +1393,7 @@ body { min-height: 100%; }
 
 <style id="produk-kasir-mobile-navigation-repair">
 @media screen and (orientation:portrait) and (max-width:1100px) {
+  body.mobile-product-menu .mobile-home { display:none!important; }
   body.mobile-product-menu .sidebar {
     display:flex!important; visibility:visible!important; pointer-events:auto!important;
     z-index:1200!important;
@@ -1278,6 +1415,18 @@ body { min-height: 100%; }
 <style id="remove-boxed-sidebar-ui">
 @media screen and (orientation:portrait) and (max-width:1100px) {
   body.mobile-product-menu .sidebar { display:none!important; }
+  body.mobile-product-menu .mobile-home {
+    display:block!important; position:fixed!important; inset:0!important;
+    width:100%!important; height:100dvh!important; background:transparent!important;
+    pointer-events:none!important; z-index:1000!important;
+  }
+  body.mobile-product-menu .mobile-home > :not(.home-bottom-nav) {
+    display:none!important;
+  }
+  body.mobile-product-menu .home-bottom-nav {
+    display:grid!important; position:fixed!important; left:0!important; right:0!important;
+    bottom:0!important; z-index:1300!important; pointer-events:auto!important;
+  }
   body.mobile-product-menu #productAddFloatingButton {
     display:flex!important; visibility:visible!important; pointer-events:auto!important;
     z-index:1350!important;
@@ -1287,6 +1436,79 @@ body { min-height: 100%; }
 
 
 
+
+
+<style id="same-beranda-dock-position-all-mobile-menus">
+@media screen and (orientation:portrait) and (max-width:1100px) {
+  /* Beranda keeps its original capsule layout; other menus expose the same dock as an overlay. */
+  body.mobile-cashier-menu .mobile-home,
+  body.mobile-product-menu .mobile-home {
+    display:block!important;
+    position:fixed!important;
+    inset:0!important;
+    width:100%!important;
+    height:100dvh!important;
+    background:transparent!important;
+    pointer-events:none!important;
+    z-index:1190!important;
+  }
+  body.mobile-cashier-menu .mobile-home > :not(.home-bottom-nav),
+  body.mobile-product-menu .mobile-home > :not(.home-bottom-nav) {
+    display:none!important;
+  }
+  body.mobile-cashier-menu .home-bottom-nav,
+  body.mobile-product-menu .home-bottom-nav {
+    position:fixed!important;
+    z-index:1300!important;
+    left:50%!important;
+    right:auto!important;
+    bottom:max(12px,env(safe-area-inset-bottom))!important;
+    transform:translateX(-50%)!important;
+    width:min(285px,calc(100% - 44px))!important;
+    height:56px!important;
+    display:grid!important;
+    grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    padding:5px 9px!important;
+    border:1px solid #e6eaf2!important;
+    border-radius:30px!important;
+    background:#fff!important;
+    box-shadow:0 5px 20px #17264a26!important;
+    pointer-events:auto!important;
+  }
+  body.mobile-cashier-menu .home-bottom-nav button,
+  body.mobile-product-menu .home-bottom-nav button {
+    display:flex!important;
+    flex-direction:column!important;
+    align-items:center!important;
+    justify-content:center!important;
+    gap:1px!important;
+    border:0!important;
+    border-radius:22px!important;
+    background:transparent!important;
+    color:#68748b!important;
+  }
+  body.mobile-cashier-menu .home-bottom-nav button .material-symbols-rounded,
+  body.mobile-product-menu .home-bottom-nav button .material-symbols-rounded {
+    display:grid!important;
+    place-items:center!important;
+    width:26px!important;
+    height:26px!important;
+    border-radius:50%!important;
+    background:transparent!important;
+    font-size:21px!important;
+  }
+  body.mobile-cashier-menu .home-bottom-nav button small,
+  body.mobile-product-menu .home-bottom-nav button small {
+    font-size:8px!important;
+    line-height:1.1!important;
+  }
+  body.mobile-cashier-menu .home-bottom-nav button.is-active,
+  body.mobile-product-menu .home-bottom-nav button.is-active {
+    color:#3158b5!important;
+    background:#edf2ff!important;
+  }
+}
+</style>
 
 
 <style id="kasir-produk-grid-reference-layout">
@@ -1435,9 +1657,6 @@ body { min-height: 100%; }
 
 
 <style id="produk-kasir-sticky-search-capsule">
-/* Pencarian tambahan hanya aktif saat menu Produk Kasir dibuka. */
-.product-menu-search-capsule{display:none!important}
-
 @media screen and (orientation:portrait) and (max-width:1100px) {
   body.mobile-product-menu .product-menu-search-capsule {
     position:fixed!important;
@@ -1599,7 +1818,7 @@ body { min-height: 100%; }
 @media screen and (max-width:1100px){
  .mobile-profile-screen{display:none;position:fixed;inset:0 0 62px;z-index:12;overflow-y:auto;background:#f4f6fb;padding:12px 14px 24px;box-sizing:border-box}
  body.mobile-profile-menu .mobile-profile-screen{display:block}
- body.mobile-profile-menu .transaction-kasir-screen{display:none!important}
+ body.mobile-profile-menu .mobile-home,body.mobile-profile-menu .transaction-kasir-screen{display:none!important}
  body.mobile-profile-menu .mainhead,body.mobile-profile-menu .desktop-barcode-toolbar,body.mobile-profile-menu .product-menu-search-capsule,body.mobile-profile-menu .products{display:none!important}
  body.mobile-profile-menu .main{display:block!important;position:static!important;min-height:0!important;height:auto!important;overflow:visible!important}
  body.mobile-profile-menu .order{display:none!important}
@@ -1665,7 +1884,7 @@ body { min-height: 100%; }
   #cartDrawer .itemshead{display:flex!important;flex:0 0 60px!important;min-height:60px!important;align-items:center!important;justify-content:space-between!important;padding:0 27px!important;border-bottom:1px solid #edf0f3!important}
   #cartDrawer .itemshead strong{font-size:19px!important;font-weight:750!important;color:#17191b!important}
   #cartDrawer .itemshead .clear{font-size:14px!important;color:#b46d75!important}
-  #cartDrawer #cart.cartitems{display:block!important;flex:1 1 auto!important;min-height:0!important;height:auto!important;max-height:none!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch!important;scroll-padding-bottom:190px!important;padding:10px 0 calc(190px + env(safe-area-inset-bottom))!important;box-sizing:border-box!important}
+  #cartDrawer #cart.cartitems{display:block!important;flex:1 1 auto!important;min-height:0!important;height:auto!important;max-height:none!important;overflow-x:hidden!important;overflow-y:auto!important;padding:10px 0!important}
   #cartDrawer #cart .cartitem.cartitem-compact{
     display:grid!important;grid-template-columns:108px minmax(0,1fr) auto!important;
     align-items:center!important;column-gap:16px!important;row-gap:0!important;
@@ -1691,9 +1910,6 @@ body { min-height: 100%; }
   #cartDrawer .summary .payment,#cartDrawer .summary .placeorder{display:none!important}
   #cartDrawer .cart-drawer-actions{display:flex!important;flex:0 0 auto!important;gap:14px!important;padding:12px 25px calc(14px + env(safe-area-inset-bottom))!important;border-top:1px solid #edf0f3!important;background:#fff!important}
   #cartDrawer .cart-drawer-actions button{flex:1 1 0!important;height:66px!important;min-height:66px!important;border:0!important;border-radius:15px!important;background:#2563eb!important;color:#fff!important;font-size:15px!important;font-weight:800!important}
-  /* Geser hanya footer total dan tombol ke atas dock; panel keranjang tetap di posisi semula. */
-  #cartDrawer .summary,
-  #cartDrawer .cart-drawer-actions{transform:translateY(calc(-68px - max(12px, env(safe-area-inset-bottom)) - 8px))!important}
   #cartDrawerBackdrop{position:fixed!important;inset:0!important;z-index:1300!important;background:rgba(16,24,39,.40)!important;opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .24s ease,visibility .24s ease!important}
   #cartDrawerBackdrop.is-open{opacity:1!important;visibility:visible!important;pointer-events:auto!important}
 }
@@ -1719,171 +1935,6 @@ body { min-height: 100%; }
   #cartDrawer .cart-drawer-actions button{height:46px!important;min-height:46px!important;border-radius:10px!important;font-size:12px!important}
 }
 </style>
-
-<style id="rekapinyu-mobile-dock-single-source">
-/* Satu sumber CSS dock mobile: ukuran mengikuti patokan Beranda untuk semua menu. */
-.home-bottom-nav{display:none}
-@media screen and (orientation:portrait) and (max-width:1100px) {
-  /* Dock berada langsung di body; area Beranda disembunyikan saat menu mobile lain aktif.
-     Pola ini juga mencakup menu lain yang ditambahkan kemudian dengan kelas mobile-*-menu. */
-  html body[class*="mobile-"][class*="-menu"] #mobileHome {
-    display:none!important;
-  }
-  html body nav.home-bottom-nav {
-    box-sizing:border-box!important;
-    display:flex!important;
-    flex-flow:row nowrap!important;
-    align-items:center!important;
-    justify-content:space-between!important;
-    gap:2px!important;
-    position:fixed!important;
-    left:50%!important;
-    right:auto!important;
-    top:auto!important;
-    bottom:max(12px,env(safe-area-inset-bottom))!important;
-    transform:translateX(-50%)!important;
-    width:min(340px,calc(100vw - 28px))!important;
-    min-width:0!important;
-    max-width:340px!important;
-    height:68px!important;
-    min-height:68px!important;
-    max-height:68px!important;
-    margin:0!important;
-    padding:5px 8px!important;
-    border:1px solid #e6eaf2!important;
-    border-radius:34px!important;
-    background:#fff!important;
-    box-shadow:0 5px 20px #17264a26!important;
-    overflow:visible!important;
-    visibility:visible!important;
-    opacity:1!important;
-    pointer-events:auto!important;
-    z-index:2147483000!important;
-  }
-  html body nav.home-bottom-nav > button,
-  html body nav.home-bottom-nav > .home-role-dock-wrap {
-    box-sizing:border-box!important;
-    display:flex!important;
-    visibility:visible!important;
-    opacity:1!important;
-    flex:1 1 0!important;
-    flex-flow:column nowrap!important;
-    align-items:center!important;
-    justify-content:center!important;
-    gap:2px!important;
-    width:auto!important;
-    min-width:0!important;
-    max-width:none!important;
-    height:100%!important;
-    min-height:0!important;
-    max-height:100%!important;
-    margin:0!important;
-    padding:0!important;
-    border:0!important;
-    border-radius:24px!important;
-    background:transparent!important;
-    box-shadow:none!important;
-    color:#52617d!important;
-    visibility:visible!important;
-    opacity:1!important;
-    -webkit-tap-highlight-color:transparent!important;
-  }
-  html body nav.home-bottom-nav > button small,
-  html body nav.home-bottom-nav .home-role-dock-button small {
-    visibility:visible!important;
-    opacity:1!important;
-  }
-  html body nav.home-bottom-nav .home-role-dock-wrap {
-    position:relative!important;
-    overflow:visible!important;
-  }
-  html body nav.home-bottom-nav .home-role-dock-button {
-    box-sizing:border-box!important;
-    display:flex!important;
-    visibility:visible!important;
-    opacity:1!important;
-    flex:1 1 auto!important;
-    flex-flow:column nowrap!important;
-    align-items:center!important;
-    justify-content:center!important;
-    gap:2px!important;
-    width:100%!important;
-    min-width:0!important;
-    height:100%!important;
-    min-height:0!important;
-    margin:0!important;
-    padding:0!important;
-    border:0!important;
-    border-radius:24px!important;
-    background:transparent!important;
-    box-shadow:none!important;
-    color:#7c3aed!important;
-  }
-  html body nav.home-bottom-nav > button .material-symbols-rounded,
-  html body nav.home-bottom-nav .home-role-dock-button .material-symbols-rounded {
-    box-sizing:border-box!important;
-    display:grid!important;
-    place-items:center!important;
-    flex:0 0 34px!important;
-    width:34px!important;
-    min-width:34px!important;
-    max-width:34px!important;
-    height:34px!important;
-    min-height:34px!important;
-    max-height:34px!important;
-    margin:0!important;
-    padding:0!important;
-    border-radius:50%!important;
-    background:transparent!important;
-    font-size:27px!important;
-    line-height:1!important;
-  }
-  html body nav.home-bottom-nav > button small,
-  html body nav.home-bottom-nav .home-role-dock-button small {
-    display:block!important;
-    margin:0!important;
-    padding:0!important;
-    font-size:9px!important;
-    line-height:1.1!important;
-    font-weight:600!important;
-    white-space:nowrap!important;
-    visibility:visible!important;
-    opacity:1!important;
-  }
-  html body nav.home-bottom-nav > button:nth-child(1) .material-symbols-rounded {color:#315bb5!important}
-  html body nav.home-bottom-nav > button:nth-child(2) .material-symbols-rounded {color:#168653!important}
-  html body nav.home-bottom-nav > button:nth-child(3) .material-symbols-rounded {color:#8b52d6!important}
-  html body nav.home-bottom-nav .home-role-dock-button .material-symbols-rounded {color:#7c3aed!important}
-  html body nav.home-bottom-nav > button:nth-child(1):hover .material-symbols-rounded,
-  html body nav.home-bottom-nav > button:nth-child(1):active .material-symbols-rounded,
-  html body nav.home-bottom-nav > button:nth-child(1).is-active .material-symbols-rounded {background:#e8efff!important}
-  html body nav.home-bottom-nav > button:nth-child(2):hover .material-symbols-rounded,
-  html body nav.home-bottom-nav > button:nth-child(2):active .material-symbols-rounded,
-  html body nav.home-bottom-nav > button:nth-child(2).is-active .material-symbols-rounded {background:#e7f7ee!important}
-  html body nav.home-bottom-nav > button:nth-child(3):hover .material-symbols-rounded,
-  html body nav.home-bottom-nav > button:nth-child(3):active .material-symbols-rounded,
-  html body nav.home-bottom-nav > button:nth-child(3).is-active .material-symbols-rounded {background:#f2eaff!important}
-  html body nav.home-bottom-nav .home-role-dock-button:hover .material-symbols-rounded,
-  html body nav.home-bottom-nav .home-role-dock-button[aria-expanded="true"] .material-symbols-rounded {background:#f1eaff!important}
-  html body nav.home-bottom-nav > button:hover,
-  html body nav.home-bottom-nav > button:active,
-  html body nav.home-bottom-nav > button.is-active,
-  html body nav.home-bottom-nav > button:focus,
-  html body nav.home-bottom-nav > button:focus-visible,
-  html body nav.home-bottom-nav .home-role-dock-button:hover,
-  html body nav.home-bottom-nav .home-role-dock-button:active,
-  html body nav.home-bottom-nav .home-role-dock-button:focus,
-  html body nav.home-bottom-nav .home-role-dock-button:focus-visible {
-    background:transparent!important;
-    box-shadow:none!important;
-    outline:none!important;
-  }
-  html body nav.home-bottom-nav > button:active,
-  html body nav.home-bottom-nav .home-role-dock-button:active {
-    transform:scale(.98)!important;
-  }
-}
-</style>
 </head>
 <body>
 <div class="stage">
@@ -1905,9 +1956,13 @@ body { min-height: 100%; }
     <div class="home-logo" aria-label="Logo Rekapinyu"><img src="https://raw.githubusercontent.com/rekapinyu/www.rekapinyu.web.id/main/Galery/Logo%20Mobile.png" alt="Logo"></div>
     <div class="home-search"><span>Cari...</span><span class="material-symbols-rounded">search</span></div>
     <div class="home-profile-wrap">
-      <button class="home-profile-button" id="homeProfileButton" type="button" aria-label="Refresh halaman" title="Refresh halaman">
-        <span class="material-symbols-rounded" aria-hidden="true">refresh</span>
+      <button class="home-profile-button" id="homeProfileButton" type="button" aria-label="Profil" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"></circle><path d="M5 20c.4-3.5 3-5.7 7-5.7s6.6 2.2 7 5.7"></path></svg>
       </button>
+      <div class="home-profile-dropdown" id="homeProfileDropdown" hidden>
+        <button type="button" class="home-role-option is-selected" data-home-role="Admin">Admin</button>
+        <button type="button" class="home-role-option" data-home-role="Karyawan">Karyawan</button>
+      </div>
     </div>
   </header>
   <section class="home-welcome">
@@ -1974,7 +2029,11 @@ body { min-height: 100%; }
     </div>
     <button type="button" class="profile-logout-button" id="profileLogoutButton"><span class="material-symbols-rounded">logout</span> Keluar dari Akun</button>
   </section>
-
+  <nav class="home-bottom-nav" aria-label="Navigasi utama">
+    <button class="is-active" type="button" data-home-tab="beranda"><span class="material-symbols-rounded">home</span><small>Beranda</small></button>
+    <button type="button" data-home-tab="kasir"><span class="material-symbols-rounded">point_of_sale</span><small>Kasir</small></button>
+    <button type="button" data-home-tab="akun"><span class="material-symbols-rounded">person</span><small>Profil</small></button>
+  </nav>
     <div class="mobile-toolbar"><button class="mobile-bluetooth" id="mobileBluetooth" type="button" title="Cari dan hubungkan printer Bluetooth" aria-label="Cari dan hubungkan printer Bluetooth"><span class="material-symbols-rounded" id="bluetoothStatusIcon" aria-hidden="true">bluetooth_searching</span></button><button class="mobile-shift" id="shiftMobile">SHIFT</button><input id="mobileSearch" placeholder="cari produk" aria-label="Cari produk"><input id="mobileBarcode" placeholder="barcode / scan" aria-label="Barcode" autocomplete="off"><button id="mobileBarcodeScanButton" class="mobile-barcode-camera mobile-barcode-radar" type="button" title="Aktifkan radar scanner barcode" aria-label="Aktifkan radar scanner barcode"><span class="mobile-radar-dot" aria-hidden="true"></span></button></div>
     <div class="product-manager-toolbar" aria-label="Form Produk Kasir">
       <input id="newProductName" class="pm-name" type="text" placeholder="Nama Produk" aria-label="Nama Produk" autocomplete="off">
@@ -2029,39 +2088,12 @@ body { min-height: 100%; }
   </div>
  </div>
 </div>
-  <nav class="home-bottom-nav" aria-label="Navigasi utama">
-    <button class="is-active" type="button" data-home-tab="beranda"><span class="material-symbols-rounded">home</span><small>Beranda</small></button>
-    <button type="button" data-home-tab="kasir"><span class="material-symbols-rounded">point_of_sale</span><small>Kasir</small></button>
-    <button type="button" data-home-tab="akun"><span class="material-symbols-rounded">person</span><small>Profil</small></button>
-    <div class="home-role-dock-wrap">
-      <button type="button" class="home-role-dock-button" id="homeRoleDockButton" aria-label="Pilih Admin atau Karyawan" aria-expanded="false"><span class="material-symbols-rounded" aria-hidden="true">admin_panel_settings</span><small id="homeRoleDockLabel">Admin</small></button>
-      <div class="home-profile-dropdown home-role-dock-dropdown" id="homeProfileDropdown" hidden>
-        <button type="button" class="home-role-option is-selected" data-home-role="Admin"><span class="material-symbols-rounded" aria-hidden="true">admin_panel_settings</span><span>Admin</span><span class="material-symbols-rounded role-option-arrow" aria-hidden="true">chevron_right</span></button>
-        <button type="button" class="home-role-option" data-home-role="Karyawan"><span class="material-symbols-rounded" aria-hidden="true">badge</span><span>Karyawan</span><span class="material-symbols-rounded role-option-arrow" aria-hidden="true">chevron_right</span></button>
-      </div>
-    </div>
-  </nav>
-
 <div id="cartDrawerBackdrop" class="cart-drawer-backdrop" aria-hidden="true"></div>
 <button id="cartFab" class="cart-fab" type="button" aria-label="Buka keranjang" aria-controls="cartDrawer" aria-expanded="false">
  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.1 10.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 1.9-1.4L21 8H6"/><circle cx="10" cy="19.2" r="1.3"/><circle cx="17.2" cy="19.2" r="1.3"/></svg>
  <span id="cartFabCount" class="cart-fab-count">0</span>
 </button>
 <div class="toast" id="toast"></div>
-<div id="kasirPaymentModal" class="kasir-payment-modal" aria-hidden="true">
- <section class="kasir-payment-dialog" role="dialog" aria-modal="true" aria-labelledby="kasirPaymentTitle">
-  <header class="kasir-payment-head"><strong id="kasirPaymentTitle">Pembayaran</strong><button type="button" id="kasirPaymentClose" aria-label="Tutup">×</button></header>
-  <div class="kasir-payment-body">
-   <label>Nama Pelanggan<input id="kasirCustomerName" type="text" autocomplete="off" placeholder="Masukkan nama pelanggan"></label>
-   <label>Nama Kasir (SHIFT)<input id="kasirCashierName" type="text" readonly></label>
-   <div class="kasir-payment-total"><span>Total Belanja</span><strong id="kasirPaymentTotal">Rp 0</strong></div>
-   <label>Uang Diterima<input id="kasirCashReceived" type="text" inputmode="numeric" placeholder="Masukkan uang diterima"></label>
-   <label>Diskon<input id="kasirPaymentDiscount" type="text" inputmode="numeric" placeholder="Masukkan diskon (opsional)"></label>
-   <div class="kasir-payment-change"><span>Kembalian</span><strong id="kasirPaymentChange">Rp 0</strong></div>
-  </div>
-  <footer class="kasir-payment-actions"><button type="button" id="kasirPaymentCancel">Batal</button><button type="button" id="kasirPaymentSavePrint">Simpan dan Cetak</button></footer>
- </section>
-</div>
 <div id="productEditModal" class="product-edit-modal" aria-hidden="true">
  <section class="product-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="productEditTitle">
   <div class="product-edit-heading"><h2 id="productEditTitle">Edit Produk</h2><button type="button" class="product-edit-close" id="productEditClose" aria-label="Tutup">×</button></div>
@@ -2145,29 +2177,6 @@ function numberValue(value){
  if(Number.isFinite(decimal))return decimal;
  return Number(str.replace(/[^\d-]/g,''))||0;
 }
-/* Input nominal Rupiah: tampilkan pemisah ribuan Indonesia (20.000),
-   tetapi saat diedit kembalikan digit polos agar perhitungan lama tetap numerik. */
-function formatRupiahInputValue(value){
- const digits=String(value??'').replace(/[^0-9]/g,'');
- return digits?Number(digits).toLocaleString('id-ID'):'';
-}
-function bindRupiahNominalInputs(){
- const selectors=[
-  '#newProductHpp','#newProductPrice','#editProductHpp','#editProductPrice',
-  '#kasirCashReceived','#kasirPaymentDiscount',
-  'input[data-nominal]','input.nominal-input','input.currency-input'
- ].join(',');
- document.querySelectorAll(selectors).forEach(input=>{
-  if(input.dataset.rupiahNominalBound==='1')return;
-  input.dataset.rupiahNominalBound='1';
-  input.type='text';input.inputMode='numeric';input.autocomplete='off';
-  input.addEventListener('focus',()=>{input.value=String(input.value||'').replace(/[^0-9]/g,'');});
-  input.addEventListener('input',()=>{input.value=String(input.value||'').replace(/[^0-9]/g,'');});
-  input.addEventListener('blur',()=>{input.value=formatRupiahInputValue(input.value);});
- });
-}
-document.addEventListener('DOMContentLoaded',bindRupiahNominalInputs);
-bindRupiahNominalInputs();
 function firstValue(obj,keys){for(const key of keys){if(obj&&obj[key]!==undefined&&obj[key]!==null&&obj[key]!=='')return obj[key]}return undefined;}
 function toUiAmount(obj,keys,internalKeys){
  const internal=firstValue(obj,internalKeys||[]);
@@ -2632,25 +2641,12 @@ async function setupProductFolder(handle,create=true){
 }
 async function restoreProductFolderOnStartup(){
  products=[];productFolderReady=false;productDirectoryHandle=null;reportDirectoryHandle=null;targetDirectoryHandle=null;
- const phoneFS=getPhoneFS();
- if(phoneFS){
+ if(getPhoneFS()){
   phoneStorageMode=true;
   if(!phoneFolderConnected()){updateProductFolderButton(null);renderProducts();renderCart();return;}
-  try{
-   const savedName=readPhoneFolderMeta()||getSavedPhoneFolderName()||
-    phoneFolderLabel(typeof phoneFS.getFolderAccessUri==='function'?phoneFS.getFolderAccessUri():'')||phoneFolderName;
-   if(savedName)savePhoneFolderName(savedName);else phoneFolderName='';
-   if(!ensurePhoneDataFolders())throw new Error('Gagal membuat subfolder');
-   targetDirectoryHandle={name:phoneFolderName||'Folder HP'};
-   productDirectoryHandle={name:'Produk Kasir'};
-   reportDirectoryHandle={name:'Laporan Kasir'};
-   productFolderReady=true;lastJsonSignature='';
-   updateProductFolderButton(targetDirectoryHandle);
-   await refreshProductsFromFolder(true,false);
-   return;
-  }catch(error){productFolderReady=false;renderProducts();renderCart();console.warn('Pemulihan folder SAF gagal:',error);return;}
+  try{const savedName=readPhoneFolderMeta()||getSavedPhoneFolderName()||phoneFolderLabel(phoneFS.getFolderAccessUri?.())||phoneFolderName;if(savedName)savePhoneFolderName(savedName);else phoneFolderName='';if(!ensurePhoneDataFolders())throw new Error('Gagal membuat subfolder');productFolderReady=true;lastJsonSignature='';updateProductFolderButton({name:phoneFolderName||'Folder HP'});await refreshProductsFromFolder(true,false);return;}
+  catch(error){productFolderReady=false;renderProducts();renderCart();console.warn('Pemulihan folder SAF gagal:',error);return;}
  }
- phoneStorageMode=false;
 
  try{
   const handle=await getStoredTargetHandle();
@@ -2671,48 +2667,6 @@ async function restoreProductFolderOnStartup(){
 }
 function renderCategories(){}
 function productPhotoSource(p){const saved=String(p.photo||'').trim();if(/^(data:image\/|https?:\/\/|blob:|file:)/i.test(saved))return saved;return p.folderPhoto||saved;}
-const kasirProductGroups=new Map();
-function kasirProductUnitList(p){
- const raw=p.units??p.satuanList??p.daftarSatuan??p.unitOptions??p.satuan??p.unit;
- const units=Array.isArray(raw)?raw.map(x=>typeof x==='object'?(x.name||x.nama||x.unit||x.satuan||''):x).filter(Boolean):String(raw||p.desc||'').split(/[;,|]/).map(x=>x.trim()).filter(Boolean);
- return [...new Set(units.map(x=>String(x).trim()).filter(Boolean))];
-}
-function buildKasirProductGroups(){
- kasirProductGroups.clear();
- const groups=new Map();
- products.forEach(p=>{
-  const name=String(p.name||p.namaProduk||p.nama_produk||'').trim();
-  if(!name)return;
-  const key=name.toLocaleLowerCase('id-ID');
-  if(!groups.has(key))groups.set(key,[]);
-  groups.get(key).push(p);
- });
- groups.forEach((variants,key)=>{
-  const first=variants[0];
-  const id='__kasir_group__'+key;
-  const units=[...new Set(variants.flatMap(kasirProductUnitList))];
-  const stockManual=variants.reduce((n,p)=>n+Math.max(0,Number(p.stockManual??p.manualStock??p.stokManual??0)||0),0);
-  const stockBarcode=variants.reduce((n,p)=>n+getProductBarcodeRows(p).reduce((a,row)=>a+Math.max(0,Number(row.stock)||0),0),0);
-  const stockEcer=variants.reduce((n,p)=>n+Math.max(0,Number(p.stockEcer??p.stokEcer??p.ecerStock??0)||0),0);
-  kasirProductGroups.set(id,{id,name:String(first.name||name),category:first.category||'',photo:first.photo||'',price:Number(first.price)||0,cost:Number(first.cost)||0,stockManual,stockBarcode,stockEcer,units,variants});
- });
- return [...kasirProductGroups.values()];
-}
-function resolveKasirVariant(groupId,selectedUnit='',preferredSource=''){
- const group=kasirProductGroups.get(String(groupId));
- if(!group)return findProductById(groupId);
- const unit=String(selectedUnit||'').trim().toLowerCase();
- let candidates=group.variants;
- if(unit)candidates=candidates.filter(p=>kasirProductUnitList(p).some(u=>u.toLowerCase()===unit)||String(p.unit||p.satuan||'').trim().toLowerCase()===unit);
- if(!candidates.length&&unit)return null;
- const available=(p,source)=>getCartSourceStock(p,source)>Math.max(0,Number(cart.get(getCartLineKey(p.id,source)))||0);
- const sourceOrder=preferredSource?[preferredSource]:unit?/^(ecer|pcs)$/i.test(unit)?['ecer','manual','barcode']:['manual','barcode','ecer']:['manual','ecer','barcode'];
- for(const source of sourceOrder){
-  const found=candidates.find(p=>available(p,source));
-  if(found)return found;
- }
- return candidates[0]||group.variants[0]||null;
-}
 function renderProducts(){
  const isMobileView=window.matchMedia('(max-width: 1100px)').matches;
  const isInventoryMenu=currentMobileMenu==='produk'&&isMobileView;
@@ -2725,58 +2679,36 @@ function renderProducts(){
   filtered=products.filter(p=>String(p.name||'').toLowerCase().includes(q)||String(p.category||'').toLowerCase().includes(q));
  }else{
   const q=(document.getElementById('mobileSearch')?.value||document.getElementById('search').value).toLowerCase();
-  const groups=buildKasirProductGroups();
-  filtered=groups.filter(p=>p.name.toLowerCase().includes(q));
+  filtered=products.filter(p=>p.name.toLowerCase().includes(q));
  }
- if(isInventoryMenu){
-  host.innerHTML=filtered.map(p=>{
-   const photoSrc=productPhotoSource(p);
-   const rawUnits=p.units??p.satuanList??p.daftarSatuan??p.unitOptions??p.satuan;
-   const units=Array.isArray(rawUnits)?rawUnits.map(x=>typeof x==='object'?(x.name||x.nama||x.unit||x.satuan||''):x).filter(Boolean):String(rawUnits||p.desc||'').split(/[;,|]/).map(x=>x.trim()).filter(Boolean);
-   const unitOptions=[...new Set(units.map(String))];
-   const options=`<option value="">PILIH</option>${unitOptions.map(u=>`<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join('')}`;
-   const ecer=Math.max(0,Number(p.stockEcer??p.stokEcer??0)||0);
-   const profit=Number(p.price||0)-Number(p.cost||0);
-   const managementActions=`<div class="product-admin-actions"><button type="button" class="product-edit-btn" data-edit-product="${escapeHtml(p.id)}">Edit</button><button type="button" class="product-delete-btn" data-delete-product="${escapeHtml(p.id)}">Hapus</button></div>`;
-   return `<article class="product rekapinyu-grid-card" data-product-card="${escapeHtml(p.id)}">
-    <div class="rekapinyu-card-top"><div class="productpic">${photoSrc?`<img class="product-photo-img" src="${escapeHtml(photoSrc)}" alt="${escapeHtml(p.name)}" style="width:100%;height:100%;object-fit:contain;position:relative;z-index:1">`:`<span class="product-placeholder-icon" aria-hidden="true">▣</span>`}</div><div class="rekapinyu-card-title"><div class="productname" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div><small>${escapeHtml(p.category||'')}</small></div></div>
-    <label class="rekapinyu-unit-select"><span>SATUAN</span><select aria-label="Pilih satuan produk" data-product-unit="${escapeHtml(p.id)}">${options}</select></label>
-    <div class="rekapinyu-stock-row"><div><span>MANUAL</span><b>${Math.floor(Number(p.stockManual)||0)}</b></div><div><span>BARCODE</span><b>${Math.floor(Number(p.stockBarcode)||0)}</b></div><div><span>ECER</span><b>${ecer}</b></div></div>
-    <div class="rekapinyu-value-box hpp"><small>HARGA HPP</small><b>${money(p.cost)}</b></div><div class="rekapinyu-value-box sell"><small>HARGA JUAL</small><b>${money(p.price)}</b></div><div class="rekapinyu-value-box profit"><small>PROFIT / LABA</small><b>${money(profit)}</b></div>${managementActions}
-    <button class="add" data-add="${escapeHtml(p.id)}">＋ &nbsp;Tambah ke keranjang</button></article>`;
-  }).join('');
- }else{
-  host.innerHTML=filtered.map(group=>{
-   const variants=group.variants;
-   const photoProduct=variants.find(p=>productPhotoSource(p))||variants[0];
-   const photoSrc=productPhotoSource(photoProduct);
-   const options=`<option value="">PILIH</option>${group.units.map(u=>`<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join('')}`;
-   const profit=Number(group.price||0)-Number(group.cost||0);
-   return `<article class="product rekapinyu-grid-card" data-product-card="${escapeHtml(group.id)}">
-    <div class="rekapinyu-card-top"><div class="productpic">${photoSrc?`<img class="product-photo-img" src="${escapeHtml(photoSrc)}" alt="${escapeHtml(group.name)}" style="width:100%;height:100%;object-fit:contain;position:relative;z-index:1">`:`<span class="product-placeholder-icon" aria-hidden="true">▣</span>`}</div><div class="rekapinyu-card-title"><div class="productname" title="${escapeHtml(group.name)}">${escapeHtml(group.name)}</div><small>${escapeHtml(group.category||'')}</small></div></div>
-    <label class="rekapinyu-unit-select"><span>SATUAN</span><select aria-label="Pilih satuan produk" data-product-unit="${escapeHtml(group.id)}">${options}</select></label>
-    <div class="rekapinyu-stock-row"><div><span>MANUAL</span><b>${Math.floor(group.stockManual)}</b></div><div><span>BARCODE</span><b>${Math.floor(group.stockBarcode)}</b></div><div><span>ECER</span><b>${Math.floor(group.stockEcer)}</b></div></div>
-    <div class="rekapinyu-value-box sell"><small>HARGA JUAL</small><b>${money(group.price)}</b></div>
-    <button class="add" data-add="${escapeHtml(group.id)}">＋ &nbsp;Tambah ke keranjang</button></article>`;
-  }).join('');
- }
- document.querySelectorAll('[data-add]').forEach(b=>b.onclick=e=>{
-  e.stopPropagation();
-  const card=b.closest('[data-product-card]');
-  const unit=String(card?.querySelector('[data-product-unit]')?.value||'');
-  const isEcer=/^(ecer|pcs)$/i.test(unit);
-  const source=isEcer?'ecer':'manual';
-  const product=resolveKasirVariant(b.dataset.add,unit,source);
-  if(!product){toast('Satuan produk tersebut tidak ditemukan');return;}
-  const available=getCartSourceStock(product,source)-Math.max(0,Number(cart.get(getCartLineKey(product.id,source)))||0);
-  if(available>0){addToCart(product.id,source);return;}
-  const barcodeProduct=resolveKasirVariant(b.dataset.add,unit,'barcode');
-  const barcodeRow=barcodeProduct&&getProductBarcodeRows(barcodeProduct).find(row=>row.code&&row.stock>0);
-  if(barcodeRow){addToCart(barcodeProduct.id,'barcode',barcodeRow.code);return;}
-  const fallback=unit?null:resolveKasirVariant(b.dataset.add,'');
-  if(fallback&&getCartSourceStock(fallback,'ecer')>Math.max(0,Number(cart.get(getCartLineKey(fallback.id,'ecer')))||0)){addToCart(fallback.id,'ecer');return;}
-  toast('Stok produk habis');
- });
+ host.innerHTML=filtered.map(p=>{
+  const photoSrc=productPhotoSource(p);
+  const rawUnits=p.units??p.satuanList??p.daftarSatuan??p.unitOptions??p.satuan;
+  const units=Array.isArray(rawUnits)?rawUnits.map(x=>typeof x==='object'?(x.name||x.nama||x.unit||x.satuan||''):x).filter(Boolean):String(rawUnits||p.desc||'').split(/[;,|]/).map(x=>x.trim()).filter(Boolean);
+  const unitOptions=[...new Set(units.map(String))];
+  const options=`<option value="">PILIH</option>${unitOptions.map(u=>`<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join('')}`;
+  const ecer=Math.max(0,Number(p.stockEcer??p.stokEcer??0)||0);
+  const profit=Number(p.price||0)-Number(p.cost||0);
+  const managementActions=isInventoryMenu?`<div class="product-admin-actions"><button type="button" class="product-edit-btn" data-edit-product="${escapeHtml(p.id)}">Edit</button><button type="button" class="product-delete-btn" data-delete-product="${escapeHtml(p.id)}">Hapus</button></div>`:'';
+  return `<article class="product rekapinyu-grid-card" data-product-card="${escapeHtml(p.id)}">
+   <div class="rekapinyu-card-top">
+    <div class="productpic">${photoSrc?`<img class="product-photo-img" src="${escapeHtml(photoSrc)}" alt="${escapeHtml(p.name)}" style="width:100%;height:100%;object-fit:contain;position:relative;z-index:1">`:`<span class="product-placeholder-icon" aria-hidden="true">▣</span>`}</div>
+    <div class="rekapinyu-card-title"><div class="productname" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div><small>${escapeHtml(p.category||'')}</small></div>
+   </div>
+   <label class="rekapinyu-unit-select"><span>SATUAN</span><select aria-label="Pilih satuan produk" data-product-unit="${escapeHtml(p.id)}">${options}</select></label>
+   <div class="rekapinyu-stock-row">
+    <div><span>MANUAL</span><b>${Math.floor(Number(p.stockManual)||0)}</b></div>
+    <div><span>BARCODE</span><b>${Math.floor(Number(p.stockBarcode)||0)}</b></div>
+    <div><span>ECER</span><b>${ecer}</b></div>
+   </div>
+   <div class="rekapinyu-value-box hpp"><small>HARGA HPP</small><b>${money(p.cost)}</b></div>
+   <div class="rekapinyu-value-box sell"><small>HARGA JUAL</small><b>${money(p.price)}</b></div>
+   <div class="rekapinyu-value-box profit"><small>PROFIT / LABA</small><b>${money(profit)}</b></div>
+   ${managementActions}
+   <button class="add" data-add="${escapeHtml(p.id)}">＋ &nbsp;Tambah ke keranjang</button>
+  </article>`;
+ }).join('');
+ document.querySelectorAll('[data-add]').forEach(b=>b.onclick=e=>{e.stopPropagation();addToCart(b.dataset.add,'manual')});
  document.querySelectorAll('[data-edit-product]').forEach(b=>b.onclick=e=>{e.stopPropagation();openProductEdit(b.dataset.editProduct)});
  document.querySelectorAll('[data-delete-product]').forEach(b=>b.onclick=e=>{e.stopPropagation();deleteManagedProduct(b.dataset.deleteProduct)});
 }
@@ -2875,15 +2807,13 @@ function addToCart(id,source='manual',scannedBarcode=''){
  return true;
 }
 
-/* SATU jalur aktivasi kartu produk Kasir mobile.
-   Pointer-up menangani sentuhan WebView/Android secara langsung; click tetap
-   tersedia untuk akses keyboard dan perangkat yang tidak mengirim PointerEvent. */
-(function bindSingleMobileKasirProductActivation(){
- if(window.__rekapinyuSingleMobileKasirProductActivationBound)return;
- window.__rekapinyuSingleMobileKasirProductActivationBound=true;
-
- let lastActivation={id:'',time:0};
- function activateCard(event){
+/* SATU-SATUNYA jalur klik kartu produk untuk menu Kasir di HP.
+   Listener dipasang sekali pada document, bukan setiap kali kartu dirender,
+   sehingga tetap aktif setelah render awal, refresh JSON, dan pencarian. */
+(function bindSingleMobileKasirProductClick(){
+ if(window.__rekapinyuSingleMobileKasirProductClickBound)return;
+ window.__rekapinyuSingleMobileKasirProductClickBound=true;
+ document.addEventListener('click',event=>{
   if(currentMobileMenu!=='kasir'&&!document.body.classList.contains('mobile-cashier-menu'))return;
   if(!window.matchMedia('(max-width: 1100px)').matches)return;
   const target=event.target instanceof Element?event.target:event.target?.parentElement;
@@ -2891,45 +2821,17 @@ function addToCart(id,source='manual',scannedBarcode=''){
   const card=target.closest('#products [data-product-card]');
   if(!card)return;
   if(target.closest('button,select,input,textarea,a,[contenteditable="true"],.rekapinyu-unit-select,[data-edit-product],[data-delete-product]'))return;
-
   const productId=String(card.getAttribute('data-product-card')||'').trim();
   if(!productId)return;
-  const now=Date.now();
-  if(lastActivation.id===productId&&now-lastActivation.time<450)return;
-  lastActivation={id:productId,time:now};
-
+  const product=findProductById(productId);
+  if(!product){toast('Data produk tidak ditemukan. Muat ulang daftar Produk Kasir.');return;}
   const selectedUnit=String(card.querySelector('[data-product-unit]')?.value||'').trim();
-  const product=resolveKasirVariant(productId,selectedUnit);
-  if(!product){toast('Satuan produk tersebut tidak ditemukan');return;}
   const effectiveUnit=selectedUnit||String(product.unit||product.satuan||'').trim();
-  let source=/^(ecer|pcs)$/i.test(effectiveUnit)?'ecer':'manual';
-
-  // Default PILIH: gunakan stok yang memang tersedia. Bila stok manual/ecer
-  // kosong, ambil satu unit dari barcode pertama yang masih memiliki stok.
-  if(!selectedUnit&&!/^(ecer|pcs)$/i.test(effectiveUnit)){
-   if(getCartSourceStock(product,'manual')<=Math.max(0,Number(cart.get(getCartLineKey(product.id,'manual')))||0)){
-    if(getCartSourceStock(product,'ecer')>Math.max(0,Number(cart.get(getCartLineKey(product.id,'ecer')))||0)){
-     source='ecer';
-    }else{
-     const barcodeProduct=resolveKasirVariant(productId,selectedUnit,'barcode');
-     const barcodeRow=barcodeProduct&&getProductBarcodeRows(barcodeProduct).find(row=>row.code&&row.stock>0);
-     if(barcodeRow){
-      addToCart(barcodeProduct.id,'barcode',barcodeRow.code);
-      return;
-     }
-    }
-   }
-  }
+  const source=/^(ecer|pcs)$/i.test(effectiveUnit)?'ecer':'manual';
   addToCart(product.id,source);
- }
- document.addEventListener('pointerup',event=>{
-  if(event.pointerType==='touch'||event.pointerType==='pen'||event.pointerType==='mouse')activateCard(event);
- },true);
- document.addEventListener('click',event=>{
-  // Click fallback for keyboard activation; touch-generated click is deduplicated.
-  activateCard(event);
  },true);
 })();
+
 function findCartKey(id){
  if(cart.has(id))return id;
  for(const [key] of cart.entries())if(String(getCartProductId(key))===String(id))return key;
@@ -2972,14 +2874,14 @@ function renderCart(){
  }).join(''):'<div class="empty">Keranjang masih kosong.<br>Tambahkan produk untuk memulai.</div>';
  document.querySelectorAll('#cart [data-minus]').forEach(button=>button.onclick=()=>changeQty(button.dataset.minus,-1));
  document.querySelectorAll('#cart [data-plus]').forEach(button=>button.onclick=()=>changeQty(button.dataset.plus,1));
- const subtotal=entries.reduce((sum,[key,qty])=>{const product=findProductById(getCartProductId(key));return sum+(product?Number(product.price||0)*qty:0)},0),tax=0,total=Math.max(0,subtotal-discount);
+ const subtotal=entries.reduce((sum,[key,qty])=>{const product=findProductById(getCartProductId(key));return sum+(product?Number(product.price||0)*qty:0)},0),tax=subtotal*.1,total=Math.max(0,subtotal+tax-discount);
  document.getElementById('subtotal').textContent=money(subtotal);
  document.getElementById('tax').textContent=money(tax);
  document.getElementById('discount').textContent=money(discount);
  document.getElementById('total').textContent=money(total);
  updateCartFabCount();
 }
-function toast(msg){let el=document.getElementById('toast');el.textContent=msg;el.classList.toggle('barcode-toast',/barcode|radar|pemindaian|scanner|scan/i.test(String(msg)));el.style.display='block';clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>{el.style.display='none';el.classList.remove('barcode-toast')},2200)}
+function toast(msg){let el=document.getElementById('toast');el.textContent=msg;el.style.display='block';clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>el.style.display='none',2200)}
 document.getElementById('search').addEventListener('input',renderProducts);
 document.getElementById('mobileSearch')?.addEventListener('input',renderProducts);
 document.getElementById('productMenuSearch')?.addEventListener('input',renderProducts);
@@ -3219,6 +3121,172 @@ async function startMobileBarcodeScanner(){
 document.getElementById('desktopBarcodeScanButton')?.addEventListener('click',()=>startMobileBarcodeScanner());
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&document.getElementById('mobileBarcodeScanner'))closeMobileBarcodeScanner();});
 
+// Printer Bluetooth pairing and best-effort reconnect for previously permitted BLE printers.
+// Web Bluetooth requires HTTPS and does not support every classic Bluetooth/SPP printer.
+const mobileBluetoothButton = document.getElementById('mobileBluetooth');
+const bluetoothStatusIcon = document.getElementById('bluetoothStatusIcon');
+const BLUETOOTH_PRINTER_STORAGE_KEY = 'rekapinyu.bluetoothPrinter.v1';
+let selectedBluetoothPrinter = null;
+let bluetoothDisconnectHandler = null;
+let bluetoothReconnectTimer = null;
+let bluetoothReconnectAttempts = 0;
+let bluetoothReconnectInProgress = false;
+const BLUETOOTH_RECONNECT_DELAYS = [1500, 2500, 4000, 7000, 12000, 20000, 30000];
+function setBluetoothButtonState(state, title, iconName) {
+  if (!mobileBluetoothButton) return;
+  mobileBluetoothButton.classList.remove('is-scanning','is-connected','is-error');
+  if (state) mobileBluetoothButton.classList.add('is-' + state);
+  mobileBluetoothButton.title = title;
+  mobileBluetoothButton.setAttribute('aria-label', title);
+  if (bluetoothStatusIcon && iconName) bluetoothStatusIcon.textContent = iconName;
+}
+function getSavedBluetoothPrinter() {
+  try {
+    const raw = localStorage.getItem(BLUETOOTH_PRINTER_STORAGE_KEY);
+    if (!raw) return null;
+    const saved = JSON.parse(raw);
+    return saved && typeof saved.id === 'string' && saved.id ? saved : null;
+  } catch (_) { return null; }
+}
+function saveBluetoothPrinterPreference(device) {
+  if (!device || !device.id) return;
+  try {
+    localStorage.setItem(BLUETOOTH_PRINTER_STORAGE_KEY, JSON.stringify({ id:device.id, name:device.name || '', savedAt:Date.now() }));
+  } catch (error) { console.warn('Preferensi printer Bluetooth tidak dapat disimpan:', error); }
+}
+function clearBluetoothReconnectTimer() {
+  if (bluetoothReconnectTimer !== null) clearTimeout(bluetoothReconnectTimer);
+  bluetoothReconnectTimer = null;
+}
+function bindBluetoothPrinterDisconnect(device) {
+  if (bluetoothDisconnectHandler && selectedBluetoothPrinter) {
+    selectedBluetoothPrinter.removeEventListener('gattserverdisconnected', bluetoothDisconnectHandler);
+  }
+  selectedBluetoothPrinter = device;
+  bluetoothDisconnectHandler = () => {
+    if (selectedBluetoothPrinter !== device) return;
+    setBluetoothButtonState('', 'Printer terputus — mencoba menyambungkan kembali…','bluetooth_disabled');
+    scheduleBluetoothAutoReconnect();
+  };
+  device.addEventListener('gattserverdisconnected', bluetoothDisconnectHandler);
+}
+function scheduleBluetoothAutoReconnect(delay) {
+  if (bluetoothReconnectTimer !== null) return;
+  if (bluetoothReconnectAttempts >= BLUETOOTH_RECONNECT_DELAYS.length) {
+    setBluetoothButtonState('error', 'Printer belum tersambung — klik Bluetooth untuk mencoba lagi', 'bluetooth_disabled');
+    return;
+  }
+  const wait = Number.isFinite(delay) ? delay : BLUETOOTH_RECONNECT_DELAYS[bluetoothReconnectAttempts];
+  bluetoothReconnectAttempts++;
+  bluetoothReconnectTimer = setTimeout(() => {
+    bluetoothReconnectTimer = null;
+    reconnectSavedBluetoothPrinter({ silent:true });
+  }, wait);
+}
+function bluetoothErrorMessage(error) {
+  if (!error) return 'Koneksi Bluetooth gagal.';
+  if (error.name === 'NotFoundError' || error.name === 'AbortError' || error.name === 'NotAllowedError') return 'Pemilihan printer dibatalkan.';
+  if (error.name === 'SecurityError') return 'Akses Bluetooth diblokir. Buka aplikasi melalui HTTPS dan izinkan Bluetooth.';
+  if (error.name === 'NetworkError') return 'Printer tidak dapat dihubungkan. Pastikan printer menyala dan belum terhubung ke perangkat lain.';
+  return 'Gagal menghubungkan printer Bluetooth: ' + (error.message || error.name || 'kesalahan tidak diketahui');
+}
+async function reconnectSavedBluetoothPrinter(options = {}) {
+  const silent = options.silent !== false;
+  if (bluetoothReconnectInProgress || !navigator.bluetooth || !window.isSecureContext) return false;
+  if (selectedBluetoothPrinter && selectedBluetoothPrinter.gatt && selectedBluetoothPrinter.gatt.connected) {
+    setBluetoothButtonState('connected', 'Terhubung: ' + (selectedBluetoothPrinter.name || 'Printer Bluetooth') + ' — klik untuk memilih perangkat lain', 'bluetooth_connected');
+    return true;
+  }
+  const saved = getSavedBluetoothPrinter();
+  if (!saved || typeof navigator.bluetooth.getDevices !== 'function') return false;
+  bluetoothReconnectInProgress = true;
+  try {
+    const permittedDevices = await navigator.bluetooth.getDevices();
+    const device = permittedDevices.find(item => item && item.id === saved.id);
+    if (!device) {
+      setBluetoothButtonState('', 'Printer tersimpan belum tersedia bagi situs ini — klik untuk pairing ulang', 'bluetooth_searching');
+      return false;
+    }
+    setBluetoothButtonState('scanning', 'Menyambungkan ulang ' + (device.name || saved.name || 'printer Bluetooth') + '…', 'bluetooth_searching');
+    if (!device.gatt) throw new Error('Perangkat tidak menyediakan koneksi BLE GATT. Printer Bluetooth klasik mungkin memerlukan aplikasi Android atau penghubung native.');
+    if (selectedBluetoothPrinter !== device || !bluetoothDisconnectHandler) bindBluetoothPrinterDisconnect(device);
+    if (!device.gatt.connected) await device.gatt.connect();
+    clearBluetoothReconnectTimer();
+    bluetoothReconnectAttempts = 0;
+    setBluetoothButtonState('connected', 'Terhubung: ' + (device.name || saved.name || 'Printer Bluetooth') + ' — klik untuk memilih perangkat lain', 'bluetooth_connected');
+    if (!silent) toast('Printer Bluetooth tersambung kembali: ' + (device.name || saved.name || 'Printer'));
+    return true;
+  } catch (error) {
+    console.warn('Penyambungan ulang printer Bluetooth belum berhasil:', error);
+    setBluetoothButtonState('error', 'Belum tersambung — mencoba ulang otomatis atau klik untuk pairing', 'bluetooth_disabled');
+    scheduleBluetoothAutoReconnect();
+    return false;
+  } finally {
+    bluetoothReconnectInProgress = false;
+  }
+}
+async function scanAndPairBluetoothPrinter() {
+  if (!mobileBluetoothButton || mobileBluetoothButton.disabled) return;
+  if (!window.isSecureContext || !navigator.bluetooth || typeof navigator.bluetooth.requestDevice !== 'function') {
+    setBluetoothButtonState('error','Bluetooth tidak didukung di browser ini','bluetooth_disabled');
+    toast('Bluetooth Web memerlukan HTTPS dan browser yang mendukung Web Bluetooth (misalnya Chrome/Edge).');
+    return;
+  }
+  const previousPrinter = selectedBluetoothPrinter;
+  clearBluetoothReconnectTimer();
+  mobileBluetoothButton.disabled = true;
+  setBluetoothButtonState('scanning','Mencari printer Bluetooth…','bluetooth_searching');
+  toast('Pilih printer Bluetooth dari daftar perangkat.');
+  try {
+    const device = await navigator.bluetooth.requestDevice({
+      acceptAllDevices: true,
+      optionalServices: [
+        'battery_service',
+        'device_information',
+        '000018f0-0000-1000-8000-00805f9b34fb',
+        '0000ffe0-0000-1000-8000-00805f9b34fb',
+        '0000ff00-0000-1000-8000-00805f9b34fb'
+      ]
+    });
+    bindBluetoothPrinterDisconnect(device);
+    saveBluetoothPrinterPreference(device);
+    if (!device.gatt) throw new Error('Perangkat tidak menyediakan koneksi BLE GATT. Printer Bluetooth klasik mungkin memerlukan aplikasi Android atau penghubung native.');
+    if (!device.gatt.connected) await device.gatt.connect();
+    clearBluetoothReconnectTimer();
+    bluetoothReconnectAttempts = 0;
+    setBluetoothButtonState('connected', 'Terhubung: ' + (device.name || 'Printer Bluetooth') + ' — klik untuk memilih perangkat lain','bluetooth_connected');
+    toast('Printer Bluetooth terhubung: ' + (device.name || 'Printer'));
+  } catch (error) {
+    console.warn('Pairing printer Bluetooth gagal/dibatalkan:', error);
+    if (previousPrinter && previousPrinter.gatt && previousPrinter.gatt.connected) {
+      bindBluetoothPrinterDisconnect(previousPrinter);
+      setBluetoothButtonState('connected','Terhubung: ' + (previousPrinter.name || 'Printer Bluetooth'),'bluetooth_connected');
+    } else {
+      selectedBluetoothPrinter = null;
+      const cancelled = error && ['NotFoundError','AbortError','NotAllowedError'].includes(error.name);
+      setBluetoothButtonState(cancelled ? '' : 'error', cancelled ? 'Cari printer Bluetooth' : 'Koneksi Bluetooth gagal — mencoba ulang otomatis atau klik untuk pairing', cancelled ? 'bluetooth_searching' : 'bluetooth_disabled');
+      if (!cancelled) toast(bluetoothErrorMessage(error));
+      if (!cancelled && getSavedBluetoothPrinter()) scheduleBluetoothAutoReconnect(1800);
+    }
+  } finally {
+    mobileBluetoothButton.disabled = false;
+  }
+}
+if (mobileBluetoothButton) mobileBluetoothButton.addEventListener('click', scanAndPairBluetoothPrinter);
+
+// On reload/reopen and when the page returns to the foreground, reconnect to the last printer
+// that this site was already permitted to access. No new permission dialog is shown automatically.
+setTimeout(() => reconnectSavedBluetoothPrinter({ silent:true }), 650);
+window.addEventListener('pageshow', () => {
+  if (document.visibilityState === 'visible') setTimeout(() => reconnectSavedBluetoothPrinter({ silent:true }), 250);
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') setTimeout(() => reconnectSavedBluetoothPrinter({ silent:true }), 250);
+});
+window.addEventListener('online', () => reconnectSavedBluetoothPrinter({ silent:true }));
+window.rekapinyuBluetoothReconnect = () => reconnectSavedBluetoothPrinter({ silent:true });
+
+
 // Produk Kasir: product creation inputs only affect the product-management view.
 let selectedProductPhoto = '';
 document.getElementById('newProductPhoto').addEventListener('change', event => {
@@ -3237,73 +3305,29 @@ document.getElementById('newProductPhoto').addEventListener('change', event => {
  reader.readAsDataURL(file);
 });
 async function saveManagedProduct(){
- const saveButton=document.getElementById('saveProductBtn');
- if(saveButton?.disabled)return;
- // Ubah status tombol pada awal klik, sebelum pemeriksaan dan proses penyimpanan.
- if(saveButton){saveButton.disabled=true;saveButton.textContent='Sedang menyimpan...';}
- const resetSaveButton=()=>{if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan';}};
- let saved=false;
- if(!isProductStorageReady()){
-  toast('Pilih atau sambungkan folder penyimpanan terlebih dahulu.');
-  resetSaveButton();
-  return;
- }
+ if(!productFolderReady||!productDirectoryHandle){toast('Pilih folder target melalui menu Produk terlebih dahulu');return;}
  const name=document.getElementById('newProductName').value.trim();
  const category='Umum';
  const hppRaw=document.getElementById('newProductHpp').value.trim();
  const priceRaw=document.getElementById('newProductPrice').value.trim();
- const barcodeRows=[...document.querySelectorAll('#newProductBarcodeRows .pm-barcode-row')]
-  .map(row=>({code:row.querySelector('.pm-barcode-code').value.trim(),stock:Math.max(0,Math.floor(Number(row.querySelector('.pm-barcode-qty').value)||0))}))
-  .filter(row=>row.code);
+ const barcodeRows=[...document.querySelectorAll('#newProductBarcodeRows .pm-barcode-row')].map(row=>({code:row.querySelector('.pm-barcode-code').value.trim(),stock:Math.max(0,Math.floor(Number(row.querySelector('.pm-barcode-qty').value)||0))})).filter(row=>row.code);
  const barcode=barcodeRows[0]?.code||'';
  const hpp=Number(hppRaw.replace(/[^0-9]/g,''));
  const price=Number(priceRaw.replace(/[^0-9]/g,''));
- if(!name){toast('Masukkan nama produk');document.getElementById('newProductName').focus();resetSaveButton();return;}
- if(!hppRaw||!Number.isFinite(hpp)||hpp<0){toast('Masukkan HPP yang valid');document.getElementById('newProductHpp').focus();resetSaveButton();return;}
- if(!priceRaw||!Number.isFinite(price)||price<=0){toast('Masukkan harga jual yang valid');document.getElementById('newProductPrice').focus();resetSaveButton();return;}
- if(products.some(p=>p.name.toLowerCase()===name.toLowerCase())){toast('Nama produk sudah digunakan');resetSaveButton();return;}
+ if(!name){toast('Masukkan nama produk');document.getElementById('newProductName').focus();return;}
+ if(!hppRaw||!Number.isFinite(hpp)||hpp<0){toast('Masukkan HPP yang valid');document.getElementById('newProductHpp').focus();return;}
+ if(!priceRaw||!Number.isFinite(price)||price<=0){toast('Masukkan harga jual yang valid');document.getElementById('newProductPrice').focus();return;}
+ if(products.some(p=>p.name.toLowerCase()===name.toLowerCase())){toast('Nama produk sudah digunakan');return;}
  const id=products.reduce((max,p)=>Math.max(max,Number(p.id)||0),0)+1;
  const stockManual=Math.max(0,Math.floor(Number(document.getElementById('newProductStockManual').value)||0));
  const stockEcer=Math.max(0,Math.floor(Number(document.getElementById('newProductStockEcer').value)||0));
  const unit=document.getElementById('newProductUnit').value;
  const product={id,name,category,desc:'1 pcs',unit,price:price/1000,cost:hpp/1000,barcode,barcodes:barcodeRows.map(row=>row.code),barcodeStocks:barcodeRows,barcodeStock:barcodeRows.reduce((sum,row)=>sum+row.stock,0),stockManual,manualStock:stockManual,stockBarcode:barcodeRows.reduce((sum,row)=>sum+row.stock,0),stockEcer,ecerStock:stockEcer,pcsStock:stockEcer,photo:selectedProductPhoto,icon:'📦'};
- const previousProducts=products.slice();
  products.push(product);
- try{
-  // Pastikan folder tujuan benar-benar subfolder Produk Kasir sebelum menulis file.
-  if(phoneStorageMode){
-   if(!phoneFolderConnected()||!ensurePhoneDataFolders())throw new Error('Subfolder Produk Kasir di penyimpanan HP belum dapat diakses.');
-  }else{
-   if(!targetDirectoryHandle)throw new Error('Folder utama belum dipilih.');
-   if(!productDirectoryHandle){
-    const subfolder=await ensureProductSubfolder(true);
-    if(!subfolder)throw new Error('Subfolder Produk Kasir gagal dibuat.');
-    productDirectoryHandle=subfolder;
-   }
-   productFolderReady=true;
-  }
-  await writeProductsToJson();
-  const fields=['newProductName','newProductHpp','newProductPrice','newProductBarcode','newProductStockManual','newProductStockEcer','newProductUnit','newProductPhoto'];
-  fields.forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
-  document.getElementById('newProductBarcodeRows').replaceChildren();
-  addNewProductBarcodeRow();
-  selectedProductPhoto='';
-  document.getElementById('newProductPhotoLabel').textContent='Foto';
-  toast(`Produk ${name} berhasil disimpan ke subfolder Produk Kasir.`);
-  saved=true;
-  if(saveButton)saveButton.textContent='Tersimpan';
-  document.dispatchEvent(new CustomEvent('rekapinyu-product-saved'));
-  return true;
- }catch(error){
-  products=previousProducts;
-  try{await refreshProductsFromFolder(true,false);}catch(_){}
-  renderProducts();
-  console.error('Gagal menyimpan produk ke subfolder Produk Kasir:',error);
-  toast(`Gagal menyimpan ke Produk Kasir: ${error?.message||'Periksa izin folder.'}`);
-  return false;
- }finally{
-  if(saveButton){saveButton.disabled=false;if(!saved)saveButton.textContent='Simpan';}
- }
+ try{await writeProductsToJson();}
+ catch(error){products=products.filter(p=>String(p.id)!==String(id));renderProducts();toast('Gagal menyimpan file JSON stok produk. Periksa izin folder target.');return;}
+ document.getElementById('newProductName').value='';document.getElementById('newProductHpp').value='';document.getElementById('newProductPrice').value='';document.getElementById('newProductBarcode').value='';document.getElementById('newProductStockManual').value='';document.getElementById('newProductStockEcer').value='';document.getElementById('newProductUnit').value='';document.getElementById('newProductBarcodeRows').replaceChildren();addNewProductBarcodeRow();document.getElementById('newProductPhoto').value='';selectedProductPhoto='';document.getElementById('newProductPhotoLabel').textContent='Foto';
+ toast(`File JSON Manual, Barcode, dan Ecer untuk ${name} berhasil disimpan.`);
 }
 function addNewProductBarcodeRow(code='',stock=0){
  const wrap=document.getElementById('newProductBarcodeRows');if(!wrap)return;
@@ -3367,7 +3391,7 @@ document.getElementById('productEditForm').addEventListener('submit',async event
  const priceRaw=document.getElementById('editProductPrice').value.trim();
  const stockManualRaw=document.getElementById('editProductStockManual').value;
  const stockBarcodeRaw=document.getElementById('editProductStockBarcode').value;
- const hpp=Number(hppRaw.replace(/[^0-9]/g,'')),price=Number(priceRaw.replace(/[^0-9]/g,'')),stockManual=Number(stockManualRaw),stockBarcode=Number(stockBarcodeRaw);
+ const hpp=Number(hppRaw),price=Number(priceRaw),stockManual=Number(stockManualRaw),stockBarcode=Number(stockBarcodeRaw);
  if(!name){toast('Nama produk wajib diisi');document.getElementById('editProductName').focus();return;}
  if(hppRaw===''||!Number.isFinite(hpp)||hpp<0){toast('HPP tidak valid');document.getElementById('editProductHpp').focus();return;}
  if(priceRaw===''||!Number.isFinite(price)||price<=0){toast('Harga jual tidak valid');document.getElementById('editProductPrice').focus();return;}
@@ -3435,15 +3459,7 @@ async function chooseProductTargetFolder(){
   toast(`Folder ${chosen.name} dipilih. Subfolder Produk Kasir dan Laporan Kasir dibuat otomatis; ${products.length} produk dibaca dari Produk Kasir.`);
  }catch(error){if(error?.name!=='AbortError'){renderProducts();renderCart();toast('Folder target atau subfolder Produk Kasir/Laporan Kasir gagal disiapkan. Periksa izin folder.');}}
 }
-// Delegated capture handler keeps the folder action clickable after the toolbar
-// is moved into the mobile add-product sheet. Stop any competing sheet handlers.
-document.addEventListener('click',event=>{
- const folderButton=event.target.closest&&event.target.closest('#createProductFolderBtn');
- if(!folderButton)return;
- event.preventDefault();
- event.stopImmediatePropagation();
- chooseProductTargetFolder();
-},true);
+document.getElementById('createProductFolderBtn').addEventListener('click',chooseProductTargetFolder);
 
 async function writeKasirStockProductsToJson(changedProducts){
  const types=['Manual','Barcode','Ecer'];
@@ -3481,91 +3497,7 @@ async function writeKasirStockProductsToJson(changedProducts){
  }finally{folderReadBusy=false;}
 }
 
-function getKasirCartSubtotal(){
- return [...cart.entries()].reduce((sum,[key,qty])=>sum+(Number(findProductById(getCartProductId(key))?.price)||0)*(Number(qty)||0),0);
-}
-function rupiahLabel(value){return 'Rp '+Math.max(0,Math.round(Number(value)||0)).toLocaleString('id-ID');}
-function openKasirPayment(){
- if(!cart.size){toast('Keranjang masih kosong');return;}
- const modal=document.getElementById('kasirPaymentModal');
- const cashier=document.getElementById('kasirCashierName');
- if(cashier)cashier.value=String(document.getElementById('shiftMobile')?.textContent||'SHIFT').trim()||'SHIFT';
- document.getElementById('kasirCustomerName').value='';
- document.getElementById('kasirCashReceived').value='';
- document.getElementById('kasirPaymentDiscount').value=String(Math.max(0,Math.round(Number(discount)||0)*1000)||'');
- updateKasirPaymentPreview();
- modal.classList.add('is-open');modal.setAttribute('aria-hidden','false');
- setTimeout(()=>document.getElementById('kasirCashReceived')?.focus(),80);
-}
-function closeKasirPayment(){
- const modal=document.getElementById('kasirPaymentModal');
- modal.classList.remove('is-open');modal.setAttribute('aria-hidden','true');
-}
-function updateKasirPaymentPreview(){
- const subtotal=getKasirCartSubtotal()*1000;
- const discRaw=Math.max(0,Number(String(document.getElementById('kasirPaymentDiscount')?.value||'').replace(/[^0-9]/g,''))||0);
- const total=Math.max(0,subtotal-discRaw);
- const received=Math.max(0,Number(String(document.getElementById('kasirCashReceived')?.value||'').replace(/[^0-9]/g,''))||0);
- document.getElementById('kasirPaymentTotal').textContent=rupiahLabel(total);
- document.getElementById('kasirPaymentChange').textContent=rupiahLabel(Math.max(0,received-total));
- return {subtotal,discount:Math.min(subtotal,discRaw),total,received,change:Math.max(0,received-total)};
-}
-function buildKasirReceipt(data){
- const lines=['REKAPINYU','STRUK PEMBAYARAN','--------------------------------',`Pelanggan: ${data.customer||'-'}`,`Kasir: ${data.cashier||'SHIFT'}`,`Tanggal: ${new Date().toLocaleString('id-ID')}`,'--------------------------------'];
- for(const [key,qty] of cart.entries()){
-  const product=findProductById(getCartProductId(key));
-  if(product)lines.push(String(product.name||'Produk'),`${qty} x ${rupiahLabel((Number(product.price)||0)*1000)} = ${rupiahLabel((Number(product.price)||0)*Number(qty)*1000)}`);
- }
- lines.push('--------------------------------',`Total: ${rupiahLabel(data.total)}`,`Uang diterima: ${rupiahLabel(data.received)}`,`Diskon: ${rupiahLabel(data.discount)}`,`Kembalian: ${rupiahLabel(data.change)}`,'','Terima kasih','\\n\\n');
- return lines.join('\\n');
-}
-async function printKasirReceipt(receiptText){
-  const device = await window.ensureBluetoothPrinterConnected();
-  const services = await device.gatt.getPrimaryServices();
-  let writable = null;
-  for (const service of services) {
-    let chars = [];
-    try { chars = await service.getCharacteristics(); } catch (_) {}
-    writable = chars.find(ch => ch.properties?.writeWithoutResponse || ch.properties?.write);
-    if (writable) break;
-  }
-  if (!writable) {
-    throw new Error('Printer tidak menyediakan kanal cetak BLE yang dapat ditulis. Printer Bluetooth klasik/SPP memerlukan dukungan native Android.');
-  }
-  const bytes = new TextEncoder().encode(receiptText);
-  const chunkSize = Math.max(20, Math.min(180, Number(writable.maxWriteValueLength) || 180));
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    const chunk = bytes.slice(i, i + chunkSize);
-    if (writable.writeValueWithoutResponse && writable.properties.writeWithoutResponse) {
-      await writable.writeValueWithoutResponse(chunk);
-    } else {
-      await writable.writeValue(chunk);
-    }
-  }
-}
-document.getElementById('kasirPaymentDiscount')?.addEventListener('input',updateKasirPaymentPreview);
-document.getElementById('kasirCashReceived')?.addEventListener('input',updateKasirPaymentPreview);
-document.getElementById('kasirPaymentDiscount')?.addEventListener('blur',updateKasirPaymentPreview);
-document.getElementById('kasirCashReceived')?.addEventListener('blur',updateKasirPaymentPreview);
-document.getElementById('kasirPaymentClose')?.addEventListener('click',closeKasirPayment);
-document.getElementById('kasirPaymentCancel')?.addEventListener('click',closeKasirPayment);
-document.getElementById('kasirPaymentModal')?.addEventListener('click',event=>{if(event.target.id==='kasirPaymentModal')closeKasirPayment();});
-document.getElementById('kasirPaymentSavePrint')?.addEventListener('click',async()=>{
- const button=document.getElementById('kasirPaymentSavePrint');if(button.disabled)return;
- const values=updateKasirPaymentPreview(),customer=String(document.getElementById('kasirCustomerName').value||'').trim(),cashier=String(document.getElementById('kasirCashierName').value||'SHIFT').trim()||'SHIFT';
- if(values.received<values.total){toast('Uang diterima masih kurang dari total belanja');return;}
- button.disabled=true;button.textContent='Menyimpan...';
- try{
-  const receiptText=buildKasirReceipt({customer,cashier,...values});
-  const done=await completeSale({requirePayment:false,closeDrawer:true,paymentData:{customer,cashier,...values}});
-  if(!done)return;
-  closeKasirPayment();button.textContent='Mencetak...';
-  try{await printKasirReceipt(receiptText);toast('Transaksi tersimpan dan struk berhasil dicetak.');}
-  catch(error){console.warn('Cetak struk Bluetooth gagal:',error);toast('Transaksi tersimpan, tetapi cetak gagal: '+(error.message||'periksa printer Bluetooth'));}
- }finally{button.disabled=false;button.textContent='Simpan dan Cetak';}
-});
-
-async function completeSale({requirePayment=false,closeDrawer=false,paymentData=null}={}){
+async function completeSale({requirePayment=false,closeDrawer=false}={}){
  if(!cart.size){toast('Keranjang masih kosong');return false;}
  if(requirePayment&&!document.getElementById('payment').value){toast('Pilih metode pembayaran terlebih dahulu');return false;}
  if(!isProductStorageReady()){toast('Transaksi tidak disimpan: sambungkan folder target Produk Kasir terlebih dahulu');return false;}
@@ -3619,11 +3551,10 @@ async function completeSale({requirePayment=false,closeDrawer=false,paymentData=
   const now=new Date(),minute=now.getHours()*60+now.getMinutes();
   const shiftKey=(minute>=360&&minute<840)?'shift1':(minute>=840&&minute<1320)?'shift2':(minute<360?'shift1':'shift2');
   const saleItems=[...cart.values()].reduce((sum,qty)=>sum+(Number(qty)||0),0);
-  const saleGross=[...cart.entries()].reduce((sum,[key,qty])=>{const product=findProductById(getCartProductId(key));return sum+(Number(product?.price)||0)*(Number(qty)||0)*1000;},0);
-   const saleOmzet=Math.max(0,saleGross-(Number(paymentData?.discount)||0));
+  const saleOmzet=[...cart.entries()].reduce((sum,[key,qty])=>{const product=findProductById(getCartProductId(key));return sum+(Number(product?.price)||0)*(Number(qty)||0)*1000;},0);
   const saleProfit=[...cart.entries()].reduce((sum,[key,qty])=>{const product=findProductById(getCartProductId(key));return sum+((Number(product?.price)||0)-(Number(product?.cost)||0))*(Number(qty)||0)*1000;},0);
   const saved=readTransactionKasirRows();
-  saved.push({id:Date.now(),timestamp:now.toISOString(),dateKey:`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`,shift:shiftKey,cashier:String(paymentData?.cashier||'KASIR'),customer:String(paymentData?.customer||''),omzet:Math.round(saleOmzet),gross:Math.round(saleGross),discount:Math.round(Number(paymentData?.discount)||0),cashReceived:Math.round(Number(paymentData?.received)||0),change:Math.round(Number(paymentData?.change)||0),items:saleItems,profit:Math.round(saleProfit)});
+  saved.push({id:Date.now(),timestamp:now.toISOString(),dateKey:`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`,shift:shiftKey,cashier:'KASIR',omzet:Math.round(saleOmzet),items:saleItems,profit:Math.round(saleProfit)});
   const limited=saved.slice(-2000);
   if(phoneStorageMode){if(!phoneWriteJson('Transaksi Kasir/Transaksi.json',{schemaVersion:1,updatedAt:now.toISOString(),transactions:limited}))throw new Error('Gagal menyimpan Transaksi Kasir/Transaksi.json');}
   else localStorage.setItem('rekapinyu_transaksi_kasir_ringkasan_v1',JSON.stringify(limited));
@@ -3672,10 +3603,17 @@ async function saveCartDrawer(){
  if(done)cartDrawerSnapshot=null;
 }
 function cancelCartDrawer(){
- // Menutup drawer hanya menyembunyikan panel; isi keranjang tetap dipertahankan.
- // Keranjang hanya dikosongkan setelah transaksi berhasil disimpan.
+ if(cartDrawerSnapshot){
+  cart=new Map(cartDrawerSnapshot.cart);
+  cartSources=new Map([...(cartDrawerSnapshot.cartSources||new Map())].map(([id,value])=>[id,{...value,usedBarcodes:[...(value?.usedBarcodes||[])]}]));
+  discount=cartDrawerSnapshot.discount;
+  document.getElementById('promo').value=cartDrawerSnapshot.promo;
+  document.getElementById('payment').value=cartDrawerSnapshot.payment;
+  renderCart();
+ }
  cartDrawerSnapshot=null;
  closeCartDrawer();
+ toast('Perubahan keranjang dibatalkan');
 }
 // Transaksi Kasir: ringkasan harian per shift, mengikuti susunan kartu pada referensi.
 const TRANSAKSI_KASIR_STORAGE_KEY='rekapinyu_transaksi_kasir_ringkasan_v1';
@@ -3741,153 +3679,64 @@ function renderTransactionKasir(){
  }).join('');
 }
 
-// SINGLE MOBILE NAVIGATION CONTROLLER
-// All mobile sidebar, Beranda shortcut, and dock navigation is handled here.
-// Switching views only changes state/classes; expensive product rendering is lazy.
-const sidebarMenuButtons = [...document.querySelectorAll('.mobile-nav button')];
-const homeDock = document.querySelector('.home-bottom-nav');
-
-function setMobileDockActive(tabName) {
-  homeDock?.querySelectorAll('[data-home-tab]').forEach(tab => {
-    const active = tab.dataset.homeTab === tabName;
-    tab.classList.toggle('is-active', active);
-    tab.setAttribute('aria-current', active ? 'page' : 'false');
-  });
-}
-
-function setMobileSidebarActive(index) {
-  sidebarMenuButtons.forEach((button, i) => {
-    const active = i === index;
-    button.classList.toggle('is-selected', active);
-    button.setAttribute('aria-pressed', String(active));
-  });
-}
-
-function navigateMobileView(view) {
-  const body = document.body;
-
-  // Always clear every previous view first; this prevents stale screens stacking.
-  body.classList.remove(
-    'mobile-product-menu',
-    'mobile-cashier-menu',
-    'mobile-transaction-menu',
-    'mobile-profile-menu'
-  );
-
-  if (typeof closeCartDrawer === 'function') closeCartDrawer();
-
-  if (view !== 'kasir' && typeof closeMobileBarcodeScanner === 'function') {
-    closeMobileBarcodeScanner();
-  }
-
-  if (view === 'beranda') {
-    currentMobileMenu = 'beranda';
-    setMobileSidebarActive(0);
-    setMobileDockActive('beranda');
-    return;
-  }
-
-  if (view === 'kasir') {
-    currentMobileMenu = 'kasir';
-    body.classList.add('mobile-cashier-menu');
-    setMobileSidebarActive(1);
-    setMobileDockActive('kasir');
-    requestAnimationFrame(() => {
-      if (!body.classList.contains('mobile-cashier-menu')) return;
-      renderProducts();
+// Sidebar menu click state: Kasir explicitly opens the cashier page shown in the reference.
+const sidebarMenuButtons = document.querySelectorAll('.mobile-nav button');
+sidebarMenuButtons.forEach((button,index) => {
+  button.setAttribute('aria-pressed', 'false');
+  button.addEventListener('click', () => {
+    sidebarMenuButtons.forEach(item => {
+      const selected = item === button;
+      item.classList.toggle('is-selected', selected);
+      item.setAttribute('aria-pressed', String(selected));
     });
-    if (isProductStorageReady() && !folderReadBusy) {
-      refreshProductsFromFolder(false, false).catch(error => {
-        console.warn('Penyegaran JSON Kasir gagal:', error);
-      });
+    // Produk Kasir (icon ke-3) keeps its product-entry toolbar. Kasir (icon ke-2)
+    // opens the screenshot-matched cashier toolbar, clickable product cards, and floating cart.
+    currentMobileMenu = index===0 ? 'beranda' : (index===2 ? 'produk' : 'kasir');
+    document.body.classList.toggle('mobile-product-menu', currentMobileMenu==='produk');
+    document.body.classList.toggle('mobile-cashier-menu', index===1);
+    if(index!==1)closeMobileBarcodeScanner();
+    document.querySelectorAll('.home-bottom-nav button').forEach((tab,tabIndex) => tab.classList.toggle('is-active', tabIndex===index));
+    renderProducts();
+    if(index===1&&isProductStorageReady()&&!folderReadBusy){
+      // Refresh otomatis dari Produk Kasir saat menu Kasir dibuka; file yang tidak berubah tidak diparse ulang.
+      refreshProductsFromFolder(false,false).catch(error=>console.warn('Penyegaran JSON Kasir gagal:',error));
     }
-    return;
-  }
-
-  if (view === 'produk') {
-    currentMobileMenu = 'produk';
-    body.classList.add('mobile-product-menu');
-    setMobileSidebarActive(2);
-    setMobileDockActive('');
-    requestAnimationFrame(() => {
-      if (!body.classList.contains('mobile-product-menu')) return;
-      renderProducts();
-    });
-    return;
-  }
-
-  if (view === 'transaksi') {
-    currentMobileMenu = 'transaksi';
-    body.classList.add('mobile-transaction-menu');
-    setMobileSidebarActive(-1);
-    setMobileDockActive('');
-    renderTransactionKasir();
-    return;
-  }
-
-  if (view === 'profil') {
-    currentMobileMenu = 'profil';
-    body.classList.add('mobile-profile-menu');
-    setMobileSidebarActive(-1);
-    setMobileDockActive('akun');
-    return;
-  }
-}
-
-// One delegated click handler replaces the previous per-button handlers.
-document.addEventListener('click', event => {
-  const sidebarButton = event.target.closest('.mobile-nav button');
-  if (sidebarButton) {
-    const index = sidebarMenuButtons.indexOf(sidebarButton);
-    if (index === 0) navigateMobileView('beranda');
-    else if (index === 1) navigateMobileView('kasir');
-    else if (index === 2) navigateMobileView('produk');
-    return;
-  }
-
-  const dockTab = event.target.closest('.home-bottom-nav [data-home-tab]');
-  if (dockTab) {
-    const tab = dockTab.dataset.homeTab;
-    if (tab === 'beranda') navigateMobileView('beranda');
-    else if (tab === 'kasir') navigateMobileView('kasir');
-    else if (tab === 'akun') navigateMobileView('profil');
-    return;
-  }
-
-  const homeMenu = event.target.closest('[data-home-menu]');
-  if (homeMenu) {
-    const index = Number(homeMenu.dataset.homeMenu);
-    if (index === 1) navigateMobileView('kasir');
-    else if (index === 2) {
-      // Reuse the existing Produk Kasir entry hook for folder permission refresh.
-      sidebarMenuButtons[2]?.click();
+  });
+});
+document.querySelectorAll('.home-bottom-nav button').forEach((tab,index) => {
+  tab.addEventListener('click', () => {
+    document.body.classList.remove('mobile-transaction-menu','mobile-profile-menu');
+    if(index===2){
+      document.querySelectorAll('.home-bottom-nav button').forEach((item,i)=>item.classList.toggle('is-active',i===2));
+      document.body.classList.add('mobile-profile-menu');
+      closeMobileBarcodeScanner();
+      return;
     }
-    return;
-  }
-
-  if (event.target.closest('[data-transaction-kasir-open]')) {
-    navigateMobileView('transaksi');
-  }
+    if (index < sidebarMenuButtons.length) sidebarMenuButtons[index].click();
+  });
 });
-
-// Start on Beranda without firing a synthetic click or rendering product cards.
-navigateMobileView('beranda');
-
-document.getElementById('cartFab').addEventListener('click', openCartDrawer);
-document.getElementById('cartSaveBtn').addEventListener('click', openKasirPayment);
-document.getElementById('cartCancelBtn').addEventListener('click', cancelCartDrawer);
-document.getElementById('cartDrawerBackdrop').addEventListener('click', cancelCartDrawer);
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && document.getElementById('cartDrawer').classList.contains('is-open')) {
-    cancelCartDrawer();
-  }
+document.querySelectorAll('[data-home-menu]').forEach(tile => {
+  tile.addEventListener('click', () => {
+    const index = Number(tile.dataset.homeMenu);
+    document.body.classList.remove('mobile-transaction-menu');
+    if (sidebarMenuButtons[index]) sidebarMenuButtons[index].click();
+  });
 });
-window.addEventListener('resize', () => { renderCart(); });
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && document.body.classList.contains('mobile-transaction-menu')) {
-    renderTransactionKasir();
-  }
+document.querySelector('[data-transaction-kasir-open]')?.addEventListener('click',()=>{
+ document.body.classList.remove('mobile-product-menu','mobile-cashier-menu');
+ document.body.classList.add('mobile-transaction-menu');
+ document.querySelectorAll('.home-bottom-nav button').forEach((tab,index)=>tab.classList.toggle('is-active',index===2));
+ renderTransactionKasir();
 });
+// Open Beranda by default on mobile.
+sidebarMenuButtons[0]?.click();
+document.getElementById('cartFab').addEventListener('click',openCartDrawer);
+document.getElementById('cartSaveBtn').addEventListener('click',saveCartDrawer);
+document.getElementById('cartCancelBtn').addEventListener('click',cancelCartDrawer);
+document.getElementById('cartDrawerBackdrop').addEventListener('click',cancelCartDrawer);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('cartDrawer').classList.contains('is-open'))cancelCartDrawer()});
+window.addEventListener('resize',()=>{renderCart()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&document.body.classList.contains('mobile-transaction-menu'))renderTransactionKasir();});
 
 // Firebase logout: sign out from Firebase first, then clear compatible app auth markers.
 async function logoutAndRedirectToLogin(){
@@ -3958,44 +3807,7 @@ renderCategories();renderProducts();renderCart();
  });
 })();
 
-/* Pemulihan folder/JSON memakai satu jalur bersama. Load, pageshow, focus,
-   dan visibilitychange yang berdekatan tidak boleh memulai pembacaan ulang. */
-let rekapinyuLifecycleRestorePromise=null;
-let rekapinyuLastLifecycleRestoreAt=0;
-async function resumeRekapinyuAfterLifecycle(){
- if(document.hidden)return;
- if(rekapinyuLifecycleRestorePromise)return rekapinyuLifecycleRestorePromise;
- const now=Date.now();
- if(now-rekapinyuLastLifecycleRestoreAt<2500)return;
- rekapinyuLastLifecycleRestoreAt=now;
- rekapinyuLifecycleRestorePromise=(async()=>{
-  try{
-   if(!isProductStorageReady()){
-    await restoreProductFolderOnStartup();
-   }else{
-    if(phoneStorageMode){
-     const fs=getPhoneFS();
-     if(!fs||!fs.hasAccess()){
-      productFolderReady=false;renderProducts();renderCart();return;
-     }
-     if(!ensurePhoneDataFolders())throw new Error('Subfolder Produk Kasir tidak tersedia');
-    }
-    await refreshProductsFromFolder(false,false);
-   }
-  }catch(error){
-   console.warn('Pemulihan aplikasi setelah lifecycle gagal:',error);
-   renderProducts();renderCart();
-  }
- })().finally(()=>{rekapinyuLifecycleRestorePromise=null;});
- return rekapinyuLifecycleRestorePromise;
-}
-// Gunakan jalur pemulihan tunggal juga pada pemuatan halaman pertama.
-window.addEventListener('load',()=>resumeRekapinyuAfterLifecycle(),{once:true});
-window.addEventListener('pageshow',()=>{bindRupiahNominalInputs();resumeRekapinyuAfterLifecycle();});
-window.addEventListener('focus',()=>{resumeRekapinyuAfterLifecycle();});
-document.addEventListener('visibilitychange',()=>{
- if(!document.hidden)resumeRekapinyuAfterLifecycle();
-});
+window.addEventListener('load',()=>restoreProductFolderOnStartup(),{once:true});
 </script>
 <script type="module">
   import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js';
@@ -4018,7 +3830,6 @@ document.addEventListener('visibilitychange',()=>{
     const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getFirestore(app);
-
     window.__rekapinyuSyncProdukBarcodeCollection=async function(rows){
       if(!Array.isArray(rows))throw new Error('Data produk MobileApk tidak valid.');
       let owner=String(auth.currentUser?.uid||'').trim();
@@ -4090,10 +3901,7 @@ document.addEventListener('visibilitychange',()=>{
         // Batas waktu ini mencegah hasil scan lama diputar ulang saat aplikasi dibuka.
         let lastMobileExternalScannerEventId = '';
         let mobileScannerInitialSnapshotLoaded = false;
-        let scannerReconnectTimer = null;
-        let scannerReconnectDelay = 1000;
-        const handleScannerSnapshot = snapshot => {
-          scannerReconnectDelay = 1000;
+        scannerSnapshotUnsubscribe = onSnapshot(kasirRef, snapshot => {
           const data = snapshot.exists() ? snapshot.data() : null;
 
           // Pisahkan kanal berdasarkan viewport: desktop tetap memakai ScannerLastScan.
@@ -4134,26 +3942,10 @@ document.addEventListener('visibilitychange',()=>{
               }
             }
           }
-        };
-        const handleScannerListenerError = error => {
-          console.warn('Penerimaan scanner eksternal terputus; mencoba menyambungkan kembali:', error);
-          window.dispatchEvent(new CustomEvent('rekapinyu:scanner-error', { detail: { message: error?.message || 'Koneksi scanner terputus; menyambungkan kembali.' } }));
-          if (scannerReconnectTimer) clearTimeout(scannerReconnectTimer);
-          const wait = scannerReconnectDelay;
-          scannerReconnectDelay = Math.min(scannerReconnectDelay * 2, 15000);
-          scannerReconnectTimer = setTimeout(() => {
-            if (auth.currentUser?.uid !== user.uid) return;
-            try {
-              if (scannerSnapshotUnsubscribe) scannerSnapshotUnsubscribe();
-              scannerSnapshotUnsubscribe = onSnapshot(kasirRef, handleScannerSnapshot, handleScannerListenerError);
-              console.info('[Rekapinyu Scanner] Mencoba mengaktifkan kembali penerima barcode.');
-            } catch (reconnectError) {
-              console.warn('[Rekapinyu Scanner] Gagal memasang ulang listener:', reconnectError);
-              handleScannerListenerError(reconnectError);
-            }
-          }, wait);
-        };
-        scannerSnapshotUnsubscribe = onSnapshot(kasirRef, handleScannerSnapshot, handleScannerListenerError);
+        }, error => {
+          console.warn('Penerimaan scanner eksternal tidak tersedia:', error);
+          window.dispatchEvent(new CustomEvent('rekapinyu:scanner-error', { detail: { message: error?.message || 'Koneksi scanner gagal' } }));
+        });
         if (typeof window.rekapinyuBluetoothReconnect === 'function') setTimeout(() => window.rekapinyuBluetoothReconnect(), 350);
       }
     });
@@ -4166,243 +3958,32 @@ document.addEventListener('visibilitychange',()=>{
 
 <script>
 (function () {
-  const refreshButton = document.getElementById('homeProfileButton');
-  const roleButton = document.getElementById('homeRoleDockButton');
-  const roleLabel = document.getElementById('homeRoleDockLabel');
+  const profileButton = document.getElementById('homeProfileButton');
   const dropdown = document.getElementById('homeProfileDropdown');
-  /* Render the role picker directly under body so fixed centering is relative to the phone viewport, not the dock. */
-  if (dropdown && dropdown.parentElement !== document.body) document.body.appendChild(dropdown);
-  const PASSWORD_PREFIX = 'rekapinyu_role_password_v1_';
-  const ACTIVE_ROLE_KEY = 'rekapinyu_dock_active_role';
-  if (refreshButton) refreshButton.addEventListener('click', function () { window.location.reload(); });
-  if (!roleButton || !dropdown) return;
+  if (!profileButton || !dropdown) return;
 
-  let activeRole = 'Admin';
-  try {
-    const savedRole = localStorage.getItem(ACTIVE_ROLE_KEY);
-    if (savedRole === 'Admin' || savedRole === 'Karyawan') activeRole = savedRole;
-  } catch (_) {}
-  if (roleLabel) roleLabel.textContent = activeRole;
-  roleButton.setAttribute('aria-label', 'Mode ' + activeRole);
-  dropdown.querySelectorAll('[data-home-role]').forEach(function (item) {
-    item.classList.toggle('is-selected', item.dataset.homeRole === activeRole);
-  });
-
-  let overlay = document.getElementById('homeRoleAuthOverlay');
-  if (!overlay) {
-    overlay = document.createElement('div');
-    overlay.id = 'homeRoleAuthOverlay';
-    overlay.className = 'home-role-auth-overlay';
-    overlay.setAttribute('aria-hidden', 'true');
-    overlay.innerHTML = '<section class="home-role-auth-card" role="dialog" aria-modal="true" aria-labelledby="homeRoleAuthTitle">' +
-      '<button type="button" class="home-role-auth-close" id="homeRoleAuthClose" aria-label="Tutup"><span class="material-symbols-rounded">close</span></button>' +
-      '<div class="home-role-auth-icon" id="homeRoleAuthIcon"><span class="material-symbols-rounded">admin_panel_settings</span></div>' +
-      '<h2 id="homeRoleAuthTitle">Mode Admin</h2>' +
-      '<p class="home-role-auth-description" id="homeRoleAuthDescription"></p>' +
-      '<div id="homeRoleAuthContent"></div>' +
-      '</section>';
-    document.body.appendChild(overlay);
-  }
-
-  const authTitle = overlay.querySelector('#homeRoleAuthTitle');
-  const authDescription = overlay.querySelector('#homeRoleAuthDescription');
-  const authIcon = overlay.querySelector('#homeRoleAuthIcon');
-  const authContent = overlay.querySelector('#homeRoleAuthContent');
-  const closeButton = overlay.querySelector('#homeRoleAuthClose');
-  let pendingRole = 'Admin';
-  let mode = 'login';
-
-  function passwordKey(role) { return PASSWORD_PREFIX + role.toLowerCase(); }
-  function getStoredPassword(role) {
-    try { return localStorage.getItem(passwordKey(role)); } catch (_) { return null; }
-  }
-  async function hashPassword(value) {
-    if (!window.crypto || !window.crypto.subtle || !window.TextEncoder) {
-      throw new Error('Browser tidak mendukung penyimpanan password aman. Buka aplikasi melalui koneksi HTTPS terbaru.');
-    }
-    const bytes = new TextEncoder().encode(String(value));
-    const digest = await window.crypto.subtle.digest('SHA-256', bytes);
-    return Array.from(new Uint8Array(digest)).map(function (byte) {
-      return byte.toString(16).padStart(2, '0');
-    }).join('');
-  }
-  function setMessage(message, type) {
-    const messageNode = authContent.querySelector('.home-role-auth-message');
-    if (!messageNode) return;
-    messageNode.textContent = message || '';
-    messageNode.className = 'home-role-auth-message' + (type ? ' is-' + type : '');
-  }
-  function showOverlay() {
-    overlay.classList.add('is-visible');
-    overlay.setAttribute('aria-hidden', 'false');
-    document.body.classList.add('home-role-auth-open');
-    const input = authContent.querySelector('input');
-    if (input) setTimeout(function () { input.focus(); }, 80);
-  }
-  function closeOverlay() {
-    overlay.classList.remove('is-visible');
-    overlay.setAttribute('aria-hidden', 'true');
-    document.body.classList.remove('home-role-auth-open');
-  }
-  function renderHeader(role, title, description) {
-    const isAdmin = role === 'Admin';
-    authIcon.innerHTML = '<span class="material-symbols-rounded">' + (isAdmin ? 'admin_panel_settings' : 'badge') + '</span>';
-    authIcon.classList.toggle('is-admin', isAdmin);
-    authIcon.classList.toggle('is-employee', !isAdmin);
-    authTitle.textContent = title;
-    authDescription.textContent = description;
-  }
-  function renderCreate(role, notice) {
-    mode = 'create';
-    renderHeader(role, 'Buat Password ' + role, 'Buat password untuk mengamankan akses mode ' + role + '.');
-    authContent.innerHTML = '<form id="homeRoleAuthForm" novalidate>' +
-      '<label class="home-role-auth-label" for="homeRolePasswordInput">Password baru</label>' +
-      '<input id="homeRolePasswordInput" class="home-role-auth-input" type="password" autocomplete="new-password" placeholder="Buat password" minlength="4" required>' +
-      '<p class="home-role-auth-hint">Minimal 4 karakter.</p>' +
-      '<p class="home-role-auth-message" role="status"></p>' +
-      '<button type="submit" class="home-role-auth-primary"><span class="material-symbols-rounded">save</span>Simpan</button>' +
-      '</form>';
-    bindForm(function (form) {
-      const password = form.querySelector('input').value;
-      if (password.length < 4) return setMessage('Password minimal 4 karakter.', 'error');
-      const submit = form.querySelector('button[type="submit"]');
-      submit.disabled = true;
-      submit.textContent = 'Menyimpan...';
-      hashPassword(password).then(function (hash) {
-        localStorage.setItem(passwordKey(role), hash);
-        activateRole(role);
-        closeOverlay();
-      }).catch(function (error) {
-        setMessage(error.message || 'Password gagal disimpan.', 'error');
-        submit.disabled = false;
-        submit.innerHTML = '<span class="material-symbols-rounded">save</span>Simpan';
-      });
-    });
-    if (notice) setMessage(notice, 'info');
-    showOverlay();
-  }
-  function renderLogin(role, notice) {
-    mode = 'login';
-    renderHeader(role, 'Masuk ' + role, 'Masukkan password untuk melanjutkan ke mode ' + role + '.');
-    authContent.innerHTML = '<form id="homeRoleAuthForm" novalidate>' +
-      '<label class="home-role-auth-label" for="homeRolePasswordInput">Masukkan password</label>' +
-      '<input id="homeRolePasswordInput" class="home-role-auth-input" type="password" autocomplete="current-password" placeholder="Masukkan password" required>' +
-      '<p class="home-role-auth-message" role="status"></p>' +
-      '<div class="home-role-auth-actions">' +
-        '<button type="button" class="home-role-auth-secondary" id="homeRoleChangePassword"><span class="material-symbols-rounded">key</span>Ubah Password</button>' +
-        '<button type="submit" class="home-role-auth-primary"><span class="material-symbols-rounded">login</span>Masuk</button>' +
-      '</div>' +
-      '</form>';
-    bindForm(async function (form) {
-      const password = form.querySelector('input').value;
-      if (!password) return setMessage('Masukkan password terlebih dahulu.', 'error');
-      try {
-        const hash = await hashPassword(password);
-        if (hash !== getStoredPassword(role)) return setMessage('Password tidak sesuai.', 'error');
-        activateRole(role);
-        closeOverlay();
-      } catch (error) {
-        setMessage(error.message || 'Tidak dapat memeriksa password.', 'error');
-      }
-    });
-    authContent.querySelector('#homeRoleChangePassword').addEventListener('click', async function () {
-      const currentPassword = authContent.querySelector('input').value;
-      if (!currentPassword) return setMessage('Masukkan password saat ini untuk mengubah password.', 'error');
-      try {
-        const hash = await hashPassword(currentPassword);
-        if (hash !== getStoredPassword(role)) return setMessage('Password saat ini tidak sesuai.', 'error');
-        renderChangePassword(role);
-      } catch (error) {
-        setMessage(error.message || 'Tidak dapat memeriksa password.', 'error');
-      }
-    });
-    if (notice) setMessage(notice, 'success');
-    showOverlay();
-  }
-  function renderChangePassword(role) {
-    mode = 'change';
-    renderHeader(role, 'Ubah Password ' + role, 'Masukkan dan konfirmasi password baru.');
-    authContent.innerHTML = '<form id="homeRoleAuthForm" novalidate>' +
-      '<label class="home-role-auth-label" for="homeRoleNewPassword">Password baru</label>' +
-      '<input id="homeRoleNewPassword" class="home-role-auth-input" type="password" autocomplete="new-password" placeholder="Password baru" required>' +
-      '<label class="home-role-auth-label home-role-auth-label-second" for="homeRoleConfirmPassword">Ulangi password baru</label>' +
-      '<input id="homeRoleConfirmPassword" class="home-role-auth-input" type="password" autocomplete="new-password" placeholder="Ulangi password baru" required>' +
-      '<p class="home-role-auth-message" role="status"></p>' +
-      '<div class="home-role-auth-actions">' +
-        '<button type="button" class="home-role-auth-secondary" id="homeRoleBackToLogin"><span class="material-symbols-rounded">arrow_back</span>Kembali</button>' +
-        '<button type="submit" class="home-role-auth-primary"><span class="material-symbols-rounded">save</span>Simpan</button>' +
-      '</div>' +
-      '</form>';
-    bindForm(async function (form) {
-      const inputs = form.querySelectorAll('input');
-      const nextPassword = inputs[0].value;
-      const confirmPassword = inputs[1].value;
-      if (nextPassword.length < 4) return setMessage('Password baru minimal 4 karakter.', 'error');
-      if (nextPassword !== confirmPassword) return setMessage('Konfirmasi password tidak sama.', 'error');
-      const submit = form.querySelector('button[type="submit"]');
-      submit.disabled = true;
-      try {
-        const hash = await hashPassword(nextPassword);
-        localStorage.setItem(passwordKey(role), hash);
-        renderLogin(role, 'Password berhasil diubah. Silakan masuk dengan password baru.');
-      } catch (error) {
-        setMessage(error.message || 'Password gagal diubah.', 'error');
-        submit.disabled = false;
-      }
-    });
-    authContent.querySelector('#homeRoleBackToLogin').addEventListener('click', function () { renderLogin(role); });
-    showOverlay();
-  }
-  function bindForm(handler) {
-    const form = authContent.querySelector('#homeRoleAuthForm');
-    form.addEventListener('submit', function (event) {
-      event.preventDefault();
-      handler(form);
-    });
-  }
-  function activateRole(role) {
-    activeRole = role;
-    if (roleLabel) roleLabel.textContent = role;
-    roleButton.setAttribute('aria-label', 'Mode ' + role);
-    dropdown.querySelectorAll('[data-home-role]').forEach(function (item) {
-      item.classList.toggle('is-selected', item.dataset.homeRole === role);
-    });
-    try { localStorage.setItem(ACTIVE_ROLE_KEY, role); } catch (_) {}
-    document.body.dataset.rekapinyuRole = role.toLowerCase();
-    window.dispatchEvent(new CustomEvent('rekapinyu:role-changed', { detail: { role: role } }));
-  }
-  function openRole(role) {
-    pendingRole = role;
-    dropdown.hidden = true;
-    roleButton.setAttribute('aria-expanded', 'false');
-    if (!getStoredPassword(role)) renderCreate(role);
-    else renderLogin(role);
-  }
-
-  roleButton.addEventListener('click', function (event) {
+  profileButton.addEventListener('click', function (event) {
     event.stopPropagation();
     const opening = dropdown.hidden;
     dropdown.hidden = !opening;
-    roleButton.setAttribute('aria-expanded', String(opening));
+    profileButton.setAttribute('aria-expanded', String(opening));
   });
+
   dropdown.addEventListener('click', function (event) {
     const option = event.target.closest('[data-home-role]');
     if (!option) return;
-    event.stopPropagation();
-    openRole(option.dataset.homeRole);
+    dropdown.querySelectorAll('[data-home-role]').forEach(function (item) {
+      item.classList.toggle('is-selected', item === option);
+    });
+    dropdown.hidden = true;
+    profileButton.setAttribute('aria-expanded', 'false');
   });
+
   document.addEventListener('click', function (event) {
-    if (!dropdown.contains(event.target) && !roleButton.contains(event.target)) {
+    if (!event.target.closest('.home-profile-wrap')) {
       dropdown.hidden = true;
-      roleButton.setAttribute('aria-expanded', 'false');
+      profileButton.setAttribute('aria-expanded', 'false');
     }
-  });
-  closeButton.addEventListener('click', closeOverlay);
-  overlay.addEventListener('click', function (event) {
-    if (event.target === overlay) closeOverlay();
-  });
-  document.addEventListener('keydown', function (event) {
-    if (event.key === 'Escape' && overlay.classList.contains('is-visible')) closeOverlay();
   });
 })();
 </script>
@@ -4502,7 +4083,7 @@ document.addEventListener('visibilitychange',()=>{
  };
  handle.addEventListener('pointerup',finishDrag);
  handle.addEventListener('pointercancel',finishDrag);
- document.addEventListener('rekapinyu-product-saved',hideSheet);
+ document.addEventListener('click',event=>{if(event.target.closest('#saveProductBtn'))hideSheet();});
 })();
 </script>
 
@@ -4562,7 +4143,7 @@ document.addEventListener('visibilitychange',()=>{
   width:100%!important;max-width:560px!important;
   height:85dvh!important;max-height:85dvh!important;min-height:0!important;
   overflow:hidden!important;
-  padding:12px 16px calc(20px + 82px + env(safe-area-inset-bottom,0px))!important;
+  padding:12px 16px 20px!important;
   border-radius:22px 22px 0 0!important;
   background:#fff!important;
  }
@@ -4654,6 +4235,9 @@ document.addEventListener('visibilitychange',()=>{
  body.mobile-transaction-menu .main{display:block!important;position:fixed!important;inset:0!important;width:100%!important;height:100dvh!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important;background:#f3f5f8!important}
  body.mobile-transaction-menu .main>*:not(#transactionKasirScreen):not(.mobile-home){display:none!important}
  body.mobile-transaction-menu #transactionKasirScreen{display:block!important;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;overflow-y:auto!important;overflow-x:hidden!important;padding:12px 10px 92px!important;box-sizing:border-box!important;background:#f3f5f8!important;-webkit-overflow-scrolling:touch}
+ body.mobile-transaction-menu .mobile-home{display:block!important;position:fixed!important;inset:0!important;width:100%!important;height:100dvh!important;background:transparent!important;pointer-events:none!important;z-index:1190!important}
+ body.mobile-transaction-menu .mobile-home>:not(.home-bottom-nav){display:none!important}
+ body.mobile-transaction-menu .home-bottom-nav{display:grid!important;position:fixed!important;z-index:1300!important;left:50%!important;right:auto!important;bottom:max(12px,env(safe-area-inset-bottom))!important;transform:translateX(-50%)!important;width:min(285px,calc(100% - 44px))!important;height:56px!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;padding:5px 9px!important;border:1px solid #e6eaf2!important;border-radius:30px!important;background:#fff!important;box-shadow:0 5px 20px #17264a26!important;pointer-events:auto!important}
  .transaction-kasir-list{display:flex;flex-direction:column;gap:13px;width:100%;max-width:720px;margin:0 auto}
  .transaction-day-card{width:100%;padding:12px 11px 11px;border:1px solid #edf0f3;border-radius:13px;background:#fff;box-shadow:0 3px 12px rgba(26,42,68,.07);box-sizing:border-box}
  .transaction-day-id{margin:0 0 6px;color:#9aa3b1;font-size:7px;line-height:1.2;font-weight:500}
@@ -4979,6 +4563,95 @@ body.mobile-transaction-menu #transactionKasirScreen .transaction-metric strong.
 </style>
 
 
+<style id="transaction-kasir-restore-bottom-dock">
+@media screen and (orientation:portrait) and (max-width:1100px){
+  /* Keep the main content hidden, but explicitly preserve the floating bottom dock. */
+  body.mobile-transaction-menu .main>*:not(#transactionKasirScreen):not(.mobile-home):not(.home-bottom-nav){display:none!important}
+  body.mobile-transaction-menu .main>.home-bottom-nav{display:grid!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}
+}
+</style>
+
+
+
+<style id="transaction-kasir-force-visible-capsule-dock">
+@media screen and (orientation:portrait) and (max-width:1100px){
+  /* The dock is a direct sibling of mobile-home and transactionKasirScreen inside main.
+     Force that exact capsule to remain visible above the transaction screen. */
+  html body.mobile-transaction-menu main.main > nav.home-bottom-nav{
+    display:flex!important;
+    flex-direction:row!important;
+    align-items:center!important;
+    justify-content:space-around!important;
+    visibility:visible!important;
+    opacity:1!important;
+    position:fixed!important;
+    left:50%!important;
+    right:auto!important;
+    top:auto!important;
+    bottom:max(12px,env(safe-area-inset-bottom))!important;
+    transform:translateX(-50%)!important;
+    width:min(285px,calc(100% - 44px))!important;
+    height:56px!important;
+    padding:5px 9px!important;
+    box-sizing:border-box!important;
+    border:1px solid #e6eaf2!important;
+    border-radius:30px!important;
+    background:#fff!important;
+    box-shadow:0 5px 20px #17264a26!important;
+    z-index:2147483000!important;
+    pointer-events:auto!important;
+    clip-path:none!important;
+    overflow:visible!important;
+  }
+  html body.mobile-transaction-menu main.main > nav.home-bottom-nav > button{
+    display:flex!important;
+    flex:1 1 0!important;
+    min-width:0!important;
+    height:100%!important;
+    flex-direction:column!important;
+    align-items:center!important;
+    justify-content:center!important;
+    gap:1px!important;
+    visibility:visible!important;
+    opacity:1!important;
+  }
+}
+</style>
+
+
+
+<style id="transaction-kasir-dock-specific-visibility-fix">
+@media screen and (orientation:portrait) and (max-width:1100px){
+  /* Override the broad sibling-hiding rule specifically for the actual dock nav. */
+  body.mobile-transaction-menu .main > nav.home-bottom-nav:not(#transactionKasirScreen):not(#mobileHome){
+    display:flex!important;
+    visibility:visible!important;
+    opacity:1!important;
+    position:fixed!important;
+    left:50%!important; right:auto!important; top:auto!important;
+    bottom:max(12px,env(safe-area-inset-bottom))!important;
+    transform:translateX(-50%)!important;
+    width:min(285px,calc(100% - 44px))!important;
+    height:56px!important; min-height:56px!important;
+    padding:5px 9px!important; box-sizing:border-box!important;
+    flex-direction:row!important; align-items:center!important; justify-content:space-around!important;
+    grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    border:1px solid #e6eaf2!important; border-radius:30px!important;
+    background:#fff!important; box-shadow:0 5px 20px #17264a26!important;
+    z-index:2147483647!important; pointer-events:auto!important;
+    clip-path:none!important; overflow:visible!important;
+  }
+  body.mobile-transaction-menu .main > nav.home-bottom-nav:not(#transactionKasirScreen):not(#mobileHome) > button{
+    display:flex!important; visibility:visible!important; opacity:1!important;
+    flex:1 1 0!important; min-width:0!important; height:100%!important;
+    flex-direction:column!important; align-items:center!important; justify-content:center!important;
+    gap:1px!important; padding:0!important;
+  }
+  body.mobile-transaction-menu .main > nav.home-bottom-nav:not(#transactionKasirScreen):not(#mobileHome) > button small{
+    display:block!important; visibility:visible!important; opacity:1!important;
+  }
+}
+</style>
 
 
 <script>
@@ -5068,320 +4741,8 @@ body.mobile-transaction-menu #transactionKasirScreen .transaction-metric strong.
 <!-- Tampilan keranjang portrait diselaraskan dengan foto referensi; hanya CSS drawer Kasir. -->
 
 
-
-<style id="home-role-auth-centered-popup">
-.home-role-dock-dropdown {
-  width:min(218px,calc(100vw - 36px))!important;
-  min-width:0!important;
-  padding:7px!important;
-  border-radius:17px!important;
-  border:1px solid #e4e9f2!important;
-  box-shadow:0 12px 32px rgba(18,34,65,.20)!important;
-  background:#fff!important;
-}
-.home-role-dock-dropdown .home-role-option {
-  display:flex!important;
-  align-items:center!important;
-  gap:11px!important;
-  min-height:48px!important;
-  padding:8px 11px!important;
-  border-radius:12px!important;
-  font-size:14px!important;
-  font-weight:700!important;
-  text-align:left!important;
-}
-.home-role-dock-dropdown .home-role-option>.material-symbols-rounded {
-  display:grid!important;
-  place-items:center!important;
-  width:33px!important;
-  height:33px!important;
-  flex:0 0 33px!important;
-  border-radius:11px!important;
-  font-size:21px!important;
-  background:#edf3ff!important;
-  color:#2563eb!important;
-}
-.home-role-dock-dropdown .home-role-option[data-home-role="Karyawan"]>.material-symbols-rounded:first-child {
-  background:#e8f8ef!important;
-  color:#13834f!important;
-}
-.home-role-dock-dropdown .home-role-option .role-option-arrow {
-  width:19px!important;
-  height:19px!important;
-  flex:0 0 19px!important;
-  margin-left:auto!important;
-  background:transparent!important;
-  color:#98a2b3!important;
-  font-size:19px!important;
-}
-.home-role-auth-overlay {
-  position:fixed!important;
-  inset:0!important;
-  z-index:2147483646!important;
-  display:none!important;
-  align-items:center!important;
-  justify-content:center!important;
-  box-sizing:border-box!important;
-  padding:22px!important;
-  background:rgba(12,22,40,.52)!important;
-  -webkit-backdrop-filter:blur(4px)!important;
-  backdrop-filter:blur(4px)!important;
-}
-.home-role-auth-overlay.is-visible { display:flex!important; }
-.home-role-auth-card {
-  position:relative!important;
-  box-sizing:border-box!important;
-  width:min(100%,365px)!important;
-  max-height:calc(100dvh - 44px)!important;
-  overflow:auto!important;
-  padding:27px 23px 23px!important;
-  border:1px solid rgba(226,232,240,.95)!important;
-  border-radius:23px!important;
-  background:#fff!important;
-  box-shadow:0 22px 65px rgba(0,0,0,.25)!important;
-  text-align:center!important;
-}
-.home-role-auth-close {
-  position:absolute!important;
-  top:12px!important;
-  right:12px!important;
-  display:grid!important;
-  place-items:center!important;
-  width:34px!important;
-  height:34px!important;
-  padding:0!important;
-  border:0!important;
-  border-radius:50%!important;
-  background:#f1f5f9!important;
-  color:#64748b!important;
-}
-.home-role-auth-close .material-symbols-rounded {font-size:21px!important}
-.home-role-auth-icon {
-  display:grid!important;
-  place-items:center!important;
-  width:60px!important;
-  height:60px!important;
-  margin:0 auto 13px!important;
-  border-radius:19px!important;
-  background:#edf3ff!important;
-  color:#2563eb!important;
-}
-.home-role-auth-icon.is-employee {background:#e8f8ef!important;color:#13834f!important}
-.home-role-auth-icon .material-symbols-rounded {font-size:32px!important}
-.home-role-auth-card h2 {
-  margin:0 28px 6px!important;
-  color:#172033!important;
-  font-size:20px!important;
-  line-height:1.25!important;
-  font-weight:800!important;
-}
-.home-role-auth-description {
-  margin:0 auto 20px!important;
-  max-width:270px!important;
-  color:#667085!important;
-  font-size:13px!important;
-  line-height:1.5!important;
-}
-.home-role-auth-label {
-  display:block!important;
-  margin:0 0 7px!important;
-  color:#344054!important;
-  font-size:12px!important;
-  font-weight:750!important;
-  text-align:left!important;
-}
-.home-role-auth-label-second {margin-top:13px!important}
-.home-role-auth-input {
-  display:block!important;
-  box-sizing:border-box!important;
-  width:100%!important;
-  height:48px!important;
-  margin:0!important;
-  padding:0 14px!important;
-  border:1px solid #d5ddea!important;
-  border-radius:12px!important;
-  outline:none!important;
-  background:#f8fafc!important;
-  color:#172033!important;
-  font-size:15px!important;
-  box-shadow:none!important;
-}
-.home-role-auth-input:focus {border-color:#5585ed!important;box-shadow:0 0 0 3px rgba(59,130,246,.13)!important;background:#fff!important}
-.home-role-auth-hint {margin:7px 0 0!important;color:#98a2b3!important;font-size:11px!important;text-align:left!important}
-.home-role-auth-message {min-height:17px!important;margin:9px 0 8px!important;color:#667085!important;font-size:12px!important;line-height:1.4!important;text-align:left!important}
-.home-role-auth-message:empty {visibility:hidden!important}
-.home-role-auth-message.is-error {color:#dc2626!important}
-.home-role-auth-message.is-success {color:#16834f!important}
-.home-role-auth-message.is-info {color:#315bb5!important}
-.home-role-auth-actions {display:flex!important;gap:9px!important;margin-top:11px!important}
-.home-role-auth-primary,.home-role-auth-secondary {
-  display:flex!important;
-  align-items:center!important;
-  justify-content:center!important;
-  gap:6px!important;
-  box-sizing:border-box!important;
-  min-width:0!important;
-  min-height:46px!important;
-  padding:0 10px!important;
-  border-radius:12px!important;
-  font-size:12px!important;
-  font-weight:800!important;
-  cursor:pointer!important;
-}
-.home-role-auth-actions .home-role-auth-primary,.home-role-auth-actions .home-role-auth-secondary {flex:1 1 0!important}
-.home-role-auth-primary {
-  width:100%!important;
-  border:1px solid #2860e8!important;
-  background:#2860e8!important;
-  color:#fff!important;
-}
-.home-role-auth-secondary {
-  border:1px solid #dbe3ef!important;
-  background:#f8fafc!important;
-  color:#344054!important;
-}
-.home-role-auth-primary .material-symbols-rounded,.home-role-auth-secondary .material-symbols-rounded {font-size:17px!important}
-.home-role-auth-primary:disabled {opacity:.65!important;cursor:wait!important}
-body.home-role-auth-open {overflow:hidden!important}
-@media screen and (max-width:480px) {
-  .home-role-auth-overlay {padding:20px!important}
-  .home-role-auth-card {width:min(100%,350px)!important;padding:25px 20px 20px!important;border-radius:21px!important}
-  .home-role-auth-card h2 {font-size:19px!important}
-}
-</style>
-<style id="mobile-menu-switch-speed-optimization">
-@media screen and (orientation:portrait) and (max-width:1100px) {
-  .mobile-home .home-content,
-  .mobile-home .home-services,
-  .mobile-home .home-grid-rekap,
-  .mobile-home .home-grid-kasir,
-  .mobile-nav,
-  .home-bottom-nav,
-  body.mobile-cashier-menu #products,
-  body.mobile-product-menu #products {
-    transition-duration: .08s !important;
-    animation-duration: .08s !important;
-  }
-}
-</style>
-
 </body>
-
-<style id="mobile-role-popup-center-and-cart-position-fix">
-@media screen and (max-width:1100px) {
-  #homeRoleAuthOverlay.home-role-auth-overlay,
-  .home-role-auth-overlay {
-    position:fixed!important;
-    inset:0!important;
-    width:100vw!important;
-    height:100dvh!important;
-    min-height:100vh!important;
-    display:none!important;
-    align-items:center!important;
-    justify-content:center!important;
-    padding:20px!important;
-    box-sizing:border-box!important;
-    z-index:2147483646!important;
-  }
-  #homeRoleAuthOverlay.home-role-auth-overlay.is-visible {
-    display:flex!important;
-  }
-  #homeRoleAuthOverlay .home-role-auth-card {
-    position:relative!important;
-    margin:auto!important;
-    left:auto!important;
-    right:auto!important;
-    top:auto!important;
-    bottom:auto!important;
-    transform:none!important;
-    width:min(100%,365px)!important;
-    max-height:calc(100dvh - 40px)!important;
-    overflow-y:auto!important;
-  }
-}
-</style>
-
-
-<style id="mobile-admin-karyawan-dropdown-true-center-fix">
-@media screen and (max-width:1100px) {
-  .home-role-dock-wrap {
-    position:static!important;
-  }
-  #homeProfileDropdown.home-role-dock-dropdown {
-    position:fixed!important;
-    left:50%!important;
-    right:auto!important;
-    top:50%!important;
-    bottom:auto!important;
-    transform:translate(-50%,-50%)!important;
-    width:min(300px,calc(100vw - 48px))!important;
-    min-width:0!important;
-    max-width:calc(100vw - 48px)!important;
-    height:auto!important;
-    max-height:calc(100dvh - 64px)!important;
-    overflow-y:auto!important;
-    display:flex!important;
-    flex-direction:column!important;
-    align-items:stretch!important;
-    justify-content:center!important;
-    gap:9px!important;
-    padding:14px!important;
-    box-sizing:border-box!important;
-    border:1px solid #e4e9f2!important;
-    border-radius:22px!important;
-    background:#fff!important;
-    box-shadow:0 0 0 100vmax rgba(12,22,40,.48),0 18px 48px rgba(0,0,0,.24)!important;
-    z-index:2147483647!important;
-  }
-  #homeProfileDropdown.home-role-dock-dropdown[hidden] {
-    display:none!important;
-  }
-  #homeProfileDropdown .home-role-option {
-    display:flex!important;
-    align-items:center!important;
-    justify-content:flex-start!important;
-    width:100%!important;
-    min-height:76px!important;
-    padding:13px 15px!important;
-    box-sizing:border-box!important;
-    border-radius:16px!important;
-    font-size:17px!important;
-    font-weight:800!important;
-    gap:14px!important;
-  }
-  #homeProfileDropdown .home-role-option>.material-symbols-rounded:first-child {
-    width:48px!important;
-    height:48px!important;
-    flex:0 0 48px!important;
-    display:grid!important;
-    place-items:center!important;
-    border-radius:15px!important;
-    font-size:29px!important;
-  }
-  #homeProfileDropdown .home-role-option .role-option-arrow {
-    margin-left:auto!important;
-  }
-}
-</style>
-
-
-<style id="mobile-role-picker-viewport-center-final">
-@media screen and (max-width:1100px) {
-  body > #homeProfileDropdown.home-role-dock-dropdown:not([hidden]) {
-    position:fixed!important;
-    inset:50% auto auto 50%!important;
-    margin:0!important;
-    transform:translate(-50%,-50%)!important;
-    width:min(300px,calc(100vw - 48px))!important;
-    max-width:calc(100vw - 48px)!important;
-    max-height:calc(100dvh - 64px)!important;
-    overflow-y:auto!important;
-    z-index:2147483647!important;
-  }
-  body > #homeProfileDropdown.home-role-dock-dropdown[hidden] {display:none!important}
-}
-</style>
-\n</html>
+</html>
 
 
 <style id="rekapinyu-product-add-sheet-exact-layout">
@@ -5473,196 +4834,3 @@ body.home-role-auth-open {overflow:hidden!important}
  }
 }
 </style>
-
-<script id="rekapinyuBluetoothController">
-(function () {
-  'use strict';
-
-  const BUTTON_ID = 'mobileBluetooth';
-  const ICON_ID = 'bluetoothStatusIcon';
-  const OPTIONAL_SERVICES = [
-    'battery_service',
-    'device_information',
-    '000018f0-0000-1000-8000-00805f9b34fb',
-    '0000ffe0-0000-1000-8000-00805f9b34fb',
-    '0000ff00-0000-1000-8000-00805f9b34fb'
-  ];
-
-  const state = window.__rekapinyuBluetoothState = {
-    device: null,
-    disconnectHandler: null,
-    scanning: false
-  };
-
-  function button() { return document.getElementById(BUTTON_ID); }
-  function icon() { return document.getElementById(ICON_ID); }
-
-  function setState(mode, label, iconName) {
-    const btn = button();
-    if (btn) {
-      btn.classList.remove('is-scanning', 'is-connected', 'is-error');
-      if (mode) btn.classList.add('is-' + mode);
-      btn.title = label;
-      btn.setAttribute('aria-label', label);
-      btn.setAttribute('aria-busy', mode === 'scanning' ? 'true' : 'false');
-    }
-    const symbol = icon();
-    if (symbol) symbol.textContent = iconName;
-  }
-
-  function bindDisconnect(device) {
-    if (state.device && state.disconnectHandler) {
-      try {
-        state.device.removeEventListener(
-          'gattserverdisconnected',
-          state.disconnectHandler
-        );
-      } catch (_) {}
-    }
-
-    state.device = device;
-    state.disconnectHandler = function () {
-      if (state.device !== device) return;
-      setState(
-        'error',
-        'Printer terputus — klik Bluetooth untuk menyambungkan kembali',
-        'bluetooth_disabled'
-      );
-    };
-    device.addEventListener('gattserverdisconnected', state.disconnectHandler);
-  }
-
-  window.ensureBluetoothPrinterConnected = async function () {
-    const device = state.device;
-    if (!device || !device.gatt) {
-      throw new Error('Printer belum dipilih. Klik ikon Bluetooth di menu Kasir terlebih dahulu.');
-    }
-    if (!device.gatt.connected) await device.gatt.connect();
-    if (!device.gatt.connected) throw new Error('Printer Bluetooth belum tersambung.');
-    setState('connected', 'Bluetooth tersambung — Printer siap di cetak', 'bluetooth_connected');
-    return device;
-  };
-
-  async function startScanFromUserTap() {
-    if (state.scanning) return;
-
-    const api = navigator.bluetooth;
-    if (!api || typeof api.requestDevice !== 'function') {
-      setState(
-        'error',
-        'Bluetooth tidak tersedia pada aplikasi ini',
-        'bluetooth_disabled'
-      );
-      console.error(
-        '[Rekapinyu Bluetooth] navigator.bluetooth.requestDevice tidak tersedia di WebView ini.'
-      );
-      return;
-    }
-
-    state.scanning = true;
-    const btn = button();
-    if (btn) btn.disabled = true;
-    setState('scanning', 'Memindai perangkat Bluetooth…', 'bluetooth_searching');
-
-    try {
-      // Must be called directly from the real user's click, without awaiting
-      // or opening another HTML layer first. Android handles its own chooser.
-      const chooser = api.requestDevice({
-        acceptAllDevices: true,
-        optionalServices: OPTIONAL_SERVICES
-      });
-
-      const device = await chooser;
-      if (!device || !device.gatt) {
-        throw new Error('Perangkat yang dipilih tidak mendukung koneksi BLE GATT.');
-      }
-
-      bindDisconnect(device);
-      await device.gatt.connect();
-
-      if (!device.gatt.connected) {
-        throw new Error('Printer tidak berhasil tersambung.');
-      }
-
-      setState(
-        'connected',
-        'Bluetooth tersambung — Printer siap di cetak',
-        'bluetooth_connected'
-      );
-    } catch (error) {
-      console.warn('[Rekapinyu Bluetooth] Pemindaian/koneksi gagal:', error);
-
-      if (state.device && state.device.gatt && state.device.gatt.connected) {
-        setState(
-          'connected',
-          'Bluetooth tersambung — Printer siap di cetak',
-          'bluetooth_connected'
-        );
-      } else {
-        state.device = null;
-        state.disconnectHandler = null;
-
-        const cancelled = error &&
-          ['NotFoundError', 'AbortError', 'NotAllowedError'].includes(error.name);
-
-        setState(
-          cancelled ? '' : 'error',
-          cancelled
-            ? 'Belum memilih printer — klik Bluetooth untuk memindai'
-            : 'Koneksi Bluetooth gagal — klik untuk mencoba lagi',
-          'bluetooth_disabled'
-        );
-      }
-    } finally {
-      state.scanning = false;
-      const currentButton = button();
-      if (currentButton) currentButton.disabled = false;
-    }
-  }
-
-  // Delegated capture handler is installed in its own script, after the page
-  // markup. It still works even if another initialization script failed.
-  document.addEventListener('click', function (event) {
-    const target = event.target;
-    const btn = target && target.closest
-      ? target.closest('#' + BUTTON_ID)
-      : null;
-    if (!btn) return;
-
-    event.preventDefault();
-    event.stopPropagation();
-    if (typeof event.stopImmediatePropagation === 'function') {
-      event.stopImmediatePropagation();
-    }
-
-    // startScanFromUserTap calls requestDevice synchronously before the first
-    // await, preserving Android's user-activation requirement.
-    startScanFromUserTap();
-  }, true);
-
-  window.rekapinyuBluetoothReconnect = async function () {
-    if (!state.device) return false;
-    try {
-      await window.ensureBluetoothPrinterConnected();
-      return true;
-    } catch (error) {
-      setState(
-        'error',
-        'Printer belum tersambung — klik Bluetooth untuk memilih ulang',
-        'bluetooth_disabled'
-      );
-      return false;
-    }
-  };
-
-  // A clearly visible initial state confirms the isolated controller loaded.
-  setState(
-    '',
-    'Bluetooth belum tersambung — klik untuk mencari printer',
-    'bluetooth_disabled'
-  );
-})();
-</script>
-
-</body>
-</html>
