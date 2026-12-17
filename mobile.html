@@ -42,6 +42,22 @@ button,input,select{font:inherit}button{cursor:pointer}
 .summary{padding:12px 14px 13px;border-top:1px solid #f0f1f1}.sumrow{display:flex;justify-content:space-between;color:#747b79;font-size:10px;margin:0 0 9px}.sumrow.total{color:#171b19;font-size:11px;font-weight:700;margin:13px 0 0}.promo{display:flex;gap:7px;margin-top:14px}.promo input{min-width:0;flex:1;border:1px solid #eff0f0;border-radius:7px;padding:8px 10px}.promo button{border:1px solid #eff0f0;border-radius:7px;background:#fff;color:#6e7473;padding:0 12px}.payment{width:100%;border:1px solid #eff0f0;background:#fff;border-radius:7px;padding:8px 10px;margin-top:9px;color:#737977;text-align:left}.placeorder{width:100%;border:1px solid #087c62;background:var(--green);color:#fff;border-radius:7px;padding:9px;margin-top:10px;font-weight:600;box-shadow:0 2px 3px #008d6b24}.placeorder:hover{background:var(--green-dark)}
 .empty{padding:30px 8px;text-align:center;color:#9ba19f;font-size:11px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#18201e;color:#fff;border-radius:9px;padding:11px 16px;box-shadow:0 8px 30px #0002;display:none;z-index:10}
+.kasir-payment-modal{position:fixed;inset:0;z-index:5000;display:none;align-items:center;justify-content:center;padding:14px;background:rgba(15,23,42,.5);box-sizing:border-box}
+.kasir-payment-modal.is-open{display:flex}
+.kasir-payment-dialog{width:min(390px,100%);max-height:calc(100dvh - 28px);overflow:auto;border:1px solid #e5eaf1;border-radius:14px;background:#fff;box-shadow:0 18px 55px rgba(15,23,42,.25);color:#172033}
+.kasir-payment-head{display:flex;align-items:center;justify-content:space-between;padding:13px 15px;border-bottom:1px solid #edf1f5;font-size:14px}
+.kasir-payment-head button{width:28px;height:28px;border:1px solid #e5eaf1;border-radius:7px;background:#fff;color:#64748b;font-size:20px}
+.kasir-payment-body{display:flex;flex-direction:column;gap:10px;padding:14px}
+.kasir-payment-body label{display:flex;flex-direction:column;gap:5px;color:#586273;font-size:10px;font-weight:650}
+.kasir-payment-body input{width:100%;height:38px;padding:0 10px;border:1px solid #dce4ee;border-radius:8px;outline:none;background:#fff;color:#172033;font:500 12px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;box-sizing:border-box}
+.kasir-payment-body input:focus{border-color:#8fb4ff;box-shadow:0 0 0 2px #2563eb14}
+.kasir-payment-total,.kasir-payment-change{display:flex;align-items:center;justify-content:space-between;padding:10px 11px;border-radius:8px;background:#f3f7ff;color:#344256;font-size:11px}
+.kasir-payment-total strong{color:#1d4ed8;font-size:14px}.kasir-payment-change{background:#effbf3}.kasir-payment-change strong{color:#078b6d;font-size:14px}
+.kasir-payment-actions{display:flex;gap:8px;padding:10px 14px 14px;border-top:1px solid #edf1f5}
+.kasir-payment-actions button{flex:1;min-height:39px;border-radius:8px;font:650 11px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+#kasirPaymentCancel{border:1px solid #cbd5e1;background:#f8fafc;color:#475569}#kasirPaymentSavePrint{border:1px solid #087c62;background:#0aa883;color:#fff}
+#kasirPaymentSavePrint:disabled{opacity:.65;cursor:wait}
+
 /* Barcode scan notifications stay centered on screen, clear of the mobile dock. */
 .toast.barcode-toast{left:50%;top:50%;bottom:auto;transform:translate(-50%,-50%);z-index:15000;max-width:calc(100vw - 36px);text-align:center}
 /* Desktop rule retained exactly; all responsive rules below are consolidated. */
@@ -2033,6 +2049,20 @@ body { min-height: 100%; }
  <span id="cartFabCount" class="cart-fab-count">0</span>
 </button>
 <div class="toast" id="toast"></div>
+<div id="kasirPaymentModal" class="kasir-payment-modal" aria-hidden="true">
+ <section class="kasir-payment-dialog" role="dialog" aria-modal="true" aria-labelledby="kasirPaymentTitle">
+  <header class="kasir-payment-head"><strong id="kasirPaymentTitle">Pembayaran</strong><button type="button" id="kasirPaymentClose" aria-label="Tutup">×</button></header>
+  <div class="kasir-payment-body">
+   <label>Nama Pelanggan<input id="kasirCustomerName" type="text" autocomplete="off" placeholder="Masukkan nama pelanggan"></label>
+   <label>Nama Kasir (SHIFT)<input id="kasirCashierName" type="text" readonly></label>
+   <div class="kasir-payment-total"><span>Total Belanja</span><strong id="kasirPaymentTotal">Rp 0</strong></div>
+   <label>Uang Diterima<input id="kasirCashReceived" type="number" min="0" step="1" inputmode="numeric" placeholder="Masukkan uang diterima"></label>
+   <label>Diskon<input id="kasirPaymentDiscount" type="number" min="0" step="1" inputmode="numeric" placeholder="Masukkan diskon (opsional)"></label>
+   <div class="kasir-payment-change"><span>Kembalian</span><strong id="kasirPaymentChange">Rp 0</strong></div>
+  </div>
+  <footer class="kasir-payment-actions"><button type="button" id="kasirPaymentCancel">Batal</button><button type="button" id="kasirPaymentSavePrint">Simpan dan Cetak</button></footer>
+ </section>
+</div>
 <div id="productEditModal" class="product-edit-modal" aria-hidden="true">
  <section class="product-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="productEditTitle">
   <div class="product-edit-heading"><h2 id="productEditTitle">Edit Produk</h2><button type="button" class="product-edit-close" id="productEditClose" aria-label="Tutup">×</button></div>
@@ -3617,7 +3647,74 @@ async function writeKasirStockProductsToJson(changedProducts){
  }finally{folderReadBusy=false;}
 }
 
-async function completeSale({requirePayment=false,closeDrawer=false}={}){
+function getKasirCartSubtotal(){
+ return [...cart.entries()].reduce((sum,[key,qty])=>sum+(Number(findProductById(getCartProductId(key))?.price)||0)*(Number(qty)||0),0);
+}
+function rupiahLabel(value){return 'Rp '+Math.max(0,Math.round(Number(value)||0)).toLocaleString('id-ID');}
+function openKasirPayment(){
+ if(!cart.size){toast('Keranjang masih kosong');return;}
+ const modal=document.getElementById('kasirPaymentModal');
+ const cashier=document.getElementById('kasirCashierName');
+ if(cashier)cashier.value=String(document.getElementById('shiftMobile')?.textContent||'SHIFT').trim()||'SHIFT';
+ document.getElementById('kasirCustomerName').value='';
+ document.getElementById('kasirCashReceived').value='';
+ document.getElementById('kasirPaymentDiscount').value=String(Math.max(0,Math.round(Number(discount)||0)*1000)||'');
+ updateKasirPaymentPreview();
+ modal.classList.add('is-open');modal.setAttribute('aria-hidden','false');
+ setTimeout(()=>document.getElementById('kasirCashReceived')?.focus(),80);
+}
+function closeKasirPayment(){
+ const modal=document.getElementById('kasirPaymentModal');
+ modal.classList.remove('is-open');modal.setAttribute('aria-hidden','true');
+}
+function updateKasirPaymentPreview(){
+ const subtotal=getKasirCartSubtotal()*1000;
+ const discRaw=Math.max(0,Number(document.getElementById('kasirPaymentDiscount')?.value)||0);
+ const total=Math.max(0,subtotal-discRaw);
+ const received=Math.max(0,Number(document.getElementById('kasirCashReceived')?.value)||0);
+ document.getElementById('kasirPaymentTotal').textContent=rupiahLabel(total);
+ document.getElementById('kasirPaymentChange').textContent=rupiahLabel(Math.max(0,received-total));
+ return {subtotal,discount:Math.min(subtotal,discRaw),total,received,change:Math.max(0,received-total)};
+}
+function buildKasirReceipt(data){
+ const lines=['REKAPINYU','STRUK PEMBAYARAN','--------------------------------',`Pelanggan: ${data.customer||'-'}`,`Kasir: ${data.cashier||'SHIFT'}`,`Tanggal: ${new Date().toLocaleString('id-ID')}`,'--------------------------------'];
+ for(const [key,qty] of cart.entries()){
+  const product=findProductById(getCartProductId(key));
+  if(product)lines.push(String(product.name||'Produk'),`${qty} x ${rupiahLabel((Number(product.price)||0)*1000)} = ${rupiahLabel((Number(product.price)||0)*Number(qty)*1000)}`);
+ }
+ lines.push('--------------------------------',`Total: ${rupiahLabel(data.total)}`,`Uang diterima: ${rupiahLabel(data.received)}`,`Diskon: ${rupiahLabel(data.discount)}`,`Kembalian: ${rupiahLabel(data.change)}`,'','Terima kasih','\\n\\n');
+ return lines.join('\\n');
+}
+async function printKasirReceipt(receiptText){
+ const device=selectedBluetoothPrinter;
+ if(!device||!device.gatt||!device.gatt.connected)throw new Error('Printer Bluetooth belum tersambung. Hubungkan melalui tombol Bluetooth di menu Kasir.');
+ const services=await device.gatt.getPrimaryServices();let writable=null;
+ for(const service of services){let chars=[];try{chars=await service.getCharacteristics();}catch(_){}writable=chars.find(ch=>ch.properties?.writeWithoutResponse||ch.properties?.write);if(writable)break;}
+ if(!writable)throw new Error('Printer tidak menyediakan kanal cetak BLE yang dapat ditulis. Printer Bluetooth klasik/SPP memerlukan dukungan native Android.');
+ const bytes=new TextEncoder().encode(receiptText),chunkSize=Math.max(20,Math.min(180,Number(writable.maxWriteValueLength)||180));
+ for(let i=0;i<bytes.length;i+=chunkSize){const chunk=bytes.slice(i,i+chunkSize);if(writable.writeValueWithoutResponse&&writable.properties.writeWithoutResponse)await writable.writeValueWithoutResponse(chunk);else await writable.writeValue(chunk);}
+}
+document.getElementById('kasirPaymentDiscount')?.addEventListener('input',updateKasirPaymentPreview);
+document.getElementById('kasirCashReceived')?.addEventListener('input',updateKasirPaymentPreview);
+document.getElementById('kasirPaymentClose')?.addEventListener('click',closeKasirPayment);
+document.getElementById('kasirPaymentCancel')?.addEventListener('click',closeKasirPayment);
+document.getElementById('kasirPaymentModal')?.addEventListener('click',event=>{if(event.target.id==='kasirPaymentModal')closeKasirPayment();});
+document.getElementById('kasirPaymentSavePrint')?.addEventListener('click',async()=>{
+ const button=document.getElementById('kasirPaymentSavePrint');if(button.disabled)return;
+ const values=updateKasirPaymentPreview(),customer=String(document.getElementById('kasirCustomerName').value||'').trim(),cashier=String(document.getElementById('kasirCashierName').value||'SHIFT').trim()||'SHIFT';
+ if(values.received<values.total){toast('Uang diterima masih kurang dari total belanja');return;}
+ button.disabled=true;button.textContent='Menyimpan...';
+ try{
+  const receiptText=buildKasirReceipt({customer,cashier,...values});
+  const done=await completeSale({requirePayment:false,closeDrawer:true,paymentData:{customer,cashier,...values}});
+  if(!done)return;
+  closeKasirPayment();button.textContent='Mencetak...';
+  try{await printKasirReceipt(receiptText);toast('Transaksi tersimpan dan struk berhasil dicetak.');}
+  catch(error){console.warn('Cetak struk Bluetooth gagal:',error);toast('Transaksi tersimpan, tetapi cetak gagal: '+(error.message||'periksa printer Bluetooth'));}
+ }finally{button.disabled=false;button.textContent='Simpan dan Cetak';}
+});
+
+async function completeSale({requirePayment=false,closeDrawer=false,paymentData=null}={}){
  if(!cart.size){toast('Keranjang masih kosong');return false;}
  if(requirePayment&&!document.getElementById('payment').value){toast('Pilih metode pembayaran terlebih dahulu');return false;}
  if(!isProductStorageReady()){toast('Transaksi tidak disimpan: sambungkan folder target Produk Kasir terlebih dahulu');return false;}
@@ -3671,10 +3768,11 @@ async function completeSale({requirePayment=false,closeDrawer=false}={}){
   const now=new Date(),minute=now.getHours()*60+now.getMinutes();
   const shiftKey=(minute>=360&&minute<840)?'shift1':(minute>=840&&minute<1320)?'shift2':(minute<360?'shift1':'shift2');
   const saleItems=[...cart.values()].reduce((sum,qty)=>sum+(Number(qty)||0),0);
-  const saleOmzet=[...cart.entries()].reduce((sum,[key,qty])=>{const product=findProductById(getCartProductId(key));return sum+(Number(product?.price)||0)*(Number(qty)||0)*1000;},0);
+  const saleGross=[...cart.entries()].reduce((sum,[key,qty])=>{const product=findProductById(getCartProductId(key));return sum+(Number(product?.price)||0)*(Number(qty)||0)*1000;},0);
+   const saleOmzet=Math.max(0,saleGross-(Number(paymentData?.discount)||0));
   const saleProfit=[...cart.entries()].reduce((sum,[key,qty])=>{const product=findProductById(getCartProductId(key));return sum+((Number(product?.price)||0)-(Number(product?.cost)||0))*(Number(qty)||0)*1000;},0);
   const saved=readTransactionKasirRows();
-  saved.push({id:Date.now(),timestamp:now.toISOString(),dateKey:`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`,shift:shiftKey,cashier:'KASIR',omzet:Math.round(saleOmzet),items:saleItems,profit:Math.round(saleProfit)});
+  saved.push({id:Date.now(),timestamp:now.toISOString(),dateKey:`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`,shift:shiftKey,cashier:String(paymentData?.cashier||'KASIR'),customer:String(paymentData?.customer||''),omzet:Math.round(saleOmzet),gross:Math.round(saleGross),discount:Math.round(Number(paymentData?.discount)||0),cashReceived:Math.round(Number(paymentData?.received)||0),change:Math.round(Number(paymentData?.change)||0),items:saleItems,profit:Math.round(saleProfit)});
   const limited=saved.slice(-2000);
   if(phoneStorageMode){if(!phoneWriteJson('Transaksi Kasir/Transaksi.json',{schemaVersion:1,updatedAt:now.toISOString(),transactions:limited}))throw new Error('Gagal menyimpan Transaksi Kasir/Transaksi.json');}
   else localStorage.setItem('rekapinyu_transaksi_kasir_ringkasan_v1',JSON.stringify(limited));
@@ -3925,7 +4023,7 @@ document.addEventListener('click', event => {
 navigateMobileView('beranda');
 
 document.getElementById('cartFab').addEventListener('click', openCartDrawer);
-document.getElementById('cartSaveBtn').addEventListener('click', saveCartDrawer);
+document.getElementById('cartSaveBtn').addEventListener('click', openKasirPayment);
 document.getElementById('cartCancelBtn').addEventListener('click', cancelCartDrawer);
 document.getElementById('cartDrawerBackdrop').addEventListener('click', cancelCartDrawer);
 document.addEventListener('keydown', e => {
