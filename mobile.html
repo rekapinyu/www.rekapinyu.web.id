@@ -4074,6 +4074,15 @@ function navigateMobileView(view) {
     requestAnimationFrame(() => {
       if (!body.classList.contains('mobile-product-menu')) return;
       renderProducts();
+      if (!folderReadBusy) {
+        if (!isProductStorageReady()) {
+          resumeRekapinyuAfterLifecycle();
+        } else {
+          refreshProductsFromFolder(true, false).catch(error => {
+            console.warn('Pembacaan otomatis JSON Produk Kasir gagal:', error);
+          });
+        }
+      }
     });
     return;
   }
@@ -4225,28 +4234,9 @@ if (mobileLogoutButton) {
 
 renderCategories();renderProducts();renderCart();
 
-// Product add-sheet visibility is managed by its single dedicated controller.
-// Keep the original folder-permission refresh on the Produk Kasir navigation tap.
-(function(){
- document.querySelectorAll('.mobile-nav button').forEach((button,index)=>{
-  if(index!==2)return;
-  button.addEventListener('click',async()=>{
-   if(!targetDirectoryHandle)return;
-   try{
-    const permission=await directoryPermission(targetDirectoryHandle,true);
-    if(permission!=='granted'){toast('Izinkan akses folder target agar JSON Produk Kasir dapat dibaca.');return;}
-    const productSubfolder=await ensureProductSubfolder(true);
-    const reportSubfolder=await ensureReportSubfolder(true);
-    if(!productSubfolder||!reportSubfolder)throw new Error('Subfolder tidak tersedia');
-    productDirectoryHandle=productSubfolder;reportDirectoryHandle=reportSubfolder;
-    await migrateLegacyProductFiles(productDirectoryHandle);
-    productFolderReady=true;lastJsonSignature='';
-    await refreshProductsFromFolder(true,true);
-   }catch(error){productFolderReady=false;renderProducts();toast('Gagal membaca JSON. Periksa izin folder target.');}
-  });
- });
-})();
-
+// Produk Kasir memakai satu jalur pembacaan otomatis.
+// Tidak meminta izin folder lagi setiap kali menu dibuka: folder yang sudah
+// dipilih dipulihkan melalui lifecycle handler dan JSON dibaca dari subfolder.
 /* Pemulihan folder/JSON memakai satu jalur bersama. Load, pageshow, focus,
    dan visibilitychange yang berdekatan tidak boleh memulai pembacaan ulang. */
 let rekapinyuLifecycleRestorePromise=null;
