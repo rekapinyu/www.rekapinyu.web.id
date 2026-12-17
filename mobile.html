@@ -3793,68 +3793,153 @@ function renderTransactionKasir(){
  }).join('');
 }
 
-// Sidebar menu click state: Kasir explicitly opens the cashier page shown in the reference.
-const sidebarMenuButtons = document.querySelectorAll('.mobile-nav button');
-sidebarMenuButtons.forEach((button,index) => {
-  button.setAttribute('aria-pressed', 'false');
-  button.addEventListener('click', () => {
-    sidebarMenuButtons.forEach(item => {
-      const selected = item === button;
-      item.classList.toggle('is-selected', selected);
-      item.setAttribute('aria-pressed', String(selected));
+// SINGLE MOBILE NAVIGATION CONTROLLER
+// All mobile sidebar, Beranda shortcut, and dock navigation is handled here.
+// Switching views only changes state/classes; expensive product rendering is lazy.
+const sidebarMenuButtons = [...document.querySelectorAll('.mobile-nav button')];
+const homeDock = document.querySelector('.home-bottom-nav');
+
+function setMobileDockActive(tabName) {
+  homeDock?.querySelectorAll('[data-home-tab]').forEach(tab => {
+    const active = tab.dataset.homeTab === tabName;
+    tab.classList.toggle('is-active', active);
+    tab.setAttribute('aria-current', active ? 'page' : 'false');
+  });
+}
+
+function setMobileSidebarActive(index) {
+  sidebarMenuButtons.forEach((button, i) => {
+    const active = i === index;
+    button.classList.toggle('is-selected', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
+}
+
+function navigateMobileView(view) {
+  const body = document.body;
+
+  // Always clear every previous view first; this prevents stale screens stacking.
+  body.classList.remove(
+    'mobile-product-menu',
+    'mobile-cashier-menu',
+    'mobile-transaction-menu',
+    'mobile-profile-menu'
+  );
+
+  if (typeof closeCartDrawer === 'function') closeCartDrawer();
+
+  if (view !== 'kasir' && typeof closeMobileBarcodeScanner === 'function') {
+    closeMobileBarcodeScanner();
+  }
+
+  if (view === 'beranda') {
+    currentMobileMenu = 'beranda';
+    setMobileSidebarActive(0);
+    setMobileDockActive('beranda');
+    return;
+  }
+
+  if (view === 'kasir') {
+    currentMobileMenu = 'kasir';
+    body.classList.add('mobile-cashier-menu');
+    setMobileSidebarActive(1);
+    setMobileDockActive('kasir');
+    requestAnimationFrame(() => {
+      if (!body.classList.contains('mobile-cashier-menu')) return;
+      renderProducts();
     });
-    // Produk Kasir (icon ke-3) keeps its product-entry toolbar. Kasir (icon ke-2)
-    // opens the screenshot-matched cashier toolbar, clickable product cards, and floating cart.
-    currentMobileMenu = index===0 ? 'beranda' : (index===2 ? 'produk' : 'kasir');
-    document.body.classList.toggle('mobile-product-menu', currentMobileMenu==='produk');
-    document.body.classList.toggle('mobile-cashier-menu', index===1);
-    if(index!==1)closeMobileBarcodeScanner();
-    document.querySelectorAll('.home-bottom-nav button').forEach((tab,tabIndex) => tab.classList.toggle('is-active', tabIndex===index));
-    // Jangan membangun ulang seluruh grid produk saat membuka Beranda/menu lain.
-    // Render hanya saat halaman yang membutuhkan daftar produk benar-benar dibuka.
-    if(index===1||index===2){
-      requestAnimationFrame(()=>renderProducts());
+    if (isProductStorageReady() && !folderReadBusy) {
+      refreshProductsFromFolder(false, false).catch(error => {
+        console.warn('Penyegaran JSON Kasir gagal:', error);
+      });
     }
-    if(index===1&&isProductStorageReady()&&!folderReadBusy){
-      // Refresh otomatis dari Produk Kasir saat menu Kasir dibuka; file yang tidak berubah tidak diparse ulang.
-      refreshProductsFromFolder(false,false).catch(error=>console.warn('Penyegaran JSON Kasir gagal:',error));
+    return;
+  }
+
+  if (view === 'produk') {
+    currentMobileMenu = 'produk';
+    body.classList.add('mobile-product-menu');
+    setMobileSidebarActive(2);
+    setMobileDockActive('');
+    requestAnimationFrame(() => {
+      if (!body.classList.contains('mobile-product-menu')) return;
+      renderProducts();
+    });
+    return;
+  }
+
+  if (view === 'transaksi') {
+    currentMobileMenu = 'transaksi';
+    body.classList.add('mobile-transaction-menu');
+    setMobileSidebarActive(-1);
+    setMobileDockActive('');
+    renderTransactionKasir();
+    return;
+  }
+
+  if (view === 'profil') {
+    currentMobileMenu = 'profil';
+    body.classList.add('mobile-profile-menu');
+    setMobileSidebarActive(-1);
+    setMobileDockActive('akun');
+    return;
+  }
+}
+
+// One delegated click handler replaces the previous per-button handlers.
+document.addEventListener('click', event => {
+  const sidebarButton = event.target.closest('.mobile-nav button');
+  if (sidebarButton) {
+    const index = sidebarMenuButtons.indexOf(sidebarButton);
+    if (index === 0) navigateMobileView('beranda');
+    else if (index === 1) navigateMobileView('kasir');
+    else if (index === 2) navigateMobileView('produk');
+    return;
+  }
+
+  const dockTab = event.target.closest('.home-bottom-nav [data-home-tab]');
+  if (dockTab) {
+    const tab = dockTab.dataset.homeTab;
+    if (tab === 'beranda') navigateMobileView('beranda');
+    else if (tab === 'kasir') navigateMobileView('kasir');
+    else if (tab === 'akun') navigateMobileView('profil');
+    return;
+  }
+
+  const homeMenu = event.target.closest('[data-home-menu]');
+  if (homeMenu) {
+    const index = Number(homeMenu.dataset.homeMenu);
+    if (index === 1) navigateMobileView('kasir');
+    else if (index === 2) {
+      // Reuse the existing Produk Kasir entry hook for folder permission refresh.
+      sidebarMenuButtons[2]?.click();
     }
-  });
+    return;
+  }
+
+  if (event.target.closest('[data-transaction-kasir-open]')) {
+    navigateMobileView('transaksi');
+  }
 });
-document.querySelectorAll('.home-bottom-nav button').forEach((tab,index) => {
-  tab.addEventListener('click', () => {
-    document.body.classList.remove('mobile-transaction-menu','mobile-profile-menu');
-    if(index===2){
-      document.querySelectorAll('.home-bottom-nav button').forEach((item,i)=>item.classList.toggle('is-active',i===2));
-      document.body.classList.add('mobile-profile-menu');
-      closeMobileBarcodeScanner();
-      return;
-    }
-    if (index < sidebarMenuButtons.length) sidebarMenuButtons[index].click();
-  });
+
+// Start on Beranda without firing a synthetic click or rendering product cards.
+navigateMobileView('beranda');
+
+document.getElementById('cartFab').addEventListener('click', openCartDrawer);
+document.getElementById('cartSaveBtn').addEventListener('click', saveCartDrawer);
+document.getElementById('cartCancelBtn').addEventListener('click', cancelCartDrawer);
+document.getElementById('cartDrawerBackdrop').addEventListener('click', cancelCartDrawer);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && document.getElementById('cartDrawer').classList.contains('is-open')) {
+    cancelCartDrawer();
+  }
 });
-document.querySelectorAll('[data-home-menu]').forEach(tile => {
-  tile.addEventListener('click', () => {
-    const index = Number(tile.dataset.homeMenu);
-    document.body.classList.remove('mobile-transaction-menu');
-    if (sidebarMenuButtons[index]) sidebarMenuButtons[index].click();
-  });
+window.addEventListener('resize', () => { renderCart(); });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && document.body.classList.contains('mobile-transaction-menu')) {
+    renderTransactionKasir();
+  }
 });
-document.querySelector('[data-transaction-kasir-open]')?.addEventListener('click',()=>{
- document.body.classList.remove('mobile-product-menu','mobile-cashier-menu');
- document.body.classList.add('mobile-transaction-menu');
- document.querySelectorAll('.home-bottom-nav button').forEach((tab,index)=>tab.classList.toggle('is-active',index===2));
- renderTransactionKasir();
-});
-// Open Beranda by default on mobile.
-sidebarMenuButtons[0]?.click();
-document.getElementById('cartFab').addEventListener('click',openCartDrawer);
-document.getElementById('cartSaveBtn').addEventListener('click',saveCartDrawer);
-document.getElementById('cartCancelBtn').addEventListener('click',cancelCartDrawer);
-document.getElementById('cartDrawerBackdrop').addEventListener('click',cancelCartDrawer);
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('cartDrawer').classList.contains('is-open'))cancelCartDrawer()});
-window.addEventListener('resize',()=>{renderCart()});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&document.body.classList.contains('mobile-transaction-menu'))renderTransactionKasir();});
 
 // Firebase logout: sign out from Firebase first, then clear compatible app auth markers.
 async function logoutAndRedirectToLogin(){
