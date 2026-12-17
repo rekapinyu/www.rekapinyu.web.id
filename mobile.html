@@ -856,7 +856,6 @@ body { min-height: 100%; }
 @media screen and (orientation:portrait) and (max-width:1100px) {
 
   body.mobile-cashier-menu {overflow:hidden!important;background:#f5f7fb!important}
-  body.mobile-cashier-menu .mobile-home {display:none!important}
   body.mobile-cashier-menu .sidebar {display:none!important}
   body.mobile-cashier-menu .mobile-toolbar {
     display:flex!important; position:fixed!important; z-index:1050!important;
@@ -1243,7 +1242,6 @@ body { min-height: 100%; }
 
 <style id="produk-kasir-mobile-navigation-repair">
 @media screen and (orientation:portrait) and (max-width:1100px) {
-  body.mobile-product-menu .mobile-home { display:none!important; }
   body.mobile-product-menu .sidebar {
     display:flex!important; visibility:visible!important; pointer-events:auto!important;
     z-index:1200!important;
@@ -1265,14 +1263,6 @@ body { min-height: 100%; }
 <style id="remove-boxed-sidebar-ui">
 @media screen and (orientation:portrait) and (max-width:1100px) {
   body.mobile-product-menu .sidebar { display:none!important; }
-  body.mobile-product-menu .mobile-home {
-    display:block!important; position:fixed!important; inset:0!important;
-    width:100%!important; height:100dvh!important; background:transparent!important;
-    pointer-events:none!important; z-index:1000!important;
-  }
-  body.mobile-product-menu .mobile-home > :not(.home-bottom-nav) {
-    display:none!important;
-  }
   body.mobile-product-menu #productAddFloatingButton {
     display:flex!important; visibility:visible!important; pointer-events:auto!important;
     z-index:1350!important;
@@ -1282,28 +1272,6 @@ body { min-height: 100%; }
 
 
 
-
-
-<style id="same-beranda-dock-position-all-mobile-menus">
-@media screen and (orientation:portrait) and (max-width:1100px) {
-  /* Beranda keeps its original capsule layout; other menus expose the same dock as an overlay. */
-  body.mobile-cashier-menu .mobile-home,
-  body.mobile-product-menu .mobile-home {
-    display:block!important;
-    position:fixed!important;
-    inset:0!important;
-    width:100%!important;
-    height:100dvh!important;
-    background:transparent!important;
-    pointer-events:none!important;
-    z-index:1190!important;
-  }
-  body.mobile-cashier-menu .mobile-home > :not(.home-bottom-nav),
-  body.mobile-product-menu .mobile-home > :not(.home-bottom-nav) {
-    display:none!important;
-  }
-}
-</style>
 
 
 <style id="kasir-produk-grid-reference-layout">
@@ -1613,7 +1581,7 @@ body { min-height: 100%; }
 @media screen and (max-width:1100px){
  .mobile-profile-screen{display:none;position:fixed;inset:0 0 62px;z-index:12;overflow-y:auto;background:#f4f6fb;padding:12px 14px 24px;box-sizing:border-box}
  body.mobile-profile-menu .mobile-profile-screen{display:block}
- body.mobile-profile-menu .mobile-home,body.mobile-profile-menu .transaction-kasir-screen{display:none!important}
+ body.mobile-profile-menu .transaction-kasir-screen{display:none!important}
  body.mobile-profile-menu .mainhead,body.mobile-profile-menu .desktop-barcode-toolbar,body.mobile-profile-menu .product-menu-search-capsule,body.mobile-profile-menu .products{display:none!important}
  body.mobile-profile-menu .main{display:block!important;position:static!important;min-height:0!important;height:auto!important;overflow:visible!important}
  body.mobile-profile-menu .order{display:none!important}
@@ -4499,8 +4467,6 @@ document.addEventListener('visibilitychange',()=>{
  body.mobile-transaction-menu .main{display:block!important;position:fixed!important;inset:0!important;width:100%!important;height:100dvh!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important;background:#f3f5f8!important}
  body.mobile-transaction-menu .main>*:not(#transactionKasirScreen):not(.mobile-home){display:none!important}
  body.mobile-transaction-menu #transactionKasirScreen{display:block!important;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;overflow-y:auto!important;overflow-x:hidden!important;padding:12px 10px 92px!important;box-sizing:border-box!important;background:#f3f5f8!important;-webkit-overflow-scrolling:touch}
- body.mobile-transaction-menu .mobile-home{display:block!important;position:fixed!important;inset:0!important;width:100%!important;height:100dvh!important;background:transparent!important;pointer-events:none!important;z-index:1190!important}
- body.mobile-transaction-menu .mobile-home>:not(.home-bottom-nav){display:none!important}
  .transaction-kasir-list{display:flex;flex-direction:column;gap:13px;width:100%;max-width:720px;margin:0 auto}
  .transaction-day-card{width:100%;padding:12px 11px 11px;border:1px solid #edf0f3;border-radius:13px;background:#fff;box-shadow:0 3px 12px rgba(26,42,68,.07);box-sizing:border-box}
  .transaction-day-id{margin:0 0 6px;color:#9aa3b1;font-size:7px;line-height:1.2;font-weight:500}
@@ -5341,6 +5307,28 @@ body.home-role-auth-open {overflow:hidden!important}
 <style id="rekapinyu-mobile-dock-single-source">
 /* Satu sumber CSS dock mobile: ukuran mengikuti patokan Beranda untuk semua menu. */
 @media screen and (orientation:portrait) and (max-width:1100px) {
+  /* Satu overlay bersama: dock tetap tersedia di Beranda, Kasir, Produk, Transaksi, dan Profil. */
+  html body.mobile-cashier-menu .mobile-home,
+  html body.mobile-product-menu .mobile-home,
+  html body.mobile-transaction-menu .mobile-home,
+  html body.mobile-profile-menu .mobile-home {
+    display:block!important;
+    position:fixed!important;
+    inset:0!important;
+    width:100%!important;
+    height:100dvh!important;
+    margin:0!important;
+    padding:0!important;
+    background:transparent!important;
+    pointer-events:none!important;
+    z-index:1190!important;
+  }
+  html body.mobile-cashier-menu .mobile-home > :not(.home-bottom-nav),
+  html body.mobile-product-menu .mobile-home > :not(.home-bottom-nav),
+  html body.mobile-transaction-menu .mobile-home > :not(.home-bottom-nav),
+  html body.mobile-profile-menu .mobile-home > :not(.home-bottom-nav) {
+    display:none!important;
+  }
   html body nav.home-bottom-nav {
     box-sizing:border-box!important;
     display:flex!important;
@@ -5376,6 +5364,8 @@ body.home-role-auth-open {overflow:hidden!important}
   html body nav.home-bottom-nav > .home-role-dock-wrap {
     box-sizing:border-box!important;
     display:flex!important;
+    visibility:visible!important;
+    opacity:1!important;
     flex:1 1 0!important;
     flex-flow:column nowrap!important;
     align-items:center!important;
@@ -5394,7 +5384,14 @@ body.home-role-auth-open {overflow:hidden!important}
     background:transparent!important;
     box-shadow:none!important;
     color:#52617d!important;
+    visibility:visible!important;
+    opacity:1!important;
     -webkit-tap-highlight-color:transparent!important;
+  }
+  html body nav.home-bottom-nav > button small,
+  html body nav.home-bottom-nav .home-role-dock-button small {
+    visibility:visible!important;
+    opacity:1!important;
   }
   html body nav.home-bottom-nav .home-role-dock-wrap {
     position:relative!important;
@@ -5403,6 +5400,8 @@ body.home-role-auth-open {overflow:hidden!important}
   html body nav.home-bottom-nav .home-role-dock-button {
     box-sizing:border-box!important;
     display:flex!important;
+    visibility:visible!important;
+    opacity:1!important;
     flex:1 1 auto!important;
     flex-flow:column nowrap!important;
     align-items:center!important;
@@ -5448,6 +5447,8 @@ body.home-role-auth-open {overflow:hidden!important}
     line-height:1.1!important;
     font-weight:600!important;
     white-space:nowrap!important;
+    visibility:visible!important;
+    opacity:1!important;
   }
   html body nav.home-bottom-nav > button:nth-child(1) .material-symbols-rounded {color:#315bb5!important}
   html body nav.home-bottom-nav > button:nth-child(2) .material-symbols-rounded {color:#168653!important}
