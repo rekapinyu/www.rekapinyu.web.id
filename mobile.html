@@ -3391,9 +3391,11 @@ async function reconnectSavedBluetoothPrinter(options = {}) {
 }
 async function scanAndPairBluetoothPrinter() {
   if (bluetoothConnectionModal?.dataset.mode === 'scanning') return;
-  if (!window.isSecureContext || !navigator.bluetooth || typeof navigator.bluetooth.requestDevice !== 'function') {
+  // Jangan blokir pemindaian hanya karena WebView melaporkan isSecureContext=false.
+  // Biarkan requestDevice menentukan dukungan/izin aktual dari lingkungan APK.
+  if (!navigator.bluetooth || typeof navigator.bluetooth.requestDevice !== 'function') {
     setBluetoothButtonState('error', 'Bluetooth tidak didukung di browser ini', 'bluetooth_disabled');
-    setBluetoothModalView('error', 'Bluetooth tidak tersedia', 'Gunakan Chrome/Edge melalui HTTPS dan pastikan izin Bluetooth aktif pada perangkat.', 'Coba Lagi', 'bluetooth_disabled');
+    setBluetoothModalView('error', 'Bluetooth tidak tersedia', 'Aktifkan izin Bluetooth pada aplikasi dan coba pindai kembali.', 'Coba Lagi', 'bluetooth_disabled');
     return;
   }
   const previousPrinter = selectedBluetoothPrinter;
