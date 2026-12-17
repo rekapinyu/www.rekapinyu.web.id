@@ -3519,29 +3519,143 @@ function buildKasirReceipt(data){
  lines.push('--------------------------------',`Total: ${rupiahLabel(data.total)}`,`Uang diterima: ${rupiahLabel(data.received)}`,`Diskon: ${rupiahLabel(data.discount)}`,`Kembalian: ${rupiahLabel(data.change)}`,'','Terima kasih','\\n\\n');
  return lines.join('\\n');
 }
-async function printKasirReceipt(receiptText){
+async function printKasirReceipt(receiptText) {
+  // Keep the already-working native Bluetooth connection implementation unchanged.
   const device = await window.ensureBluetoothPrinterConnected();
+  if (!device || !device.gatt || !device.gatt.connected) {
+    throw new Error('Printer RPP02N belum tersambung.');
+  }
+
   const services = await device.gatt.getPrimaryServices();
-  let writable = null;
-  for (const service of services) {
-    let chars = [];
-    try { chars = await service.getCharacteristics(); } catch (_) {}
-    writable = chars.find(ch => ch.properties?.writeWithoutResponse || ch.properties?.write);
-    if (writable) break;
-  }
-  if (!writable) {
-    throw new Error('Printer tidak menyediakan kanal cetak BLE yang dapat ditulis. Printer Bluetooth klasik/SPP memerlukan dukungan native Android.');
-  }
-  const bytes = new TextEncoder().encode(receiptText);
-  const chunkSize = Math.max(20, Math.min(180, Number(writable.maxWriteValueLength) || 180));
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    const chunk = bytes.slice(i, i + chunkSize);
-    if (writable.writeValueWithoutResponse && writable.properties.writeWithoutResponse) {
-      await writable.writeValueWithoutResponse(chunk);
-    } else {
-      await writable.writeValue(chunk);
+  const candidates = [];
+
+  // RPP02N-class BLE ESC/POS devices commonly expose the generic 0xFF00
+  // service. Prefer that service, but still inspect all services so firmware
+  // variants can work without changing the pairing/connection code.
+  const orderedServices = services.slice().sort((a, b) => {
+    const au = String(a.uuid || '').toLowerCase();
+    const bu = String(b.uuid || '').toLowerCase();
+    const aPreferred = au.endsWith('0000ff00-0000-1000-8000-00805f9b34fb') || au.endsWith('ff00');
+    const bPreferred = bu.endsWith('0000ff00-0000-1000-8000-00805f9b34fb') || bu.endsWith('ff00');
+    return Number(bPreferred) - Number(aPreferred);
+  });
+
+  for (const service of orderedServices) {
+    let characteristics = [];
+    try {
+      characteristics = await service.getCharacteristics();
+    } catch (error) {
+      console.warn('[Cetak RPP02N] Gagal membaca karakteristik service:', service.uuid, error);
+      continue;
+    }
+
+    for (const characteristic of characteristics) {
+      const props = characteristic.properties || {};
+      const canWrite = props.write === true || props.writeWithoutResponse === true;
+      if (!canWrite) continue;
+
+      const serviceUuid = String(service.uuid || '').toLowerCase();
+      const uuid = String(characteristic.uuid || '').toLowerCase();
+      const isRpp02nService =
+        serviceUuid.endsWith('0000ff00-0000-1000-8000-00805f9b34fb') ||
+        serviceUuid.endsWith('ff00');
+      const isCommonWriteCharacteristic =
+        uuid.endsWith('0000ff02-0000-1000-8000-00805f9b34fb') ||
+        uuid.endsWith('ff02');
+      const score = (isRpp02nService ? 100 : 0) +
+        (isCommonWriteCharacteristic ? 15 : 0) +
+        (props.writeWithoutResponse === true ? 20 : 0) +
+        (props.write === true ? 10 : 0);
+
+      candidates.push({ service, characteristic, score });
     }
   }
+
+  candidates.sort((a, b) => b.score - a.score);
+  const selected = candidates[0];
+  if (!selected) {
+    throw new Error(
+      'Koneksi berhasil, tetapi kanal tulis printer tidak ditemukan. Service yang terdeteksi: ' +
+      services.map(service => service.uuid).join(', ')
+    );
+  }
+
+  const writable = selected.characteristic;
+
+  // ESC/POS init + centered title + left-aligned body + paper feed.
+  // RPP02N is a 58 mm printer with 48 mm print width (32 chars at Font A).
+  const rawLines = String(receiptText || '').replace(/\r\n?/g, '\n').split('\n');
+  const title1 = (rawLines.shift() || 'REKAPINYU').trim();
+  const title2 = (rawLines.shift() || 'STRUK PEMBAYARAN').trim();
+
+  function printableAscii(value) {
+    return String(value || '').replace(/[^\x20-\x7E\t]/g, '?');
+  }
+
+  function wrapReceiptLine(value, width = 32) {
+    const text = printableAscii(value);
+    if (!text) return [''];
+    const result = [];
+    let remaining = text;
+
+    while (remaining.length > width) {
+      let cut = remaining.lastIndexOf(' ', width);
+      if (cut < 1) cut = width;
+      result.push(remaining.slice(0, cut));
+      remaining = remaining.slice(cut).replace(/^\s+/, '');
+    }
+
+    result.push(remaining);
+    return result;
+  }
+
+  const body = [];
+  for (const line of rawLines) {
+    body.push(...wrapReceiptLine(line));
+  }
+
+  const escPosText =
+    '\x1B\x40' +                 // ESC @ : initialize printer
+    '\x1B\x61\x01' +             // center
+    '\x1B\x45\x01' +             // bold on
+    printableAscii(title1) + '\n' +
+    '\x1B\x45\x00' +             // bold off
+    printableAscii(title2) + '\n' +
+    '\x1B\x61\x00' +             // left align
+    body.join('\n') + '\n\n\n\n';
+
+  const bytes = new TextEncoder().encode(escPosText);
+
+  // The native WebToApk bridge does not expose negotiated MTU to JavaScript.
+  // Use conservative BLE 20-byte packets and paced sequential writes so the
+  // thermal printer does not drop or ignore large BLE payloads.
+  const BLE_CHUNK_SIZE = 20;
+  const BLE_WRITE_DELAY_MS = 25;
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const useWriteWithoutResponse = writable.properties.writeWithoutResponse === true;
+
+  console.info('[Cetak RPP02N] Kanal:', selected.service.uuid, writable.uuid,
+    'mode:', useWriteWithoutResponse ? 'writeWithoutResponse' : 'write',
+    'bytes:', bytes.length);
+
+  for (let offset = 0; offset < bytes.length; offset += BLE_CHUNK_SIZE) {
+    const chunk = bytes.slice(offset, offset + BLE_CHUNK_SIZE);
+
+    if (useWriteWithoutResponse && typeof writable.writeValueWithoutResponse === 'function') {
+      await writable.writeValueWithoutResponse(chunk);
+    } else if (typeof writable.writeValueWithResponse === 'function') {
+      await writable.writeValueWithResponse(chunk);
+    } else if (typeof writable.writeValue === 'function') {
+      await writable.writeValue(chunk);
+    } else {
+      throw new Error('Karakteristik printer tidak menyediakan fungsi pengiriman data.');
+    }
+
+    if (offset + BLE_CHUNK_SIZE < bytes.length) await wait(BLE_WRITE_DELAY_MS);
+  }
+
+  // Let the printer's receive buffer drain and finish its thermal line feed.
+  await wait(350);
 }
 document.getElementById('kasirPaymentDiscount')?.addEventListener('input',updateKasirPaymentPreview);
 document.getElementById('kasirCashReceived')?.addEventListener('input',updateKasirPaymentPreview);
