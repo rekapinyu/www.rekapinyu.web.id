@@ -3438,7 +3438,10 @@ async function scanAndPairBluetoothPrinter() {
     if (mobileBluetoothButton) mobileBluetoothButton.disabled = false;
   }
 }
-mobileBluetoothButton?.addEventListener('click', openBluetoothConnectionModal);
+mobileBluetoothButton?.addEventListener('click', () => {
+  openBluetoothConnectionModal();
+  scanAndPairBluetoothPrinter();
+});
 bluetoothConnectionAction?.addEventListener('click', () => {
   const mode = bluetoothConnectionModal?.dataset.mode;
   if (mode === 'connected') closeBluetoothConnectionModal();
@@ -5702,7 +5705,5 @@ body.home-role-auth-open {overflow:hidden!important}
  }
 }
 </style>
-
-
-
-
+</body>
+</html>
