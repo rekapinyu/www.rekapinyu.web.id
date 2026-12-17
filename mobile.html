@@ -5879,6 +5879,9 @@ body.home-role-auth-open {overflow:hidden!important}
       d.gatt.connected = false;
       d.gatt.__services = {};
       d.__notify = {};
+      if (window.__rekapinyuNativeSelectedDevice === d) {
+        window.__rekapinyuNativeSelectedDevice = d;
+      }
       d.dispatchEvent({ type: 'gattserverdisconnected', target: d, currentTarget: d });
       return;
     }
@@ -5930,6 +5933,9 @@ body.home-role-auth-open {overflow:hidden!important}
     return request(function(id) { bridge.wbRequestDevice(id, json); }).then(function(msg) {
       var dev = devices[msg.id] || (devices[msg.id] = new Device(msg.id, msg.name));
       if (msg.name) dev.name = msg.name;
+      // Keep the exact native-selected object globally available to Kasir printing.
+      window.__rekapinyuNativeSelectedDevice = dev;
+      window.__rekapinyuNativeSelectedDeviceId = String(dev.id);
       return dev;
     });
   };
@@ -6015,28 +6021,45 @@ body.home-role-auth-open {overflow:hidden!important}
   }
 
   window.ensureBluetoothPrinterConnected = async function () {
-    let device = state.device || window.__rekapinyuSelectedPrinter || null;
+    // Resolve the device in priority order: active controller, exact native
+    // selection, then the polyfill registry populated by WebToApk.
+    let device =
+      state.device ||
+      window.__rekapinyuSelectedPrinter ||
+      window.__rekapinyuNativeSelectedDevice ||
+      null;
 
-    // Recover the same in-memory BLE Device object selected by the native APK
-    // chooser if a module reference was lost during the Kasir/payment flow.
-    if (!device) {
-      let savedId = '';
-      try { savedId = localStorage.getItem('rekapinyu_selected_printer_id') || ''; } catch (_) {}
-      const registry = window.__rekapinyuBleDevices;
-      if (savedId && registry && registry[savedId]) {
-        device = registry[savedId];
-        state.device = device;
-        attachDisconnect(device);
+    const registry = window.__rekapinyuBleDevices;
+    if (!device && registry) {
+      const ids = Object.keys(registry);
+      if (ids.length) {
+        const savedId = (() => {
+          try { return localStorage.getItem('rekapinyu_selected_printer_id') || ''; }
+          catch (_) { return ''; }
+        })();
+        const id = savedId && registry[savedId] ? savedId : ids[ids.length - 1];
+        device = registry[id] || null;
       }
     }
 
     if (!device || !device.gatt) {
-      throw new Error('Printer belum dipilih dari ikon Bluetooth Rekapinyu. Ketuk ikon Bluetooth sekali untuk memilih printer.');
+      throw new Error('Printer belum dipilih. Ketuk ikon Bluetooth Rekapinyu, pilih RPP02N, lalu coba cetak kembali.');
     }
 
+    // Synchronize all references to this one exact device object.
+    state.device = device;
     window.__rekapinyuSelectedPrinter = device;
-    if (!device.gatt.connected) await device.gatt.connect();
-    if (!device.gatt.connected) throw new Error('Printer Bluetooth belum berhasil tersambung.');
+    window.__rekapinyuNativeSelectedDevice = device;
+    window.__rekapinyuNativeSelectedDeviceId = String(device.id || '');
+
+    if (!device.gatt.connected) {
+      await device.gatt.connect();
+    }
+    if (!device.gatt.connected) {
+      throw new Error('Printer RPP02N belum tersambung. Ketuk ikon Bluetooth lalu pilih RPP02N.');
+    }
+
+    if (!state.disconnectHandler) attachDisconnect(device);
 
     setButtonState(
       'connected',
