@@ -3985,7 +3985,7 @@ document.addEventListener('visibilitychange',()=>{
 </script>
 <script type="module">
   import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js';
-  import { getAuth, signOut, onAuthStateChanged, setPersistence, browserSessionPersistence } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
+  import { getAuth, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
   import { getFirestore, doc, onSnapshot, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
   import { getAnalytics, isSupported as analyticsIsSupported } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-analytics.js';
 
@@ -4005,29 +4005,6 @@ document.addEventListener('visibilitychange',()=>{
     const auth = getAuth(app);
     const db = getFirestore(app);
 
-    // Satu-satunya kebijakan sesi: sesi berlaku selama konteks aplikasi/tab aktif.
-    // Berpindah ke latar belakang atau reload tidak menghapus sessionStorage;
-    // saat konteks aplikasi benar-benar berakhir, sesi browser-session berakhir.
-    await setPersistence(auth, browserSessionPersistence);
-
-    // Tunggu status autentikasi Firebase yang pertama agar tidak salah
-    // mengarahkan pengguna ketika Firebase masih memulihkan sesi.
-    const activeUser = await new Promise((resolve, reject) => {
-      let unsubscribe = null;
-      unsubscribe = onAuthStateChanged(auth, user => {
-        if (unsubscribe) unsubscribe();
-        resolve(user || null);
-      }, error => {
-        if (unsubscribe) unsubscribe();
-        reject(error);
-      });
-    });
-
-    // Tidak ada sesi aktif berarti wajib kembali ke halaman login.
-    if (!activeUser) {
-      window.location.replace('https://rekapinyu.web.id/login');
-      return true;
-    }
     window.__rekapinyuSyncProdukBarcodeCollection=async function(rows){
       if(!Array.isArray(rows))throw new Error('Data produk MobileApk tidak valid.');
       let owner=String(auth.currentUser?.uid||'').trim();
