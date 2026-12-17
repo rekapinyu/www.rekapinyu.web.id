@@ -2979,7 +2979,7 @@ function renderCart(){
  document.getElementById('total').textContent=money(total);
  updateCartFabCount();
 }
-function toast(msg){let el=document.getElementById('toast');el.textContent=msg;el.classList.toggle('barcode-toast',/barcode|radar|pemindaian|scanner|scan/i.test(String(msg)));el.style.display='block';clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>{el.style.display='none';el.classList.remove('barcode-toast')},2200)}
+function toast(msg){let el=document.getElementById('toast');if(!el)return;if(el.parentElement!==document.body)document.body.appendChild(el);el.textContent=msg;el.classList.toggle('barcode-toast',/barcode|radar|pemindaian|scanner|scan/i.test(String(msg)));el.style.display='block';clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>{el.style.display='none';el.classList.remove('barcode-toast')},2200)}
 document.getElementById('search').addEventListener('input',renderProducts);
 document.getElementById('mobileSearch')?.addEventListener('input',renderProducts);
 document.getElementById('productMenuSearch')?.addEventListener('input',renderProducts);
@@ -6149,6 +6149,33 @@ body.home-role-auth-open {overflow:hidden!important}
   );
 })();
 </script>
+
+
+<style id="mobile-toast-center-fix">
+/* Semua notifikasi toast HP: selalu di tengah layar dan berada di atas dock. */
+@media screen and (max-width: 1100px) {
+  #toast.toast,
+  #toast.toast.barcode-toast {
+    position: fixed !important;
+    left: 50vw !important;
+    right: auto !important;
+    top: 50vh !important;
+    top: 50dvh !important;
+    bottom: auto !important;
+    transform: translate(-50%, -50%) !important;
+    z-index: 30000 !important;
+    display: none;
+    width: max-content !important;
+    max-width: calc(100vw - 32px) !important;
+    max-height: calc(100dvh - 32px) !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    text-align: center !important;
+  }
+}
+</style>
 
 </body>
 </html>
