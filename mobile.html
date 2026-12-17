@@ -4158,11 +4158,6 @@ document.addEventListener('click', event => {
     navigateMobileView('beranda');
   }
 
-  if (event.target.closest('#settingsConnectPrinter')) {
-    const bluetoothButton = document.getElementById('mobileBluetooth');
-    if (bluetoothButton) bluetoothButton.click();
-  }
-
   if (event.target.closest('#settingsSaveButton')) {
     saveRekapinyuSettings();
   }
@@ -6166,6 +6161,10 @@ body.home-role-auth-open {overflow:hidden!important}
 
     const icon = document.getElementById(iconId);
     if (icon) icon.textContent = iconName;
+
+    if (typeof window.refreshSettingsPrinterStatus === 'function') {
+      window.refreshSettingsPrinterStatus();
+    }
   }
 
   function attachDisconnect(device) {
@@ -6332,7 +6331,46 @@ body.home-role-auth-open {overflow:hidden!important}
     try { localStorage.setItem('rekapinyu_selected_printer_id', String(device.id || '')); } catch (_) {}
   });
 
-  // Direct click handler on the actual toolbar button (no popup or delegation).
+  // Connect an already selected device directly; otherwise open the native
+  // chooser. This is called from a real tap on either visible Bluetooth action.
+  function connectSelectedOrScanFromTap() {
+    const selected =
+      state.device ||
+      window.__rekapinyuNativeSelectedDevice ||
+      window.__rekapinyuSelectedPrinter ||
+      null;
+
+    if (!selected || !selected.gatt) {
+      startScanFromTap();
+      return;
+    }
+    if (state.scanning) return;
+
+    state.scanning = true;
+    setButtonState('scanning', 'Menyambungkan ke printer…', 'bluetooth_searching');
+    attachDisconnect(selected);
+    window.__rekapinyuNativeSelectedDevice = selected;
+    window.__rekapinyuSelectedPrinter = selected;
+
+    selected.gatt.connect().then(function () {
+      if (!selected.gatt.connected) throw new Error('Printer belum tersambung.');
+      setButtonState('connected', 'Bluetooth tersambung — Printer siap di cetak', 'bluetooth_connected');
+      console.info('[Rekapinyu Bluetooth] Koneksi aktif:', selected.name || selected.id);
+    }).catch(function (error) {
+      console.error('[Rekapinyu Bluetooth] Sambung ulang gagal:', error);
+      setButtonState('error', 'Gagal menyambungkan printer: ' + (error.message || error), 'bluetooth_disabled');
+    }).finally(function () {
+      state.scanning = false;
+      const toolbarButton = getButton();
+      if (toolbarButton) toolbarButton.disabled = false;
+      if (typeof window.refreshSettingsPrinterStatus === 'function') {
+        window.refreshSettingsPrinterStatus();
+      }
+    });
+  }
+
+  // Toolbar action deliberately opens the native chooser so another printer
+  // can be selected when needed.
   const button = getButton();
   if (button) {
     button.addEventListener('click', function (event) {
@@ -6349,6 +6387,17 @@ body.home-role-auth-open {overflow:hidden!important}
     button.disabled = false;
   } else {
     console.error('[Rekapinyu Bluetooth] Tombol #mobileBluetooth tidak ditemukan.');
+  }
+
+  // Important: no programmatic .click(). requestDevice/connect begins directly
+  // in the Settings button's own trusted user gesture.
+  const settingsConnectButton = document.getElementById('settingsConnectPrinter');
+  if (settingsConnectButton) {
+    settingsConnectButton.addEventListener('click', function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      connectSelectedOrScanFromTap();
+    }, true);
   }
 
   window.rekapinyuBluetoothReconnect = async function () {
