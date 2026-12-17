@@ -2056,8 +2056,8 @@ body { min-height: 100%; }
    <label>Nama Pelanggan<input id="kasirCustomerName" type="text" autocomplete="off" placeholder="Masukkan nama pelanggan"></label>
    <label>Nama Kasir (SHIFT)<input id="kasirCashierName" type="text" readonly></label>
    <div class="kasir-payment-total"><span>Total Belanja</span><strong id="kasirPaymentTotal">Rp 0</strong></div>
-   <label>Uang Diterima<input id="kasirCashReceived" type="number" min="0" step="1" inputmode="numeric" placeholder="Masukkan uang diterima"></label>
-   <label>Diskon<input id="kasirPaymentDiscount" type="number" min="0" step="1" inputmode="numeric" placeholder="Masukkan diskon (opsional)"></label>
+   <label>Uang Diterima<input id="kasirCashReceived" type="text" inputmode="numeric" placeholder="Masukkan uang diterima"></label>
+   <label>Diskon<input id="kasirPaymentDiscount" type="text" inputmode="numeric" placeholder="Masukkan diskon (opsional)"></label>
    <div class="kasir-payment-change"><span>Kembalian</span><strong id="kasirPaymentChange">Rp 0</strong></div>
   </div>
   <footer class="kasir-payment-actions"><button type="button" id="kasirPaymentCancel">Batal</button><button type="button" id="kasirPaymentSavePrint">Simpan dan Cetak</button></footer>
@@ -2155,6 +2155,7 @@ function formatRupiahInputValue(value){
 function bindRupiahNominalInputs(){
  const selectors=[
   '#newProductHpp','#newProductPrice','#editProductHpp','#editProductPrice',
+  '#kasirCashReceived','#kasirPaymentDiscount',
   'input[data-nominal]','input.nominal-input','input.currency-input'
  ].join(',');
  document.querySelectorAll(selectors).forEach(input=>{
@@ -3533,7 +3534,7 @@ document.getElementById('productEditForm').addEventListener('submit',async event
  const priceRaw=document.getElementById('editProductPrice').value.trim();
  const stockManualRaw=document.getElementById('editProductStockManual').value;
  const stockBarcodeRaw=document.getElementById('editProductStockBarcode').value;
- const hpp=Number(hppRaw),price=Number(priceRaw),stockManual=Number(stockManualRaw),stockBarcode=Number(stockBarcodeRaw);
+ const hpp=Number(hppRaw.replace(/[^0-9]/g,'')),price=Number(priceRaw.replace(/[^0-9]/g,'')),stockManual=Number(stockManualRaw),stockBarcode=Number(stockBarcodeRaw);
  if(!name){toast('Nama produk wajib diisi');document.getElementById('editProductName').focus();return;}
  if(hppRaw===''||!Number.isFinite(hpp)||hpp<0){toast('HPP tidak valid');document.getElementById('editProductHpp').focus();return;}
  if(priceRaw===''||!Number.isFinite(price)||price<=0){toast('Harga jual tidak valid');document.getElementById('editProductPrice').focus();return;}
@@ -3669,9 +3670,9 @@ function closeKasirPayment(){
 }
 function updateKasirPaymentPreview(){
  const subtotal=getKasirCartSubtotal()*1000;
- const discRaw=Math.max(0,Number(document.getElementById('kasirPaymentDiscount')?.value)||0);
+ const discRaw=Math.max(0,Number(String(document.getElementById('kasirPaymentDiscount')?.value||'').replace(/[^0-9]/g,''))||0);
  const total=Math.max(0,subtotal-discRaw);
- const received=Math.max(0,Number(document.getElementById('kasirCashReceived')?.value)||0);
+ const received=Math.max(0,Number(String(document.getElementById('kasirCashReceived')?.value||'').replace(/[^0-9]/g,''))||0);
  document.getElementById('kasirPaymentTotal').textContent=rupiahLabel(total);
  document.getElementById('kasirPaymentChange').textContent=rupiahLabel(Math.max(0,received-total));
  return {subtotal,discount:Math.min(subtotal,discRaw),total,received,change:Math.max(0,received-total)};
@@ -3696,6 +3697,8 @@ async function printKasirReceipt(receiptText){
 }
 document.getElementById('kasirPaymentDiscount')?.addEventListener('input',updateKasirPaymentPreview);
 document.getElementById('kasirCashReceived')?.addEventListener('input',updateKasirPaymentPreview);
+document.getElementById('kasirPaymentDiscount')?.addEventListener('blur',updateKasirPaymentPreview);
+document.getElementById('kasirCashReceived')?.addEventListener('blur',updateKasirPaymentPreview);
 document.getElementById('kasirPaymentClose')?.addEventListener('click',closeKasirPayment);
 document.getElementById('kasirPaymentCancel')?.addEventListener('click',closeKasirPayment);
 document.getElementById('kasirPaymentModal')?.addEventListener('click',event=>{if(event.target.id==='kasirPaymentModal')closeKasirPayment();});
