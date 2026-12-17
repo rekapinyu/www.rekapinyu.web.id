@@ -4010,15 +4010,16 @@ renderCategories();renderProducts();renderCart();
  });
 })();
 
-window.addEventListener('load',()=>restoreProductFolderOnStartup(),{once:true});
-
-/* Pemulihan keadaan setelah APK/WebView kembali dari background, reload,
-   pemulihan halaman (bfcache), atau sesi login dipulihkan. Event tombol tidak
-   didaftarkan ulang: handler yang sudah ada tetap menjadi satu-satunya handler. */
+/* Pemulihan folder/JSON memakai satu jalur bersama. Load, pageshow, focus,
+   dan visibilitychange yang berdekatan tidak boleh memulai pembacaan ulang. */
 let rekapinyuLifecycleRestorePromise=null;
+let rekapinyuLastLifecycleRestoreAt=0;
 async function resumeRekapinyuAfterLifecycle(){
  if(document.hidden)return;
  if(rekapinyuLifecycleRestorePromise)return rekapinyuLifecycleRestorePromise;
+ const now=Date.now();
+ if(now-rekapinyuLastLifecycleRestoreAt<2500)return;
+ rekapinyuLastLifecycleRestoreAt=now;
  rekapinyuLifecycleRestorePromise=(async()=>{
   try{
    if(!isProductStorageReady()){
@@ -4033,9 +4034,6 @@ async function resumeRekapinyuAfterLifecycle(){
     }
     await refreshProductsFromFolder(false,false);
    }
-   if(document.body.classList.contains('mobile-cashier-menu')&&isProductStorageReady()){
-    await refreshProductsFromFolder(false,false);
-   }
   }catch(error){
    console.warn('Pemulihan aplikasi setelah lifecycle gagal:',error);
    renderProducts();renderCart();
@@ -4043,6 +4041,8 @@ async function resumeRekapinyuAfterLifecycle(){
  })().finally(()=>{rekapinyuLifecycleRestorePromise=null;});
  return rekapinyuLifecycleRestorePromise;
 }
+// Gunakan jalur pemulihan tunggal juga pada pemuatan halaman pertama.
+window.addEventListener('load',()=>resumeRekapinyuAfterLifecycle(),{once:true});
 window.addEventListener('pageshow',()=>{bindRupiahNominalInputs();resumeRekapinyuAfterLifecycle();});
 window.addEventListener('focus',()=>{resumeRekapinyuAfterLifecycle();});
 document.addEventListener('visibilitychange',()=>{
