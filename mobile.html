@@ -1884,6 +1884,54 @@ body { min-height: 100%; }
   }
 }
 </style>
+
+<style id="rekapinyu-settings-screen-style">
+@media screen and (max-width:1100px) {
+  body.mobile-settings-menu { overflow:hidden!important; background:#f4f6fb!important; }
+  body.mobile-settings-menu #mobileHome,
+  body.mobile-settings-menu #products,
+  body.mobile-settings-menu .mainhead,
+  body.mobile-settings-menu .desktop-barcode-toolbar,
+  body.mobile-settings-menu .mobile-toolbar,
+  body.mobile-settings-menu .product-manager-toolbar,
+  body.mobile-settings-menu .order,
+  body.mobile-settings-menu .transaction-kasir-screen,
+  body.mobile-settings-menu .mobile-profile-screen { display:none!important; }
+  body.mobile-settings-menu .main { display:block!important; position:static!important; height:auto!important; min-height:0!important; overflow:visible!important; }
+  .rekapinyu-settings-screen { display:none; position:fixed; inset:0 0 78px 0; z-index:30; overflow-y:auto; overscroll-behavior:contain; padding:calc(14px + env(safe-area-inset-top,0px)) 14px 24px; box-sizing:border-box; background:#f4f6fb; font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; }
+  body.mobile-settings-menu .rekapinyu-settings-screen { display:block; }
+  .rekapinyu-settings-header { display:flex; align-items:center; gap:12px; margin:0 0 16px; }
+  .rekapinyu-settings-header button { flex:0 0 42px; width:42px; height:42px; border:1px solid #e2e8f0; border-radius:12px; background:#fff; color:#334155; display:grid; place-items:center; }
+  .rekapinyu-settings-header h2 { margin:0; font-size:20px; color:#172033; font-weight:750; }
+  .rekapinyu-settings-header p { margin:3px 0 0; font-size:11px; color:#718096; }
+  .settings-card { margin:0 0 13px; padding:15px; border:1px solid #e7ebf2; border-radius:16px; background:#fff; box-shadow:0 3px 12px #1720330a; }
+  .settings-card-heading { display:flex; align-items:center; gap:10px; margin-bottom:14px; }
+  .settings-card-heading>.material-symbols-rounded { flex:0 0 40px; width:40px; height:40px; display:grid; place-items:center; border-radius:12px; background:#eff6ff; color:#2563eb; font-size:22px; }
+  .settings-card-heading h3 { margin:0; color:#1e293b; font-size:14px; font-weight:750; }
+  .settings-card-heading p { margin:3px 0 0; color:#8792a2; font-size:10px; line-height:1.4; }
+  .settings-card>label,.settings-shift-block>label,.settings-time-grid>label { display:flex; flex-direction:column; gap:6px; margin:0 0 12px; color:#475569; font-size:11px; font-weight:650; }
+  .settings-card input,.settings-card textarea { width:100%; min-height:42px; padding:10px 11px; border:1px solid #dfe5ed; border-radius:10px; outline:none; background:#fff; color:#1e293b; font:500 13px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; box-sizing:border-box; }
+  .settings-card textarea { min-height:64px; resize:vertical; }
+  .settings-card input:focus,.settings-card textarea:focus { border-color:#6c9cf5; box-shadow:0 0 0 3px #2563eb12; }
+  .settings-printer-status { display:flex; align-items:center; gap:8px; margin:0 0 12px; padding:10px; border-radius:10px; background:#f8fafc; color:#64748b; font-size:11px; }
+  .settings-status-dot { width:9px; height:9px; border-radius:50%; background:#ef4444; }
+  .settings-printer-status.is-connected { background:#f0fdf4; color:#15803d; }
+  .settings-printer-status.is-connected .settings-status-dot { background:#16a34a; }
+  .settings-primary-button,.settings-save-row button { width:100%; min-height:44px; border:0; border-radius:11px; display:flex; align-items:center; justify-content:center; gap:8px; background:#2563eb; color:#fff; font-size:12px; font-weight:750; }
+  .settings-card>small { display:block; margin-top:9px; color:#94a3b8; font-size:9px; line-height:1.45; }
+  .settings-shift-block { padding:12px 0 1px; border-top:1px solid #edf0f4; }
+  .settings-shift-block:first-of-type { border-top:0; padding-top:0; }
+  .settings-shift-block h4 { margin:0 0 11px; color:#2563eb; font-size:12px; font-weight:750; }
+  .settings-time-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .settings-save-row { position:sticky; bottom:0; padding:10px 0 calc(8px + env(safe-area-inset-bottom,0px)); background:linear-gradient(transparent,#f4f6fb 22%); }
+  .settings-save-row button { min-height:48px; background:#059669; font-size:13px; box-shadow:0 5px 14px #05966925; }
+  .settings-save-feedback { min-height:17px; text-align:center; color:#059669; font-size:11px; font-weight:650; }
+}
+@media screen and (min-width:1101px) {
+  .rekapinyu-settings-screen { display:none; }
+}
+</style>
+
 </head>
 <body>
 <div class="stage">
@@ -1939,13 +1987,52 @@ body { min-height: 100%; }
       <button type="button"><span class="home-card-icon orange"><span class="material-symbols-rounded">cloud_upload</span></span><strong>Backup<br>Otomatis</strong></button>
       <button type="button"><span class="home-card-icon amber"><span class="material-symbols-rounded">volunteer_activism</span></span><strong>Kasbon</strong></button>
       <button type="button"><span class="home-card-icon green"><span class="material-symbols-rounded">payments</span></span><strong>Pengeluaran</strong></button>
-      <button type="button"><span class="home-card-icon forest"><span class="material-symbols-rounded">settings</span></span><strong>Seting</strong></button>
+      <button type="button" data-settings-open><span class="home-card-icon forest"><span class="material-symbols-rounded">settings</span></span><strong>Seting</strong></button>
       <button type="button"><span class="home-card-icon brown"><span class="material-symbols-rounded">print</span></span><strong>Cetak</strong></button>
     </div>
   </section>
 </section>
 <section class="transaction-kasir-screen" id="transactionKasirScreen" aria-label="Transaksi Kasir">
  <div class="transaction-kasir-list" id="transactionKasirList"></div>
+</section>
+
+<section class="rekapinyu-settings-screen" id="rekapinyuSettingsScreen" aria-label="Pengaturan">
+  <header class="rekapinyu-settings-header">
+    <button type="button" id="settingsBackButton" aria-label="Kembali"><span class="material-symbols-rounded">arrow_back</span></button>
+    <div><h2>Pengaturan</h2><p>Atur printer, struk, karyawan, dan jam shift</p></div>
+  </header>
+
+  <section class="settings-card" aria-labelledby="settingsPrinterTitle">
+    <div class="settings-card-heading"><span class="material-symbols-rounded">print</span><div><h3 id="settingsPrinterTitle">Pengaturan Printer</h3><p>Hubungkan printer Bluetooth untuk mencetak struk.</p></div></div>
+    <div class="settings-printer-status" id="settingsPrinterStatus"><span class="settings-status-dot"></span><span>Memeriksa koneksi printer…</span></div>
+    <button type="button" class="settings-primary-button" id="settingsConnectPrinter"><span class="material-symbols-rounded">bluetooth_searching</span> Pilih / Sambungkan Printer</button>
+    <small>Gunakan printer thermal RPP02N yang sudah dipasangkan melalui Bluetooth di menu Kasir.</small>
+  </section>
+
+  <section class="settings-card" aria-labelledby="settingsReceiptTitle">
+    <div class="settings-card-heading"><span class="material-symbols-rounded">receipt_long</span><div><h3 id="settingsReceiptTitle">Pengaturan Struk</h3><p>Informasi toko yang dicetak pada setiap struk.</p></div></div>
+    <label>Nama Toko<input id="settingsStoreName" type="text" maxlength="60" placeholder="Contoh: TOKO MAKMUR"></label>
+    <label>Nomor HP<input id="settingsStorePhone" type="tel" maxlength="24" placeholder="Contoh: 081234567890"></label>
+    <label>Alamat Toko<textarea id="settingsStoreAddress" rows="2" maxlength="180" placeholder="Masukkan alamat toko"></textarea></label>
+    <label>Keterangan Footer Struk<textarea id="settingsReceiptFooter" rows="2" maxlength="180" placeholder="Contoh: Terima kasih sudah berbelanja"></textarea></label>
+  </section>
+
+  <section class="settings-card" aria-labelledby="settingsEmployeeTitle">
+    <div class="settings-card-heading"><span class="material-symbols-rounded">groups</span><div><h3 id="settingsEmployeeTitle">Pengaturan Karyawan & Jam Shift</h3><p>Atur dua karyawan dan jam kerja masing-masing shift.</p></div></div>
+    <div class="settings-shift-block">
+      <h4>Karyawan Shift 1</h4>
+      <label>Nama Karyawan<input id="settingsEmployee1" type="text" maxlength="50" placeholder="Nama karyawan shift 1"></label>
+      <div class="settings-time-grid"><label>Jam Mulai<input id="settingsShift1Start" type="time" value="06:00"></label><label>Jam Selesai<input id="settingsShift1End" type="time" value="14:00"></label></div>
+    </div>
+    <div class="settings-shift-block">
+      <h4>Karyawan Shift 2</h4>
+      <label>Nama Karyawan<input id="settingsEmployee2" type="text" maxlength="50" placeholder="Nama karyawan shift 2"></label>
+      <div class="settings-time-grid"><label>Jam Mulai<input id="settingsShift2Start" type="time" value="14:00"></label><label>Jam Selesai<input id="settingsShift2End" type="time" value="22:00"></label></div>
+    </div>
+  </section>
+
+  <div class="settings-save-row"><button type="button" id="settingsSaveButton"><span class="material-symbols-rounded">save</span> Simpan Pengaturan</button></div>
+  <div class="settings-save-feedback" id="settingsSaveFeedback" role="status" aria-live="polite"></div>
 </section>
 
   <section class="mobile-profile-screen" id="mobileProfileScreen" aria-label="Profil Pengguna">
@@ -3511,12 +3598,13 @@ function updateKasirPaymentPreview(){
  return {subtotal,discount:Math.min(subtotal,discRaw),total,received,change:Math.max(0,received-total)};
 }
 function buildKasirReceipt(data){
- const lines=['REKAPINYU','STRUK PEMBAYARAN','--------------------------------',`Pelanggan: ${data.customer||'-'}`,`Kasir: ${data.cashier||'SHIFT'}`,`Tanggal: ${new Date().toLocaleString('id-ID')}`,'--------------------------------'];
+ const storeSettings=window.getRekapinyuKasirSettings?window.getRekapinyuKasirSettings():{};
+ const lines=[String(storeSettings.storeName||'REKAPINYU'),String(storeSettings.storePhone||'').trim(),String(storeSettings.storeAddress||'').trim(),'STRUK PEMBAYARAN','--------------------------------',`Pelanggan: ${data.customer||'-'}`,`Kasir: ${data.cashier||'SHIFT'}`,`Tanggal: ${new Date().toLocaleString('id-ID')}`,'--------------------------------'].filter((line,index)=>index<1||String(line).trim()!=='');
  for(const [key,qty] of cart.entries()){
   const product=findProductById(getCartProductId(key));
   if(product)lines.push(String(product.name||'Produk'),`${qty} x ${rupiahLabel((Number(product.price)||0)*1000)} = ${rupiahLabel((Number(product.price)||0)*Number(qty)*1000)}`);
  }
- lines.push('--------------------------------',`Total: ${rupiahLabel(data.total)}`,`Uang diterima: ${rupiahLabel(data.received)}`,`Diskon: ${rupiahLabel(data.discount)}`,`Kembalian: ${rupiahLabel(data.change)}`,'','Terima kasih','\\n\\n');
+ lines.push('--------------------------------',`Total: ${rupiahLabel(data.total)}`,`Uang diterima: ${rupiahLabel(data.received)}`,`Diskon: ${rupiahLabel(data.discount)}`,`Kembalian: ${rupiahLabel(data.change)}`,'',String(storeSettings.receiptFooter||'Terima kasih sudah berbelanja'),'\\n\\n');
  return lines.join('\\n');
 }
 async function printKasirReceipt(receiptText) {
@@ -3885,7 +3973,8 @@ function navigateMobileView(view) {
     'mobile-product-menu',
     'mobile-cashier-menu',
     'mobile-transaction-menu',
-    'mobile-profile-menu'
+    'mobile-profile-menu',
+    'mobile-settings-menu'
   );
 
   if (typeof closeCartDrawer === 'function') closeCartDrawer();
@@ -3946,6 +4035,15 @@ function navigateMobileView(view) {
     setMobileDockActive('akun');
     return;
   }
+
+  if (view === 'seting') {
+    currentMobileMenu = 'seting';
+    body.classList.add('mobile-settings-menu');
+    setMobileSidebarActive(4);
+    setMobileDockActive('');
+    refreshSettingsPrinterStatus();
+    return;
+  }
 }
 
 // One delegated click handler replaces the previous per-button handlers.
@@ -3981,6 +4079,24 @@ document.addEventListener('click', event => {
 
   if (event.target.closest('[data-transaction-kasir-open]')) {
     navigateMobileView('transaksi');
+    return;
+  }
+
+  if (event.target.closest('[data-settings-open]')) {
+    navigateMobileView('seting');
+  }
+
+  if (event.target.closest('#settingsBackButton')) {
+    navigateMobileView('beranda');
+  }
+
+  if (event.target.closest('#settingsConnectPrinter')) {
+    const bluetoothButton = document.getElementById('mobileBluetooth');
+    if (bluetoothButton) bluetoothButton.click();
+  }
+
+  if (event.target.closest('#settingsSaveButton')) {
+    saveRekapinyuSettings();
   }
 });
 
@@ -5936,6 +6052,9 @@ body.home-role-auth-open {overflow:hidden!important}
       // Keep the exact native-selected object globally available to Kasir printing.
       window.__rekapinyuNativeSelectedDevice = dev;
       window.__rekapinyuNativeSelectedDeviceId = String(dev.id);
+      window.__rekapinyuSelectedPrinter = dev;
+      try { localStorage.setItem('rekapinyu_selected_printer_id', String(dev.id)); } catch (_) {}
+      window.dispatchEvent(new CustomEvent('rekapinyu:bluetooth-device-selected', { detail: { device: dev } }));
       return dev;
     });
   };
@@ -6021,51 +6140,50 @@ body.home-role-auth-open {overflow:hidden!important}
   }
 
   window.ensureBluetoothPrinterConnected = async function () {
-    // Resolve the device in priority order: active controller, exact native
-    // selection, then the polyfill registry populated by WebToApk.
+    const registry = window.__rekapinyuBleDevices || {};
+    const savedId = (() => {
+      try { return localStorage.getItem('rekapinyu_selected_printer_id') || ''; }
+      catch (_) { return ''; }
+    })();
+
+    // Prefer the exact device most recently selected by the APK's native chooser.
     let device =
-      state.device ||
-      window.__rekapinyuSelectedPrinter ||
       window.__rekapinyuNativeSelectedDevice ||
+      window.__rekapinyuSelectedPrinter ||
+      (savedId && registry[savedId]) ||
       null;
 
-    const registry = window.__rekapinyuBleDevices;
-    if (!device && registry) {
+    // If the chooser selected a device but an earlier controller reference was
+    // lost, recover the latest object directly from the polyfill registry.
+    if (!device || !device.gatt) {
       const ids = Object.keys(registry);
-      if (ids.length) {
-        const savedId = (() => {
-          try { return localStorage.getItem('rekapinyu_selected_printer_id') || ''; }
-          catch (_) { return ''; }
-        })();
-        const id = savedId && registry[savedId] ? savedId : ids[ids.length - 1];
-        device = registry[id] || null;
-      }
+      if (ids.length) device = registry[ids[ids.length - 1]];
     }
 
     if (!device || !device.gatt) {
-      throw new Error('Printer belum dipilih. Ketuk ikon Bluetooth Rekapinyu, pilih RPP02N, lalu coba cetak kembali.');
+      throw new Error('Belum ada printer yang dipilih dari pemindai Bluetooth Rekapinyu. Pilih RPP02N melalui ikon Bluetooth, tunggu ikon hijau, lalu cetak.');
     }
 
-    // Synchronize all references to this one exact device object.
+    // One authoritative live object is shared by pairing, status and printing.
     state.device = device;
-    window.__rekapinyuSelectedPrinter = device;
     window.__rekapinyuNativeSelectedDevice = device;
+    window.__rekapinyuSelectedPrinter = device;
     window.__rekapinyuNativeSelectedDeviceId = String(device.id || '');
+    try { localStorage.setItem('rekapinyu_selected_printer_id', String(device.id || '')); } catch (_) {}
 
     if (!device.gatt.connected) {
+      setButtonState('scanning', 'Menyambungkan ke printer…', 'bluetooth_searching');
       await device.gatt.connect();
     }
+
     if (!device.gatt.connected) {
-      throw new Error('Printer RPP02N belum tersambung. Ketuk ikon Bluetooth lalu pilih RPP02N.');
+      setButtonState('error', 'Printer belum tersambung', 'bluetooth_disabled');
+      throw new Error('Perangkat ditemukan, tetapi koneksi Bluetooth ke printer belum berhasil.');
     }
 
-    if (!state.disconnectHandler) attachDisconnect(device);
+    if (!state.disconnectHandler || state.device !== device) attachDisconnect(device);
 
-    setButtonState(
-      'connected',
-      'Bluetooth tersambung — Printer siap di cetak',
-      'bluetooth_connected'
-    );
+    setButtonState('connected', 'Bluetooth tersambung — Printer siap di cetak', 'bluetooth_connected');
     return device;
   };
 
@@ -6108,14 +6226,16 @@ body.home-role-auth-open {overflow:hidden!important}
         throw new Error('Perangkat tidak menyediakan BLE GATT.');
       }
 
+      // Publish selection immediately, then connect the same device object.
       attachDisconnect(device);
+      window.__rekapinyuNativeSelectedDevice = device;
+      window.__rekapinyuSelectedPrinter = device;
+      window.__rekapinyuNativeSelectedDeviceId = String(device.id || '');
+      try { localStorage.setItem('rekapinyu_selected_printer_id', String(device.id || '')); } catch (_) {}
+
       await device.gatt.connect();
 
       if (!device.gatt.connected) throw new Error('Printer tidak berhasil tersambung.');
-
-      // Share the live selected device with the payment/receipt module.
-      window.__rekapinyuSelectedPrinter = device;
-      try { localStorage.setItem('rekapinyu_selected_printer_id', String(device.id || '')); } catch (_) {}
 
       setButtonState(
         'connected',
@@ -6152,6 +6272,16 @@ body.home-role-auth-open {overflow:hidden!important}
       if (btn) btn.disabled = false;
     });
   }
+
+  window.addEventListener('rekapinyu:bluetooth-device-selected', function (event) {
+    const device = event && event.detail && event.detail.device;
+    if (!device || !device.gatt) return;
+    attachDisconnect(device);
+    window.__rekapinyuNativeSelectedDevice = device;
+    window.__rekapinyuSelectedPrinter = device;
+    window.__rekapinyuNativeSelectedDeviceId = String(device.id || '');
+    try { localStorage.setItem('rekapinyu_selected_printer_id', String(device.id || '')); } catch (_) {}
+  });
 
   // Direct click handler on the actual toolbar button (no popup or delegation).
   const button = getButton();
@@ -6221,6 +6351,85 @@ body.home-role-auth-open {overflow:hidden!important}
   }
 }
 </style>
+
+
+<style id="rekapinyu-bluetooth-connected-green">
+#mobileBluetooth.is-connected,
+#mobileBluetooth.is-connected #bluetoothStatusIcon {
+  color: #16a34a !important;
+}
+#mobileBluetooth.is-connected {
+  border-color: rgba(22,163,74,.35) !important;
+  background: #f0fdf4 !important;
+}
+</style>
+
+
+<script id="rekapinyu-settings-controller">
+(function(){
+  'use strict';
+  const STORAGE_KEY='rekapinyu_kasir_settings_v1';
+  const ids=['settingsStoreName','settingsStorePhone','settingsStoreAddress','settingsReceiptFooter',
+    'settingsEmployee1','settingsShift1Start','settingsShift1End',
+    'settingsEmployee2','settingsShift2Start','settingsShift2End'];
+
+  function readSettings(){
+    try{return JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}')||{};}
+    catch(_){return {};}
+  }
+  function value(id){const el=document.getElementById(id);return el?String(el.value||'').trim():'';}
+  function writeSettings(){
+    const data={storeName:value('settingsStoreName'),storePhone:value('settingsStorePhone'),
+      storeAddress:value('settingsStoreAddress'),receiptFooter:value('settingsReceiptFooter'),
+      employee1:value('settingsEmployee1'),shift1Start:value('settingsShift1Start'),shift1End:value('settingsShift1End'),
+      employee2:value('settingsEmployee2'),shift2Start:value('settingsShift2Start'),shift2End:value('settingsShift2End')};
+    localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
+    return data;
+  }
+  function loadSettings(){
+    const data=readSettings();
+    const map={settingsStoreName:'storeName',settingsStorePhone:'storePhone',
+      settingsStoreAddress:'storeAddress',settingsReceiptFooter:'receiptFooter',
+      settingsEmployee1:'employee1',settingsShift1Start:'shift1Start',settingsShift1End:'shift1End',
+      settingsEmployee2:'employee2',settingsShift2Start:'shift2Start',settingsShift2End:'shift2End'};
+    Object.entries(map).forEach(([id,key])=>{const el=document.getElementById(id);if(el&&data[key]!==undefined)el.value=data[key];});
+  }
+  window.getRekapinyuKasirSettings=readSettings;
+  window.saveRekapinyuKasirSettings=writeSettings;
+  window.saveRekapinyuSettings=function(){
+    try{
+      writeSettings();
+      const feedback=document.getElementById('settingsSaveFeedback');
+      if(feedback)feedback.textContent='Pengaturan berhasil disimpan.';
+      refreshSettingsPrinterStatus();
+    }catch(error){
+      const feedback=document.getElementById('settingsSaveFeedback');
+      if(feedback)feedback.textContent='Gagal menyimpan pengaturan: '+(error.message||error);
+    }
+  };
+  window.refreshSettingsPrinterStatus=function(){
+    const box=document.getElementById('settingsPrinterStatus');
+    if(!box)return;
+    const state=window.__rekapinyuBluetoothState;
+    const device=(state&&state.device)||window.__rekapinyuNativeSelectedDevice||window.__rekapinyuSelectedPrinter;
+    const connected=!!(device&&device.gatt&&device.gatt.connected);
+    box.classList.toggle('is-connected',connected);
+    box.innerHTML='<span class="settings-status-dot"></span><span></span>';
+    box.querySelector('span:last-child').textContent=connected
+      ? 'Tersambung: '+(device.name||'Printer Bluetooth')
+      : 'Printer belum tersambung';
+  };
+  document.addEventListener('DOMContentLoaded',loadSettings);
+  loadSettings();
+  window.addEventListener('rekapinyu:bluetooth-device-selected',function(){refreshSettingsPrinterStatus();});
+  document.addEventListener('click',function(event){
+    if(event.target.closest('#mobileBluetooth')){
+      setTimeout(refreshSettingsPrinterStatus,700);
+      setTimeout(refreshSettingsPrinterStatus,1800);
+    }
+  },true);
+})();
+</script>
 
 </body>
 </html>
