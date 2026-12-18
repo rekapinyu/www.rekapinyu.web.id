@@ -2018,10 +2018,10 @@ body { min-height: 100%; }
   </header>
 
   <section class="settings-card" aria-labelledby="settingsPrinterTitle">
-    <div class="settings-card-heading"><span class="material-symbols-rounded">print</span><div><h3 id="settingsPrinterTitle">Pengaturan Printer</h3><p>Hubungkan printer Bluetooth untuk mencetak struk.</p></div></div>
+    <div class="settings-card-heading"><span class="material-symbols-rounded">print</span><div><h3 id="settingsPrinterTitle">Pengaturan Printer</h3><p>Gunakan Cleanter sebagai penghubung printer Bluetooth RPP02N.</p></div></div>
     <div class="settings-printer-status" id="settingsPrinterStatus"><span class="settings-status-dot"></span><span>Memeriksa koneksi printer…</span></div>
-    <button type="button" class="settings-primary-button" id="settingsConnectPrinter"><span class="material-symbols-rounded">bluetooth_searching</span> Pilih / Sambungkan Printer</button>
-    <small>Gunakan printer thermal RPP02N yang sudah dipasangkan melalui Bluetooth di menu Kasir.</small>
+    <button type="button" class="settings-primary-button" id="settingsConnectPrinter"><span class="material-symbols-rounded">print</span> Periksa Cleanter</button>
+    <small>Pastikan Cleanter berjalan di HP ini dan printer RPP02N sudah dipilih di Cleanter.</small>
   </section>
 
   <section class="settings-card" aria-labelledby="settingsReceiptTitle">
@@ -2085,7 +2085,7 @@ body { min-height: 100%; }
     <button type="button" class="profile-logout-button" id="profileLogoutButton"><span class="material-symbols-rounded">logout</span> Keluar dari Akun</button>
   </section>
 
-    <div class="mobile-toolbar"><button class="mobile-bluetooth" id="mobileBluetooth" type="button" title="Cari dan hubungkan printer Bluetooth" aria-label="Cari dan hubungkan printer Bluetooth"><span class="material-symbols-rounded" id="bluetoothStatusIcon" aria-hidden="true">bluetooth_searching</span></button><button class="mobile-shift" id="shiftMobile">SHIFT</button><input id="mobileSearch" placeholder="cari produk" aria-label="Cari produk"><input id="mobileBarcode" placeholder="barcode / scan" aria-label="Barcode" autocomplete="off"><button id="mobileBarcodeScanButton" class="mobile-barcode-camera mobile-barcode-radar" type="button" title="Aktifkan radar scanner barcode" aria-label="Aktifkan radar scanner barcode"><span class="mobile-radar-dot" aria-hidden="true"></span></button></div>
+    <div class="mobile-toolbar"><button class="mobile-bluetooth" id="mobileBluetooth" type="button" title="Periksa koneksi Cleanter dan printer" aria-label="Periksa koneksi Cleanter dan printer"><span class="material-symbols-rounded" id="bluetoothStatusIcon" aria-hidden="true">bluetooth_searching</span></button><button class="mobile-shift" id="shiftMobile">SHIFT</button><input id="mobileSearch" placeholder="cari produk" aria-label="Cari produk"><input id="mobileBarcode" placeholder="barcode / scan" aria-label="Barcode" autocomplete="off"><button id="mobileBarcodeScanButton" class="mobile-barcode-camera mobile-barcode-radar" type="button" title="Aktifkan radar scanner barcode" aria-label="Aktifkan radar scanner barcode"><span class="mobile-radar-dot" aria-hidden="true"></span></button></div>
     <div class="product-manager-toolbar" aria-label="Form Produk Kasir">
       <input id="newProductName" class="pm-name" type="text" placeholder="Nama Produk" aria-label="Nama Produk" autocomplete="off">
       <label class="pm-photo" for="newProductPhoto" aria-label="Foto produk">
@@ -3667,142 +3667,48 @@ function buildKasirReceipt(data){
  return formatKasirReceiptText(data,items,storeSettings);
 }
 async function printKasirReceipt(receiptText) {
-  // Keep the already-working native Bluetooth connection implementation unchanged.
-  const device = await window.ensureBluetoothPrinterConnected();
-  if (!device || !device.gatt || !device.gatt.connected) {
-    throw new Error('Printer RPP02N belum tersambung.');
-  }
+  const lines = String(receiptText || '').replace(/\r\n?/g, '\n').split('\n');
+  const lastContentIndex = lines.reduce((last, line, index) => line.trim() ? index : last, -1);
+  const content = [];
 
-  const services = await device.gatt.getPrimaryServices();
-  const candidates = [];
+  lines.forEach((line, index) => {
+    const value = String(line || '').trim();
+    if (!value) {
+      if (index < lastContentIndex) content.push({ type: 'feed', lines: 1 });
+      return;
+    }
+    if (/^-{5,}$/.test(value)) {
+      content.push({ type: 'divider' });
+      return;
+    }
 
-  // RPP02N-class BLE ESC/POS devices commonly expose the generic 0xFF00
-  // service. Prefer that service, but still inspect all services so firmware
-  // variants can work without changing the pairing/connection code.
-  const orderedServices = services.slice().sort((a, b) => {
-    const au = String(a.uuid || '').toLowerCase();
-    const bu = String(b.uuid || '').toLowerCase();
-    const aPreferred = au.endsWith('0000ff00-0000-1000-8000-00805f9b34fb') || au.endsWith('ff00');
-    const bPreferred = bu.endsWith('0000ff00-0000-1000-8000-00805f9b34fb') || bu.endsWith('ff00');
-    return Number(bPreferred) - Number(aPreferred);
+    const block = { type: 'text', text: value };
+    if (index === 0) {
+      block.align = 'center';
+      block.bold = true;
+      block.size = 'large';
+    } else if (index === lastContentIndex) {
+      block.align = 'center';
+    }
+    if (/^Total Belanja:/i.test(value)) block.bold = true;
+    content.push(block);
   });
 
-  for (const service of orderedServices) {
-    let characteristics = [];
-    try {
-      characteristics = await service.getCharacteristics();
-    } catch (error) {
-      console.warn('[Cetak RPP02N] Gagal membaca karakteristik service:', service.uuid, error);
-      continue;
-    }
+  content.push({ type: 'feed', lines: 3 });
 
-    for (const characteristic of characteristics) {
-      const props = characteristic.properties || {};
-      const canWrite = props.write === true || props.writeWithoutResponse === true;
-      if (!canWrite) continue;
+  const response = await fetch('http://localhost:9100/print', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ content, cut: true })
+  });
 
-      const serviceUuid = String(service.uuid || '').toLowerCase();
-      const uuid = String(characteristic.uuid || '').toLowerCase();
-      const isRpp02nService =
-        serviceUuid.endsWith('0000ff00-0000-1000-8000-00805f9b34fb') ||
-        serviceUuid.endsWith('ff00');
-      const isCommonWriteCharacteristic =
-        uuid.endsWith('0000ff02-0000-1000-8000-00805f9b34fb') ||
-        uuid.endsWith('ff02');
-      const score = (isRpp02nService ? 100 : 0) +
-        (isCommonWriteCharacteristic ? 15 : 0) +
-        (props.writeWithoutResponse === true ? 20 : 0) +
-        (props.write === true ? 10 : 0);
-
-      candidates.push({ service, characteristic, score });
-    }
+  let result = {};
+  try { result = await response.json(); } catch (_) {}
+  if (!response.ok || result.status !== 'printed') {
+    throw new Error(result.message || result.error || 'Cleanter gagal mencetak struk.');
   }
-
-  candidates.sort((a, b) => b.score - a.score);
-  const selected = candidates[0];
-  if (!selected) {
-    throw new Error(
-      'Koneksi berhasil, tetapi kanal tulis printer tidak ditemukan. Service yang terdeteksi: ' +
-      services.map(service => service.uuid).join(', ')
-    );
-  }
-
-  const writable = selected.characteristic;
-
-  // ESC/POS init + centered title + left-aligned body + paper feed.
-  // RPP02N is a 58 mm printer with 48 mm print width (32 chars at Font A).
-  const rawLines = String(receiptText || '').replace(/\r\n?/g, '\n').split('\n');
-  const title1 = (rawLines.shift() || 'REKAPINYU').trim();
-  const title2 = (rawLines.shift() || 'STRUK PEMBAYARAN').trim();
-
-  function printableAscii(value) {
-    return String(value || '').replace(/[^\x20-\x7E\t]/g, '?');
-  }
-
-  function wrapReceiptLine(value, width = 32) {
-    const text = printableAscii(value);
-    if (!text) return [''];
-    const result = [];
-    let remaining = text;
-
-    while (remaining.length > width) {
-      let cut = remaining.lastIndexOf(' ', width);
-      if (cut < 1) cut = width;
-      result.push(remaining.slice(0, cut));
-      remaining = remaining.slice(cut).replace(/^\s+/, '');
-    }
-
-    result.push(remaining);
-    return result;
-  }
-
-  const body = [];
-  for (const line of rawLines) {
-    body.push(...wrapReceiptLine(line));
-  }
-
-  const escPosText =
-    '\x1B\x40' +                 // ESC @ : initialize printer
-    '\x1B\x61\x01' +             // center
-    '\x1B\x45\x01' +             // bold on
-    printableAscii(title1) + '\n' +
-    '\x1B\x45\x00' +             // bold off
-    printableAscii(title2) + '\n' +
-    '\x1B\x61\x00' +             // left align
-    body.join('\n') + '\n\n\n\n';
-
-  const bytes = new TextEncoder().encode(escPosText);
-
-  // The native WebToApk bridge does not expose negotiated MTU to JavaScript.
-  // Use conservative BLE 20-byte packets and paced sequential writes so the
-  // thermal printer does not drop or ignore large BLE payloads.
-  const BLE_CHUNK_SIZE = 20;
-  const BLE_WRITE_DELAY_MS = 25;
-  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-  const useWriteWithoutResponse = writable.properties.writeWithoutResponse === true;
-
-  console.info('[Cetak RPP02N] Kanal:', selected.service.uuid, writable.uuid,
-    'mode:', useWriteWithoutResponse ? 'writeWithoutResponse' : 'write',
-    'bytes:', bytes.length);
-
-  for (let offset = 0; offset < bytes.length; offset += BLE_CHUNK_SIZE) {
-    const chunk = bytes.slice(offset, offset + BLE_CHUNK_SIZE);
-
-    if (useWriteWithoutResponse && typeof writable.writeValueWithoutResponse === 'function') {
-      await writable.writeValueWithoutResponse(chunk);
-    } else if (typeof writable.writeValueWithResponse === 'function') {
-      await writable.writeValueWithResponse(chunk);
-    } else if (typeof writable.writeValue === 'function') {
-      await writable.writeValue(chunk);
-    } else {
-      throw new Error('Karakteristik printer tidak menyediakan fungsi pengiriman data.');
-    }
-
-    if (offset + BLE_CHUNK_SIZE < bytes.length) await wait(BLE_WRITE_DELAY_MS);
-  }
-
-  // Let the printer's receive buffer drain and finish its thermal line feed.
-  await wait(350);
+  console.info('[Cetak RPP02N via Cleanter] Struk berhasil dikirim:', result.jobId || '');
+  return result;
 }
 document.getElementById('kasirPaymentDiscount')?.addEventListener('input',updateKasirPaymentPreview);
 document.getElementById('kasirCashReceived')?.addEventListener('input',updateKasirPaymentPreview);
@@ -3818,11 +3724,18 @@ document.getElementById('kasirPaymentSavePrint')?.addEventListener('click',async
  button.disabled=true;button.textContent='Menyimpan...';
  try{
   const receiptText=buildKasirReceipt({customer,cashier,...values});
+  try{
+   // Initiate localhost permission/health access directly from this user tap.
+   await window.checkRekapinyuCleanter();
+  }catch(error){
+   toast('Cleanter belum siap: '+(error.message||'periksa koneksi printer'));
+   return;
+  }
   const done=await completeSale({requirePayment:false,closeDrawer:true,paymentData:{customer,cashier,...values}});
   if(!done)return;
   closeKasirPayment();button.textContent='Mencetak...';
   try{await printKasirReceipt(receiptText);toast('Transaksi tersimpan dan struk berhasil dicetak.');}
-  catch(error){console.warn('Cetak struk Bluetooth gagal:',error);toast('Transaksi tersimpan, tetapi cetak gagal: '+(error.message||'periksa printer Bluetooth'));}
+  catch(error){console.warn('Cetak struk Cleanter gagal:',error);toast('Transaksi tersimpan, tetapi cetak gagal: '+(error.message||'periksa Cleanter dan printer'));}
  }finally{button.disabled=false;button.textContent='Simpan dan Cetak';}
 });
 
@@ -5750,728 +5663,113 @@ body.home-role-auth-open {overflow:hidden!important}
 
 
 
-<script id="rekmo-native-webbluetooth-compat">
-(function () {
-  function installWebToApkBluetooth() {
-    if (window.__appmintWebBluetooth) return true;
-
-    // Wait until the APK exposes its native WebToApk Bluetooth bridge.
-    var bridge = window.WebToApk;
-    if (!bridge || typeof bridge.wbRequestDevice !== 'function') return false;
-
-    window.__appmintWebBluetooth = true;
-
-  // ── UUID handling ─────────────────────────────────────────────────────────
-  var BASE = '-0000-1000-8000-00805f9b34fb';
-  var SERVICE_NAMES = {
-    generic_access: 0x1800, generic_attribute: 0x1801, immediate_alert: 0x1802,
-    link_loss: 0x1803, tx_power: 0x1804, current_time: 0x1805, device_information: 0x180a,
-    heart_rate: 0x180d, phone_alert_status: 0x180e, battery_service: 0x180f,
-    blood_pressure: 0x1810, alert_notification: 0x1811, human_interface_device: 0x1812,
-    scan_parameters: 0x1813, running_speed_and_cadence: 0x1814, automation_io: 0x1815,
-    cycling_speed_and_cadence: 0x1816, cycling_power: 0x1818, location_and_navigation: 0x1819,
-    environmental_sensing: 0x181a, body_composition: 0x181b, user_data: 0x181c,
-    weight_scale: 0x181d, bond_management: 0x181e, continuous_glucose_monitoring: 0x181f,
-    health_thermometer: 0x1809, glucose: 0x1808, fitness_machine: 0x1826,
-    audio_input_control: 0x1843, device_time: 0x1847
-  };
-  var CHARACTERISTIC_NAMES = {
-    device_name: 0x2a00, appearance: 0x2a01, battery_level: 0x2a19,
-    system_id: 0x2a23, model_number_string: 0x2a24, serial_number_string: 0x2a25,
-    firmware_revision_string: 0x2a26, hardware_revision_string: 0x2a27,
-    software_revision_string: 0x2a28, manufacturer_name_string: 0x2a29,
-    heart_rate_measurement: 0x2a37, body_sensor_location: 0x2a38,
-    heart_rate_control_point: 0x2a39, rsc_measurement: 0x2a53, rsc_feature: 0x2a54,
-    sc_control_point: 0x2a55, csc_measurement: 0x2a5b, csc_feature: 0x2a5c,
-    sensor_location: 0x2a5d, cycling_power_measurement: 0x2a63,
-    cycling_power_feature: 0x2a65, cycling_power_control_point: 0x2a66,
-    temperature_measurement: 0x2a1c, glucose_measurement: 0x2a18,
-    blood_pressure_measurement: 0x2a35, weight_measurement: 0x2a9d,
-    fitness_machine_feature: 0x2acc, indoor_bike_data: 0x2ad2, treadmill_data: 0x2acd
-  };
-
-  function hex8(n) {
-    var s = (n >>> 0).toString(16);
-    while (s.length < 8) s = '0' + s;
-    return s;
-  }
-  function canonicalUUID(n) { return hex8(n) + BASE; }
-  function resolveUUID(value, names, what) {
-    if (typeof value === 'number') {
-      if (value < 0 || value > 0xffffffff || (value | 0) !== value && !Number.isInteger(value)) {
-        throw new TypeError('Invalid ' + what + ' UUID: ' + value);
-      }
-      return canonicalUUID(value);
-    }
-    if (typeof value !== 'string') throw new TypeError('Invalid ' + what + ' UUID: ' + value);
-    var v = value.toLowerCase();
-    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v)) return v;
-    if (/^(0x)?[0-9a-f]{1,8}$/.test(v)) return canonicalUUID(parseInt(v, 16));
-    if (Object.prototype.hasOwnProperty.call(names, v)) return canonicalUUID(names[v]);
-    throw new TypeError(
-      'Invalid ' + what + " UUID '" + value + "': pass a full UUID, a 16-bit number, or a standard name");
-  }
-
-  window.BluetoothUUID = window.BluetoothUUID || {
-    canonicalUUID: canonicalUUID,
-    getService: function(v) { return resolveUUID(v, SERVICE_NAMES, 'service'); },
-    getCharacteristic: function(v) { return resolveUUID(v, CHARACTERISTIC_NAMES, 'characteristic'); },
-    getDescriptor: function(v) { return resolveUUID(v, {}, 'descriptor'); }
-  };
-
-  // ── base64 <-> bytes ──────────────────────────────────────────────────────
-  function b64ToBytes(b64) {
-    var bin = atob(b64 || '');
-    var out = new Uint8Array(bin.length);
-    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-    return out;
-  }
-  function bytesToB64(input) {
-    var bytes;
-    if (input instanceof ArrayBuffer) bytes = new Uint8Array(input);
-    else if (ArrayBuffer.isView(input)) bytes = new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
-    else if (Array.isArray(input)) bytes = new Uint8Array(input);
-    else throw new TypeError('writeValue expects a BufferSource');
-    var s = '';
-    for (var i = 0; i < bytes.length; i += 0x8000) {
-      s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-    }
-    return btoa(s);
-  }
-
-  // ── Request plumbing: one pending promise per requestId ───────────────────
-  var pending = {};
-  var seq = 0;
-  function nextId() { return 'wb' + (++seq) + '_' + (performance.now() | 0); }
-  function request(fn) {
-    var id = nextId();
-    return new Promise(function(resolve, reject) {
-      pending[id] = { resolve: resolve, reject: reject };
-      try { fn(id); }
-      catch (e) { delete pending[id]; reject(e); }
-    });
-  }
-  function domError(name, message) {
-    try { return new DOMException(message, name); }
-    catch (e) { var err = new Error(message); err.name = name; return err; }
-  }
-
-  // ── Minimal EventTarget (addEventListener + on<event> property) ───────────
-  function Emitter() { this.__listeners = {}; }
-  Emitter.prototype.addEventListener = function(type, fn) {
-    if (!fn) return;
-    (this.__listeners[type] = this.__listeners[type] || []).push(fn);
-  };
-  Emitter.prototype.removeEventListener = function(type, fn) {
-    var list = this.__listeners[type];
-    if (!list) return;
-    var i = list.indexOf(fn);
-    if (i >= 0) list.splice(i, 1);
-  };
-  Emitter.prototype.dispatchEvent = function(event) {
-    event.target = event.target || this;
-    var handler = this['on' + event.type];
-    if (typeof handler === 'function') {
-      try { handler.call(this, event); } catch (e) { console.error(e); }
-    }
-    (this.__listeners[event.type] || []).slice().forEach(function(fn) {
-      try { fn.call(this, event); } catch (e) { console.error(e); }
-    }, this);
-    return true;
-  };
-
-  // ── Characteristic ────────────────────────────────────────────────────────
-  function Characteristic(service, uuid, properties) {
-    Emitter.call(this);
-    this.service = service;
-    this.uuid = uuid;
-    this.properties = properties || {};
-    this.value = null;
-  }
-  Characteristic.prototype = Object.create(Emitter.prototype);
-  Characteristic.prototype.constructor = Characteristic;
-
-  Characteristic.prototype.readValue = function() {
-    var self = this;
-    return request(function(id) {
-      bridge.wbRead(id, self.service.device.id, self.service.uuid, self.uuid);
-    }).then(function(msg) {
-      var view = new DataView(b64ToBytes(msg.value).buffer);
-      self.value = view;
-      // As in Chrome, a read ALSO fires characteristicvaluechanged: pages that read the
-      // initial value and then listen (battery level, body sensor location) rely on it.
-      self.dispatchEvent({ type: 'characteristicvaluechanged', target: self, currentTarget: self });
-      return view;
-    });
-  };
-  function doWrite(self, value, withResponse) {
-    var b64 = bytesToB64(value);
-    return request(function(id) {
-      bridge.wbWrite(id, self.service.device.id, self.service.uuid, self.uuid, b64, !!withResponse);
-    }).then(function() { return undefined; });
-  }
-  Characteristic.prototype.writeValue = function(v) { return doWrite(this, v, true); };
-  Characteristic.prototype.writeValueWithResponse = function(v) { return doWrite(this, v, true); };
-  Characteristic.prototype.writeValueWithoutResponse = function(v) { return doWrite(this, v, false); };
-
-  Characteristic.prototype.startNotifications = function() {
-    var self = this;
-    self.service.device.__notify[self.service.uuid + '/' + self.uuid] = self;
-    return request(function(id) {
-      bridge.wbNotify(id, self.service.device.id, self.service.uuid, self.uuid, true);
-    }).then(function() { return self; });
-  };
-  Characteristic.prototype.stopNotifications = function() {
-    var self = this;
-    delete self.service.device.__notify[self.service.uuid + '/' + self.uuid];
-    return request(function(id) {
-      bridge.wbNotify(id, self.service.device.id, self.service.uuid, self.uuid, false);
-    }).then(function() { return self; });
-  };
-  Characteristic.prototype.getDescriptor = function() {
-    return Promise.reject(domError('NotSupportedError', 'Descriptors are not available in this app'));
-  };
-
-  // ── Service ───────────────────────────────────────────────────────────────
-  function Service(device, uuid) {
-    this.device = device;
-    this.uuid = uuid;
-    this.isPrimary = true;
-    this.__chars = null;
-  }
-  Service.prototype.__load = function() {
-    var self = this;
-    if (self.__chars) return Promise.resolve(self.__chars);
-    return request(function(id) {
-      bridge.wbGetCharacteristics(id, self.device.id, self.uuid);
-    }).then(function(msg) {
-      self.__chars = (msg.characteristics || []).map(function(c) {
-        return new Characteristic(self, String(c.uuid).toLowerCase(), c.properties);
-      });
-      return self.__chars;
-    });
-  };
-  Service.prototype.getCharacteristics = function(uuid) {
-    var wanted = uuid == null ? null : BluetoothUUID.getCharacteristic(uuid);
-    return this.__load().then(function(list) {
-      var out = wanted ? list.filter(function(c) { return c.uuid === wanted; }) : list.slice();
-      if (!out.length) throw domError('NotFoundError', 'No matching characteristic on this service');
-      return out;
-    });
-  };
-  Service.prototype.getCharacteristic = function(uuid) {
-    return this.getCharacteristics(uuid).then(function(list) { return list[0]; });
-  };
-
-  // ── GATT server ───────────────────────────────────────────────────────────
-  function Gatt(device) {
-    this.device = device;
-    this.connected = false;
-    this.__services = {};
-    this.__available = [];
-  }
-  Gatt.prototype.connect = function() {
-    var self = this;
-    return request(function(id) { bridge.wbConnect(id, self.device.id); }).then(function(msg) {
-      self.connected = true;
-      self.__available = (msg.services || []).map(function(s) { return String(s).toLowerCase(); });
-      return self;
-    });
-  };
-  Gatt.prototype.disconnect = function() {
-    this.connected = false;
-    try { bridge.wbDisconnect(this.device.id); } catch (e) {}
-  };
-  Gatt.prototype.getPrimaryServices = function(uuid) {
-    var self = this;
-    if (!self.connected) return Promise.reject(domError('NetworkError', 'GATT server is not connected'));
-    var wanted = uuid == null ? null : BluetoothUUID.getService(uuid);
-    var list = (wanted ? self.__available.filter(function(u) { return u === wanted; }) : self.__available)
-      .map(function(u) { return self.__services[u] || (self.__services[u] = new Service(self.device, u)); });
-    if (!list.length) return Promise.reject(domError('NotFoundError', 'No matching service on this device'));
-    return Promise.resolve(list);
-  };
-  Gatt.prototype.getPrimaryService = function(uuid) {
-    return this.getPrimaryServices(uuid).then(function(list) { return list[0]; });
-  };
-
-  // ── Device ────────────────────────────────────────────────────────────────
-  var devices = {};
-  // Shared in-memory registry so Kasir printing can reuse the exact paired device object.
-  window.__rekapinyuBleDevices = devices;
-  function Device(id, name) {
-    Emitter.call(this);
-    this.id = id;
-    this.name = name || null;
-    this.gatt = new Gatt(this);
-    this.__notify = {};
-  }
-  Device.prototype = Object.create(Emitter.prototype);
-  Device.prototype.constructor = Device;
-  Device.prototype.watchAdvertisements = function() {
-    return Promise.reject(domError('NotSupportedError', 'watchAdvertisements is not available in this app'));
-  };
-  Device.prototype.forget = function() {
-    delete devices[this.id];
-    this.gatt.disconnect();
-    return Promise.resolve();
-  };
-
-  // ── Native → JS event pump ────────────────────────────────────────────────
-  window.__appmintWebBluetoothEvent = function(msg) {
-    try {
-      if (typeof msg === 'string') msg = JSON.parse(msg);
-    } catch (e) { return; }
-    if (!msg) return;
-
-    if (msg.kind === 'notify') {
-      var dev = devices[msg.id];
-      if (!dev) return;
-      var chr = dev.__notify[String(msg.service).toLowerCase() + '/' + String(msg.characteristic).toLowerCase()];
-      if (!chr) return;
-      chr.value = new DataView(b64ToBytes(msg.value).buffer);
-      chr.dispatchEvent({ type: 'characteristicvaluechanged', target: chr, currentTarget: chr });
-      return;
-    }
-    if (msg.kind === 'disconnected') {
-      var d = devices[msg.id];
-      if (!d) return;
-      d.gatt.connected = false;
-      d.gatt.__services = {};
-      d.__notify = {};
-      if (window.__rekapinyuNativeSelectedDevice === d) {
-        window.__rekapinyuNativeSelectedDevice = d;
-      }
-      d.dispatchEvent({ type: 'gattserverdisconnected', target: d, currentTarget: d });
-      return;
-    }
-
-    var p = msg.requestId && pending[msg.requestId];
-    if (!p) return;
-    delete pending[msg.requestId];
-    if (msg.kind === 'error') p.reject(domError(msg.name || 'NotFoundError', msg.message || 'Bluetooth error'));
-    else p.resolve(msg);
-  };
-
-  // ── navigator.bluetooth ───────────────────────────────────────────────────
-  var bluetooth = new Emitter();
-  bluetooth.getAvailability = function() {
-    try { return Promise.resolve(!!bridge.wbIsAvailable()); }
-    catch (e) { return Promise.resolve(false); }
-  };
-  bluetooth.getDevices = function() {
-    return Promise.reject(domError('NotSupportedError', 'getDevices() is not available in this app'));
-  };
-  bluetooth.requestLEScan = function() {
-    return Promise.reject(domError('NotSupportedError', 'requestLEScan() is not available in this app'));
-  };
-  bluetooth.requestDevice = function(options) {
-    options = options || {};
-    var payload = { acceptAllDevices: !!options.acceptAllDevices, filters: null };
-    try {
-      if (options.filters) {
-        payload.filters = options.filters.map(function(f) {
-          var out = {};
-          if (f.name) out.name = f.name;
-          if (f.namePrefix) out.namePrefix = f.namePrefix;
-          if (f.services) out.services = f.services.map(function(s) { return BluetoothUUID.getService(s); });
-          return out;
-        });
-      }
-      // optionalServices: names ('heart_rate', 'cycling_speed_and_cadence'), 16-bit numbers
-      // (0x180d) and full UUIDs are all accepted, and a misspelt name is the same TypeError
-      // Chrome throws. Before 2026-10-03 the list was dropped unread, so a typo surfaced only
-      // later as a NotFoundError from getPrimaryService(). Every service the device exposes
-      // stays reachable after connect (nothing is filtered on this list).
-      payload.optionalServices = (options.optionalServices || []).map(function(s) { return BluetoothUUID.getService(s); });
-    } catch (e) { return Promise.reject(e); }
-    if (!payload.acceptAllDevices && (!payload.filters || !payload.filters.length)) {
-      return Promise.reject(new TypeError(
-        'requestDevice: either options.filters or options.acceptAllDevices is required'));
-    }
-    var json = JSON.stringify(payload);
-    return request(function(id) { bridge.wbRequestDevice(id, json); }).then(function(msg) {
-      var dev = devices[msg.id] || (devices[msg.id] = new Device(msg.id, msg.name));
-      if (msg.name) dev.name = msg.name;
-      // Keep the exact native-selected object globally available to Kasir printing.
-      window.__rekapinyuNativeSelectedDevice = dev;
-      window.__rekapinyuNativeSelectedDeviceId = String(dev.id);
-      window.__rekapinyuSelectedPrinter = dev;
-      try { localStorage.setItem('rekapinyu_selected_printer_id', String(dev.id)); } catch (_) {}
-      window.dispatchEvent(new CustomEvent('rekapinyu:bluetooth-device-selected', { detail: { device: dev } }));
-      return dev;
-    });
-  };
-
-  try {
-    Object.defineProperty(navigator, 'bluetooth', {
-      value: bluetooth, configurable: true, enumerable: true
-    });
-  } catch (e) { navigator.bluetooth = bluetooth; }
-    return true;
-  }
-
-  var attempts = 0;
-  function tryInstall() {
-    if (installWebToApkBluetooth()) return;
-    attempts += 1;
-    if (attempts < 40) {
-      setTimeout(tryInstall, 150);
-    } else {
-      console.error('[Rekapinyu Bluetooth] Native WebToApk Bluetooth bridge tidak ditemukan.');
-    }
-  }
-
-  tryInstall();
-})();
-</script>
-
-<script id="rekapinyuBluetoothController">
+<script id="rekapinyuCleanterPrinterController">
 (function () {
   'use strict';
 
-  const buttonId = 'mobileBluetooth';
-  const iconId = 'bluetoothStatusIcon';
-  const optionalServices = [
-    'battery_service',
-    'device_information',
-    '000018f0-0000-1000-8000-00805f9b34fb',
-    '0000ffe0-0000-1000-8000-00805f9b34fb',
-    '0000ff00-0000-1000-8000-00805f9b34fb'
-  ];
-
-  const state = window.__rekapinyuBluetoothState = {
-    device: null,
-    disconnectHandler: null,
-    scanning: false
+  const BASE = 'http://localhost:9100';
+  const state = window.__rekapinyuCleanterState = {
+    checked: false,
+    connected: false,
+    printerName: '',
+    error: ''
   };
 
-  function getButton() { return document.getElementById(buttonId); }
-
-  function setButtonState(mode, label, iconName) {
-    const btn = getButton();
-    if (!btn) return;
-
-    btn.classList.remove('is-scanning', 'is-connected', 'is-error');
-    if (mode) btn.classList.add('is-' + mode);
-    btn.disabled = mode === 'scanning';
-    btn.title = label;
-    btn.setAttribute('aria-label', label);
-    btn.setAttribute('aria-busy', mode === 'scanning' ? 'true' : 'false');
-
-    const icon = document.getElementById(iconId);
-    if (icon) icon.textContent = iconName;
-
+  function setToolbarState(mode, label, iconName) {
+    const button = document.getElementById('mobileBluetooth');
+    const icon = document.getElementById('bluetoothStatusIcon');
+    if (button) {
+      button.classList.remove('is-scanning', 'is-connected', 'is-error');
+      if (mode) button.classList.add('is-' + mode);
+      button.title = label;
+      button.setAttribute('aria-label', label);
+      button.setAttribute('aria-busy', mode === 'scanning' ? 'true' : 'false');
+      button.disabled = mode === 'scanning';
+    }
+    if (icon) icon.textContent = iconName || 'print';
     if (typeof window.refreshSettingsPrinterStatus === 'function') {
       window.refreshSettingsPrinterStatus();
     }
   }
 
-  function attachDisconnect(device) {
-    if (state.device && state.disconnectHandler) {
-      try {
-        state.device.removeEventListener('gattserverdisconnected', state.disconnectHandler);
-      } catch (_) {}
-    }
+  window.checkRekapinyuCleanter = async function () {
+    state.checked = true;
+    state.error = '';
+    setToolbarState('scanning', 'Memeriksa Cleanter dan printer…', 'sync');
 
-    state.device = device;
-    state.disconnectHandler = function () {
-      if (state.device !== device) return;
-      window.__rekapinyuSelectedPrinter = device;
-      setButtonState(
-        'error',
-        'Printer terputus — klik Bluetooth untuk menyambungkan kembali',
-        'bluetooth_disabled'
+    try {
+      const response = await fetch(BASE + '/health', {
+        method: 'GET',
+        cache: 'no-store'
+      });
+      let result = {};
+      try { result = await response.json(); } catch (_) {}
+      if (!response.ok || result.status !== 'ok') {
+        throw new Error(result.message || 'Layanan Cleanter tidak merespons dengan benar.');
+      }
+      if (!result.printer || result.printer.connected !== true) {
+        throw new Error('Cleanter aktif, tetapi printer belum terhubung. Buka Cleanter dan pilih RPP02N.');
+      }
+
+      state.connected = true;
+      state.printerName = result.printer.name || 'RPP02N';
+      state.error = '';
+      setToolbarState('connected', 'Cleanter siap — ' + state.printerName, 'print');
+      return result;
+    } catch (error) {
+      state.connected = false;
+      state.printerName = '';
+      state.error = error && error.message ? error.message : String(error);
+      setToolbarState('error', 'Cleanter belum siap — ketuk untuk memeriksa', 'print_disabled');
+      throw new Error(
+        state.error + ' Pastikan Cleanter berjalan di HP yang sama, printer RPP02N aktif, dan izinkan akses localhost jika diminta Android.'
       );
-    };
-    device.addEventListener('gattserverdisconnected', state.disconnectHandler);
-  }
-
-  window.ensureBluetoothPrinterConnected = async function () {
-    const registry = window.__rekapinyuBleDevices || {};
-    const savedId = (() => {
-      try { return localStorage.getItem('rekapinyu_selected_printer_id') || ''; }
-      catch (_) { return ''; }
-    })();
-
-    // Prefer the exact device most recently selected by the APK's native chooser.
-    let device =
-      window.__rekapinyuNativeSelectedDevice ||
-      window.__rekapinyuSelectedPrinter ||
-      (savedId && registry[savedId]) ||
-      null;
-
-    // If the chooser selected a device but an earlier controller reference was
-    // lost, recover the latest object directly from the polyfill registry.
-    if (!device || !device.gatt) {
-      const ids = Object.keys(registry);
-      if (ids.length) device = registry[ids[ids.length - 1]];
+    } finally {
+      const button = document.getElementById('mobileBluetooth');
+      if (button) button.disabled = false;
     }
-
-    if (!device || !device.gatt) {
-      throw new Error('Belum ada printer yang dipilih dari pemindai Bluetooth Rekapinyu. Pilih RPP02N melalui ikon Bluetooth, tunggu ikon hijau, lalu cetak.');
-    }
-
-    // One authoritative live object is shared by pairing, status and printing.
-    state.device = device;
-    window.__rekapinyuNativeSelectedDevice = device;
-    window.__rekapinyuSelectedPrinter = device;
-    window.__rekapinyuNativeSelectedDeviceId = String(device.id || '');
-    try { localStorage.setItem('rekapinyu_selected_printer_id', String(device.id || '')); } catch (_) {}
-
-    if (!device.gatt.connected) {
-      setButtonState('scanning', 'Menyambungkan ke printer…', 'bluetooth_searching');
-      await device.gatt.connect();
-    }
-
-    if (!device.gatt.connected) {
-      setButtonState('error', 'Printer belum tersambung', 'bluetooth_disabled');
-      throw new Error('Perangkat ditemukan, tetapi koneksi Bluetooth ke printer belum berhasil.');
-    }
-
-    if (!state.disconnectHandler || state.device !== device) attachDisconnect(device);
-
-    setButtonState('connected', 'Bluetooth tersambung — Printer siap di cetak', 'bluetooth_connected');
-    return device;
   };
 
-  function startScanFromTap() {
-    if (state.scanning) return;
-
-    const api = navigator.bluetooth;
-    if (!api || typeof api.requestDevice !== 'function') {
-      setButtonState(
-        'error',
-        'Bridge Bluetooth APK belum tersedia — periksa versi APK',
-        'bluetooth_disabled'
-      );
-      console.error(
-        '[Rekapinyu Bluetooth] navigator.bluetooth tidak tersedia. WebToApk bridge:',
-        !!(window.WebToApk && typeof window.WebToApk.wbRequestDevice === 'function')
-      );
-      return;
+  async function checkFromTap(event) {
+    if (event) {
+      event.preventDefault();
+      event.stopPropagation();
     }
-
-    // IMPORTANT: call requestDevice immediately in the click event, before
-    // any await, so Android's native permission/device chooser keeps gesture.
-    let chooserPromise;
     try {
-      chooserPromise = api.requestDevice({
-        acceptAllDevices: true,
-        optionalServices: optionalServices
-      });
+      await window.checkRekapinyuCleanter();
+      if (typeof window.toast === 'function') {
+        window.toast('Cleanter siap digunakan untuk mencetak struk.');
+      }
     } catch (error) {
-      setButtonState('error', 'Tidak dapat membuka pemindai Bluetooth', 'bluetooth_disabled');
-      console.error('[Rekapinyu Bluetooth] requestDevice gagal dipanggil:', error);
-      return;
+      if (typeof window.toast === 'function') {
+        window.toast('Printer belum siap: ' + (error.message || error));
+      }
+      console.warn('[Rekapinyu Cleanter]', error);
     }
-
-    state.scanning = true;
-    setButtonState('scanning', 'Memindai perangkat Bluetooth…', 'bluetooth_searching');
-
-    Promise.resolve(chooserPromise).then(async function (device) {
-      if (!device || !device.gatt) {
-        throw new Error('Perangkat tidak menyediakan BLE GATT.');
-      }
-
-      // Publish selection immediately, then connect the same device object.
-      attachDisconnect(device);
-      window.__rekapinyuNativeSelectedDevice = device;
-      window.__rekapinyuSelectedPrinter = device;
-      window.__rekapinyuNativeSelectedDeviceId = String(device.id || '');
-      try { localStorage.setItem('rekapinyu_selected_printer_id', String(device.id || '')); } catch (_) {}
-
-      await device.gatt.connect();
-
-      if (!device.gatt.connected) throw new Error('Printer tidak berhasil tersambung.');
-
-      setButtonState(
-        'connected',
-        'Bluetooth tersambung — Printer siap di cetak',
-        'bluetooth_connected'
-      );
-      console.info('[Rekapinyu Bluetooth] Tersambung:', device.name || device.id);
-    }).catch(function (error) {
-      console.warn('[Rekapinyu Bluetooth] Pemindaian/koneksi gagal:', error);
-
-      if (state.device && state.device.gatt && state.device.gatt.connected) {
-        setButtonState(
-          'connected',
-          'Bluetooth tersambung — Printer siap di cetak',
-          'bluetooth_connected'
-        );
-      } else {
-        state.device = null;
-        state.disconnectHandler = null;
-        const cancelled = error &&
-          ['NotFoundError', 'AbortError', 'NotAllowedError'].includes(error.name);
-
-        setButtonState(
-          cancelled ? '' : 'error',
-          cancelled
-            ? 'Belum memilih printer — klik Bluetooth untuk memindai'
-            : 'Koneksi Bluetooth gagal — klik untuk mencoba lagi',
-          'bluetooth_disabled'
-        );
-      }
-    }).finally(function () {
-      state.scanning = false;
-      const btn = getButton();
-      if (btn) btn.disabled = false;
-    });
   }
 
-  window.addEventListener('rekapinyu:bluetooth-device-selected', function (event) {
-    const device = event && event.detail && event.detail.device;
-    if (!device || !device.gatt) return;
-    attachDisconnect(device);
-    window.__rekapinyuNativeSelectedDevice = device;
-    window.__rekapinyuSelectedPrinter = device;
-    window.__rekapinyuNativeSelectedDeviceId = String(device.id || '');
-    try { localStorage.setItem('rekapinyu_selected_printer_id', String(device.id || '')); } catch (_) {}
-  });
-
-  // Connect an already selected device directly; otherwise open the native
-  // chooser. This is called from a real tap on either visible Bluetooth action.
-  function connectSelectedOrScanFromTap() {
-    const selected =
-      state.device ||
-      window.__rekapinyuNativeSelectedDevice ||
-      window.__rekapinyuSelectedPrinter ||
-      null;
-
-    if (!selected || !selected.gatt) {
-      startScanFromTap();
-      return;
-    }
-    if (state.scanning) return;
-
-    state.scanning = true;
-    setButtonState('scanning', 'Menyambungkan ke printer…', 'bluetooth_searching');
-    attachDisconnect(selected);
-    window.__rekapinyuNativeSelectedDevice = selected;
-    window.__rekapinyuSelectedPrinter = selected;
-
-    selected.gatt.connect().then(function () {
-      if (!selected.gatt.connected) throw new Error('Printer belum tersambung.');
-      setButtonState('connected', 'Bluetooth tersambung — Printer siap di cetak', 'bluetooth_connected');
-      console.info('[Rekapinyu Bluetooth] Koneksi aktif:', selected.name || selected.id);
-    }).catch(function (error) {
-      console.error('[Rekapinyu Bluetooth] Sambung ulang gagal:', error);
-      setButtonState('error', 'Gagal menyambungkan printer: ' + (error.message || error), 'bluetooth_disabled');
-    }).finally(function () {
-      state.scanning = false;
-      const toolbarButton = getButton();
-      if (toolbarButton) toolbarButton.disabled = false;
-      if (typeof window.refreshSettingsPrinterStatus === 'function') {
-        window.refreshSettingsPrinterStatus();
-      }
-    });
+  const toolbarButton = document.getElementById('mobileBluetooth');
+  if (toolbarButton) {
+    toolbarButton.addEventListener('click', checkFromTap, true);
   }
 
-  // Toolbar action deliberately opens the native chooser so another printer
-  // can be selected when needed.
-  const button = getButton();
-  if (button) {
-    button.addEventListener('click', function (event) {
-      event.preventDefault();
-      event.stopPropagation();
-      startScanFromTap();
-    }, true);
-    button.addEventListener('keydown', function (event) {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        startScanFromTap();
-      }
-    });
-    button.disabled = false;
-  } else {
-    console.error('[Rekapinyu Bluetooth] Tombol #mobileBluetooth tidak ditemukan.');
-  }
-
-  // Important: no programmatic .click(). requestDevice/connect begins directly
-  // in the Settings button's own trusted user gesture.
-  const settingsConnectButton = document.getElementById('settingsConnectPrinter');
-  if (settingsConnectButton) {
-    settingsConnectButton.addEventListener('click', function (event) {
-      event.preventDefault();
-      event.stopPropagation();
-      connectSelectedOrScanFromTap();
-    }, true);
+  const settingsButton = document.getElementById('settingsConnectPrinter');
+  if (settingsButton) {
+    settingsButton.addEventListener('click', checkFromTap, true);
   }
 
   window.rekapinyuBluetoothReconnect = async function () {
-    if (!state.device) return false;
     try {
-      await window.ensureBluetoothPrinterConnected();
+      await window.checkRekapinyuCleanter();
       return true;
-    } catch (error) {
-      setButtonState(
-        'error',
-        'Printer belum tersambung — klik Bluetooth untuk memilih ulang',
-        'bluetooth_disabled'
-      );
+    } catch (_) {
       return false;
     }
   };
-
-  // Pulihkan status printer yang sebelumnya dipilih tanpa membuka pemindai.
-  // Browser hanya dapat mengenali perangkat yang sudah diberi izin melalui
-  // pemilih Bluetooth Rekapinyu; perangkat yang sekadar dipasangkan di Android
-  // tidak dapat didaftar otomatis oleh halaman web.
-  async function restoreKnownPrinterConnection() {
-    const registry = window.__rekapinyuBleDevices || {};
-    let savedId = '';
-    try { savedId = localStorage.getItem('rekapinyu_selected_printer_id') || ''; } catch (_) {}
-
-    const device =
-      window.__rekapinyuNativeSelectedDevice ||
-      window.__rekapinyuSelectedPrinter ||
-      (savedId && registry[savedId]) ||
-      null;
-
-    if (!device || !device.gatt) {
-      setButtonState('', 'Bluetooth belum tersambung — ketuk untuk memilih printer', 'bluetooth_disabled');
-      return false;
-    }
-
-    attachDisconnect(device);
-    window.__rekapinyuNativeSelectedDevice = device;
-    window.__rekapinyuSelectedPrinter = device;
-    window.__rekapinyuNativeSelectedDeviceId = String(device.id || '');
-
-    if (device.gatt.connected) {
-      setButtonState('connected', 'Bluetooth tersambung — Printer siap dicetak', 'bluetooth_connected');
-      return true;
-    }
-
-    // Coba sambungkan kembali hanya ke printer yang sebelumnya dipilih/diizinkan.
-    try {
-      await device.gatt.connect();
-      if (device.gatt.connected) {
-        setButtonState('connected', 'Bluetooth tersambung — Printer siap dicetak', 'bluetooth_connected');
-        return true;
-      }
-    } catch (error) {
-      console.info('[Rekapinyu Bluetooth] Pemulihan otomatis belum berhasil:', error);
-    }
-
-    setButtonState('', 'Printer belum tersambung — ketuk Bluetooth untuk menyambungkan', 'bluetooth_disabled');
-    return false;
-  }
-
-  setButtonState('', 'Memeriksa koneksi printer Bluetooth…', 'bluetooth_searching');
-  restoreKnownPrinterConnection();
-
-  // Perbarui indikator ketika pengguna kembali ke aplikasi atau halaman aktif.
-  document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) restoreKnownPrinterConnection();
-  });
-  window.addEventListener('focus', function () {
-    restoreKnownPrinterConnection();
-  });
 })();
 </script>
+
+
 
 
 <style id="mobile-toast-center-fix">
@@ -6559,14 +5857,13 @@ body.home-role-auth-open {overflow:hidden!important}
   window.refreshSettingsPrinterStatus=function(){
     const box=document.getElementById('settingsPrinterStatus');
     if(!box)return;
-    const state=window.__rekapinyuBluetoothState;
-    const device=(state&&state.device)||window.__rekapinyuNativeSelectedDevice||window.__rekapinyuSelectedPrinter;
-    const connected=!!(device&&device.gatt&&device.gatt.connected);
+    const state=window.__rekapinyuCleanterState||{};
+    const connected=state.connected===true;
     box.classList.toggle('is-connected',connected);
     box.innerHTML='<span class="settings-status-dot"></span><span></span>';
     box.querySelector('span:last-child').textContent=connected
-      ? 'Tersambung: '+(device.name||'Printer Bluetooth')
-      : 'Printer belum tersambung';
+      ? 'Cleanter aktif: '+(state.printerName||'RPP02N')
+      : (state.checked ? 'Printer belum siap: '+(state.error||'periksa Cleanter') : 'Belum diperiksa — ketuk Periksa Cleanter');
   };
   document.addEventListener('DOMContentLoaded',loadSettings);
   loadSettings();
