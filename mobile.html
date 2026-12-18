@@ -348,7 +348,7 @@ body { min-height: 100%; }
     height:100dvh !important; max-height:100dvh !important; min-height:0 !important; margin:0 !important;
     border:0 !important; border-left:1px solid #e4eaf2 !important; border-radius:0 !important;
     background:#fff !important; overflow:hidden !important; box-shadow:-14px 0 38px rgba(15,23,42,.16) !important;
-    transform:translate3d(105%,0,0); transition:none;
+    transform:translate3d(105%,0,0);transition:none;
     pointer-events:none; z-index:1110 !important; will-change:transform; box-sizing:border-box;
   }
   .order.cart-drawer-panel.is-open { transform:translate3d(0,0,0); pointer-events:auto; }
@@ -1101,13 +1101,11 @@ body { min-height: 100%; }
 /* Order Details: smooth bottom-sheet motion and simplified action area. */
 @media screen and (orientation:portrait) and (max-width:1100px) {
   body.mobile-cashier-menu .order.cart-drawer-panel {
-    transition: transform .42s cubic-bezier(.22,.8,.22,1) !important;
-    will-change: transform;
+will-change: transform;
     backface-visibility: hidden;
   }
   body.mobile-cashier-menu .order.cart-drawer-panel.is-open {
-    transition: transform .42s cubic-bezier(.22,.8,.22,1) !important;
-  }
+}
   body.mobile-cashier-menu .order.cart-drawer-panel .summary .payment,
   body.mobile-cashier-menu .order.cart-drawer-panel .summary .placeorder {
     display:none !important;
@@ -1964,27 +1962,32 @@ body { min-height: 100%; }
 
 
 <style id="rekapinyu-cart-drawer-fast-slide">
-/* Satu sumber animasi drawer: hanya transform/opacity yang dianimasikan. */
+/* Satu aturan final untuk slide keranjang mobile; hanya transform yang bergerak. */
 @media screen and (max-width:1100px) {
   #cartDrawer.order.cart-drawer-panel {
-    transform:translate3d(0,105%,0)!important;
-    transition:transform .18s ease-out!important;
+    transform:translate3d(0,100%,0)!important;
+    transition:transform 120ms cubic-bezier(.2,.7,.2,1)!important;
     will-change:transform;
     backface-visibility:hidden;
     -webkit-backface-visibility:hidden;
-    contain:layout paint;
+    box-shadow:0 -4px 12px rgba(23,38,74,.10)!important;
   }
   #cartDrawer.order.cart-drawer-panel.is-open {
     transform:translate3d(0,0,0)!important;
   }
   #cartDrawerBackdrop {
-    transition:opacity .14s linear,visibility .14s linear!important;
+    transition:opacity 100ms linear!important;
     will-change:opacity;
+  }
+  #cartDrawerBackdrop.is-open {
+    opacity:1!important;
+    visibility:visible!important;
+    pointer-events:auto!important;
   }
 }
 @media (prefers-reduced-motion:reduce) {
   #cartDrawer.order.cart-drawer-panel,
-  #cartDrawerBackdrop { transition:none!important; }
+  #cartDrawerBackdrop {transition:none!important}
 }
 </style>
 
