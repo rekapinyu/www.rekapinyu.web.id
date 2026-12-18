@@ -3144,7 +3144,7 @@ function renderCart(){
 }
 function toast(msg){let el=document.getElementById('toast');if(!el)return;if(el.parentElement!==document.body)document.body.appendChild(el);el.textContent=msg;el.classList.toggle('barcode-toast',/barcode|radar|pemindaian|scanner|scan/i.test(String(msg)));el.style.display='block';clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>{el.style.display='none';el.classList.remove('barcode-toast')},2200)}
 document.getElementById('search').addEventListener('input',renderProducts);
-document.getElementById('mobileSearch')?.addEventListener('input',renderProducts);
+document.getElementById('mobileSearch')?.addEventListener('input',e=>{const desktopSearch=document.getElementById('search');if(desktopSearch)desktopSearch.value=e.target.value;renderProducts()});
 document.getElementById('productMenuSearch')?.addEventListener('input',renderProducts);
 document.getElementById('clear').onclick=()=>{
  cart.clear();cartSources.clear();discount=0;
@@ -3157,7 +3157,7 @@ document.getElementById('clear').onclick=()=>{
 document.getElementById('apply').onclick=()=>{let code=document.getElementById('promo').value.trim().toUpperCase();let subtotal=[...cart.entries()].reduce((sum,[key,qty])=>sum+(findProductById(getCartProductId(key))?.price||0)*qty,0);discount=0;renderCart();toast('Kode promo tidak tersedia')};
 
 document.getElementById('place').onclick=()=>completeSale({requirePayment:true,closeDrawer:false});
-document.getElementById('mobileSearch').addEventListener('input',e=>{document.getElementById('search').value=e.target.value;renderProducts()});
+
 function handleKasirBarcodeEntry(input){
  const code=String(input?.value||'').trim();if(!code)return false;
  const product=findProductByBarcode(code);
@@ -3878,9 +3878,7 @@ async function completeSale({requirePayment=false,closeDrawer=false,paymentData=
  return true;
 }
 
-// Re-read JSON files periodically so edits made through other tools appear automatically.
-setInterval(()=>{if(!document.hidden&&productFolderReady&&!folderReadBusy)refreshProductsFromFolder(false,false);},750);
-window.addEventListener('focus',()=>{if(productFolderReady)refreshProductsFromFolder(false,false);});
+// JSON dibaca saat menu dibuka dan saat aplikasi kembali aktif; tidak ada polling berulang.
 
 // Mobile cart drawer: preserve the cart snapshot until the user saves or cancels.
 let cartDrawerSnapshot=null;
@@ -6112,12 +6110,7 @@ body.home-role-auth-open {overflow:hidden!important}
   }).join('\n');
  }
  window.updateSettingsReceiptPreview=render;
- document.addEventListener('input',function(event){
-  if(event.target&&event.target.closest&&event.target.closest('#rekapinyuSettingsScreen'))render();
- });
- document.addEventListener('change',function(event){
-  if(event.target&&event.target.closest&&event.target.closest('#rekapinyuSettingsScreen'))render();
- });
+ // Preview diperbarui oleh controller pengaturan tunggal setelah perubahan field.
  document.addEventListener('click',function(event){
   if(event.target&&event.target.closest&&event.target.closest('#settingsSaveButton'))setTimeout(render,0);
   if(event.target&&event.target.closest&&event.target.closest('[data-settings-open]'))setTimeout(render,0);
