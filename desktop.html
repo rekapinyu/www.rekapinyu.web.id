@@ -16087,9 +16087,10 @@ async function initKasirViews(){
         });
       });
       const all=[...map.values()];
-      renderList('pv-best',[...all].sort((a,b)=>b.revenue-a.revenue||b.qty-a.qty),'revenue');
-      renderList('pv-fast',[...all].sort((a,b)=>b.orders-a.orders||b.qty-a.qty),'frequency');
-      renderList('pv-quantity',[...all].sort((a,b)=>b.qty-a.qty),'qty');
+      const stableNameOrder=(a,b)=>String(a.name||'').localeCompare(String(b.name||''),'id',{numeric:true,sensitivity:'base'});
+      renderList('pv-best',[...all].sort((a,b)=>b.revenue-a.revenue||b.qty-a.qty||stableNameOrder(a,b)),'revenue');
+      renderList('pv-fast',[...all].sort((a,b)=>b.orders-a.orders||b.qty-a.qty||b.revenue-a.revenue||stableNameOrder(a,b)),'frequency');
+      renderList('pv-quantity',[...all].sort((a,b)=>b.qty-a.qty||b.revenue-a.revenue||b.orders-a.orders||stableNameOrder(a,b)),'qty');
       if(note)note.textContent=`${filtered.length} transaksi ditemukan • Sumber: JSON subfolder Transaksi Kasir.`;
     }catch(err){
       ['pv-best','pv-fast','pv-quantity'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML=`<p class="pv-empty">${esc(err?.message||'Data transaksi belum dapat dibaca.')}</p>`;});
