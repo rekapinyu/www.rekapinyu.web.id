@@ -1990,32 +1990,6 @@ main:has(#view-kasir:not(.hidden)) #view-kasir .kasir-shell{flex:1 1 auto!import
 </style>
 
 
-<style id="rekapinyu-penjualan-top-position-fix">
-/* Hanya menaikkan area filter dan grid pada menu Penjualan. */
-@media (min-width:768px){
-  main:has(#view-penjualan:not(.hidden)){
-    justify-content:flex-start!important;
-    align-items:stretch!important;
-  }
-  #view-penjualan{
-    align-self:stretch!important;
-    flex:0 0 auto!important;
-    margin-top:0!important;
-    margin-bottom:0!important;
-    padding-top:0!important;
-    position:relative!important;
-    top:0!important;
-  }
-  #view-penjualan .pv-shell{
-    margin-top:0!important;
-    padding-top:0!important;
-  }
-  #view-penjualan .pv-filter-bar{
-    top:0!important;
-    margin-top:0!important;
-  }
-}
-</style>
 </head>
 <body class="bg-slate-100 text-slate-800 flex h-screen overflow-hidden">
 <div aria-hidden="true" id="kasir-payment-popup">
@@ -15861,27 +15835,103 @@ async function initKasirViews(){
 }
 </style>
 <style id="rekapinyu-penjualan-view-css">
-#view-penjualan{width:100%;max-width:1100px;margin:0 auto;box-sizing:border-box}
-#view-penjualan .pv-shell{display:flex;flex-direction:column;gap:16px;width:100%;min-width:0}
-#view-penjualan .pv-filter-bar{position:sticky;top:0;z-index:35;display:flex;align-items:center;gap:8px;width:100%;padding:10px 12px;box-sizing:border-box;background:rgba(255,255,255,.97);border:1px solid #e5eaf0;border-radius:14px;box-shadow:0 6px 18px rgba(15,23,42,.06);overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+/* PENJUALAN — satu implementasi layout; konten dimulai dari bagian atas MAIN. */
+@media (min-width:768px){
+  main:has(#view-penjualan:not(.hidden)){
+    display:flex!important;
+    flex-direction:column!important;
+    justify-content:flex-start!important;
+    align-items:stretch!important;
+  }
+  main:has(#view-penjualan:not(.hidden)) #view-penjualan{
+    display:block!important;
+    align-self:stretch!important;
+    flex:0 0 auto!important;
+    width:100%!important;
+    max-width:1100px!important;
+    margin:0 auto!important;
+    padding:0!important;
+    position:relative!important;
+    inset:auto!important;
+    transform:none!important;
+    box-sizing:border-box!important;
+  }
+}
+#view-penjualan{width:100%;max-width:1100px;margin:0 auto 0;box-sizing:border-box}
+#view-penjualan.hidden{display:none!important}
+#view-penjualan:not(.hidden){display:block}
+#view-penjualan .pv-shell{
+  display:flex;flex-direction:column;gap:14px;
+  width:100%;min-width:0;margin:0!important;padding:0!important;
+  box-sizing:border-box;
+}
+#view-penjualan .pv-filter-bar{
+  position:sticky;top:0;z-index:35;
+  display:flex;align-items:center;gap:8px;width:100%;
+  margin:0!important;padding:10px 12px;box-sizing:border-box;
+  background:rgba(255,255,255,.97);border:1px solid #e5eaf0;
+  border-radius:14px;box-shadow:0 6px 18px rgba(15,23,42,.06);
+  overflow-x:auto;white-space:nowrap;scrollbar-width:none;
+}
 #view-penjualan .pv-filter-bar::-webkit-scrollbar{display:none}
-#view-penjualan .pv-filter-label{display:flex;align-items:center;gap:6px;margin-right:3px;color:#64748b;font-size:11px;font-weight:900;flex:0 0 auto}
-#view-penjualan .pv-filter-btn{flex:0 0 auto;min-height:32px;padding:0 13px;border:1px solid #e2e8f0;border-radius:9px;background:#f8fafc;color:#64748b;font-size:11px;font-weight:800;cursor:pointer}
-#view-penjualan .pv-filter-btn.is-active{background:#e9f8f4;border-color:#a7e4d5;color:#11806b}
-#view-penjualan .pv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
-#view-penjualan .pv-card{min-width:0;overflow:hidden;background:#fff;border:1px solid #e5eaf0;border-radius:16px;box-shadow:0 8px 24px rgba(15,23,42,.055)}
-#view-penjualan .pv-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px 16px;border-bottom:1px solid #edf0f3;color:#263449;font-size:13px;font-weight:900}
+#view-penjualan .pv-filter-label{
+  display:flex;align-items:center;gap:6px;margin-right:3px;
+  color:#64748b;font-size:11px;font-weight:900;flex:0 0 auto;
+}
+#view-penjualan .pv-filter-btn{
+  flex:0 0 auto;min-height:32px;padding:0 13px;
+  border:1px solid #e2e8f0;border-radius:9px;
+  background:#f8fafc;color:#64748b;font-size:11px;
+  font-weight:800;cursor:pointer;
+}
+#view-penjualan .pv-filter-btn.is-active{
+  background:#e9f8f4;border-color:#a7e4d5;color:#11806b;
+}
+#view-penjualan .pv-grid{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:14px;align-items:start;margin:0!important;padding:0!important;
+}
+#view-penjualan .pv-card{
+  min-width:0;overflow:hidden;background:#fff;
+  border:1px solid #e5eaf0;border-radius:16px;
+  box-shadow:0 8px 24px rgba(15,23,42,.055);
+}
+#view-penjualan .pv-card-head{
+  display:flex;align-items:center;justify-content:space-between;
+  gap:10px;padding:15px 16px;border-bottom:1px solid #edf0f3;
+  color:#263449;font-size:13px;font-weight:900;
+}
 #view-penjualan .pv-card-head i{color:#16a085;font-size:16px}
-#view-penjualan .pv-card-body{display:flex;flex-direction:column;gap:0;padding:4px 15px}
-#view-penjualan .pv-product-row{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #f1f5f9}
+#view-penjualan .pv-card-body{
+  display:flex;flex-direction:column;gap:0;padding:4px 15px;
+}
+#view-penjualan .pv-product-row{
+  display:grid;grid-template-columns:28px minmax(0,1fr) auto;
+  align-items:center;gap:10px;padding:12px 0;
+  border-bottom:1px solid #f1f5f9;
+}
 #view-penjualan .pv-product-row:last-child{border-bottom:0}
-#view-penjualan .pv-rank{display:flex;align-items:center;justify-content:center;width:27px;height:27px;border-radius:8px;background:#e9f8f4;color:#11806b;font-size:11px;font-weight:900}
-#view-penjualan .pv-product-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#334155;font-size:12px;font-weight:800}
+#view-penjualan .pv-rank{
+  display:flex;align-items:center;justify-content:center;
+  width:27px;height:27px;border-radius:8px;
+  background:#e9f8f4;color:#11806b;font-size:11px;font-weight:900;
+}
+#view-penjualan .pv-product-name{
+  min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  color:#334155;font-size:12px;font-weight:800;
+}
 #view-penjualan .pv-product-meta{margin-top:3px;color:#94a3b8;font-size:10px}
-#view-penjualan .pv-product-value{white-space:nowrap;color:#0f766e;font-size:11px;font-weight:900}
+#view-penjualan .pv-product-value{
+  white-space:nowrap;color:#0f766e;font-size:11px;font-weight:900;
+}
 #view-penjualan .pv-empty{padding:22px 8px;text-align:center;color:#94a3b8;font-size:11px}
 #view-penjualan .pv-source-note{margin:0;color:#94a3b8;font-size:10px;text-align:right}
-@media(max-width:700px){#view-penjualan .pv-grid{grid-template-columns:1fr}#view-penjualan .pv-filter-bar{top:0;padding:8px}#view-penjualan .pv-filter-btn{padding:0 11px}}
+@media(max-width:767px){
+  #view-penjualan{margin:0 auto!important;padding:0!important}
+  #view-penjualan .pv-grid{grid-template-columns:1fr}
+  #view-penjualan .pv-filter-bar{top:0;padding:8px}
+  #view-penjualan .pv-filter-btn{padding:0 11px}
+}
 </style>
 <script id="rekapinyu-penjualan-analytics">
 (function(){
