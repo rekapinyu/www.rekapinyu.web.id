@@ -15890,7 +15890,7 @@ async function initKasirViews(){
 #view-penjualan .pv-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px 16px;border-bottom:1px solid #edf0f3;color:#263449;font-size:13px;font-weight:900}
 #view-penjualan .pv-card-head i{color:#16a085;font-size:16px}
 #view-penjualan .pv-card-body{display:flex;flex-direction:column;gap:0;padding:4px 15px}
-#view-penjualan .pv-product-row{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #f1f5f9}
+#view-penjualan .pv-product-row{display:grid;grid-template-columns:28px 44px minmax(0,1fr) auto;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #f1f5f9}\n#view-penjualan .pv-product-photo{width:44px;height:44px;border-radius:10px;object-fit:cover;background:#f1f5f9;border:1px solid #e5eaf0;display:block}\n#view-penjualan .pv-product-photo-fallback{width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:#f1f5f9;color:#94a3b8;font-size:16px;border:1px solid #e5eaf0}
 #view-penjualan .pv-product-row:last-child{border-bottom:0}
 #view-penjualan .pv-rank{display:flex;align-items:center;justify-content:center;width:27px;height:27px;border-radius:8px;background:#e9f8f4;color:#11806b;font-size:11px;font-weight:900}
 #view-penjualan .pv-product-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#334155;font-size:12px;font-weight:800}
@@ -15998,10 +15998,69 @@ async function initKasirViews(){
     if(period==='month')return d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth();
     return d.getFullYear()===now.getFullYear();
   }
+  const photoUrls=new Map();
+  let photoDirectoryPromise=null;
+  function safePhotoUrl(value){
+    const raw=String(value||'').trim();
+    if(/^https?:\/\//i.test(raw)||/^data:image\//i.test(raw)||/^blob:/i.test(raw))return raw;
+    return '';
+  }
+  function photoNameFor(item){
+    return String(item?.photoFileName??item?.nama_file_foto??item?.photo_filename??'').trim();
+  }
+  function fallbackPhotoName(productName){
+    return String(productName||'').trim().replace(/[<>:"/\\|?*]/g,' ').replace(/[\u0000-\u001F]/g,' ').replace(/\s+/g,' ').replace(/[. ]+$/g,'').trim()+'.jpg';
+  }
+  async function getPhotoDirectory(){
+    if(!photoDirectoryPromise){
+      photoDirectoryPromise=(async()=>{
+        const getFolder=window.__rekapinyuGetProdukKasirSelectedFolder;
+        if(typeof getFolder!=='function')return null;
+        const root=await getFolder();if(!root)return null;
+        try{
+          if(root.queryPermission&&await root.queryPermission({mode:'read'})!=='granted'){
+            if(!root.requestPermission||await root.requestPermission({mode:'read'})!=='granted')return null;
+          }
+          return await root.getDirectoryHandle('Produk Kasir',{create:false});
+        }catch(_){return null;}
+      })();
+    }
+    return photoDirectoryPromise;
+  }
+  async function resolveProductPhoto(item){
+    const direct=safePhotoUrl(item?.photo);
+    if(direct)return direct;
+    const filename=photoNameFor(item)||fallbackPhotoName(item?.name);
+    if(!filename)return '';
+    if(photoUrls.has(filename))return photoUrls.get(filename);
+    const dir=await getPhotoDirectory();if(!dir)return '';
+    async function findFile(folder){
+      try{
+        for await(const [name,entry] of folder.entries()){
+          if(entry?.kind==='file'&&String(name).toLowerCase()===filename.toLowerCase())return entry;
+          if(entry?.kind==='directory'){const found=await findFile(entry);if(found)return found;}
+        }
+      }catch(_){}
+      return null;
+    }
+    try{
+      const handle=await findFile(dir);if(!handle){photoUrls.set(filename,'');return '';}
+      const file=await handle.getFile(),url=URL.createObjectURL(file);
+      photoUrls.set(filename,url);return url;
+    }catch(_){photoUrls.set(filename,'');return '';}
+  }
   function renderList(id,rows,mode){
     const el=document.getElementById(id);if(!el)return;
     if(!rows.length){el.innerHTML='<p class="pv-empty">Belum ada data penjualan pada periode ini.</p>';return;}
-    el.innerHTML=rows.slice(0,8).map((x,i)=>`<div class="pv-product-row"><span class="pv-rank">${i+1}</span><div style="min-width:0"><div class="pv-product-name">${esc(x.name)}</div><div class="pv-product-meta">${mode==='frequency'?x.orders.toLocaleString('id-ID')+' transaksi':x.qty.toLocaleString('id-ID')+' terjual'}</div></div><span class="pv-product-value">${mode==='revenue'?'Rp '+Math.round(x.revenue).toLocaleString('id-ID'):mode==='frequency'?x.orders.toLocaleString('id-ID')+'x':x.qty.toLocaleString('id-ID')+' pcs'}</span></div>`).join('');
+    el.innerHTML=rows.slice(0,8).map((x,i)=>`<div class="pv-product-row"><span class="pv-rank">${i+1}</span><span class="pv-product-photo-wrap" data-pv-photo="${esc(id)}-${i}"><span class="pv-product-photo-fallback"><i class="fa-solid fa-image"></i></span></span><div style="min-width:0"><div class="pv-product-name">${esc(x.name)}</div><div class="pv-product-meta">${mode==='frequency'?x.orders.toLocaleString('id-ID')+' transaksi':x.qty.toLocaleString('id-ID')+' terjual'}</div></div><span class="pv-product-value">${mode==='revenue'?'Rp '+Math.round(x.revenue).toLocaleString('id-ID'):mode==='frequency'?x.orders.toLocaleString('id-ID')+'x':x.qty.toLocaleString('id-ID')+' pcs'}</span></div>`).join('');
+    rows.slice(0,8).forEach(async(x,i)=>{
+      const wrap=el.querySelector(`[data-pv-photo="${id}-${i}"]`);if(!wrap)return;
+      const url=await resolveProductPhoto(x);
+      if(!url||!wrap.isConnected)return;
+      const img=document.createElement('img');img.className='pv-product-photo';img.alt=x.name||'Foto produk';img.src=url;
+      img.onerror=()=>{wrap.innerHTML='<span class="pv-product-photo-fallback"><i class="fa-solid fa-image"></i></span>';};
+      wrap.replaceChildren(img);
+    });
   }
   async function render(){
     if(refreshing)return;
@@ -16019,7 +16078,9 @@ async function initKasirViews(){
           const qty=quantity(it),price=number(it?.hargaJual??it?.harga_jual??it?.harga??it?.price??it?.unitPrice);
           const lineTotal=number(it?.subtotal??it?.total??it?.jumlahHarga??it?.amount);
           const key=name.toLocaleLowerCase('id-ID');
-          const row=map.get(key)||{name,qty:0,revenue:0,orders:0};
+          const row=map.get(key)||{name,qty:0,revenue:0,orders:0,photoFileName:photoNameFor(it),photo:safePhotoUrl(it?.photo)};
+          if(!row.photoFileName)row.photoFileName=photoNameFor(it);
+          if(!row.photo)row.photo=safePhotoUrl(it?.photo);
           row.qty+=qty;row.revenue+=lineTotal||qty*price;
           if(!seenInTransaction.has(key)){row.orders++;seenInTransaction.add(key);}
           map.set(key,row);
