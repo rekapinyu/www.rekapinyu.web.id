@@ -510,6 +510,10 @@ body { min-height: 100%; }
   .product-manager-toolbar .pm-folder { flex-grow:1; padding:0 4px; cursor:pointer; }
   .product-manager-toolbar .pm-folder { text-overflow:ellipsis; overflow:hidden; white-space:nowrap; }
   /* Folder target selected: show its icon before the folder name. */
+  .product-manager-toolbar .pm-folder:disabled,
+  .product-manager-toolbar .pm-folder.is-folder-locked {
+    opacity:1!important;cursor:not-allowed!important;pointer-events:none!important;
+  }
   .product-manager-toolbar .pm-folder.has-selected-folder {
     display:flex !important; align-items:center; justify-content:flex-start; gap:3px;
     padding-left:5px; padding-right:5px;
@@ -2432,7 +2436,9 @@ async function migrateLegacyProductFiles(destination){
 function updateProductFolderButton(handle=targetDirectoryHandle){
  const button=document.getElementById('createProductFolderBtn');
  if(!button)return;
- const name=handle&&handle.name?String(handle.name):'';
+ // Keep the selected folder name stable across rerenders and app restarts.
+ const name=String((handle&&handle.name)|| (phoneStorageMode&&(phoneFolderName||readPhoneFolderMeta()||getSavedPhoneFolderName())) || '').trim();
+ const selected=!!name && (phoneStorageMode ? phoneFolderConnected() : !!(handle||targetDirectoryHandle));
  button.replaceChildren();
  if(name){
   const icon=document.createElement('span');
@@ -2446,9 +2452,12 @@ function updateProductFolderButton(handle=targetDirectoryHandle){
  }else{
   button.textContent='Buat Folder';
  }
- button.title=name?`Folder terpilih: ${name}`:'Pilih Folder Target';
- button.setAttribute('aria-label',name?`Folder target terpilih: ${name}`:'Buat Folder');
+ button.disabled=selected;
+ button.setAttribute('aria-disabled',selected?'true':'false');
+ button.title=selected?`Folder ${name} sudah dipilih dan terkunci`:'Pilih Folder Target';
+ button.setAttribute('aria-label',selected?`Folder ${name} sudah dipilih`:'Buat Folder');
  button.classList.toggle('has-selected-folder',!!name);
+ button.classList.toggle('is-folder-locked',selected);
 }
 function selectedProductsPath(){return phoneStorageMode?`${phoneFolderName||'Folder HP'}/Produk Kasir`:(targetDirectoryHandle?`${targetDirectoryHandle.name}/Produk Kasir`:'Folder Target/Produk Kasir');}
 function isProductStorageReady(){return !!productFolderReady&&(phoneStorageMode?phoneFolderConnected():!!productDirectoryHandle);}
@@ -3516,6 +3525,9 @@ async function deleteManagedProduct(id){
 window.addEventListener('keydown',event=>{if(event.key==='Escape'&&productEditModal.classList.contains('is-open'))closeProductEdit();});
 
 async function chooseProductTargetFolder(){
+ // A selected folder cannot be changed from this button until its access is gone.
+ if(phoneStorageMode&&phoneFolderConnected())return;
+ if(!phoneStorageMode&&targetDirectoryHandle)return;
  const phoneFS=getPhoneFS();
  if(phoneFS){
   phoneStorageMode=true;
@@ -3526,6 +3538,7 @@ async function chooseProductTargetFolder(){
    if(!ensurePhoneDataFolders())throw new Error('Subfolder gagal dibuat');
    const selectedName=phoneFolderLabel(result.folderUri||phoneFS.getFolderAccessUri?.())||readPhoneFolderMeta()||getSavedPhoneFolderName()||phoneFolderName;
    if(selectedName)savePhoneFolderName(selectedName);
+   if(!phoneFolderName)throw new Error('Nama folder penyimpanan HP tidak dapat dibaca.');
    targetDirectoryHandle={name:phoneFolderName};productDirectoryHandle={name:'Produk Kasir'};productFolderReady=true;lastJsonSignature='';
    updateProductFolderButton(targetDirectoryHandle);
    await refreshProductsFromFolder(true,true);
