@@ -2197,10 +2197,10 @@ body { min-height: 100%; }
 let products=[];
 let cart=new Map(),cartSources=new Map(),discount=0,currentMobileMenu='kasir';
 const PRODUCT_FOLDER_DB='rekapinyu-product-folder-handles';
-let targetDirectoryHandle=null,productDirectoryHandle=null,reportDirectoryHandle=null,productFolderReady=false,lastJsonSignature='',folderReadBusy=false;
+let targetDirectoryHandle=null,productDirectoryHandle=null,productFolderReady=false,lastJsonSignature='',folderReadBusy=false;
 // FreeWebToApk SAF bridge: the APK grants one phone folder and all paths below
 // are relative to that folder. Browser File System Access remains as desktop fallback.
-const PHONE_DATA_DIRS=['Produk Kasir','Transaksi Kasir','Input Data','Kasbon','Pengeluaran','Laporan Kasir'];
+const PHONE_DATA_DIRS=['Input Data','Kasbon','Pengeluaran','Produk Kasir','Transaksi Kasir'];
 let phoneStorageMode=false,phoneFolderName='';
 const PHONE_FOLDER_NAME_KEY='rekapinyu_selected_phone_folder_name_v1';
 function getPhoneFS(){return window.WebToApkFS&&typeof window.WebToApkFS.hasAccess==='function'?window.WebToApkFS:null;}
@@ -2389,9 +2389,14 @@ async function ensureProductSubfolder(create=false){
  if(!targetDirectoryHandle)return null;
  try{return await targetDirectoryHandle.getDirectoryHandle('Produk Kasir',{create});}catch(_){return null;}
 }
-async function ensureReportSubfolder(create=false){
+async function ensureAutomaticDataFolders(){
  if(!targetDirectoryHandle)return null;
- try{return await targetDirectoryHandle.getDirectoryHandle('Laporan Kasir',{create});}catch(_){return null;}
+ const folders={};
+ for(const name of ['Input Data','Kasbon','Pengeluaran','Produk Kasir','Transaksi Kasir']){
+  try{folders[name]=await targetDirectoryHandle.getDirectoryHandle(name,{create:true});}
+  catch(_){return null;}
+ }
+ return folders['Produk Kasir']||null;
 }
 async function migrateLegacyProductFiles(destination){
  // Keep older installations working: if Produk Kasir has no canonical product JSON,
@@ -2723,25 +2728,22 @@ async function setupProductFolder(handle,create=true){
  }
  targetDirectoryHandle=handle;
  updateProductFolderButton(handle);
- productFolderReady=false;productDirectoryHandle=null;reportDirectoryHandle=null;lastJsonSignature='';
+ productFolderReady=false;productDirectoryHandle=null;lastJsonSignature='';
  if(!sameTarget){
   products=[];cart.clear();cartSources.clear();discount=0;cartDrawerSnapshot=null;
   const promo=document.getElementById('promo');if(promo)promo.value='';
  }
  await storeTargetHandle(handle);
- // Automatically create both required child folders inside the selected directory.
- const productSubfolder=await ensureProductSubfolder(true);
- const reportSubfolder=await ensureReportSubfolder(true);
- if(!productSubfolder)throw new Error('Subfolder Produk Kasir tidak dapat dibuat');
- if(!reportSubfolder)throw new Error('Subfolder Laporan Kasir tidak dapat dibuat');
+ // Automatically create only the five approved data subfolders.
+ const productSubfolder=await ensureAutomaticDataFolders();
+ if(!productSubfolder)throw new Error('Subfolder data (Input Data, Kasbon, Pengeluaran, Produk Kasir, Transaksi Kasir) tidak dapat dibuat');
  productDirectoryHandle=productSubfolder;
- reportDirectoryHandle=reportSubfolder;
  await migrateLegacyProductFiles(productDirectoryHandle);
  productFolderReady=true;lastJsonSignature='';
  await refreshProductsFromFolder(true,true);
 }
 async function restoreProductFolderOnStartup(){
- products=[];productFolderReady=false;productDirectoryHandle=null;reportDirectoryHandle=null;targetDirectoryHandle=null;
+ products=[];productFolderReady=false;productDirectoryHandle=null;targetDirectoryHandle=null;
  const phoneFS=getPhoneFS();
  if(phoneFS){
   phoneStorageMode=true;
@@ -2753,7 +2755,6 @@ async function restoreProductFolderOnStartup(){
    if(!ensurePhoneDataFolders())throw new Error('Gagal membuat subfolder');
    targetDirectoryHandle={name:phoneFolderName||'Folder HP'};
    productDirectoryHandle={name:'Produk Kasir'};
-   reportDirectoryHandle={name:'Laporan Kasir'};
    productFolderReady=true;lastJsonSignature='';
    updateProductFolderButton(targetDirectoryHandle);
    await refreshProductsFromFolder(true,false);
@@ -2768,12 +2769,10 @@ async function restoreProductFolderOnStartup(){
   targetDirectoryHandle=handle;
   updateProductFolderButton(handle);
   if(await directoryPermission(handle,false)!=='granted'){renderProducts();renderCart();return;}
-  // Recreate a required folder if an existing target is missing it and permission remains granted.
-  const productSubfolder=await ensureProductSubfolder(true);
-  const reportSubfolder=await ensureReportSubfolder(true);
-  if(!productSubfolder||!reportSubfolder){productFolderReady=false;renderProducts();renderCart();return;}
+  // Recreate only the five approved data folders when access is restored.
+  const productSubfolder=await ensureAutomaticDataFolders();
+  if(!productSubfolder){productFolderReady=false;renderProducts();renderCart();return;}
   productDirectoryHandle=productSubfolder;
-  reportDirectoryHandle=reportSubfolder;
   await migrateLegacyProductFiles(productDirectoryHandle);
   productFolderReady=true;lastJsonSignature='';
   await refreshProductsFromFolder(true,false);
@@ -3527,7 +3526,7 @@ async function chooseProductTargetFolder(){
    if(!ensurePhoneDataFolders())throw new Error('Subfolder gagal dibuat');
    const selectedName=phoneFolderLabel(result.folderUri||phoneFS.getFolderAccessUri?.())||readPhoneFolderMeta()||getSavedPhoneFolderName()||phoneFolderName;
    if(selectedName)savePhoneFolderName(selectedName);
-   targetDirectoryHandle={name:phoneFolderName};productDirectoryHandle={name:'Produk Kasir'};reportDirectoryHandle={name:'Laporan Kasir'};productFolderReady=true;lastJsonSignature='';
+   targetDirectoryHandle={name:phoneFolderName};productDirectoryHandle={name:'Produk Kasir'};productFolderReady=true;lastJsonSignature='';
    updateProductFolderButton(targetDirectoryHandle);
    await refreshProductsFromFolder(true,true);
    toast(`Folder HP ${phoneFolderName} terhubung. Semua subfolder data telah disiapkan.`);
@@ -3542,8 +3541,8 @@ async function chooseProductTargetFolder(){
   if(permission!=='granted'){toast('Izin membaca dan menulis folder belum diberikan. Pilih Izinkan lalu coba lagi.');return;}
   await setupProductFolder(chosen,true);
   updateProductFolderButton(chosen);
-  toast(`Folder ${chosen.name} dipilih. Subfolder Produk Kasir dan Laporan Kasir dibuat otomatis; ${products.length} produk dibaca dari Produk Kasir.`);
- }catch(error){if(error?.name!=='AbortError'){renderProducts();renderCart();toast('Folder target atau subfolder Produk Kasir/Laporan Kasir gagal disiapkan. Periksa izin folder.');}}
+  toast(`Folder ${chosen.name} dipilih. Lima subfolder data dibuat otomatis; ${products.length} produk dibaca dari Produk Kasir.`);
+ }catch(error){if(error?.name!=='AbortError'){renderProducts();renderCart();toast('Folder target atau salah satu dari lima subfolder data gagal disiapkan. Periksa izin folder.');}}
 }
 // Delegated capture handler keeps the folder action clickable after the toolbar
 // is moved into the mobile add-product sheet. Stop any competing sheet handlers.
