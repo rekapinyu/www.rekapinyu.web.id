@@ -1139,14 +1139,12 @@ body { min-height: 100%; }
 }
 @media screen and (max-width:1100px){
  body.mobile-cashier-menu .mobile-toolbar .mobile-barcode-radar{
-  background:#fff5f5!important;border:1px solid #fecaca!important;color:#dc2626!important;
-  box-shadow:0 1px 3px rgba(220,38,38,.10)!important;
+  background:#fff!important;border:1px solid #e7e9e9!important;color:#555!important;
+  box-shadow:0 1px 3px rgba(0,0,0,.08)!important;
  }
- .mobile-barcode-radar .mobile-radar-dot{display:block;width:10px;height:10px;border-radius:50%;background:#dc2626;box-shadow:0 0 0 2px rgba(220,38,38,.12)}
- .mobile-barcode-radar.is-scanning .mobile-radar-dot{animation:rekapinyuRadarDotPulse 1s ease-in-out infinite}
- .mobile-barcode-radar.is-scanning{background:#fee2e2!important;border-color:#ef4444!important;box-shadow:0 0 0 3px rgba(239,68,68,.14)!important}
+ .mobile-barcode-radar .mobile-barcode-scanner-icon{display:block;width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+ .mobile-barcode-radar.is-scanning{background:#dcfce7!important;border-color:#86efac!important;color:#15803d!important;box-shadow:0 1px 3px rgba(22,163,74,.12)!important}
 }
-@keyframes rekapinyuRadarDotPulse{0%,100%{transform:scale(1);box-shadow:0 0 0 2px rgba(220,38,38,.14)}50%{transform:scale(1.35);box-shadow:0 0 0 6px rgba(220,38,38,.10)}}
 .mobile-barcode-scanner{position:fixed;inset:0;z-index:12000;background:#000;display:block;padding:0;box-sizing:border-box;overflow:hidden}
 .mobile-barcode-scanner-card{position:relative;width:100%;height:100dvh;min-height:100vh;background:#000;overflow:hidden}
 .mobile-barcode-scanner-head{position:absolute;left:0;right:0;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 14px) 16px 14px;background:linear-gradient(180deg,rgba(0,0,0,.72),rgba(0,0,0,0));color:#fff}
@@ -2126,7 +2124,7 @@ body { min-height: 100%; }
     <button type="button" class="profile-logout-button" id="profileLogoutButton"><span class="material-symbols-rounded">logout</span> Keluar dari Akun</button>
   </section>
 
-    <div class="mobile-toolbar"><button class="mobile-bluetooth" id="mobileBluetooth" type="button" title="Periksa koneksi Cleanter dan printer" aria-label="Periksa koneksi Cleanter dan printer"><span class="material-symbols-rounded" id="bluetoothStatusIcon" aria-hidden="true">bluetooth_searching</span></button><button class="mobile-shift" id="shiftMobile">SHIFT</button><input id="mobileSearch" placeholder="cari produk" aria-label="Cari produk"><input id="mobileBarcode" placeholder="barcode / scan" aria-label="Barcode" autocomplete="off"><button id="mobileBarcodeScanButton" class="mobile-barcode-camera mobile-barcode-radar" type="button" title="Aktifkan radar scanner barcode" aria-label="Aktifkan radar scanner barcode"><span class="mobile-radar-dot" aria-hidden="true"></span></button></div>
+    <div class="mobile-toolbar"><button class="mobile-bluetooth" id="mobileBluetooth" type="button" title="Periksa koneksi Cleanter dan printer" aria-label="Periksa koneksi Cleanter dan printer"><span class="material-symbols-rounded" id="bluetoothStatusIcon" aria-hidden="true">bluetooth_searching</span></button><button class="mobile-shift" id="shiftMobile">SHIFT</button><input id="mobileSearch" placeholder="cari produk" aria-label="Cari produk"><input id="mobileBarcode" placeholder="barcode / scan" aria-label="Barcode" autocomplete="off"><button id="mobileBarcodeScanButton" class="mobile-barcode-camera mobile-barcode-radar" type="button" title="Aktifkan penerimaan scanner barcode" aria-label="Aktifkan penerimaan scanner barcode"><svg class="mobile-barcode-scanner-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M8 17V11a3 3 0 0 1 3-3h7M40 17V11a3 3 0 0 0-3-3h-7M8 31v6a3 3 0 0 0 3 3h7M40 31v6a3 3 0 0 1-3 3h-7"/><path d="M17 19h14a4 4 0 0 1 4 4v7H13v-7a4 4 0 0 1 4-4Z"/><path d="M19 19v-4a5 5 0 0 1 10 0v4M18 25h12M21 30v5m6-5v5"/></svg></button></div>
     <div class="product-manager-toolbar" aria-label="Form Produk Kasir">
       <input id="newProductName" class="pm-name" type="text" placeholder="Nama Produk" aria-label="Nama Produk" autocomplete="off">
       <label class="pm-photo" for="newProductPhoto" aria-label="Foto produk">
@@ -3226,11 +3224,11 @@ async function processExternalBarcode(detail,source){
   console.warn('[Rekapinyu Scanner] Status folder belum siap:',{productFolderReady,phoneStorageMode,phoneFolderConnected:phoneFolderConnected(),hasProductDirectory:!!productDirectoryHandle});
   return false;
  }
- // Gunakan data produk yang sudah ada untuk scan beruntun. Jika file JSON berubah,
- // signature akan memicu pembacaan ulang; jika tidak berubah, parsing dilewati.
- if(!folderReadBusy){
+ // Prioritaskan cache produk agar hasil scan langsung diproses tanpa menunggu
+ // pembacaan folder/JSON pada setiap barcode. Baca folder hanya jika cache kosong.
+ if(!products.length&&!folderReadBusy){
   try{await refreshProductsFromFolder(false,false);}
-  catch(error){console.warn('[Rekapinyu Scanner] Refresh JSON sebelum scan gagal; memakai data cache.',error);}
+  catch(error){console.warn('[Rekapinyu Scanner] Refresh JSON saat cache kosong gagal.',error);}
  }
  if(!products.length){
   toast('Belum ada produk yang terbaca dari subfolder Produk Kasir.');
