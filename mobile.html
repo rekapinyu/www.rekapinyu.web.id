@@ -2902,7 +2902,7 @@ function renderProducts(){
    const profit=Number(p.price||0)-Number(p.cost||0);
    const managementActions=`<div class="product-admin-actions"><button type="button" class="product-edit-btn" data-edit-product="${escapeHtml(p.id)}">Edit</button><button type="button" class="product-delete-btn" data-delete-product="${escapeHtml(p.id)}">Hapus</button></div>`;
    return `<article class="product rekapinyu-grid-card" data-product-card="${escapeHtml(p.id)}">
-    <div class="rekapinyu-card-top"><div class="productpic">${photoSrc?`<img class="product-photo-img" src="${escapeHtml(photoSrc)}" alt="${escapeHtml(p.name)}" style="width:100%;height:100%;object-fit:contain;position:relative;z-index:1">`:`<span class="product-placeholder-icon" aria-hidden="true">▣</span>`}</div><div class="rekapinyu-card-title"><div class="productname" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div><small>${escapeHtml(p.category||'')}</small></div></div>
+    <div class="rekapinyu-card-top"><div class="productpic">${photoSrc?`<img class="product-photo-img" loading="lazy" decoding="async" src="${escapeHtml(photoSrc)}" alt="${escapeHtml(p.name)}" style="width:100%;height:100%;object-fit:contain;position:relative;z-index:1">`:`<span class="product-placeholder-icon" aria-hidden="true">▣</span>`}</div><div class="rekapinyu-card-title"><div class="productname" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div><small>${escapeHtml(p.category||'')}</small></div></div>
     <label class="rekapinyu-unit-select"><span>SATUAN</span><select aria-label="Pilih satuan produk" data-product-unit="${escapeHtml(p.id)}">${options}</select></label>
     <div class="rekapinyu-stock-row"><div><span>MANUAL</span><b>${Math.floor(Number(p.stockManual)||0)}</b></div><div><span>BARCODE</span><b>${Math.floor(Number(p.stockBarcode)||0)}</b></div><div><span>ECER</span><b>${ecer}</b></div></div>
     <div class="rekapinyu-value-box hpp"><small>HARGA HPP</small><b>${money(p.cost)}</b></div><div class="rekapinyu-value-box sell"><small>HARGA JUAL</small><b>${money(p.price)}</b></div><div class="rekapinyu-value-box profit"><small>PROFIT / LABA</small><b>${money(profit)}</b></div>${managementActions}
@@ -2916,7 +2916,7 @@ function renderProducts(){
    const options=`<option value="">PILIH</option>${group.units.map(u=>`<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join('')}`;
    const profit=Number(group.price||0)-Number(group.cost||0);
    return `<article class="product rekapinyu-grid-card" data-product-card="${escapeHtml(group.id)}">
-    <div class="rekapinyu-card-top"><div class="productpic">${photoSrc?`<img class="product-photo-img" src="${escapeHtml(photoSrc)}" alt="${escapeHtml(group.name)}" style="width:100%;height:100%;object-fit:contain;position:relative;z-index:1">`:`<span class="product-placeholder-icon" aria-hidden="true">▣</span>`}</div><div class="rekapinyu-card-title"><div class="productname" title="${escapeHtml(group.name)}">${escapeHtml(group.name)}</div><small>${escapeHtml(group.category||'')}</small></div></div>
+    <div class="rekapinyu-card-top"><div class="productpic">${photoSrc?`<img class="product-photo-img" loading="lazy" decoding="async" src="${escapeHtml(photoSrc)}" alt="${escapeHtml(group.name)}" style="width:100%;height:100%;object-fit:contain;position:relative;z-index:1">`:`<span class="product-placeholder-icon" aria-hidden="true">▣</span>`}</div><div class="rekapinyu-card-title"><div class="productname" title="${escapeHtml(group.name)}">${escapeHtml(group.name)}</div><small>${escapeHtml(group.category||'')}</small></div></div>
     <label class="rekapinyu-unit-select"><span>SATUAN</span><select aria-label="Pilih satuan produk" data-product-unit="${escapeHtml(group.id)}">${options}</select></label>
     <div class="rekapinyu-stock-row"><div><span>MANUAL</span><b>${Math.floor(group.stockManual)}</b></div><div><span>BARCODE</span><b>${Math.floor(group.stockBarcode)}</b></div><div><span>ECER</span><b>${Math.floor(group.stockEcer)}</b></div></div>
     <div class="rekapinyu-value-box sell"><small>HARGA JUAL</small><b>${money(group.price)}</b></div>
@@ -4059,6 +4059,30 @@ function setMobileSidebarActive(index) {
   });
 }
 
+// Jadwalkan pemeriksaan folder setelah browser sempat menggambar menu.
+// Pemeriksaan selalu non-force: bila signature sama, JSON/foto tidak diproses ulang.
+let mobileProductRefreshQueued = false;
+function scheduleMobileProductRefresh() {
+  if (mobileProductRefreshQueued) return;
+  mobileProductRefreshQueued = true;
+  const run = () => {
+    mobileProductRefreshQueued = false;
+    if (document.hidden || !['kasir', 'produk'].includes(currentMobileMenu)) return;
+    if (!isProductStorageReady()) {
+      if (currentMobileMenu === 'produk') resumeRekapinyuAfterLifecycle();
+      return;
+    }
+    refreshProductsFromFolder(false, false).catch(error => {
+      console.warn('Penyegaran JSON produk gagal:', error);
+    });
+  };
+  if ('requestIdleCallback' in window) {
+    window.requestIdleCallback(run, { timeout: 1200 });
+  } else {
+    window.setTimeout(run, 180);
+  }
+}
+
 function navigateMobileView(view) {
   const body = document.body;
 
@@ -4084,40 +4108,20 @@ function navigateMobileView(view) {
     return;
   }
 
-  if (view === 'kasir') {
-    currentMobileMenu = 'kasir';
-    body.classList.add('mobile-cashier-menu');
-    setMobileSidebarActive(1);
-    setMobileDockActive('kasir');
-    requestAnimationFrame(() => {
-      if (!body.classList.contains('mobile-cashier-menu')) return;
-      renderProducts();
-    });
-    if (isProductStorageReady() && !folderReadBusy) {
-      refreshProductsFromFolder(false, false).catch(error => {
-        console.warn('Penyegaran JSON Kasir gagal:', error);
-      });
-    }
-    return;
-  }
+  if (view === 'kasir' || view === 'produk') {
+    const isKasir = view === 'kasir';
+    currentMobileMenu = view;
+    body.classList.add(isKasir ? 'mobile-cashier-menu' : 'mobile-product-menu');
+    setMobileSidebarActive(isKasir ? 1 : 2);
+    setMobileDockActive(isKasir ? 'kasir' : '');
 
-  if (view === 'produk') {
-    currentMobileMenu = 'produk';
-    body.classList.add('mobile-product-menu');
-    setMobileSidebarActive(2);
-    setMobileDockActive('');
+    // Render the already available in-memory products first so navigation
+    // never waits for folder enumeration, JSON parsing, or image conversion.
     requestAnimationFrame(() => {
-      if (!body.classList.contains('mobile-product-menu')) return;
+      const expectedClass = isKasir ? 'mobile-cashier-menu' : 'mobile-product-menu';
+      if (!body.classList.contains(expectedClass)) return;
       renderProducts();
-      if (!folderReadBusy) {
-        if (!isProductStorageReady()) {
-          resumeRekapinyuAfterLifecycle();
-        } else {
-          refreshProductsFromFolder(true, false).catch(error => {
-            console.warn('Pembacaan otomatis JSON Produk Kasir gagal:', error);
-          });
-        }
-      }
+      scheduleMobileProductRefresh();
     });
     return;
   }
