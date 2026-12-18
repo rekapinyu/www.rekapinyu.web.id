@@ -1997,6 +1997,14 @@ body { min-height: 100%; }
  }
 }
 </style>
+<style id="rekapinyu-profile-image-visibility-single">
+#mobileProfileScreen #profileAvatarImage[hidden],
+#mobileProfileScreen #profileAvatarFallback[hidden],
+#mobileProfileScreen #profileCoverImage[hidden]{display:none!important}
+#mobileProfileScreen #profileAvatarImage:not([hidden]){display:block!important}
+#mobileProfileScreen #profileAvatarFallback:not([hidden]){display:flex!important}
+#mobileProfileScreen #profileCoverImage:not([hidden]){display:block!important}
+</style>
 </head>
 <body>
 <div class="stage">
@@ -4005,7 +4013,7 @@ function summarizeTransactionShift(rows){
  }),{omzet:0,transactions:0,items:0,profit:0});
 }
 function transactionMetric(icon,label,value,tone){
- return `<div class="transaction-metric"><small><span class="material-symbols-rounded">${icon}</span>${label}</small><strong class="${tone}">${value}</strong></div>`;
+ return `<div class="transaction-metric tone-${tone}"><small><span class="material-symbols-rounded">${icon}</span>${label}</small><strong class="${tone}">${value}</strong></div>`;
 }
 function renderTransactionKasir(skipFolderRefresh=false){
  const list=document.getElementById('transactionKasirList');if(!list)return;
@@ -4015,7 +4023,7 @@ function renderTransactionKasir(skipFolderRefresh=false){
  const byDate=new Map();
  rows.forEach(row=>{const key=row.dateKey||todayKey;if(!byDate.has(key))byDate.set(key,[]);byDate.get(key).push(row);});
  if(!byDate.has(todayKey))byDate.set(todayKey,[]);
- const dates=[...byDate.keys()].sort((a,b)=>b.localeCompare(a));
+ const dates=[...byDate.keys()].sort((a,b)=>a===todayKey?-1:b===todayKey?1:b.localeCompare(a));
  list.innerHTML=dates.map((dateKey,index)=>{
   const dayRows=byDate.get(dateKey)||[];
   const shift1=summarizeTransactionShift(dayRows.filter(row=>row.shift==='shift1'));
@@ -4024,10 +4032,10 @@ function renderTransactionKasir(skipFolderRefresh=false){
   const shiftCard=(number,name,time,data)=>`<section class="transaction-shift">
    <div class="transaction-shift-head"><strong>SHIFT ${number} - ${name}</strong><span>${time}</span></div>
    <div class="transaction-metrics">
-    ${transactionMetric('payments','OMSET KASIR',transactionRupiah(data.omzet),'green')}
-    ${transactionMetric('receipt_long','TOTAL TRANSAKSI KASIR',`${data.transactions} Transaksi`,'blue')}
-    ${transactionMetric('inventory_2','TOTAL BARANG TERJUAL',`${data.items} Produk Terjual`,'red')}
-    ${transactionMetric('trending_up','PROFIT/KEUNTUNGAN (10%)',transactionRupiah(data.profit),'orange')}
+    ${transactionMetric('payments','OMSET KASIR',transactionRupiah(data.omzet),'blue')}
+    ${transactionMetric('receipt_long','TOTAL TRANSAKSI KASIR',`${data.transactions} Transaksi`,'green')}
+    ${transactionMetric('inventory_2','TOTAL BARANG TERJUAL',`${data.items} Produk Terjual`,'orange')}
+    ${transactionMetric('trending_up','PROFIT/KEUNTUNGAN (10%)',transactionRupiah(data.profit),'pink')}
    </div>
   </section>`;
   return `<article class="transaction-day-card">
@@ -4037,10 +4045,10 @@ function renderTransactionKasir(skipFolderRefresh=false){
    ${shiftCard(2,'KASIR','14:00 / 22:00',shift2)}
    <div class="transaction-total-head"><strong>KALKULASI PENDAPATAN HARI INI</strong></div>
    <div class="transaction-total-grid">
-    ${transactionMetric('inventory_2','BARANG TERJUAL SEMUA SHIFT',`${total.items} Produk Terjual`,'green')}
-    ${transactionMetric('receipt_long','TOTAL TRANSAKSI SEMUA SHIFT',`${total.transactions} Transaksi`,'green')}
-    ${transactionMetric('payments','OMSET SEMUA SHIFT',transactionRupiah(total.omzet),'green')}
-    ${transactionMetric('trending_up','TOTAL PROFIT SEMUA SHIFT',transactionRupiah(total.profit),'green')}
+    ${transactionMetric('shopping_bag','BARANG TERJUAL SEMUA SHIFT',`${total.items} Produk Terjual`,'red')}
+    ${transactionMetric('receipt','TOTAL TRANSAKSI SEMUA SHIFT',`${total.transactions} Transaksi`,'purple')}
+    ${transactionMetric('account_balance_wallet','OMSET SEMUA SHIFT',transactionRupiah(total.omzet),'yellow')}
+    ${transactionMetric('monitoring','TOTAL PROFIT SEMUA SHIFT',transactionRupiah(total.profit),'orange')}
    </div>
   </article>`;
  }).join('');
@@ -5132,26 +5140,7 @@ document.addEventListener('visibilitychange',()=>{
 
 
 
-<style id="transaction-total-neutral-colors">
-/* Remove only the green/red accent colors from the all-shifts calculation grid. */
-.transaction-total-grid .transaction-metric strong,
-.transaction-total-grid .transaction-metric strong.green,
-.transaction-total-grid .transaction-metric strong.blue,
-.transaction-total-grid .transaction-metric strong.red,
-.transaction-total-grid .transaction-metric strong.orange{
- color:#334155!important;
-}
-.transaction-total-grid .transaction-metric small{
- color:#64748b!important;
-}
-.transaction-total-grid,
-.transaction-total-grid .transaction-metric{
- background:#fff!important;
-}
-.transaction-total-grid .transaction-metric{
- border-color:#e6ebf0!important;
-}
-</style>
+
 
 
 
@@ -5245,6 +5234,25 @@ document.addEventListener('visibilitychange',()=>{
  }
  .transaction-metric strong.green,.transaction-metric strong.blue,
  .transaction-metric strong.red,.transaction-metric strong.orange{color:#29364b!important}
+
+ /* Warna kartu metrik per kategori; latar kartu, ikon, dan border satu sistem. */
+ .transaction-metric.tone-blue{background:#eaf2ff!important;border-color:#c8dcff!important}
+ .transaction-metric.tone-blue small .material-symbols-rounded{background:#d7e7ff!important;color:#2563eb!important}
+ .transaction-metric.tone-green{background:#e9f9ef!important;border-color:#bce8cb!important}
+ .transaction-metric.tone-green small .material-symbols-rounded{background:#d4f3df!important;color:#15803d!important}
+ .transaction-metric.tone-orange{background:#fff2e5!important;border-color:#ffd7ad!important}
+ .transaction-metric.tone-orange small .material-symbols-rounded{background:#ffe4c7!important;color:#c2410c!important}
+ .transaction-metric.tone-pink{background:#fff0f6!important;border-color:#f8c8dc!important}
+ .transaction-metric.tone-pink small .material-symbols-rounded{background:#fce0ec!important;color:#db2777!important}
+ .transaction-total-grid .transaction-metric.tone-red{background:#fff0ef!important;border-color:#fecaca!important}
+ .transaction-total-grid .transaction-metric.tone-red small .material-symbols-rounded{background:#fee2e2!important;color:#dc2626!important}
+ .transaction-total-grid .transaction-metric.tone-purple{background:#f4efff!important;border-color:#ddd0ff!important}
+ .transaction-total-grid .transaction-metric.tone-purple small .material-symbols-rounded{background:#e9ddff!important;color:#7c3aed!important}
+ .transaction-total-grid .transaction-metric.tone-yellow{background:#fff9df!important;border-color:#f5e49a!important}
+ .transaction-total-grid .transaction-metric.tone-yellow small .material-symbols-rounded{background:#fff0b8!important;color:#a16207!important}
+ .transaction-total-grid .transaction-metric.tone-orange{background:#fff2e5!important;border-color:#ffd7ad!important}
+ .transaction-total-grid .transaction-metric.tone-orange small .material-symbols-rounded{background:#ffe4c7!important;color:#c2410c!important}
+
  .transaction-total-head{
   display:flex!important;align-items:center!important;justify-content:flex-start!important;
   margin:15px 0 8px!important;padding:0 0 8px!important;
@@ -5268,7 +5276,7 @@ document.addEventListener('visibilitychange',()=>{
  .transaction-total-grid .transaction-metric:last-child{
   min-width:0!important;width:100%!important;min-height:68px!important;
   padding:10px!important;border:1px solid #e6ebf3!important;border-radius:11px!important;
-  background:#f4f6fa!important;overflow:hidden!important;
+  overflow:hidden!important;
  }
  .transaction-total-grid .transaction-metric small .material-symbols-rounded{
   background:#e7ecf5!important;color:#65799e!important;
@@ -5325,14 +5333,78 @@ body.mobile-transaction-menu #transactionKasirScreen .transaction-metric strong.
  function setName(name){const clean=String(name||'').trim()||'Pengguna Rekapinyu';nameEl.textContent=clean;infoName.textContent=clean;localStorage.setItem('rekapinyu_profile_name',clean);}
  setName(initialName);
  $('profileEditName')?.addEventListener('click',()=>{const next=prompt('Masukkan nama profil:',nameEl.textContent);if(next!==null){setName(next);if(greeting)greeting.textContent=next;}});
+ const PROFILE_IMAGE_DB='rekapinyu_profile_media_v1';
+ const PROFILE_IMAGE_STORE='images';
+ function openProfileImageDB(){
+  return new Promise((resolve,reject)=>{
+   if(!('indexedDB' in window)){reject(new Error('Penyimpanan foto tidak didukung browser'));return;}
+   const request=indexedDB.open(PROFILE_IMAGE_DB,1);
+   request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(PROFILE_IMAGE_STORE))db.createObjectStore(PROFILE_IMAGE_STORE);};
+   request.onsuccess=()=>resolve(request.result);
+   request.onerror=()=>reject(request.error||new Error('Gagal membuka penyimpanan foto'));
+  });
+ }
+ async function saveProfileImage(key,data){
+  const db=await openProfileImageDB();
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction(PROFILE_IMAGE_STORE,'readwrite');
+   tx.objectStore(PROFILE_IMAGE_STORE).put(data,key);
+   tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('Gagal menyimpan foto'));
+   tx.onabort=()=>reject(tx.error||new Error('Penyimpanan foto dibatalkan'));
+  });
+  db.close();
+ }
+ async function readProfileImage(key){
+  const db=await openProfileImageDB();
+  const value=await new Promise((resolve,reject)=>{
+   const request=db.transaction(PROFILE_IMAGE_STORE,'readonly').objectStore(PROFILE_IMAGE_STORE).get(key);
+   request.onsuccess=()=>resolve(request.result||'');
+   request.onerror=()=>reject(request.error||new Error('Gagal membaca foto'));
+  });
+  db.close();return value;
+ }
+ function showProfileImage(img,fallbackEl,data){
+  if(!data)return;
+  img.onload=()=>{img.hidden=false;if(fallbackEl)fallbackEl.hidden=true;};
+  img.onerror=()=>{img.hidden=true;if(fallbackEl)fallbackEl.hidden=false;};
+  img.src=data;
+  if(img.complete&&img.naturalWidth){img.hidden=false;if(fallbackEl)fallbackEl.hidden=true;}
+ }
  function loadImage(inputId,imgId,storageKey,fallbackEl){
-  const input=$(inputId),img=$(imgId);const saved=localStorage.getItem(storageKey);
-  if(saved){img.src=saved;img.hidden=false;if(fallbackEl)fallbackEl.hidden=true;}
+  const input=$(inputId),img=$(imgId);
+  img.hidden=true;
+  if(fallbackEl)fallbackEl.hidden=false;
+  // IndexedDB tidak ikut terhapus ketika sesi akun logout.
+  (async()=>{
+   try{
+    const saved=await readProfileImage(storageKey);
+    if(saved){showProfileImage(img,fallbackEl,saved);return;}
+   }catch(error){console.warn('Penyimpanan foto profil:',error);}
+   // Migrasi kompatibilitas dari foto versi localStorage sebelumnya.
+   try{
+    const legacy=localStorage.getItem(storageKey);
+    if(legacy){showProfileImage(img,fallbackEl,legacy);saveProfileImage(storageKey,legacy).catch(()=>{});}
+   }catch(error){console.warn('Migrasi foto profil:',error);}
+  })();
   input?.addEventListener('change',()=>{
    const file=input.files?.[0];if(!file)return;
-   if(!file.type.startsWith('image/')){alert('Pilih file gambar.');return;}
-   if(file.size>3*1024*1024){alert('Ukuran gambar maksimal 3 MB.');input.value='';return;}
-   const reader=new FileReader();reader.onload=()=>{try{localStorage.setItem(storageKey,String(reader.result));img.src=String(reader.result);img.hidden=false;if(fallbackEl)fallbackEl.hidden=true;}catch(e){alert('Foto terlalu besar untuk penyimpanan browser.');}};reader.readAsDataURL(file);
+   if(!file.type.startsWith('image/')){alert('Pilih file gambar.');input.value='';return;}
+   if(file.size>8*1024*1024){alert('Ukuran gambar maksimal 8 MB.');input.value='';return;}
+   const reader=new FileReader();
+   reader.onload=async()=>{
+    const data=String(reader.result||'');
+    try{
+     await saveProfileImage(storageKey,data);
+     showProfileImage(img,fallbackEl,data);
+     // Cache lokal opsional untuk kompatibilitas; kegagalan cache tidak membatalkan foto IndexedDB.
+     try{localStorage.setItem(storageKey,data);}catch(_){}
+    }catch(error){
+     console.error('Gagal menyimpan foto profil:',error);
+     alert('Foto gagal disimpan. Periksa ruang penyimpanan browser lalu coba lagi.');
+    }
+   };
+   reader.onerror=()=>alert('Foto gagal dibaca. Silakan pilih ulang.');
+   reader.readAsDataURL(file);
   });
  }
  loadImage('profileAvatarInput','profileAvatarImage','rekapinyu_profile_avatar',fallback);
