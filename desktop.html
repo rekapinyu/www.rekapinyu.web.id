@@ -2093,6 +2093,10 @@ main:has(#view-kasir:not(.hidden)) #view-kasir .kasir-shell{flex:1 1 auto!import
 <span aria-hidden="true" class="sidebar-icon-overlay" id="icon-laporan-kasir"><i aria-hidden="true" class="fa-solid fa-file-invoice-dollar"></i><i aria-hidden="true" class="fa-solid fa-file-invoice-dollar"></i></span>
 <span class="sidebar-text truncate">Transaksi Kasir</span>
 </button>
+<button class="w-full flex items-center gap-3 text-sm font-medium group relative" id="nav-penjualan" onclick="switchTab('penjualan')" title="Penjualan" type="button">
+<span aria-hidden="true" class="sidebar-icon-overlay" id="icon-penjualan"><i aria-hidden="true" class="fa-solid fa-chart-pie"></i><i aria-hidden="true" class="fa-solid fa-chart-pie"></i></span>
+<span class="sidebar-text truncate">Penjualan</span>
+</button>
 <button class="w-full flex items-center gap-3 text-sm font-medium group relative" id="nav-activity" onclick="switchTab('activity')" title="Aktifitas" type="button">
 <span aria-hidden="true" class="sidebar-icon-overlay" id="icon-activity"><i aria-hidden="true" class="fa-solid fa-list-check"></i><i aria-hidden="true" class="fa-solid fa-list-check"></i></span>
 <span class="sidebar-text truncate">Aktifitas</span>
@@ -5051,6 +5055,24 @@ main > .max-w-4xl:has(#view-komunitas:not(.hidden)){
     <div class="lk16-report-list" id="lk16-report-list"></div>
   </div>
 </section>
+<!-- VIEW PENJUALAN: analitik transaksi kasir -->
+<section class="hidden" id="view-penjualan">
+  <div class="pv-shell">
+    <div class="pv-filter-bar">
+      <span class="pv-filter-label"><i class="fa-solid fa-filter"></i> Filter</span>
+      <button type="button" class="pv-filter-btn is-active" data-pv-period="day">Hari ini</button>
+      <button type="button" class="pv-filter-btn" data-pv-period="week">Minggu ini</button>
+      <button type="button" class="pv-filter-btn" data-pv-period="month">Bulan ini</button>
+      <button type="button" class="pv-filter-btn" data-pv-period="year">Tahun ini</button>
+    </div>
+    <div class="pv-grid">
+      <article class="pv-card"><div class="pv-card-head"><span>Produk Terlaris</span><i class="fa-solid fa-trophy"></i></div><div class="pv-card-body" id="pv-best"><p class="pv-empty">Belum ada data penjualan.</p></div></article>
+      <article class="pv-card"><div class="pv-card-head"><span>Produk Terjual Cepat</span><i class="fa-solid fa-bolt"></i></div><div class="pv-card-body" id="pv-fast"><p class="pv-empty">Belum ada data penjualan.</p></div></article>
+      <article class="pv-card"><div class="pv-card-head"><span>Produk Terbanyak Terjual</span><i class="fa-solid fa-boxes-stacked"></i></div><div class="pv-card-body" id="pv-quantity"><p class="pv-empty">Belum ada data penjualan.</p></div></article>
+    </div>
+    <p class="pv-source-note" id="pv-source-note">Data diambil dari file transaksi kasir pada folder yang dipilih di Produk Kasir.</p>
+  </div>
+</section>
 <section class="hidden space-y-4 w-full" id="view-history">
 <div class="flex flex-col items-center gap-4 w-full" id="history-grid"></div>
 </section>
@@ -5381,7 +5403,7 @@ function updateUserAvatarUI() {
             }
             if (tab === 'komunitas' || tab === 'cek-paket') window.__rekapinyuHidePackageGate?.();
             if (window.matchMedia('(max-width:767px)').matches) {
-                const mobileAllowed = ['home','history','activity','komunitas','report','cek-paket','input','pengeluaran','kasbon','kasir','produk-kasir','laporan-kasir','backup','settings','cetak'];
+                const mobileAllowed = ['home','penjualan','history','activity','komunitas','report','cek-paket','input','pengeluaran','kasbon','kasir','produk-kasir','laporan-kasir','backup','settings','cetak'];
                 if (tab === 'home') {
                     window.__rekapinyuShowMobileHome?.();
                     return;
@@ -5394,7 +5416,7 @@ function updateUserAvatarUI() {
                 document.documentElement.setAttribute('data-mobile-view', tab);
 
                 /* MOBILE SAJA: satu jalur tampilan agar view tidak saling menumpuk. */
-                const mobileViews = ['input','pengeluaran','kasbon','kasir','produk-kasir','laporan-kasir','history','report','backup','activity','settings','cetak','komunitas','cek-paket'];
+                const mobileViews = ['penjualan','input','pengeluaran','kasbon','kasir','produk-kasir','laporan-kasir','history','report','backup','activity','settings','cetak','komunitas','cek-paket'];
                 mobileViews.forEach(v=>document.getElementById(`view-${v}`)?.classList.add('hidden'));
                 document.getElementById('mobile-home-view')?.classList.add('hidden');
                 document.getElementById('activity-main-container')?.classList.add('hidden');
@@ -5439,8 +5461,9 @@ function updateUserAvatarUI() {
                 }
                 tab = 'input';
             }
-            const views = ['input', 'pengeluaran', 'kasbon', 'kasir', 'produk-kasir', 'laporan-kasir', 'history', 'report', 'backup', 'activity', 'settings', 'cetak', 'komunitas', 'cek-paket'];
+            const views = ['penjualan', 'input', 'pengeluaran', 'kasbon', 'kasir', 'produk-kasir', 'laporan-kasir', 'history', 'report', 'backup', 'activity', 'settings', 'cetak', 'komunitas', 'cek-paket'];
             const titles = {
+                penjualan: { title: 'Penjualan', subtitle: 'Analisis produk berdasarkan transaksi kasir.' },
                 input: { title: 'Form Input Keuangan Harian', subtitle: 'Catat pendapatan, belanja, dan pengeluaran harian dengan cepat & akurat.' },
                 pengeluaran: { title: 'Manajemen Pengeluaran', subtitle: 'Catat rincian pembayaran atau pengeluaran secara terpisah.' },
                 kasbon: { title: 'Manajemen Kasbon Pelanggan', subtitle: 'Catat kasbon dan status pembayaran pelanggan secara transparan.' },
@@ -5458,6 +5481,7 @@ function updateUserAvatarUI() {
             };
 
             const icons = {
+                penjualan: 'fa-chart-pie',
                 input: 'fa-pen-to-square',
                 pengeluaran: 'fa-money-bill-transfer',
                 kasbon: 'fa-hand-holding-dollar',
@@ -15809,6 +15833,131 @@ async function initKasirViews(){
   font-weight:800!important;
 }
 </style>
+<style id="rekapinyu-penjualan-view-css">
+#view-penjualan{width:100%;max-width:1100px;margin:0 auto;box-sizing:border-box}
+#view-penjualan .pv-shell{display:flex;flex-direction:column;gap:16px;width:100%;min-width:0}
+#view-penjualan .pv-filter-bar{position:sticky;top:0;z-index:35;display:flex;align-items:center;gap:8px;width:100%;padding:10px 12px;box-sizing:border-box;background:rgba(255,255,255,.97);border:1px solid #e5eaf0;border-radius:14px;box-shadow:0 6px 18px rgba(15,23,42,.06);overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+#view-penjualan .pv-filter-bar::-webkit-scrollbar{display:none}
+#view-penjualan .pv-filter-label{display:flex;align-items:center;gap:6px;margin-right:3px;color:#64748b;font-size:11px;font-weight:900;flex:0 0 auto}
+#view-penjualan .pv-filter-btn{flex:0 0 auto;min-height:32px;padding:0 13px;border:1px solid #e2e8f0;border-radius:9px;background:#f8fafc;color:#64748b;font-size:11px;font-weight:800;cursor:pointer}
+#view-penjualan .pv-filter-btn.is-active{background:#e9f8f4;border-color:#a7e4d5;color:#11806b}
+#view-penjualan .pv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+#view-penjualan .pv-card{min-width:0;overflow:hidden;background:#fff;border:1px solid #e5eaf0;border-radius:16px;box-shadow:0 8px 24px rgba(15,23,42,.055)}
+#view-penjualan .pv-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px 16px;border-bottom:1px solid #edf0f3;color:#263449;font-size:13px;font-weight:900}
+#view-penjualan .pv-card-head i{color:#16a085;font-size:16px}
+#view-penjualan .pv-card-body{display:flex;flex-direction:column;gap:0;padding:4px 15px}
+#view-penjualan .pv-product-row{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #f1f5f9}
+#view-penjualan .pv-product-row:last-child{border-bottom:0}
+#view-penjualan .pv-rank{display:flex;align-items:center;justify-content:center;width:27px;height:27px;border-radius:8px;background:#e9f8f4;color:#11806b;font-size:11px;font-weight:900}
+#view-penjualan .pv-product-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#334155;font-size:12px;font-weight:800}
+#view-penjualan .pv-product-meta{margin-top:3px;color:#94a3b8;font-size:10px}
+#view-penjualan .pv-product-value{white-space:nowrap;color:#0f766e;font-size:11px;font-weight:900}
+#view-penjualan .pv-empty{padding:22px 8px;text-align:center;color:#94a3b8;font-size:11px}
+#view-penjualan .pv-source-note{margin:0;color:#94a3b8;font-size:10px;text-align:right}
+@media(max-width:700px){#view-penjualan .pv-grid{grid-template-columns:1fr}#view-penjualan .pv-filter-bar{top:0;padding:8px}#view-penjualan .pv-filter-btn{padding:0 11px}}
+</style>
+<script id="rekapinyu-penjualan-analytics">
+(function(){
+  const rootId='view-penjualan';
+  let period='day';
+  let cachedTransactions=null;
+  const number=v=>{if(typeof v==='number')return Number.isFinite(v)?v:0;const n=Number(String(v??'').replace(/[^0-9,.-]/g,'').replace(/\.(?=.*\.)/g,'').replace(',','.'));return Number.isFinite(n)?n:0};
+  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  function dateOf(tx){
+    for(const v of [tx?.date,tx?.tanggal,tx?.datetime,tx?.createdAt,tx?.waktu,tx?.timestamp,tx?.time,tx?.tglTransaksi]){
+      if(v===undefined||v===null||v==='')continue;
+      if(typeof v==='number'){const d=new Date(v<1e12?v*1000:v);if(!isNaN(d))return d;}
+      const d=new Date(v);if(!isNaN(d))return d;
+      const m=String(v).match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/);
+      if(m){let y=+m[3];if(y<100)y+=2000;const x=new Date(y,+m[2]-1,+m[1]);if(!isNaN(x))return x;}
+    }
+    return null;
+  }
+  function getItems(tx){
+    for(const k of ['itemsDetail','ItemsDetail','details','detail','produk','Products','items']){
+      if(Array.isArray(tx?.[k]))return tx[k];
+    }
+    return [];
+  }
+  function productName(it){return String(it?.namaProduk??it?.nama_produk??it?.nama??it?.name??it?.productName??it?.produk??it?.title??'').trim();}
+  function quantity(it){return Math.max(0,number(it?.qty??it?.quantity??it?.jumlah??it?.kuantitas??it?.jumlahTerjual??1));}
+  function parseRows(raw,out=[]){
+    if(Array.isArray(raw)){raw.forEach(x=>parseRows(x,out));return out;}
+    if(!raw||typeof raw!=='object')return out;
+    const items=getItems(raw);
+    const total=raw.total??raw.grandTotal??raw.amount??raw.subtotal??raw.jumlah;
+    if(items.length && total!==undefined){out.push(raw);return out;}
+    Object.values(raw).forEach(v=>{if(v&&typeof v==='object')parseRows(v,out);});
+    return out;
+  }
+  async function loadTransactions(){
+    if(cachedTransactions)return cachedTransactions;
+    const getFolder=window.__rekapinyuGetProdukKasirSelectedFolder;
+    if(typeof getFolder!=='function')throw new Error('Folder transaksi belum tersedia.');
+    const root=await getFolder();if(!root)throw new Error('Pilih folder Produk Kasir terlebih dahulu.');
+    let dir=root;
+    try{dir=await root.getDirectoryHandle('Transaksi Kasir',{create:false});}catch(_){}
+    const files=[];
+    async function walk(folder,depth){
+      if(depth>4)return;
+      for await(const [name,entry] of folder.entries()){
+        if(entry.kind==='directory')await walk(entry,depth+1);
+        else if(/\.json$/i.test(name))files.push(entry);
+      }
+    }
+    await walk(dir,0);
+    const rows=[];
+    for(const file of files){
+      try{const f=await file.getFile();const raw=JSON.parse(await f.text());parseRows(raw,rows);}catch(_){}
+    }
+    cachedTransactions=rows;
+    return rows;
+  }
+  function inPeriod(d,now){
+    if(!d)return false;
+    if(period==='day')return d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth()&&d.getDate()===now.getDate();
+    if(period==='week'){const start=new Date(now);start.setHours(0,0,0,0);const day=(start.getDay()+6)%7;start.setDate(start.getDate()-day);const end=new Date(start);end.setDate(start.getDate()+7);return d>=start&&d<end;}
+    if(period==='month')return d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth();
+    return d.getFullYear()===now.getFullYear();
+  }
+  function renderList(id,rows,mode){
+    const el=document.getElementById(id);if(!el)return;
+    if(!rows.length){el.innerHTML='<p class="pv-empty">Belum ada data penjualan pada periode ini.</p>';return;}
+    el.innerHTML=rows.slice(0,8).map((x,i)=>`<div class="pv-product-row"><span class="pv-rank">${i+1}</span><div style="min-width:0"><div class="pv-product-name">${esc(x.name)}</div><div class="pv-product-meta">${mode==='frequency'?x.orders.toLocaleString('id-ID')+' transaksi':x.qty.toLocaleString('id-ID')+' terjual'}</div></div><span class="pv-product-value">${mode==='revenue'?'Rp '+Math.round(x.revenue).toLocaleString('id-ID'):mode==='frequency'?x.orders.toLocaleString('id-ID')+'x':x.qty.toLocaleString('id-ID')+' pcs'}</span></div>`).join('');
+  }
+  async function render(){
+    const note=document.getElementById('pv-source-note');
+    try{
+      const txs=await loadTransactions(),now=new Date(),filtered=txs.filter(tx=>inPeriod(dateOf(tx),now));
+      const map=new Map();
+      filtered.forEach(tx=>getItems(tx).forEach(it=>{
+        const name=productName(it);if(!name)return;
+        const qty=quantity(it);const price=number(it?.hargaJual??it?.harga_jual??it?.harga??it?.price??it?.unitPrice);
+        const key=name.toLocaleLowerCase('id-ID');const row=map.get(key)||{name,qty:0,revenue:0};
+        row.qty+=qty;row.revenue+=number(it?.subtotal??it?.total??it?.jumlahHarga??it?.amount) || qty*price;map.set(key,row);
+      }));
+      const all=[...map.values()];
+      renderList('pv-best',[...all].sort((a,b)=>b.revenue-a.revenue||b.qty-a.qty),'revenue');
+      renderList('pv-fast',[...all].sort((a,b)=>b.orders-a.orders||b.qty-a.qty),'frequency');
+      renderList('pv-quantity',[...all].sort((a,b)=>b.qty-a.qty),'qty');
+      if(note)note.textContent=`${filtered.length} transaksi ditemukan • Sumber: folder Transaksi Kasir.`;
+    }catch(err){
+      ['pv-best','pv-fast','pv-quantity'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='<p class="pv-empty">Pilih folder Produk Kasir untuk membaca data transaksi.</p>';});
+      if(note)note.textContent=err?.message||'Data transaksi belum dapat dibaca.';
+    }
+  }
+  document.addEventListener('click',e=>{
+    const btn=e.target.closest('[data-pv-period]');if(!btn)return;
+    period=btn.dataset.pvPeriod;
+    document.querySelectorAll('#view-penjualan [data-pv-period]').forEach(b=>b.classList.toggle('is-active',b===btn));
+    cachedTransactions=null;render();
+  });
+  window.__rekapinyuRenderPenjualan=()=>{cachedTransactions=null;render();};
+  const original=window.switchTab;
+  document.addEventListener('click',e=>{if(e.target.closest('#nav-penjualan'))setTimeout(render,0);});
+  window.addEventListener('focus',()=>{if(!document.getElementById(rootId)?.classList.contains('hidden')){cachedTransactions=null;render();}});
+})();
+</script>
 </body>
 </html>
 
