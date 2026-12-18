@@ -1951,6 +1951,17 @@ body { min-height: 100%; }
 }
 </style>
 
+<style id="settings-receipt-header-center">
+@media screen and (max-width:1100px), screen and (min-width:1101px) {
+  #settingsReceiptPreview .settings-receipt-header-line {
+    display:block;
+    width:100%;
+    text-align:center;
+  }
+}
+</style>
+
+
 </head>
 <body>
 <div class="stage">
@@ -5906,39 +5917,65 @@ body.home-role-auth-open {overflow:hidden!important}
 (function(){
   'use strict';
   const STORAGE_KEY='rekapinyu_kasir_settings_v1';
-  const ids=['settingsStoreName','settingsStorePhone','settingsStoreAddress','settingsReceiptFooter',
-    'settingsEmployee1','settingsShift1Start','settingsShift1End',
-    'settingsEmployee2','settingsShift2Start','settingsShift2End'];
-
-  function readSettings(){
-    try{return JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}')||{};}
-    catch(_){return {};}
+  const BACKUP_KEY='rekapinyu_kasir_settings_backup_v1';
+  const fields={
+    settingsStoreName:'storeName',
+    settingsStorePhone:'storePhone',
+    settingsStoreAddress:'storeAddress',
+    settingsReceiptFooter:'receiptFooter',
+    settingsEmployee1:'employee1',
+    settingsShift1Start:'shift1Start',
+    settingsShift1End:'shift1End',
+    settingsEmployee2:'employee2',
+    settingsShift2Start:'shift2Start',
+    settingsShift2End:'shift2End'
+  };
+  function parseStored(key){
+    try{
+      const raw=localStorage.getItem(key);
+      if(!raw)return null;
+      const parsed=JSON.parse(raw);
+      return parsed&&typeof parsed==='object'&&!Array.isArray(parsed)?parsed:null;
+    }catch(_){return null;}
   }
-  function value(id){const el=document.getElementById(id);return el?String(el.value||'').trim():'';}
+  function readSettings(){
+    return parseStored(STORAGE_KEY)||parseStored(BACKUP_KEY)||{};
+  }
+  function collectSettings(){
+    const data={};
+    Object.entries(fields).forEach(([id,key])=>{
+      const el=document.getElementById(id);
+      if(el)data[key]=String(el.value??'').trim();
+    });
+    return data;
+  }
   function writeSettings(){
-    const data={storeName:value('settingsStoreName'),storePhone:value('settingsStorePhone'),
-      storeAddress:value('settingsStoreAddress'),receiptFooter:value('settingsReceiptFooter'),
-      employee1:value('settingsEmployee1'),shift1Start:value('settingsShift1Start'),shift1End:value('settingsShift1End'),
-      employee2:value('settingsEmployee2'),shift2Start:value('settingsShift2Start'),shift2End:value('settingsShift2End')};
-    localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
+    const data=collectSettings();
+    const serialized=JSON.stringify(data);
+    localStorage.setItem(STORAGE_KEY,serialized);
+    localStorage.setItem(BACKUP_KEY,serialized);
     return data;
   }
   function loadSettings(){
     const data=readSettings();
-    const map={settingsStoreName:'storeName',settingsStorePhone:'storePhone',
-      settingsStoreAddress:'storeAddress',settingsReceiptFooter:'receiptFooter',
-      settingsEmployee1:'employee1',settingsShift1Start:'shift1Start',settingsShift1End:'shift1End',
-      settingsEmployee2:'employee2',settingsShift2Start:'shift2Start',settingsShift2End:'shift2End'};
-    Object.entries(map).forEach(([id,key])=>{const el=document.getElementById(id);if(el&&data[key]!==undefined)el.value=data[key];});
+    Object.entries(fields).forEach(([id,key])=>{
+      const el=document.getElementById(id);
+      if(el&&Object.prototype.hasOwnProperty.call(data,key)&&data[key]!==null){
+        el.value=String(data[key]);
+      }
+    });
+    if(window.updateSettingsReceiptPreview)window.updateSettingsReceiptPreview();
+    return data;
   }
   window.getRekapinyuKasirSettings=readSettings;
   window.saveRekapinyuKasirSettings=writeSettings;
+  window.loadRekapinyuKasirSettings=loadSettings;
   window.saveRekapinyuSettings=function(){
     try{
       writeSettings();
       if(window.updateSettingsReceiptPreview)window.updateSettingsReceiptPreview();
       const feedback=document.getElementById('settingsSaveFeedback');
-      if(feedback)feedback.textContent='Pengaturan berhasil disimpan.';
+      if(feedback)feedback.textContent='Pengaturan berhasil disimpan dan akan tetap tersimpan saat login kembali.';
       refreshSettingsPrinterStatus();
     }catch(error){
       const feedback=document.getElementById('settingsSaveFeedback');
@@ -5956,11 +5993,31 @@ body.home-role-auth-open {overflow:hidden!important}
       ? 'Cleanter aktif: '+(state.printerName||'RPP02N')
       : (state.checked ? 'Printer belum siap: '+(state.error||'periksa Cleanter') : 'Belum diperiksa — ketuk Periksa Cleanter');
   };
+  // Simpan perubahan form secara langsung sebagai cadangan; tombol Simpan tetap menjadi aksi utama.
+  document.addEventListener('input',function(event){
+    if(event.target&&Object.prototype.hasOwnProperty.call(fields,event.target.id)){
+      try{writeSettings();}catch(error){console.warn('Penyimpanan otomatis pengaturan gagal:',error);}
+      if(window.updateSettingsReceiptPreview)window.updateSettingsReceiptPreview();
+    }
+  });
+  document.addEventListener('change',function(event){
+    if(event.target&&Object.prototype.hasOwnProperty.call(fields,event.target.id)){
+      try{writeSettings();}catch(error){console.warn('Penyimpanan otomatis pengaturan gagal:',error);}
+      if(window.updateSettingsReceiptPreview)window.updateSettingsReceiptPreview();
+    }
+  });
+  // Muat ulang nilai tersimpan setiap kali menu Pengaturan dibuka, bukan hanya saat halaman pertama kali dimuat.
+  document.addEventListener('click',function(event){
+    if(event.target&&event.target.closest&&event.target.closest('[data-settings-open]')){
+      setTimeout(loadSettings,0);
+    }
+  });
+  window.addEventListener('pageshow',loadSettings);
   document.addEventListener('DOMContentLoaded',loadSettings);
   loadSettings();
   window.addEventListener('rekapinyu:bluetooth-device-selected',function(){refreshSettingsPrinterStatus();});
   document.addEventListener('click',function(event){
-    if(event.target.closest('#mobileBluetooth')){
+    if(event.target&&event.target.closest&&event.target.closest('#mobileBluetooth')){
       setTimeout(refreshSettingsPrinterStatus,700);
       setTimeout(refreshSettingsPrinterStatus,1800);
     }
@@ -5974,6 +6031,9 @@ body.home-role-auth-open {overflow:hidden!important}
  'use strict';
  function readSettings(){
   return window.getRekapinyuKasirSettings?window.getRekapinyuKasirSettings():{};
+ }
+ function escapeHtml(value){
+  return String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
  }
  function render(){
   const preview=document.getElementById('settingsReceiptPreview');
@@ -5996,10 +6056,11 @@ body.home-role-auth-open {overflow:hidden!important}
    change:3000
   };
   const formatter=window.formatKasirReceiptText;
+  let receiptText;
   if(typeof formatter==='function'){
-   preview.textContent=formatter(sampleData,sampleItems,settings);
+   receiptText=formatter(sampleData,sampleItems,settings);
   }else{
-   preview.textContent=[
+   receiptText=[
     settings.storeName||'NAMA TOKO',
     settings.storeAddress||'Alamat toko',
     settings.storePhone||'Nomor HP',
@@ -6013,6 +6074,16 @@ body.home-role-auth-open {overflow:hidden!important}
     settings.receiptFooter||'Terima kasih sudah berbelanja'
    ].join('\n');
   }
+  const lines=String(receiptText).replace(/\r\n?/g,'\n').split('\n');
+  let inHeader=true,headerCount=0;
+  preview.innerHTML=lines.map(line=>{
+   if(inHeader&&/^-{5,}$/.test(line.trim()))inHeader=false;
+   if(inHeader&&line.trim()){
+    headerCount++;
+    return '<span class="settings-receipt-header-line">'+escapeHtml(line)+'</span>';
+   }
+   return escapeHtml(line);
+  }).join('\n');
  }
  window.updateSettingsReceiptPreview=render;
  document.addEventListener('input',function(event){
@@ -6022,8 +6093,8 @@ body.home-role-auth-open {overflow:hidden!important}
   if(event.target&&event.target.closest&&event.target.closest('#rekapinyuSettingsScreen'))render();
  });
  document.addEventListener('click',function(event){
-  if(event.target.closest('#settingsSaveButton'))setTimeout(render,0);
-  if(event.target.closest('[data-settings-open]'))setTimeout(render,0);
+  if(event.target&&event.target.closest&&event.target.closest('#settingsSaveButton'))setTimeout(render,0);
+  if(event.target&&event.target.closest&&event.target.closest('[data-settings-open]'))setTimeout(render,0);
  });
  document.addEventListener('DOMContentLoaded',render);
  render();
