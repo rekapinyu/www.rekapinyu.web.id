@@ -2518,9 +2518,16 @@ function readImageAsDataUrl(file){
   reader.readAsDataURL(file);
  });
 }
+function jsonContentFingerprint(value){
+ const raw=String(value??'');let hash=2166136261;
+ for(let i=0;i<raw.length;i++){hash^=raw.charCodeAt(i);hash=Math.imul(hash,16777619);}
+ return `${raw.length}:${hash>>>0}`;
+}
 async function currentJsonSignature(files=null,imageFiles=null){
  const list=files||await getJsonFileHandles(),images=imageFiles||await getProductImageFileHandles(),parts=[];
- for(const item of list){try{const file=await item.handle.getFile();parts.push(`json:${item.path||''}/${item.name}:${file.size}:${file.lastModified}`);}catch(_){parts.push(`json:${item.path||''}/${item.name}:unreadable`);}}
+ // Compare actual JSON contents, not only file size/time. SAF and some file providers
+ // do not reliably update stat metadata when a JSON file is overwritten.
+ for(const item of list){try{const file=await item.handle.getFile();const raw=await file.text();parts.push(`json:${item.path||''}/${item.name}:${jsonContentFingerprint(raw)}`);}catch(_){parts.push(`json:${item.path||''}/${item.name}:unreadable`);}}
  for(const item of images){try{const file=await item.handle.getFile();parts.push(`img:${item.path}/${item.name}:${file.size}:${file.lastModified}`);}catch(_){parts.push(`img:${item.path}/${item.name}:unreadable`);}}
  return parts.join('|');
 }
@@ -2568,12 +2575,13 @@ async function refreshProductsFromFolder(force=false,showError=false){
   try{
    const fs=getPhoneFS(),entries=fs.list('Produk Kasir')||[];
    const jsonEntries=entries.filter(item=>!item.isDirectory&&/\.json$/i.test(item.name)).sort((a,b)=>Number(/^produk\.json$/i.test(b.name))-Number(/^produk\.json$/i.test(a.name))||a.name.localeCompare(b.name));
-   const signature=jsonEntries.map(item=>`${item.name}:${item.length}:${item.lastModified}`).sort().join('|');
+   const phoneJsonContents=new Map();
+   const signature=jsonEntries.map(item=>{const rawText=fs.readText(`Produk Kasir/${item.name}`)||'';phoneJsonContents.set(item.name,rawText);return `${item.name}:${jsonContentFingerprint(rawText)}`;}).sort().join('|');
    if(!force&&signature===lastJsonSignature)return false;
    const merged=new Map();let sequence=0;
    for(const entry of jsonEntries){
     try{
-     const rawText=fs.readText(`Produk Kasir/${entry.name}`);if(!rawText)continue;
+     const rawText=phoneJsonContents.get(entry.name)||'';if(!rawText)continue;
      const parsed=JSON.parse(rawText);
      for(const raw of extractProducts(parsed))mergeTypedProduct(merged,raw,entry.name,++sequence);
     }catch(error){if(showError)console.warn('JSON produk dilewati:',entry.name,error);}
@@ -3597,10 +3605,15 @@ async function writeKasirStockProductsToJson(changedProducts){
     }
    }
   }
-  // Force the next menu refresh/scan to compare against the newly saved files.
+  // Force a content-based reread after every stock mutation so the app UI,
+  // Kasir menu, and the JSON files all converge on the same saved stock values.
   lastJsonSignature='';
-  return true;
  }finally{folderReadBusy=false;}
+ await refreshProductsFromFolder(true,false);
+ if(typeof window.__rekapinyuSyncProdukBarcodeCollection==='function'){
+  try{await window.__rekapinyuSyncProdukBarcodeCollection(products);}catch(error){console.warn('Sinkronisasi barcode setelah perubahan stok tertunda:',error);}
+ }
+ return true;
 }
 
 function getKasirCartSubtotal(){
@@ -3829,7 +3842,7 @@ async function completeSale({requirePayment=false,closeDrawer=false,paymentData=
 }
 
 // Re-read JSON files periodically so edits made through other tools appear automatically.
-setInterval(()=>{if(!document.hidden&&productFolderReady)refreshProductsFromFolder(false,false);},2500);
+setInterval(()=>{if(!document.hidden&&productFolderReady&&!folderReadBusy)refreshProductsFromFolder(false,false);},750);
 window.addEventListener('focus',()=>{if(productFolderReady)refreshProductsFromFolder(false,false);});
 
 // Mobile cart drawer: preserve the cart snapshot until the user saves or cancels.
