@@ -1976,8 +1976,8 @@ body { min-height: 100%; }
   <section class="home-welcome">
     <div class="home-greeting"><strong>Selamat datang,</strong><span>TOKO INOYA</span></div>
     <div class="home-stats">
-      <div class="home-stat"><span class="material-symbols-rounded">receipt_long</span><div><small>▣ Pendapatan Hari Ini</small><strong>Rp. 1.375.000</strong></div></div>
-      <div class="home-stat"><span class="material-symbols-rounded">receipt_long</span><div><small>▣ Laba/Profit Hari Ini</small><strong>Rp. 1.375.000</strong></div></div>
+      <div class="home-stat"><span class="material-symbols-rounded">receipt_long</span><div><small>▣ Pendapatan Hari Ini</small><strong id="homeTodayRevenue">Rp. 0</strong></div></div>
+      <div class="home-stat"><span class="material-symbols-rounded">receipt_long</span><div><small>▣ Laba/Profit Hari Ini</small><strong id="homeTodayProfit">Rp. 0</strong></div></div>
     </div>
   </section>
   <section class="home-content">
@@ -3683,10 +3683,12 @@ async function printKasirReceipt(receiptText) {
     }
 
     const block = { type: 'text', text: value };
-    if (index === 0) {
+    if (index <= 2) {
       block.align = 'center';
-      block.bold = true;
-      block.size = 'large';
+      if (index === 0) {
+        block.bold = true;
+        block.size = 'large';
+      }
     } else if (index === lastContentIndex) {
       block.align = 'center';
     }
@@ -3796,11 +3798,13 @@ async function completeSale({requirePayment=false,closeDrawer=false,paymentData=
   const saleGross=[...cart.entries()].reduce((sum,[key,qty])=>{const product=findProductById(getCartProductId(key));return sum+(Number(product?.price)||0)*(Number(qty)||0)*1000;},0);
    const saleOmzet=Math.max(0,saleGross-(Number(paymentData?.discount)||0));
   const saleProfit=[...cart.entries()].reduce((sum,[key,qty])=>{const product=findProductById(getCartProductId(key));return sum+((Number(product?.price)||0)-(Number(product?.cost)||0))*(Number(qty)||0)*1000;},0);
-  const saved=readTransactionKasirRows();
-  saved.push({id:Date.now(),timestamp:now.toISOString(),dateKey:`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`,shift:shiftKey,cashier:String(paymentData?.cashier||'KASIR'),customer:String(paymentData?.customer||''),omzet:Math.round(saleOmzet),gross:Math.round(saleGross),discount:Math.round(Number(paymentData?.discount)||0),cashReceived:Math.round(Number(paymentData?.received)||0),change:Math.round(Number(paymentData?.change)||0),items:saleItems,profit:Math.round(saleProfit)});
+  const saved=await loadTransactionKasirRows();
+  const dateKey=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+  const formattedDate=now.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  saved.push({id:Date.now(),timestamp:now.toISOString(),dateKey,date:formattedDate,shift:shiftKey,cashier:String(paymentData?.cashier||'KASIR'),customer:String(paymentData?.customer||''),omzet:Math.round(saleOmzet),gross:Math.round(saleGross),discount:Math.round(Number(paymentData?.discount)||0),cashReceived:Math.round(Number(paymentData?.received)||0),change:Math.round(Number(paymentData?.change)||0),items:saleItems,profit:Math.round(saleProfit)});
   const limited=saved.slice(-2000);
-  if(phoneStorageMode){if(!phoneWriteJson('Transaksi Kasir/Transaksi.json',{schemaVersion:1,updatedAt:now.toISOString(),transactions:limited}))throw new Error('Gagal menyimpan Transaksi Kasir/Transaksi.json');}
-  else localStorage.setItem('rekapinyu_transaksi_kasir_ringkasan_v1',JSON.stringify(limited));
+  await writeTransactionKasirRows(limited,now);
+  renderHomeTodayStats();
  }catch(error){console.warn('Ringkasan transaksi kasir tidak dapat disimpan di perangkat ini:',error);}
  cart.clear();cartSources.clear();discount=0;
  const promo=document.getElementById('promo');if(promo)promo.value='';
@@ -3854,12 +3858,69 @@ function cancelCartDrawer(){
 // Transaksi Kasir: ringkasan harian per shift, mengikuti susunan kartu pada referensi.
 const TRANSAKSI_KASIR_STORAGE_KEY='rekapinyu_transaksi_kasir_ringkasan_v1';
 const transactionRupiah=value=>'Rp '+Math.round(Number(value)||0).toLocaleString('id-ID');
+let transactionKasirRowsCache=null,transactionKasirReadPromise=null;
+function unwrapTransactionRows(parsed){
+ if(Array.isArray(parsed))return parsed;
+ if(Array.isArray(parsed?.transactions))return parsed.transactions;
+ if(Array.isArray(parsed?.data))return parsed.data;
+ return [];
+}
 function readTransactionKasirRows(){
- if(phoneStorageMode&&phoneFolderConnected()){
-  const parsed=phoneReadJson('Transaksi Kasir/Transaksi.json',[]);
-  return Array.isArray(parsed)?parsed:(Array.isArray(parsed?.transactions)?parsed.transactions:[]);
+ if(Array.isArray(transactionKasirRowsCache))return transactionKasirRowsCache;
+ if(phoneStorageMode&&phoneFolderConnected())return unwrapTransactionRows(phoneReadJson('Transaksi Kasir/Transaksi.json',[]));
+ try{return unwrapTransactionRows(JSON.parse(localStorage.getItem(TRANSAKSI_KASIR_STORAGE_KEY)||'[]'));}catch(_){return [];}
+}
+async function loadTransactionKasirRows(){
+ if(transactionKasirReadPromise)return transactionKasirReadPromise;
+ transactionKasirReadPromise=(async()=>{
+  let rows=[];
+  if(phoneStorageMode&&phoneFolderConnected()){
+   rows=unwrapTransactionRows(phoneReadJson('Transaksi Kasir/Transaksi.json',[]));
+  }else if(targetDirectoryHandle){
+   try{
+    const directory=await targetDirectoryHandle.getDirectoryHandle('Transaksi Kasir',{create:false});
+    const collected=[];
+    for await(const [name,handle] of directory.entries()){
+     if(handle.kind!=='file'||!name.toLowerCase().endsWith('.json'))continue;
+     try{collected.push(...unwrapTransactionRows(JSON.parse(await (await handle.getFile()).text())));}
+     catch(error){console.warn('JSON transaksi dilewati:',name,error);}
+    }
+    rows=collected;
+   }catch(_){/* Subfolder belum tersedia; fallback ke ringkasan lokal. */}
+  }
+  if(!rows.length){try{rows=unwrapTransactionRows(JSON.parse(localStorage.getItem(TRANSAKSI_KASIR_STORAGE_KEY)||'[]'));}catch(_){}}
+  const unique=new Map();
+  rows.forEach((row,index)=>unique.set(String(row.id??row.timestamp??`${row.dateKey||''}-${index}`),row));
+  transactionKasirRowsCache=[...unique.values()].sort((a,b)=>String(a.timestamp||'').localeCompare(String(b.timestamp||'')));
+  renderHomeTodayStats();
+  return transactionKasirRowsCache;
+ })().finally(()=>{transactionKasirReadPromise=null;});
+ return transactionKasirReadPromise;
+}
+async function writeTransactionKasirRows(rows,now){
+ const payload={schemaVersion:1,updatedAt:now.toISOString(),transactions:rows};
+ if(phoneStorageMode){
+  if(!phoneWriteJson('Transaksi Kasir/Transaksi.json',payload))throw new Error('Gagal menyimpan Transaksi Kasir/Transaksi.json');
+ }else if(targetDirectoryHandle){
+  const directory=await targetDirectoryHandle.getDirectoryHandle('Transaksi Kasir',{create:true});
+  const handle=await directory.getFileHandle('Transaksi.json',{create:true});
+  const writable=await handle.createWritable();
+  try{await writable.write(JSON.stringify(payload,null,2));await writable.close();}
+  catch(error){try{await writable.abort();}catch(_){}throw error;}
+ }else{
+  localStorage.setItem(TRANSAKSI_KASIR_STORAGE_KEY,JSON.stringify(rows));
  }
- try{const rows=JSON.parse(localStorage.getItem(TRANSAKSI_KASIR_STORAGE_KEY)||'[]');return Array.isArray(rows)?rows:[];}catch(_){return [];}
+ transactionKasirRowsCache=rows;
+}
+function renderHomeTodayStats(){
+ const revenue=document.getElementById('homeTodayRevenue'),profit=document.getElementById('homeTodayProfit');
+ if(!revenue&&!profit)return;
+ const now=new Date(),todayKey=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+ const rows=readTransactionKasirRows().filter(row=>String(row.dateKey||'')===todayKey);
+ const totalRevenue=rows.reduce((sum,row)=>sum+(Number(row.omzet)||0),0);
+ const totalProfit=rows.reduce((sum,row)=>sum+(Number(row.profit)||0),0);
+ if(revenue)revenue.textContent=transactionRupiah(totalRevenue);
+ if(profit)profit.textContent=transactionRupiah(totalProfit);
 }
 function transactionDateLabel(dateKey){
  const parts=String(dateKey||'').split('-').map(Number);
@@ -3877,8 +3938,9 @@ function summarizeTransactionShift(rows){
 function transactionMetric(icon,label,value,tone){
  return `<div class="transaction-metric"><small><span class="material-symbols-rounded">${icon}</span>${label}</small><strong class="${tone}">${value}</strong></div>`;
 }
-function renderTransactionKasir(){
+function renderTransactionKasir(skipFolderRefresh=false){
  const list=document.getElementById('transactionKasirList');if(!list)return;
+ if(!skipFolderRefresh)loadTransactionKasirRows().then(()=>renderTransactionKasir(true)).catch(error=>console.warn('Gagal memuat subfolder Transaksi Kasir:',error));
  const rows=readTransactionKasirRows();
  const today=new Date(),todayKey=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
  const byDate=new Map();
@@ -4141,6 +4203,8 @@ if (mobileLogoutButton) {
 }
 
 renderCategories();renderProducts();renderCart();
+renderHomeTodayStats();
+window.addEventListener('load',()=>loadTransactionKasirRows().catch(error=>console.warn('Pembacaan Transaksi Kasir gagal:',error)),{once:true});
 
 // Produk Kasir memakai satu jalur pembacaan otomatis.
 // Tidak meminta izin folder lagi setiap kali menu dibuka: folder yang sudah
@@ -4169,6 +4233,7 @@ async function resumeRekapinyuAfterLifecycle(){
     }
     await refreshProductsFromFolder(false,false);
    }
+   await loadTransactionKasirRows();
   }catch(error){
    console.warn('Pemulihan aplikasi setelah lifecycle gagal:',error);
    renderProducts();renderCart();
