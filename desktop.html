@@ -13073,6 +13073,9 @@ async function initKasirViews(){
   },true);
 
   function addScannedKasirBarcode(code){
+    // Semua sumber pemindaian wajib melewati tombol radar Kasir.
+    // Saat radar NON AKTIF, barcode tidak boleh diproses atau masuk keranjang.
+    if(!kasirUsbScannerEnabled)return false;
     const input=document.getElementById('kasir-barcode');
     const value=String(code||'').trim();if(!value)return false;
     if(input)input.value=value;
