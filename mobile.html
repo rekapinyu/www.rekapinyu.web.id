@@ -2044,6 +2044,15 @@ function blobToDataUrl(blob){
 const productPhotoMemoryCache=new Map();
 const productPhotoReadPromises=new Map();
 const productPhotoObjectUrls=new Map();
+// Simpan node <img> yang sudah berhasil dimuat agar dapat dipindahkan antar-render/menu.
+const productPhotoImageElements=new Map();
+function rememberMountedProductPhotoImages(host){
+ if(!host)return;
+ host.querySelectorAll('img.product-photo-img[data-photo-file]').forEach(img=>{
+  const file=normalizeProductPhotoFile(img.dataset.photoFile||'');
+  if(file&&img.complete&&img.naturalWidth>0)productPhotoImageElements.set(file,img);
+ });
+}
 function revokeProductPhotoObjectUrl(fileName){
  const normalized=normalizeProductPhotoFile(fileName);
  if(!normalized)return;
@@ -2056,6 +2065,8 @@ function invalidateProductPhotoMemory(fileName){
  revokeProductPhotoObjectUrl(normalized);
  productPhotoMemoryCache.delete(normalized);
  productPhotoReadPromises.delete(normalized);
+ const cachedImage=productPhotoImageElements.get(normalized);
+ if(cachedImage){cachedImage.remove();productPhotoImageElements.delete(normalized);}
  productPhotoFailedFiles.delete(normalized);
 }
 async function readProductPhotoBlob(fileName,fs=getPhoneFS(),onCacheMiss=null){
@@ -2440,7 +2451,7 @@ function productPhotoMarkup(product,alt){
  // File lokal hanya ditampilkan sebagai placeholder. Tidak ada readAll/readBytes
  // di proses render: foto diambil oleh loader batch setelah kartu terpasang.
  const file=productPhotoFileReference(product);
- if(file)return `<span class="product-placeholder-icon" data-photo-file="${escapeHtml(file)}" data-photo-alt="${escapeHtml(alt)}" aria-hidden="true"></span>`;
+ if(file)return `<span class="product-placeholder-icon" data-photo-file="${escapeHtml(file)}" data-photo-alt="${escapeHtml(alt)}" aria-hidden="true"><svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.5"></rect><circle cx="12" cy="12" r="3.2"></circle><path d="M7.5 4.5 9 2.8h6l1.5 1.7"></path></svg></span>`;
  const src=productPhotoInlineSource(product);
  if(src)return `<img class="product-photo-img" loading="lazy" decoding="async" src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" style="width:100%;height:100%;object-fit:contain;position:relative;z-index:1">`;
  return `<span class="product-placeholder-icon" aria-hidden="true"></span>`;
@@ -2452,27 +2463,41 @@ function productPhotoViewportBottom(root){return root===window?window.innerHeigh
 function finishProductPhotoFrame(frame,img,marker,ok){
  if(!frame||frame.dataset.photoFinished==='1')return;
  frame.dataset.photoFinished='1';
- if(frame._photoShimmerTimer){clearTimeout(frame._photoShimmerTimer);frame._photoShimmerTimer=null;}
- frame.classList.remove('product-photo-loading');
  if(ok){
-  if(img){img.classList.add('is-loaded');img.style.opacity='1';}
+  if(img){
+   img.classList.add('is-loaded');img.style.opacity='1';
+   const file=normalizeProductPhotoFile(img.dataset.photoFile||'');
+   if(file)productPhotoImageElements.set(file,img);
+  }
   if(marker)marker.hidden=true;
  }else{
   if(img?.parentNode)img.remove();
+  if(img?.dataset?.photoFile){
+   const file=normalizeProductPhotoFile(img.dataset.photoFile);
+   if(file&&productPhotoImageElements.get(file)===img)productPhotoImageElements.delete(file);
+  }
   if(marker)marker.hidden=false;
  }
 }
-async function loadProductPhotoFrame(frame,{showShimmer=false}={}){
+async function loadProductPhotoFrame(frame){
  if(!frame||frame.dataset.photoStarted==='1')return;
  const marker=frame.querySelector('.product-placeholder-icon[data-photo-file]');
  const file=normalizeProductPhotoFile(marker?.dataset.photoFile||'');
  if(!marker||!file)return;
  frame.dataset.photoStarted='1';
- // Pasang URL RAM lebih dahulu. Jalur ini sama sekali tidak menyentuh folder HP.
+ // Gunakan URL yang sudah tersimpan di RAM sebelum menyentuh folder HP.
+ const reusableImage=productPhotoImageElements.get(file);
+ if(reusableImage&&reusableImage.complete&&reusableImage.naturalWidth>0){
+  reusableImage.alt=marker.dataset.photoAlt||'';
+  if(reusableImage.parentNode)reusableImage.remove();
+  frame.appendChild(reusableImage);
+  finishProductPhotoFrame(frame,reusableImage,marker,true);
+  return;
+ }
  const mountCachedUrl=objectUrl=>{
   if(!frame.isConnected||!objectUrl)return false;
   const img=document.createElement('img');
-  img.className='product-photo-img';img.alt=marker.dataset.photoAlt||'';
+  img.className='product-photo-img';img.dataset.photoFile=file;img.alt=marker.dataset.photoAlt||'';
   img.decoding='async';img.loading='eager';
   img.style.cssText='display:block;position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;object-fit:cover;object-position:center;z-index:2;opacity:0;transition:opacity .14s ease';
   img.addEventListener('load',()=>{finishProductPhotoFrame(frame,img,marker,img.naturalWidth>0);},{once:true});
@@ -2483,27 +2508,10 @@ async function loadProductPhotoFrame(frame,{showShimmer=false}={}){
   return true;
  };
  const existingUrl=productPhotoObjectUrls.get(file);
- if(existingUrl){
-  frame.classList.remove('product-photo-loading');
-  mountCachedUrl(existingUrl);
-  return;
- }
- // Shimmer hanya dimulai saat file foto belum tersedia di Cache Thumbnail maupun RAM.
- const startShimmer=()=>{
-  if(!showShimmer||!frame.isConnected||frame.dataset.photoFinished==='1'||frame._photoShimmerTimer)return;
-  frame.classList.add('product-photo-loading');
-  frame._photoShimmerTimer=setTimeout(()=>{
-   frame.classList.remove('product-photo-loading');
-   frame._photoShimmerTimer=null;
-  },3000);
- };
+ if(existingUrl){mountCachedUrl(existingUrl);return;}
  try{
-  const blob=await readProductPhotoBlob(file,getPhoneFS(),startShimmer);
-  if(!frame.isConnected){
-   if(frame._photoShimmerTimer){clearTimeout(frame._photoShimmerTimer);frame._photoShimmerTimer=null;}
-   frame.classList.remove('product-photo-loading');
-   return;
-  }
+  const blob=await readProductPhotoBlob(file,getPhoneFS());
+  if(!frame.isConnected)return;
   if(!blob){productPhotoFailedFiles.add(file);finishProductPhotoFrame(frame,null,marker,false);return;}
   const objectUrl=productPhotoBlobObjectUrl(file,blob);
   if(!objectUrl){productPhotoFailedFiles.add(file);finishProductPhotoFrame(frame,null,marker,false);return;}
@@ -2514,30 +2522,25 @@ async function loadProductPhotoFrame(frame,{showShimmer=false}={}){
   finishProductPhotoFrame(frame,null,marker,false);
  }
 }
-function loadProductPhotoBatch(state,count,{showShimmer=false}={}){
+async function loadProductPhotoBatch(state,count){
  if(!state||state!==productPhotoBatchState||state.busy)return;
  state.busy=true;
  const start=state.nextIndex;
  const end=Math.min(state.frames.length,start+count);
  state.nextIndex=end;
- const processIndex=index=>{
-  if(state!==productPhotoBatchState){state.busy=false;return;}
-  if(index>=end){
-   state.busy=false;
-   if(state.nextIndex>=state.frames.length&&state.scrollRoot&&state.scrollHandler){
-    state.scrollRoot.removeEventListener('scroll',state.scrollHandler);
-    state.scrollHandler=null;
-   }else if(state.scrollHandler){
-    // Recheck movement that occurred while the previous batch was still reading.
-    requestAnimationFrame(()=>state.scrollHandler?.());
-   }
-   return;
+ try{
+  // Muat satu batch sekaligus; tidak ada jeda buatan 85/20 ms per gambar.
+  await Promise.all(state.frames.slice(start,end).map(frame=>loadProductPhotoFrame(frame)));
+ }finally{
+  if(state!==productPhotoBatchState)return;
+  state.busy=false;
+  if(state.nextIndex>=state.frames.length&&state.scrollRoot&&state.scrollHandler){
+   state.scrollRoot.removeEventListener('scroll',state.scrollHandler);
+   state.scrollHandler=null;
+  }else if(state.scrollHandler){
+   requestAnimationFrame(()=>state.scrollHandler?.());
   }
-  loadProductPhotoFrame(state.frames[index],{showShimmer});
-  // One file per turn keeps scroll, shimmer and touch feedback responsive.
-  setTimeout(()=>processIndex(index+1),showShimmer?85:20);
- };
- requestAnimationFrame(()=>processIndex(start));
+ }
 }
 function activateProductPhotoLoading(host){
  const previous=productPhotoBatchState;
@@ -2545,7 +2548,6 @@ function activateProductPhotoLoading(host){
  const inlineImages=[...host.querySelectorAll('.rekapinyu-card-top .productpic img.product-photo-img')];
  inlineImages.forEach(img=>{
   const frame=img.closest('.productpic');if(!frame)return;
-  frame.classList.remove('product-photo-loading');
   const finish=ok=>finishProductPhotoFrame(frame,img,null,ok);
   if(img.complete){finish(img.naturalWidth>0);return;}
   img.addEventListener('load',()=>finish(img.naturalWidth>0),{once:true});
@@ -2553,22 +2555,18 @@ function activateProductPhotoLoading(host){
  });
  const frames=[...host.querySelectorAll('.rekapinyu-card-top .productpic')]
   .filter(frame=>!!frame.querySelector('.product-placeholder-icon[data-photo-file]'));
- // Do not pre-activate shimmer on every card. Only a new downward-scroll batch gets it.
- frames.forEach(frame=>frame.classList.remove('product-photo-loading'));
  const scrollRoot=host.closest('.main')||window;
  const initialPosition=productPhotoScrollPosition(scrollRoot);
  const state={host,frames,nextIndex:0,scrollRoot,scrollHandler:null,busy:false,scheduled:true,lastScroll:initialPosition,lastBatchTriggerScroll:initialPosition};
  productPhotoBatchState=state;
- // The first ten visible photos get one short shimmer on initial load.
- // Every later batch is started only by downward scrolling.
- requestAnimationFrame(()=>{state.scheduled=false;loadProductPhotoBatch(state,10,{showShimmer:true});});
+ // Pemuatan awal: 10 foto sekaligus.
+ requestAnimationFrame(()=>{state.scheduled=false;loadProductPhotoBatch(state,10);});
  if(frames.length>10){
   state.scrollHandler=()=>{
    if(state!==productPhotoBatchState||state.busy||state.scheduled||state.nextIndex>=state.frames.length)return;
    const position=productPhotoScrollPosition(scrollRoot);
    const movement=position-state.lastScroll;
    state.lastScroll=position;
-   // Upward scroll never starts a photo batch or a shimmer animation.
    if(movement<=0)return;
    if(position-state.lastBatchTriggerScroll<55)return;
    const nextFrame=state.frames[state.nextIndex];
@@ -2578,7 +2576,8 @@ function activateProductPhotoLoading(host){
    state.lastBatchTriggerScroll=position;state.scheduled=true;
    requestAnimationFrame(()=>{
     state.scheduled=false;
-    loadProductPhotoBatch(state,10,{showShimmer:true});
+    // Setiap scroll ke bawah memuat 10 foto berikutnya.
+    loadProductPhotoBatch(state,10);
    });
   };
   scrollRoot.addEventListener('scroll',state.scrollHandler,{passive:true});
@@ -2637,6 +2636,8 @@ function renderProducts(){
  const isMobileView=window.matchMedia('(max-width: 1100px)').matches;
  const isInventoryMenu=currentMobileMenu==='produk'&&isMobileView;
  const host=document.getElementById('products');
+ // Render menu boleh membangun ulang kartu, tetapi node foto yang sudah tampil dipertahankan.
+ rememberMountedProductPhotoImages(host);
  if(!productFolderReady&&!products.length){host.innerHTML='<div class="products-empty">Pilih folder target melalui menu Produk untuk membaca data JSON.</div>';return;}
  if(!products.length){host.innerHTML=`<div class="products-empty">Belum ada produk di ${escapeHtml(selectedProductsPath())} (JSON).</div>`;return;}
  let filtered=[];
@@ -6291,21 +6292,22 @@ body.home-role-auth-open {overflow:hidden!important}
 }
 </style>
 <style id="rekapinyu-product-photo-single-implementation">
-/* Satu shimmer singkat, hanya untuk batch yang dimulai saat scroll ke bawah. */
+/* Placeholder foto lokal: ikon foto di tengah sampai gambar berhasil tampil. */
 .rekapinyu-card-top .productpic{position:relative!important;overflow:hidden!important;isolation:isolate!important}
-.rekapinyu-card-top .productpic.product-photo-loading{background:#edf0f3!important}
-.rekapinyu-card-top .productpic.product-photo-loading::before{
- content:"";position:absolute;inset:0;z-index:3;pointer-events:none;
- background:linear-gradient(105deg,#e9edf2 20%,#f8fafc 38%,#e9edf2 58%);
- background-size:220% 100%;animation:rekapinyuPhotoShimmer 3s ease-in-out 1 forwards;
-}
-/* Penanda foto lokal tidak boleh menampilkan glyph/kotak fallback; shimmer adalah satu-satunya placeholder visual. */
-.rekapinyu-card-top .productpic .product-placeholder-icon{
- position:absolute!important;inset:0!important;display:block!important;
+body.mobile-cashier-menu .rekapinyu-card-top .productpic .product-placeholder-icon[data-photo-file],
+.rekapinyu-card-top .productpic .product-placeholder-icon[data-photo-file]{
+ position:absolute!important;inset:0!important;display:grid!important;place-items:center!important;
  width:100%!important;height:100%!important;margin:0!important;padding:0!important;
- border:0!important;background:transparent!important;color:transparent!important;
- font-size:0!important;line-height:0!important;opacity:0!important;pointer-events:none!important;
+ border:0!important;border-radius:0!important;background:#f3f5f7!important;color:#9ca3af!important;
+ font-size:0!important;line-height:0!important;opacity:1!important;pointer-events:none!important;z-index:1!important;
 }
+body.mobile-cashier-menu .rekapinyu-card-top .productpic .product-placeholder-icon[data-photo-file] svg,
+.rekapinyu-card-top .productpic .product-placeholder-icon[data-photo-file] svg{
+ display:block!important;width:36px!important;height:36px!important;max-width:36px!important;max-height:36px!important;
+ margin:0!important;padding:0!important;color:#9ca3af!important;stroke:currentColor!important;opacity:1!important;
+}
+body.mobile-cashier-menu .rekapinyu-card-top .productpic .product-placeholder-icon[data-photo-file][hidden],
+.rekapinyu-card-top .productpic .product-placeholder-icon[data-photo-file][hidden]{display:none!important}
 @media screen and (max-width:1100px){
  .rekapinyu-card-top .productpic img.product-photo-img{
   display:block!important;position:absolute!important;inset:0!important;
@@ -6314,8 +6316,6 @@ body.home-role-auth-open {overflow:hidden!important}
   z-index:2!important;opacity:1!important;transition:opacity .14s ease!important;
  }
 }
-@keyframes rekapinyuPhotoShimmer{to{background-position-x:-220%}}
-@media(prefers-reduced-motion:reduce){.rekapinyu-card-top .productpic.product-photo-loading::before{animation:none;opacity:.35}}
 </style>
 
 <style id="rekapinyu-mobile-resume-viewport-fix">
