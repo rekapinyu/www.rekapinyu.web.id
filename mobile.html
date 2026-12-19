@@ -940,7 +940,6 @@ body { min-height: 100%; }
     border:0!important; border-radius:8px!important; background:#f8fafc!important;
   }
   body.mobile-cashier-menu .productpic:after {display:none!important}
-  body.mobile-cashier-menu .product-photo-img {object-fit:contain!important}
   body.mobile-cashier-menu .product-placeholder-icon {font-size:34px!important;transform:none!important}
   body.mobile-cashier-menu .productbody {
     display:flex!important; flex:1 1 auto!important; min-width:0!important;
@@ -1309,7 +1308,6 @@ body { min-height: 100%; }
   height:72px!important;min-width:72px!important;border:0!important;border-radius:5px!important;background:#f8fafc!important;
  }
  .rekapinyu-card-top .productpic::after{display:none!important}
- .rekapinyu-card-top .productpic img{width:100%!important;height:100%!important;object-fit:contain!important}
  .rekapinyu-card-title {display:flex!important;flex-direction:column!important;gap:4px!important;min-width:0!important;align-self:flex-start!important;padding-top:4px!important}
  .rekapinyu-card-title .productname {display:block!important;min-height:0!important;font-size:12px!important;line-height:1.25!important;font-weight:750!important;white-space:normal!important;overflow-wrap:anywhere!important;color:#182033!important}
  .rekapinyu-card-title small {font-size:10px!important;color:#8993a3!important}
@@ -1389,36 +1387,7 @@ body { min-height: 100%; }
 </style>
 
 
-<style id="kasir-produk-photo-full-frame">
-@media screen and (orientation:portrait) and (max-width:1100px) {
-  body.mobile-cashier-menu .rekapinyu-card-top .productpic,
-  body.mobile-product-menu .rekapinyu-card-top .productpic {
-    position:relative!important;
-    display:block!important;
-    flex:0 0 72px!important;
-    width:72px!important;
-    min-width:72px!important;
-    height:72px!important;
-    min-height:72px!important;
-    padding:0!important;
-    overflow:hidden!important;
-    background:#f8fafc!important;
-  }
-  body.mobile-cashier-menu .rekapinyu-card-top .productpic img,
-  body.mobile-product-menu .rekapinyu-card-top .productpic img {
-    display:block!important;
-    position:absolute!important;
-    inset:0!important;
-    width:100%!important;
-    height:100%!important;
-    max-width:none!important;
-    max-height:none!important;
-    padding:0!important;
-    object-fit:cover!important;
-    object-position:center!important;
-  }
-}
-</style>
+
 
 
 <style id="produk-kasir-sticky-search-capsule">
@@ -1510,20 +1479,6 @@ body { min-height: 100%; }
     border-radius:8px!important;
     background:#f1f4f8!important;
     box-sizing:border-box!important;
-  }
-  body.mobile-cashier-menu .rekapinyu-card-top .productpic img,
-  body.mobile-product-menu .rekapinyu-card-top .productpic img {
-    display:block!important;
-    position:absolute!important;
-    inset:0!important;
-    width:100%!important;
-    height:100%!important;
-    max-width:none!important;
-    max-height:none!important;
-    object-fit:cover!important;
-    object-position:center!important;
-    padding:0!important;
-    margin:0!important;
   }
   body.mobile-cashier-menu .rekapinyu-card-title,
   body.mobile-product-menu .rekapinyu-card-title {
@@ -2006,23 +1961,7 @@ body { min-height: 100%; }
 #mobileProfileScreen #profileCoverImage:not([hidden]){display:block!important}
 </style>
 
-<style id="rekapinyu-product-photo-loading-repair">
-.rekapinyu-card-top .productpic{
- position:relative!important;overflow:hidden!important;isolation:isolate!important;
-}
-.rekapinyu-card-top .productpic img.product-photo-img{
- display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;
- object-fit:cover!important;object-position:center!important;padding:0!important;
-}
-.rekapinyu-card-top .productpic.product-photo-loading{background:#edf0f3!important}
-.rekapinyu-card-top .productpic.product-photo-loading::before{
- content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
- background:linear-gradient(105deg,transparent 20%,rgba(255,255,255,.88) 42%,rgba(255,255,255,.35) 52%,transparent 75%);
- transform:translateX(-110%);animation:rekapinyuPhotoShimmer 1.15s ease-in-out infinite;
-}
-@keyframes rekapinyuPhotoShimmer{to{transform:translateX(110%)}}
-@media(prefers-reduced-motion:reduce){.rekapinyu-card-top .productpic.product-photo-loading::before{animation:none;transform:none;opacity:.35}}
-</style>
+
 </head>
 <body>
 <div class="stage">
@@ -2273,7 +2212,26 @@ body { min-height: 100%; }
  </section>
 </div>
 <script>
+const PRODUCT_UI_CACHE_KEY='rekapinyu_mobile_product_ui_cache_v2';
 let products=[];
+try{
+ const cachedProducts=JSON.parse(localStorage.getItem(PRODUCT_UI_CACHE_KEY)||'[]');
+ if(Array.isArray(cachedProducts))products=cachedProducts;
+}catch(_){products=[];}
+function persistProductCacheSnapshot(){
+ try{
+  const snapshot=products.map(product=>{
+   const copy={...product};
+   // File handles and large embedded photos are reloaded from the selected folder.
+   delete copy.folderPhotoHandle;delete copy.folderPhoto;
+   if(/^data:image\//i.test(String(copy.photo||'')))copy.photo='';
+   if(/^blob:/i.test(String(copy.photo||'')))copy.photo='';
+   return copy;
+  });
+  localStorage.setItem(PRODUCT_UI_CACHE_KEY,JSON.stringify(snapshot));
+ }catch(error){console.warn('Cache tampilan produk tidak dapat disimpan:',error);}
+}
+function clearProductCacheSnapshot(){try{localStorage.removeItem(PRODUCT_UI_CACHE_KEY);}catch(_){}}
 let cart=new Map(),cartSources=new Map(),discount=0,currentMobileMenu='kasir';
 const PRODUCT_FOLDER_DB='rekapinyu-product-folder-handles';
 let targetDirectoryHandle=null,productDirectoryHandle=null,productFolderReady=false,lastJsonSignature='',folderReadBusy=false;
@@ -2550,10 +2508,12 @@ async function getJsonFileHandles(){
    }
   }catch(error){console.warn('Folder JSON tidak dapat dibaca:',path,error);}
  };
- // Read JSON files placed directly in the folder selected by the user,
- // and JSON files in its dedicated Produk Kasir subfolder.
- await collect(targetDirectoryHandle,'Folder Pilihan');
- if(productDirectoryHandle&&productDirectoryHandle!==targetDirectoryHandle)await collect(productDirectoryHandle,'Produk Kasir');
+ // Enumerate both allowed locations together so opening the product menu does not wait
+ // for two separate directory scans.
+ await Promise.all([
+  collect(targetDirectoryHandle,'Folder Pilihan'),
+  productDirectoryHandle&&productDirectoryHandle!==targetDirectoryHandle?collect(productDirectoryHandle,'Produk Kasir'):Promise.resolve()
+ ]);
  files.sort((a,b)=>{
   const canonical=name=>['produk.json','produkkasir.json','products.json','produk-kasir.json'].includes(name.toLowerCase());
   return Number(canonical(b.name))-Number(canonical(a.name))||a.name.localeCompare(b.name);
@@ -2572,9 +2532,11 @@ async function getProductImageFileHandles(){
    }
   }catch(_){/* Folder may be readable only partially; JSON products remain usable. */}
  };
- // Search both the selected target folder and its Produk Kasir subfolder.
- await collect(targetDirectoryHandle,'target');
- if(productDirectoryHandle&&productDirectoryHandle!==targetDirectoryHandle)await collect(productDirectoryHandle,'Produk Kasir');
+ // Search both locations together; only filenames/handles are collected here.
+ await Promise.all([
+  collect(targetDirectoryHandle,'target'),
+  productDirectoryHandle&&productDirectoryHandle!==targetDirectoryHandle?collect(productDirectoryHandle,'Produk Kasir'):Promise.resolve()
+ ]);
  // Prefer an image inside Produk Kasir when duplicate filenames exist.
  images.sort((a,b)=>Number(a.path==='Produk Kasir')-Number(b.path==='Produk Kasir')||a.name.localeCompare(b.name));
  return images;
@@ -2595,46 +2557,33 @@ function readImageAsDataUrl(file){
 }
 function jsonContentFingerprint(value){
  const raw=String(value??'');let hash=2166136261;
- for(let i=0;i<raw.length;i++){hash^=raw.charCodeAt(i);hash=Math.imul(hash,16777619);}
+ // A sparse fingerprint avoids scanning huge embedded photo data on every resume.
+ const stride=Math.max(1,Math.floor(raw.length/4096));
+ for(let i=0;i<raw.length;i+=stride){hash^=raw.charCodeAt(i);hash=Math.imul(hash,16777619);}
+ if(raw.length){hash^=raw.charCodeAt(raw.length-1);hash=Math.imul(hash,16777619);}
  return `${raw.length}:${hash>>>0}`;
 }
-async function currentJsonSignature(files=null,imageFiles=null){
- const list=files||await getJsonFileHandles(),images=imageFiles||await getProductImageFileHandles(),parts=[];
- // Compare actual JSON contents, not only file size/time. SAF and some file providers
- // do not reliably update stat metadata when a JSON file is overwritten.
- for(const item of list){try{const file=await item.handle.getFile();const raw=await file.text();parts.push(`json:${item.path||''}/${item.name}:${jsonContentFingerprint(raw)}`);}catch(_){parts.push(`json:${item.path||''}/${item.name}:unreadable`);}}
- for(const item of images){try{const file=await item.handle.getFile();parts.push(`img:${item.path}/${item.name}:${file.size}:${file.lastModified}`);}catch(_){parts.push(`img:${item.path}/${item.name}:unreadable`);}}
- return parts.join('|');
-}
-async function attachFolderPhotos(productList,imageFiles){
+const productPhotoHandlesById=new Map();
+const productPhotoObjectUrls=new Map();
+function attachFolderPhotos(productList,imageFiles){
+ for(const url of productPhotoObjectUrls.values()){try{URL.revokeObjectURL(url);}catch(_){}}
+ productPhotoObjectUrls.clear();productPhotoHandlesById.clear();
  const byName=new Map();
- const loadedImages=await Promise.all(imageFiles.map(async item=>{
-  try{const file=await item.handle.getFile();const dataUrl=await readImageAsDataUrl(file);return dataUrl?{name:item.name,key:normalizedPhotoKey(item.name),dataUrl,path:item.path}:null;}
-  catch(_){return null;}
- }));
- for(const image of loadedImages){if(image?.key)byName.set(image.key,image);}
+ for(const item of imageFiles){const key=normalizedPhotoKey(item.name);if(key&&!byName.has(key))byName.set(key,item);}
  const sharedPhoto=byName.get('fotoproduk')||byName.get('fotoprodukdefault')||byName.get('produkfoto')||null;
  for(const product of productList){
-  product.folderPhoto='';
+  product.folderPhoto='';delete product.folderPhotoHandle;
   const saved=String(product.photo||'').trim();
-  // Photos embedded in JSON or explicitly hosted keep priority.
   if(/^(data:image\/|https?:\/\/|blob:|file:)/i.test(saved))continue;
   const candidates=[];
   if(saved)candidates.push(saved);
   if(product.barcode)candidates.push(product.barcode);
   if(product.id!==undefined&&product.id!==null)candidates.push(String(product.id));
-  if(product.name)candidates.push(product.name);
-  if(product.name){
-   candidates.push(`foto produk ${product.name}`,`foto ${product.name}`,`${product.name} foto`,`produk ${product.name}`);
-  }
+  if(product.name)candidates.push(product.name,`foto produk ${product.name}`,`foto ${product.name}`,`${product.name} foto`,`produk ${product.name}`);
   let match=null;
-  for(const candidate of candidates){
-   match=byName.get(normalizedPhotoKey(candidate));
-   if(match)break;
-  }
-  // A shared file named "foto produk.jpg" is supported as a fallback when no product-specific image exists.
+  for(const candidate of candidates){match=byName.get(normalizedPhotoKey(candidate));if(match)break;}
   if(!match)match=sharedPhoto;
-  if(match)product.folderPhoto=match.dataUrl;
+  if(match){product.folderPhotoHandle=match.handle;productPhotoHandlesById.set(String(product.id),match.handle);}
  }
 }
 async function refreshProductsFromFolder(force=false,showError=false){
@@ -2658,24 +2607,31 @@ async function refreshProductsFromFolder(force=false,showError=false){
    const next=[...merged.values()];
    const used=new Set();let nextId=1;
    for(const product of next){if(!Number.isFinite(Number(product.id))||used.has(String(product.id))){while(used.has(String(nextId)))nextId++;product.id=nextId++;}used.add(String(product.id));}
-   products=next;lastJsonSignature=signature;renderProducts();renderCart();return true;
+   products=next;lastJsonSignature=signature;persistProductCacheSnapshot();renderProducts();renderCart();return true;
   }catch(error){if(showError)toast('Gagal membaca Produk Kasir/Produk.json dari penyimpanan HP.');return false;}
   finally{folderReadBusy=false;}
  }
 
  if(!productFolderReady||!productDirectoryHandle){
-  if(products.length){products=[];renderProducts();renderCart();}
+  if(!products.length){renderProducts();renderCart();}
   return false;
  }
  folderReadBusy=true;
  try{
-  const files=await getJsonFileHandles();
-  const imageFiles=await getProductImageFileHandles();
-  const signature=await currentJsonSignature(files,imageFiles);
+  const [files,imageFiles]=await Promise.all([getJsonFileHandles(),getProductImageFileHandles()]);
+  const fileSnapshots=await Promise.all(files.map(async item=>{
+   const file=await item.handle.getFile();
+   return {item,file,size:file.size,lastModified:file.lastModified};
+  }));
+  const signature=[
+   ...fileSnapshots.map(row=>`json:${row.item.path}/${row.item.name}:${row.size}:${row.lastModified}`),
+   ...imageFiles.map(row=>`img:${row.path}/${row.name}`)
+  ].join('|');
   if(!force&&signature===lastJsonSignature)return false;
-  const parsedFiles=await Promise.all(files.map(async item=>{
-   try{const file=await item.handle.getFile();return {item,parsed:JSON.parse(await file.text())};}
-   catch(error){if(showError)console.warn('JSON produk dilewati:',item.name,error);return null;}
+  // Each JSON file is fetched once and the same text is parsed; no second full read for hashing.
+  const parsedFiles=await Promise.all(fileSnapshots.map(async row=>{
+   try{return {item:row.item,parsed:JSON.parse(await row.file.text())};}
+   catch(error){if(showError)console.warn('JSON produk dilewati:',row.item.name,error);return null;}
   }));
   const merged=new Map();let sequence=0;
   for(const result of parsedFiles){
@@ -2689,9 +2645,10 @@ async function refreshProductsFromFolder(force=false,showError=false){
    used.add(String(p.id));
    p.stockManual=Math.max(0,numberValue(p.stockManual));p.stockBarcode=Math.max(0,numberValue(p.stockBarcode));
   }
-  await attachFolderPhotos(next,imageFiles);
+  attachFolderPhotos(next,imageFiles);
   products=next;
   lastJsonSignature=signature;
+  persistProductCacheSnapshot();
   renderProducts();renderCart();
   return true;
  }catch(error){
@@ -2780,7 +2737,8 @@ async function writeProductsToJson(){
    }
   }
   lastJsonSignature='';
-  // Keep the just-saved in-memory data; avoid a second synchronous SAF read.
+  persistProductCacheSnapshot();
+  // Firebase sync is deliberately detached from the local save path.
   Promise.resolve().then(()=>window.__rekapinyuSyncProdukBarcodeCollection?.(products)).catch(error=>console.warn('Sinkronisasi barcode tertunda:',error));
   return;
  }
@@ -2804,6 +2762,7 @@ async function writeProductsToJson(){
   }
  }
  lastJsonSignature='';
+ persistProductCacheSnapshot();
  Promise.resolve().then(()=>window.__rekapinyuSyncProdukBarcodeCollection?.(products)).catch(error=>console.warn('Sinkronisasi barcode tertunda:',error));
 }
 async function setupProductFolder(handle,create=true){
@@ -2816,7 +2775,7 @@ async function setupProductFolder(handle,create=true){
  updateProductFolderButton(handle);
  productFolderReady=false;productDirectoryHandle=null;lastJsonSignature='';
  if(!sameTarget){
-  products=[];cart.clear();cartSources.clear();discount=0;cartDrawerSnapshot=null;
+  products=[];clearProductCacheSnapshot();cart.clear();cartSources.clear();discount=0;cartDrawerSnapshot=null;
   const promo=document.getElementById('promo');if(promo)promo.value='';
  }
  await storeTargetHandle(handle);
@@ -2829,7 +2788,7 @@ async function setupProductFolder(handle,create=true){
  await refreshProductsFromFolder(true,true);
 }
 async function restoreProductFolderOnStartup(){
- products=[];productFolderReady=false;productDirectoryHandle=null;targetDirectoryHandle=null;
+ productFolderReady=false;productDirectoryHandle=null;targetDirectoryHandle=null;
  const phoneFS=getPhoneFS();
  if(phoneFS){
   phoneStorageMode=true;
@@ -2862,10 +2821,58 @@ async function restoreProductFolderOnStartup(){
   await migrateLegacyProductFiles(productDirectoryHandle);
   productFolderReady=true;lastJsonSignature='';
   await refreshProductsFromFolder(true,false);
- }catch(error){products=[];productFolderReady=false;renderProducts();renderCart();}
+ }catch(error){productFolderReady=false;renderProducts();renderCart();console.warn('Pemulihan folder produk gagal:',error);}
 }
 function renderCategories(){}
-function productPhotoSource(p){const saved=String(p.photo||'').trim();if(/^(data:image\/|https?:\/\/|blob:|file:)/i.test(saved))return saved;return p.folderPhoto||saved;}
+function productPhotoSource(p){const saved=String(p.photo||'').trim();if(/^(data:image\/|https?:\/\/|blob:|file:)/i.test(saved))return saved;if(p?.folderPhotoHandle)return '';return p.folderPhoto||saved;}
+function productPhotoMarkup(product,alt){
+ const src=productPhotoSource(product);
+ if(src)return `<img class="product-photo-img" loading="lazy" decoding="async" src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" style="width:100%;height:100%;object-fit:contain;position:relative;z-index:1">`;
+ if(product?.folderPhotoHandle)return `<img class="product-photo-img product-photo-lazy" data-photo-product-id="${escapeHtml(product.id)}" alt="${escapeHtml(alt)}" style="width:100%;height:100%;object-fit:contain;position:relative;z-index:1"><span class="product-placeholder-icon" aria-hidden="true">▣</span>`;
+ return `<span class="product-placeholder-icon" aria-hidden="true">▣</span>`;
+}
+function activateProductPhotoLoading(host){
+ const images=[...host.querySelectorAll('.rekapinyu-card-top .productpic img.product-photo-img')];
+ const observeQueue=[];
+ const finish=(frame,img,ok)=>{
+  if(img.dataset.photoFinished==='1')return;img.dataset.photoFinished='1';
+  frame.classList.remove('product-photo-loading');
+  if(ok){img.classList.add('is-loaded');const placeholder=frame.querySelector('.product-placeholder-icon');if(placeholder)placeholder.hidden=true;}
+  else{img.remove();if(!frame.querySelector('.product-placeholder-icon')){const placeholder=document.createElement('span');placeholder.className='product-placeholder-icon';placeholder.setAttribute('aria-hidden','true');placeholder.textContent='▣';frame.appendChild(placeholder);}}
+ };
+ const begin=async img=>{
+  if(img.dataset.photoStarted==='1')return;img.dataset.photoStarted='1';
+  const frame=img.closest('.productpic');if(!frame)return;
+  frame.classList.add('product-photo-loading');
+  if(img.classList.contains('product-photo-lazy')){
+   const handle=productPhotoHandlesById.get(String(img.dataset.photoProductId||''));
+   if(!handle){finish(frame,img,false);return;}
+   try{
+    const productId=String(img.dataset.photoProductId||'');
+    let url=productPhotoObjectUrls.get(productId);
+    if(!url){const file=await handle.getFile();url=URL.createObjectURL(file);productPhotoObjectUrls.set(productId,url);}
+    img.addEventListener('load',()=>finish(frame,img,img.naturalWidth>0),{once:true});
+    img.addEventListener('error',()=>finish(frame,img,false),{once:true});
+    img.src=url;
+   }catch(_){finish(frame,img,false);}
+   return;
+  }
+  if(img.complete){finish(frame,img,img.naturalWidth>0);return;}
+  img.addEventListener('load',()=>finish(frame,img,img.naturalWidth>0),{once:true});
+  img.addEventListener('error',()=>finish(frame,img,false),{once:true});
+ };
+ for(const img of images){
+  const frame=img.closest('.productpic');if(!frame)continue;
+  frame.classList.add('product-photo-loading');
+  if(img.classList.contains('product-photo-lazy'))observeQueue.push(img);else begin(img);
+ }
+ if(observeQueue.length){
+  if('IntersectionObserver'in window){
+   const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){observer.unobserve(entry.target);begin(entry.target);}}),{root:null,rootMargin:'180px 0px',threshold:.01});
+   observeQueue.forEach(img=>observer.observe(img));
+  }else observeQueue.forEach(begin);
+ }
+}
 const kasirProductGroups=new Map();
 function kasirProductUnitList(p){
  const raw=p.units??p.satuanList??p.daftarSatuan??p.unitOptions??p.satuan??p.unit;
@@ -2908,11 +2915,17 @@ function resolveKasirVariant(groupId,selectedUnit='',preferredSource=''){
  }
  return candidates[0]||group.variants[0]||null;
 }
+const selectedProductUnits=new Map();
+function selectedUnitFor(productKey,units,configuredUnit){
+ const saved=selectedProductUnits.get(String(productKey));
+ const wanted=String(saved??configuredUnit??'').trim().toLowerCase();
+ return units.find(unit=>String(unit).trim().toLowerCase()===wanted)||'';
+}
 function renderProducts(){
  const isMobileView=window.matchMedia('(max-width: 1100px)').matches;
  const isInventoryMenu=currentMobileMenu==='produk'&&isMobileView;
  const host=document.getElementById('products');
- if(!productFolderReady){host.innerHTML='<div class="products-empty">Pilih folder target melalui menu Produk untuk membaca data JSON.</div>';return;}
+ if(!productFolderReady&&!products.length){host.innerHTML='<div class="products-empty">Pilih folder target melalui menu Produk untuk membaca data JSON.</div>';return;}
  if(!products.length){host.innerHTML=`<div class="products-empty">Belum ada produk di ${escapeHtml(selectedProductsPath())} (JSON).</div>`;return;}
  let filtered=[];
  if(isInventoryMenu){
@@ -2925,17 +2938,17 @@ function renderProducts(){
  }
  if(isInventoryMenu){
   host.innerHTML=filtered.map(p=>{
-   const photoSrc=productPhotoSource(p);
    const rawUnits=p.units??p.satuanList??p.daftarSatuan??p.unitOptions??p.satuan??p.unit;
    const units=Array.isArray(rawUnits)?rawUnits.map(x=>typeof x==='object'?(x.name||x.nama||x.unit||x.satuan||''):x).filter(Boolean):String(rawUnits||p.desc||'').split(/[;,|]/).map(x=>x.trim()).filter(Boolean);
-   const unitOptions=[...new Set(units.map(String))];
+   const unitOptions=[...new Set(units.map(x=>String(x).trim()).filter(Boolean))];
    const configuredUnit=String(p.unit||p.satuan||'').trim();
-   const options=`<option value="">PILIH</option>${unitOptions.map(u=>`<option value="${escapeHtml(u)}"${u===configuredUnit?' selected':''}>${escapeHtml(u)}</option>`).join('')}`;
+   const selectedUnit=selectedUnitFor(p.id,unitOptions,configuredUnit);
+   const options=`<option value="">PILIH</option>${unitOptions.map(u=>`<option value="${escapeHtml(u)}"${u===selectedUnit?' selected':''}>${escapeHtml(u)}</option>`).join('')}`;
    const ecer=Math.max(0,Number(p.stockEcer??p.stokEcer??0)||0);
    const profit=Number(p.price||0)-Number(p.cost||0);
    const managementActions=`<div class="product-admin-actions"><button type="button" class="product-edit-btn" data-edit-product="${escapeHtml(p.id)}">Edit</button><button type="button" class="product-delete-btn" data-delete-product="${escapeHtml(p.id)}">Hapus</button></div>`;
    return `<article class="product rekapinyu-grid-card" data-product-card="${escapeHtml(p.id)}">
-    <div class="rekapinyu-card-top"><div class="productpic">${photoSrc?`<img class="product-photo-img" loading="lazy" decoding="async" src="${escapeHtml(photoSrc)}" alt="${escapeHtml(p.name)}" style="width:100%;height:100%;object-fit:contain;position:relative;z-index:1">`:`<span class="product-placeholder-icon" aria-hidden="true">▣</span>`}</div><div class="rekapinyu-card-title"><div class="productname" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div><small>${escapeHtml(p.category||'')}</small></div></div>
+    <div class="rekapinyu-card-top"><div class="productpic">${productPhotoMarkup(p,p.name)}</div><div class="rekapinyu-card-title"><div class="productname" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div><small>${escapeHtml(p.category||'')}</small></div></div>
     <label class="rekapinyu-unit-select"><span>SATUAN</span><select aria-label="Pilih satuan produk" data-product-unit="${escapeHtml(p.id)}">${options}</select></label>
     <div class="rekapinyu-stock-row"><div><span>MANUAL</span><b>${Math.floor(Number(p.stockManual)||0)}</b></div><div><span>BARCODE</span><b>${Math.floor(Number(p.stockBarcode)||0)}</b></div><div><span>ECER</span><b>${ecer}</b></div></div>
     <div class="rekapinyu-value-box hpp"><small>HARGA HPP</small><b>${money(p.cost)}</b></div><div class="rekapinyu-value-box sell"><small>HARGA JUAL</small><b>${money(p.price)}</b></div><div class="rekapinyu-value-box profit"><small>PROFIT / LABA</small><b>${money(profit)}</b></div>${managementActions}
@@ -2944,29 +2957,31 @@ function renderProducts(){
  }else{
   host.innerHTML=filtered.map(group=>{
    const variants=group.variants;
-   const photoProduct=variants.find(p=>productPhotoSource(p))||variants[0];
-   const photoSrc=productPhotoSource(photoProduct);
+   const photoProduct=variants.find(p=>productPhotoSource(p)||p.folderPhotoHandle)||variants[0];
    const configuredUnit=String(group.variants.find(p=>p.unit||p.satuan)?.unit||group.variants.find(p=>p.unit||p.satuan)?.satuan||'').trim();
-   const options=`<option value="">PILIH</option>${group.units.map(u=>`<option value="${escapeHtml(u)}"${u===configuredUnit?' selected':''}>${escapeHtml(u)}</option>`).join('')}`;
+   const selectedUnit=selectedUnitFor(group.id,group.units,configuredUnit);
+   const options=`<option value="">PILIH</option>${group.units.map(u=>`<option value="${escapeHtml(u)}"${u===selectedUnit?' selected':''}>${escapeHtml(u)}</option>`).join('')}`;
    const profit=Number(group.price||0)-Number(group.cost||0);
    return `<article class="product rekapinyu-grid-card" data-product-card="${escapeHtml(group.id)}">
-    <div class="rekapinyu-card-top"><div class="productpic">${photoSrc?`<img class="product-photo-img" loading="lazy" decoding="async" src="${escapeHtml(photoSrc)}" alt="${escapeHtml(group.name)}" style="width:100%;height:100%;object-fit:contain;position:relative;z-index:1">`:`<span class="product-placeholder-icon" aria-hidden="true">▣</span>`}</div><div class="rekapinyu-card-title"><div class="productname" title="${escapeHtml(group.name)}">${escapeHtml(group.name)}</div><small>${escapeHtml(group.category||'')}</small></div></div>
+    <div class="rekapinyu-card-top"><div class="productpic">${productPhotoMarkup(photoProduct,group.name)}</div><div class="rekapinyu-card-title"><div class="productname" title="${escapeHtml(group.name)}">${escapeHtml(group.name)}</div><small>${escapeHtml(group.category||'')}</small></div></div>
     <label class="rekapinyu-unit-select"><span>SATUAN</span><select aria-label="Pilih satuan produk" data-product-unit="${escapeHtml(group.id)}">${options}</select></label>
     <div class="rekapinyu-stock-row"><div><span>MANUAL</span><b>${Math.floor(group.stockManual)}</b></div><div><span>BARCODE</span><b>${Math.floor(group.stockBarcode)}</b></div><div><span>ECER</span><b>${Math.floor(group.stockEcer)}</b></div></div>
     <div class="rekapinyu-value-box sell"><small>HARGA JUAL</small><b>${money(group.price)}</b></div>
     <button class="add" data-add="${escapeHtml(group.id)}">＋ &nbsp;Tambah ke keranjang</button></article>`;
   }).join('');
  }
- host.querySelectorAll('.rekapinyu-card-top .productpic').forEach(frame=>{
-  const img=frame.querySelector('img.product-photo-img');
-  if(!img)return;
-  frame.classList.add('product-photo-loading');
-  const finish=()=>frame.classList.remove('product-photo-loading');
-  if(img.complete){if(img.naturalWidth>0)finish();else finish();}
-  else{img.addEventListener('load',finish,{once:true});img.addEventListener('error',finish,{once:true});}
+ activateProductPhotoLoading(host);
+ host.querySelectorAll('[data-product-unit]').forEach(select=>{
+  const key=String(select.dataset.productUnit||'');
+  const valid=[...select.options].map(option=>option.value).filter(Boolean);
+  const saved=selectedProductUnits.get(key);
+  if(saved&&valid.some(unit=>unit.toLowerCase()===String(saved).toLowerCase()))select.value=valid.find(unit=>unit.toLowerCase()===String(saved).toLowerCase());
+  else if(saved)selectedProductUnits.delete(key);
+  select.addEventListener('change',()=>selectedProductUnits.set(key,select.value));
  });
- document.querySelectorAll('[data-add]').forEach(b=>b.onclick=e=>{
+ host.querySelectorAll('[data-add]').forEach(b=>b.onclick=e=>{
   e.stopPropagation();
+  if(!productFolderReady){toast('Folder Produk Kasir sedang dipulihkan. Coba kembali sebentar lagi.');return;}
   const card=b.closest('[data-product-card]');
   const unit=String(card?.querySelector('[data-product-unit]')?.value||'');
   const isEcer=/^(ecer|pcs)$/i.test(unit);
@@ -2986,19 +3001,24 @@ function renderProducts(){
 (function bindProductManagerActionsOnce(){
  if(window.__rekapinyuProductManagerActionsBound)return;
  window.__rekapinyuProductManagerActionsBound=true;
- let lastTouchActionAt=0;
- const run=event=>{
-  const target=event.target instanceof Element?event.target:null;
+ const activate=event=>{
+  const target=event.target instanceof Element?event.target:event.target?.parentElement;
   const button=target?.closest('[data-edit-product],[data-delete-product]');
-  if(!button)return;
-  if(event.type==='click'&&Date.now()-lastTouchActionAt<650){event.preventDefault();event.stopPropagation();return;}
-  if(event.type==='pointerup'&&event.pointerType!=='mouse')lastTouchActionAt=Date.now();
+  if(!button)return false;
   event.preventDefault();event.stopPropagation();
   if(button.hasAttribute('data-edit-product'))openProductEdit(button.dataset.editProduct);
   else deleteManagedProduct(button.dataset.deleteProduct);
+  return true;
  };
- document.addEventListener('pointerup',event=>{if(event.pointerType!=='mouse')run(event);},true);
- document.addEventListener('click',run,true);
+ // Pointer-up opens the editor immediately on touch, pen, and mouse.
+ document.addEventListener('pointerup',activate,true);
+ // Keyboard activation only; pointer-generated clicks are consumed but never run twice.
+ document.addEventListener('click',event=>{
+  const button=event.target instanceof Element?event.target.closest('[data-edit-product],[data-delete-product]'):null;
+  if(!button)return;
+  event.preventDefault();event.stopPropagation();
+  if(event.detail===0)activate(event);
+ },true);
 })();
 function findProductById(id){return products.find(p=>String(p.id)===String(id));}
 function getProductBarcodes(product){
@@ -3104,6 +3124,7 @@ function addToCart(id,source='manual',scannedBarcode=''){
 
  let lastActivation={id:'',time:0};
  function activateCard(event){
+  if(!productFolderReady)return;
   if(currentMobileMenu!=='kasir'&&!document.body.classList.contains('mobile-cashier-menu'))return;
   if(!window.matchMedia('(max-width: 1100px)').matches)return;
   const target=event.target instanceof Element?event.target:event.target?.parentElement;
@@ -3437,6 +3458,7 @@ document.getElementById('desktopBarcodeScanButton')?.addEventListener('click',()
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&document.getElementById('mobileBarcodeScanner'))closeMobileBarcodeScanner();});
 
 // Produk Kasir: product creation inputs only affect the product-management view.
+function yieldToUi(){return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));}
 let selectedProductPhoto = '';
 document.getElementById('newProductPhoto').addEventListener('change', event => {
  const file = event.target.files && event.target.files[0];
@@ -3458,6 +3480,7 @@ async function saveManagedProduct(){
  if(saveButton?.disabled)return;
  // Ubah status tombol pada awal klik, sebelum pemeriksaan dan proses penyimpanan.
  if(saveButton){saveButton.disabled=true;saveButton.textContent='Menyimpan...';}
+ await yieldToUi();
  const resetSaveButton=()=>{if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan';}};
  let saved=false;
  if(!isProductStorageReady()){
@@ -3578,6 +3601,7 @@ document.getElementById('productEditForm').addEventListener('submit',async event
  const saveButton=document.getElementById('productEditSave');
  if(saveButton?.disabled)return;
  if(saveButton){saveButton.disabled=true;saveButton.textContent='Menyimpan...';}
+ await yieldToUi();
  if(editingProductId===null){if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;}
  if(!productFolderReady||!productDirectoryHandle){toast('Subfolder Produk Kasir belum aktif');if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;}
  const product=findProductById(editingProductId);if(!product){toast('Produk tidak ditemukan');closeProductEdit();if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;}
@@ -3608,7 +3632,7 @@ document.getElementById('productEditForm').addEventListener('submit',async event
  Object.assign(product,{name,category,barcode:nextBarcodes[0]||'',barcodes:nextBarcodes,barcodeStocks:nextRows,barcodeStock:nextBarcodeTotal,cost:hpp/1000,price:price/1000,stockManual,manualStock:stockManual,stockEcer,ecerStock:stockEcer,pcsStock:stockEcer,stockBarcode:nextBarcodeTotal,photo:editedPhotoDataUrl!==null?editedPhotoDataUrl:(product.photo||'')});
  try{await writeProductsToJson();}
  catch(error){Object.assign(product,before);renderProducts();renderCart();toast('Edit gagal disimpan ke file JSON stok produk. Periksa izin folder target.');if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;}
- closeProductEdit();renderProducts();renderCart();toast(`Perubahan file JSON stok ${name} berhasil disimpan.`);if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}
+ persistProductCacheSnapshot();closeProductEdit();renderProducts();renderCart();toast(`Perubahan file JSON stok ${name} berhasil disimpan.`);if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}
 });
 async function deleteManagedProduct(id){
  const product=findProductById(id);if(!product){toast('Produk tidak ditemukan');return;}
@@ -3681,30 +3705,32 @@ async function writeKasirStockProductsToJson(changedProducts){
    if(!ensurePhoneDataFolders())throw new Error('Subfolder Produk Kasir pada penyimpanan HP tidak tersedia.');
    for(const product of rows){
     for(const type of types){
-     const name=productTypeJsonFileName(product,type);
-     const path=`Produk Kasir/${name}`;
+     const path=`Produk Kasir/${productTypeJsonFileName(product,type)}`;
      if(!phoneWriteJson(path,productDataForStockType(product,type)))throw new Error(`Gagal memperbarui ${path}`);
     }
    }
   }else{
+   const writes=[];
    for(const product of rows){
     for(const type of types){
      const name=productTypeJsonFileName(product,type);
-     const handle=await productDirectoryHandle.getFileHandle(name,{create:true});
-     const writable=await handle.createWritable();
-     try{await writable.write(JSON.stringify(productDataForStockType(product,type),null,2));await writable.close();}
-     catch(error){try{await writable.abort();}catch(_){}throw error;}
+     writes.push((async()=>{
+      const handle=await productDirectoryHandle.getFileHandle(name,{create:true});
+      const writable=await handle.createWritable();
+      try{await writable.write(JSON.stringify(productDataForStockType(product,type),null,2));await writable.close();}
+      catch(error){try{await writable.abort();}catch(_){}throw error;}
+     })());
     }
    }
+   await Promise.all(writes);
   }
-  // Force a content-based reread after every stock mutation so the app UI,
-  // Kasir menu, and the JSON files all converge on the same saved stock values.
   lastJsonSignature='';
+  persistProductCacheSnapshot();
  }finally{folderReadBusy=false;}
- await refreshProductsFromFolder(true,false);
- if(typeof window.__rekapinyuSyncProdukBarcodeCollection==='function'){
-  try{await window.__rekapinyuSyncProdukBarcodeCollection(products);}catch(error){console.warn('Sinkronisasi barcode setelah perubahan stok tertunda:',error);}
- }
+ // The product objects were already updated in memory. Render them now instead of
+ // rereading every JSON file and image immediately after a successful write.
+ renderProducts();renderCart();
+ Promise.resolve().then(()=>window.__rekapinyuSyncProdukBarcodeCollection?.(products)).catch(error=>console.warn('Sinkronisasi barcode setelah perubahan stok tertunda:',error));
  return true;
 }
 
@@ -3838,23 +3864,26 @@ document.getElementById('kasirPaymentCancel')?.addEventListener('click',closeKas
 document.getElementById('kasirPaymentModal')?.addEventListener('click',event=>{if(event.target.id==='kasirPaymentModal')closeKasirPayment();});
 document.getElementById('kasirPaymentSavePrint')?.addEventListener('click',async()=>{
  const button=document.getElementById('kasirPaymentSavePrint');if(button.disabled)return;
- const values=updateKasirPaymentPreview(),customer=String(document.getElementById('kasirCustomerName').value||'').trim(),cashier=String(document.getElementById('kasirCashierName').value||'SHIFT').trim()||'SHIFT';
+ const values=updateKasirPaymentPreview();
+ const customer=String(document.getElementById('kasirCustomerName').value||'').trim();
+ const cashier=String(document.getElementById('kasirCashierName').value||'SHIFT').trim()||'SHIFT';
  if(values.received<values.total){toast('Uang diterima masih kurang dari total belanja');return;}
  button.disabled=true;button.textContent='Mencetak Struk...';
+ await yieldToUi();
  try{
   const receiptText=buildKasirReceipt({customer,cashier,...values});
-  try{
-   // Initiate localhost permission/health access directly from this user tap.
-   await window.checkRekapinyuCleanter();
-  }catch(error){
-   toast('Cleanter belum siap: '+(error.message||'periksa koneksi printer'));
-   return;
-  }
   const done=await completeSale({requirePayment:false,closeDrawer:true,paymentData:{customer,cashier,...values}});
   if(!done)return;
+  // Hide the payment dialog as soon as stock and transaction data are safely written.
   closeKasirPayment();
-  try{await printKasirReceipt(receiptText);toast('Transaksi tersimpan dan struk berhasil dicetak.');}
-  catch(error){console.warn('Cetak struk Cleanter gagal:',error);toast('Transaksi tersimpan, tetapi cetak gagal: '+(error.message||'periksa Cleanter dan printer'));}
+  try{
+   await window.checkRekapinyuCleanter();
+   await printKasirReceipt(receiptText);
+   toast('Transaksi tersimpan dan struk berhasil dicetak.');
+  }catch(error){
+   console.warn('Cetak struk Cleanter gagal:',error);
+   toast('Transaksi tersimpan, tetapi cetak gagal: '+(error.message||'periksa Cleanter dan printer'));
+  }
  }finally{button.disabled=false;button.textContent='Simpan dan Cetak';}
 });
 
@@ -3915,7 +3944,7 @@ async function completeSale({requirePayment=false,closeDrawer=false,paymentData=
   const saleGross=[...cart.entries()].reduce((sum,[key,qty])=>{const product=findProductById(getCartProductId(key));return sum+(Number(product?.price)||0)*(Number(qty)||0)*1000;},0);
    const saleOmzet=Math.max(0,saleGross-(Number(paymentData?.discount)||0));
   const saleProfit=[...cart.entries()].reduce((sum,[key,qty])=>{const product=findProductById(getCartProductId(key));return sum+((Number(product?.price)||0)-(Number(product?.cost)||0))*(Number(qty)||0)*1000;},0);
-  const saved=await loadTransactionKasirRows();
+  const saved=Array.isArray(transactionKasirRowsCache)?[...transactionKasirRowsCache]:await loadTransactionKasirRows();
   const dateKey=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
   const formattedDate=now.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   saved.push({id:Date.now(),timestamp:now.toISOString(),dateKey,date:formattedDate,shift:shiftKey,cashier:String(paymentData?.cashier||'KASIR'),customer:String(paymentData?.customer||''),omzet:Math.round(saleOmzet),gross:Math.round(saleGross),discount:Math.round(Number(paymentData?.discount)||0),cashReceived:Math.round(Number(paymentData?.received)||0),change:Math.round(Number(paymentData?.change)||0),items:saleItems,profit:Math.round(saleProfit)});
@@ -4336,18 +4365,15 @@ async function resumeRekapinyuAfterLifecycle(){
  if(document.hidden)return;
  if(rekapinyuLifecycleRestorePromise)return rekapinyuLifecycleRestorePromise;
  const now=Date.now();
- if(now-rekapinyuLastLifecycleRestoreAt<2500)return;
+ if(now-rekapinyuLastLifecycleRestoreAt<1200)return;
  rekapinyuLastLifecycleRestoreAt=now;
  rekapinyuLifecycleRestorePromise=(async()=>{
   try{
-   if(!isProductStorageReady()){
-    await restoreProductFolderOnStartup();
-   }else{
+   if(!isProductStorageReady())await restoreProductFolderOnStartup();
+   else{
     if(phoneStorageMode){
      const fs=getPhoneFS();
-     if(!fs||!fs.hasAccess()){
-      productFolderReady=false;renderProducts();renderCart();return;
-     }
+     if(!fs||!fs.hasAccess()){productFolderReady=false;renderProducts();renderCart();return;}
      if(!ensurePhoneDataFolders())throw new Error('Subfolder Produk Kasir tidak tersedia');
     }
     await refreshProductsFromFolder(false,false);
@@ -4355,15 +4381,16 @@ async function resumeRekapinyuAfterLifecycle(){
    await loadTransactionKasirRows();
   }catch(error){
    console.warn('Pemulihan aplikasi setelah lifecycle gagal:',error);
+   // Keep the last cached/rendered products visible; never clear the current screen on resume.
    renderProducts();renderCart();
   }
  })().finally(()=>{rekapinyuLifecycleRestorePromise=null;});
  return rekapinyuLifecycleRestorePromise;
 }
-// Gunakan jalur pemulihan tunggal juga pada pemuatan halaman pertama.
+// The visible product snapshot is painted synchronously; storage restoration continues afterwards.
 function wakeRekapinyuScreen(){
  if(document.hidden)return;
- try{renderProducts();renderCart();}catch(error){console.warn('Render cepat saat aplikasi aktif gagal:',error);}
+ try{renderProducts();renderCart();renderHomeTodayStats();}catch(error){console.warn('Render cepat saat aplikasi aktif gagal:',error);}
  Promise.resolve().then(()=>resumeRekapinyuAfterLifecycle());
 }
 window.addEventListener('load',()=>resumeRekapinyuAfterLifecycle(),{once:true});
@@ -5713,8 +5740,6 @@ body.home-role-auth-open {overflow:hidden!important}
 </style>
 
 
-</body>
-
 <style id="mobile-role-popup-center-and-cart-position-fix">
 @media screen and (max-width:1100px) {
   #homeRoleAuthOverlay.home-role-auth-overlay,
@@ -5829,10 +5854,7 @@ body.home-role-auth-open {overflow:hidden!important}
   body > #homeProfileDropdown.home-role-dock-dropdown[hidden] {display:none!important}
 }
 </style>
-\n</html>
-
-
-<style id="rekapinyu-product-add-sheet-exact-layout">
+\n<style id="rekapinyu-product-add-sheet-exact-layout">
 @media screen and (orientation:portrait) and (max-width:1100px){
  body.mobile-product-menu #productAddSheetMount{overflow:hidden!important}
  body.mobile-product-menu #productAddSheetMount .product-manager-toolbar{
@@ -6364,11 +6386,6 @@ body.home-role-auth-open {overflow:hidden!important}
     margin:0!important;padding:0!important;overflow:hidden!important;
     border:0!important;border-radius:0!important;background:#f1f3f6!important;box-sizing:border-box!important;
   }
-  body.mobile-cashier-menu .rekapinyu-card-top .productpic img {
-    position:absolute!important;inset:0!important;display:block!important;
-    width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;
-    object-fit:contain!important;object-position:center!important;
-  }
   body.mobile-cashier-menu .rekapinyu-card-title {
     grid-column:2/4!important;grid-row:1!important;
     display:flex!important;flex-direction:column!important;justify-content:center!important;
@@ -6431,8 +6448,27 @@ body.home-role-auth-open {overflow:hidden!important}
   body.mobile-cashier-menu .rekapinyu-value-box.sell b {font-size:9px!important}
 }
 </style>
+<style id="rekapinyu-product-photo-single-implementation">
+/* Satu animasi loading untuk foto produk; aturan ukuran desktop tetap seperti sebelumnya. */
+.rekapinyu-card-top .productpic{position:relative!important;overflow:hidden!important;isolation:isolate!important}
+.rekapinyu-card-top .productpic.product-photo-loading{background:#edf0f3!important}
+.rekapinyu-card-top .productpic.product-photo-loading::before{
+ content:"";position:absolute;inset:0;z-index:3;pointer-events:none;
+ background:linear-gradient(105deg,#e9edf2 20%,#f8fafc 38%,#e9edf2 58%);
+ background-size:220% 100%;animation:rekapinyuPhotoShimmer 1.1s ease-in-out infinite;
+}
+.rekapinyu-card-top .productpic.product-photo-loading img{opacity:0!important}
+.rekapinyu-card-top .productpic .product-placeholder-icon{position:relative;z-index:1}
+@media screen and (max-width:1100px){
+ .rekapinyu-card-top .productpic img.product-photo-img{
+  display:block!important;position:absolute!important;inset:0!important;
+  width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;
+  margin:0!important;padding:0!important;object-fit:cover!important;object-position:center!important;
+  z-index:2!important;opacity:1!important;transition:opacity .16s ease!important;
+ }
+}
+@keyframes rekapinyuPhotoShimmer{to{background-position-x:-220%}}
+@media(prefers-reduced-motion:reduce){.rekapinyu-card-top .productpic.product-photo-loading::before{animation:none;opacity:.4}}
+</style>
 </body>
-
-
 </html>
-
