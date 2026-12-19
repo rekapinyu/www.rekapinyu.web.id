@@ -2005,6 +2005,24 @@ body { min-height: 100%; }
 #mobileProfileScreen #profileAvatarFallback:not([hidden]){display:flex!important}
 #mobileProfileScreen #profileCoverImage:not([hidden]){display:block!important}
 </style>
+
+<style id="rekapinyu-product-photo-loading-repair">
+.rekapinyu-card-top .productpic{
+ position:relative!important;overflow:hidden!important;isolation:isolate!important;
+}
+.rekapinyu-card-top .productpic img.product-photo-img{
+ display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;
+ object-fit:cover!important;object-position:center!important;padding:0!important;
+}
+.rekapinyu-card-top .productpic.product-photo-loading{background:#edf0f3!important}
+.rekapinyu-card-top .productpic.product-photo-loading::before{
+ content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
+ background:linear-gradient(105deg,transparent 20%,rgba(255,255,255,.88) 42%,rgba(255,255,255,.35) 52%,transparent 75%);
+ transform:translateX(-110%);animation:rekapinyuPhotoShimmer 1.15s ease-in-out infinite;
+}
+@keyframes rekapinyuPhotoShimmer{to{transform:translateX(110%)}}
+@media(prefers-reduced-motion:reduce){.rekapinyu-card-top .productpic.product-photo-loading::before{animation:none;transform:none;opacity:.35}}
+</style>
 </head>
 <body>
 <div class="stage">
@@ -2244,7 +2262,7 @@ body { min-height: 100%; }
     <label class="product-edit-field">HPP (Rp)<input id="editProductHpp" type="number" min="0" step="1" required></label>
     <label class="product-edit-field">Harga Jual (Rp)<input id="editProductPrice" type="number" min="1" step="1" required></label>
     <label class="product-edit-field">Stok Manual<input id="editProductStockManual" type="number" min="0" step="1" required></label>
-    <label class="product-edit-field">Stok Barcode<input id="editProductStockBarcode" type="number" min="0" step="1" required></label>
+    <label class="product-edit-field">Stok Ecer<input id="editProductStockEcer" type="number" min="0" step="1" required></label>
    </div>
    <div class="product-edit-photo-row">
     <div class="product-edit-preview"><img id="editProductPhotoPreview" alt="Pratinjau foto produk"><span id="editProductPhotoFallback">📦</span></div>
@@ -2589,18 +2607,12 @@ async function currentJsonSignature(files=null,imageFiles=null){
  return parts.join('|');
 }
 async function attachFolderPhotos(productList,imageFiles){
- const byName=new Map(),loaded=[];
- for(const item of imageFiles){
-  try{
-   const file=await item.handle.getFile();
-   const dataUrl=await readImageAsDataUrl(file);
-   if(!dataUrl)continue;
-   const key=normalizedPhotoKey(item.name);
-   const image={name:item.name,key,dataUrl,path:item.path};
-   loaded.push(image);
-   if(key)byName.set(key,image);
-  }catch(_){/* Ignore unreadable image files; continue with other images. */}
- }
+ const byName=new Map();
+ const loadedImages=await Promise.all(imageFiles.map(async item=>{
+  try{const file=await item.handle.getFile();const dataUrl=await readImageAsDataUrl(file);return dataUrl?{name:item.name,key:normalizedPhotoKey(item.name),dataUrl,path:item.path}:null;}
+  catch(_){return null;}
+ }));
+ for(const image of loadedImages){if(image?.key)byName.set(image.key,image);}
  const sharedPhoto=byName.get('fotoproduk')||byName.get('fotoprodukdefault')||byName.get('produkfoto')||null;
  for(const product of productList){
   product.folderPhoto='';
@@ -2661,13 +2673,14 @@ async function refreshProductsFromFolder(force=false,showError=false){
   const imageFiles=await getProductImageFileHandles();
   const signature=await currentJsonSignature(files,imageFiles);
   if(!force&&signature===lastJsonSignature)return false;
+  const parsedFiles=await Promise.all(files.map(async item=>{
+   try{const file=await item.handle.getFile();return {item,parsed:JSON.parse(await file.text())};}
+   catch(error){if(showError)console.warn('JSON produk dilewati:',item.name,error);return null;}
+  }));
   const merged=new Map();let sequence=0;
-  for(const item of files){
-   try{
-    const file=await item.handle.getFile();
-    const parsed=JSON.parse(await file.text());
-    for(const raw of extractProducts(parsed))mergeTypedProduct(merged,raw,item.name,++sequence);
-   }catch(error){if(showError)console.warn('JSON produk dilewati:',item.name,error);}
+  for(const result of parsedFiles){
+   if(!result)continue;
+   for(const raw of extractProducts(result.parsed))mergeTypedProduct(merged,raw,result.item.name,++sequence);
   }
   const next=[...merged.values()];
   const used=new Set();let nextId=1;
@@ -2749,18 +2762,17 @@ function mergeTypedProduct(merged,raw,fileName,sequence){
 }
 async function writeProductsToJson(){
  const types=['Manual','Barcode','Ecer'];
- /* Simpan JSON ke subfolder Produk Kasir pada folder HP yang telah diizinkan. */
  if(phoneStorageMode){
   if(!phoneFolderConnected())throw new Error('Akses folder HP belum diberikan.');
   if(!ensurePhoneDataFolders())throw new Error('Subfolder Produk Kasir gagal disiapkan.');
-  const fs=getPhoneFS(),wanted=new Set();
+  const fs=getPhoneFS(),wanted=new Set(),writes=[];
   for(const product of products){
    for(const type of types){
     const name=productTypeJsonFileName(product,type),path=`Produk Kasir/${name}`;
-    wanted.add(name);
-    if(!phoneWriteJson(path,productDataForStockType(product,type)))throw new Error(`Gagal menyimpan ${path}`);
+    wanted.add(name);writes.push({path,data:productDataForStockType(product,type)});
    }
   }
+  for(const item of writes)if(!phoneWriteJson(item.path,item.data))throw new Error(`Gagal menyimpan ${item.path}`);
   const entries=fs.list('Produk Kasir')||[];
   for(const entry of entries){
    if(!entry.isDirectory&&/^.+_(Manual|Barcode|Ecer)\.json$/i.test(entry.name)&&!wanted.has(entry.name)){
@@ -2768,31 +2780,31 @@ async function writeProductsToJson(){
    }
   }
   lastJsonSignature='';
-  await refreshProductsFromFolder(true,false);
-  await window.__rekapinyuSyncProdukBarcodeCollection(products);
+  // Keep the just-saved in-memory data; avoid a second synchronous SAF read.
+  Promise.resolve().then(()=>window.__rekapinyuSyncProdukBarcodeCollection?.(products)).catch(error=>console.warn('Sinkronisasi barcode tertunda:',error));
   return;
  }
-
- /* Mode browser: wajib menulis ke handle subfolder Produk Kasir, bukan folder induk. */
  if(!productFolderReady||!productDirectoryHandle)throw new Error('Folder target dan subfolder Produk Kasir belum dipilih.');
- const wanted=new Set();
+ const wanted=new Set(),writes=[];
  for(const product of products){
   for(const type of types){
    const name=productTypeJsonFileName(product,type);wanted.add(name);
-   const handle=await productDirectoryHandle.getFileHandle(name,{create:true});
-   const writable=await handle.createWritable();
-   try{await writable.write(JSON.stringify(productDataForStockType(product,type),null,2));await writable.close();}
-   catch(error){try{await writable.abort();}catch(_){}throw error;}
+   writes.push((async()=>{
+    const handle=await productDirectoryHandle.getFileHandle(name,{create:true});
+    const writable=await handle.createWritable();
+    try{await writable.write(JSON.stringify(productDataForStockType(product,type),null,2));await writable.close();}
+    catch(error){try{await writable.abort();}catch(_){}throw error;}
+   })());
   }
  }
+ await Promise.all(writes);
  for await(const [name,handle] of productDirectoryHandle.entries()){
   if(handle.kind==='file'&&/^.+_(Manual|Barcode|Ecer)\.json$/i.test(name)&&!wanted.has(name)){
    try{await productDirectoryHandle.removeEntry(name);}catch(_){}
   }
  }
  lastJsonSignature='';
- await refreshProductsFromFolder(true,false);
- await window.__rekapinyuSyncProdukBarcodeCollection(products);
+ Promise.resolve().then(()=>window.__rekapinyuSyncProdukBarcodeCollection?.(products)).catch(error=>console.warn('Sinkronisasi barcode tertunda:',error));
 }
 async function setupProductFolder(handle,create=true){
  const previousHandle=targetDirectoryHandle;
@@ -2914,10 +2926,11 @@ function renderProducts(){
  if(isInventoryMenu){
   host.innerHTML=filtered.map(p=>{
    const photoSrc=productPhotoSource(p);
-   const rawUnits=p.units??p.satuanList??p.daftarSatuan??p.unitOptions??p.satuan;
+   const rawUnits=p.units??p.satuanList??p.daftarSatuan??p.unitOptions??p.satuan??p.unit;
    const units=Array.isArray(rawUnits)?rawUnits.map(x=>typeof x==='object'?(x.name||x.nama||x.unit||x.satuan||''):x).filter(Boolean):String(rawUnits||p.desc||'').split(/[;,|]/).map(x=>x.trim()).filter(Boolean);
    const unitOptions=[...new Set(units.map(String))];
-   const options=`<option value="">PILIH</option>${unitOptions.map(u=>`<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join('')}`;
+   const configuredUnit=String(p.unit||p.satuan||'').trim();
+   const options=`<option value="">PILIH</option>${unitOptions.map(u=>`<option value="${escapeHtml(u)}"${u===configuredUnit?' selected':''}>${escapeHtml(u)}</option>`).join('')}`;
    const ecer=Math.max(0,Number(p.stockEcer??p.stokEcer??0)||0);
    const profit=Number(p.price||0)-Number(p.cost||0);
    const managementActions=`<div class="product-admin-actions"><button type="button" class="product-edit-btn" data-edit-product="${escapeHtml(p.id)}">Edit</button><button type="button" class="product-delete-btn" data-delete-product="${escapeHtml(p.id)}">Hapus</button></div>`;
@@ -2933,7 +2946,8 @@ function renderProducts(){
    const variants=group.variants;
    const photoProduct=variants.find(p=>productPhotoSource(p))||variants[0];
    const photoSrc=productPhotoSource(photoProduct);
-   const options=`<option value="">PILIH</option>${group.units.map(u=>`<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join('')}`;
+   const configuredUnit=String(group.variants.find(p=>p.unit||p.satuan)?.unit||group.variants.find(p=>p.unit||p.satuan)?.satuan||'').trim();
+   const options=`<option value="">PILIH</option>${group.units.map(u=>`<option value="${escapeHtml(u)}"${u===configuredUnit?' selected':''}>${escapeHtml(u)}</option>`).join('')}`;
    const profit=Number(group.price||0)-Number(group.cost||0);
    return `<article class="product rekapinyu-grid-card" data-product-card="${escapeHtml(group.id)}">
     <div class="rekapinyu-card-top"><div class="productpic">${photoSrc?`<img class="product-photo-img" loading="lazy" decoding="async" src="${escapeHtml(photoSrc)}" alt="${escapeHtml(group.name)}" style="width:100%;height:100%;object-fit:contain;position:relative;z-index:1">`:`<span class="product-placeholder-icon" aria-hidden="true">▣</span>`}</div><div class="rekapinyu-card-title"><div class="productname" title="${escapeHtml(group.name)}">${escapeHtml(group.name)}</div><small>${escapeHtml(group.category||'')}</small></div></div>
@@ -2943,6 +2957,14 @@ function renderProducts(){
     <button class="add" data-add="${escapeHtml(group.id)}">＋ &nbsp;Tambah ke keranjang</button></article>`;
   }).join('');
  }
+ host.querySelectorAll('.rekapinyu-card-top .productpic').forEach(frame=>{
+  const img=frame.querySelector('img.product-photo-img');
+  if(!img)return;
+  frame.classList.add('product-photo-loading');
+  const finish=()=>frame.classList.remove('product-photo-loading');
+  if(img.complete){if(img.naturalWidth>0)finish();else finish();}
+  else{img.addEventListener('load',finish,{once:true});img.addEventListener('error',finish,{once:true});}
+ });
  document.querySelectorAll('[data-add]').forEach(b=>b.onclick=e=>{
   e.stopPropagation();
   const card=b.closest('[data-product-card]');
@@ -2960,9 +2982,24 @@ function renderProducts(){
   if(fallback&&getCartSourceStock(fallback,'ecer')>Math.max(0,Number(cart.get(getCartLineKey(fallback.id,'ecer')))||0)){addToCart(fallback.id,'ecer');return;}
   toast('Stok produk habis');
  });
- document.querySelectorAll('[data-edit-product]').forEach(b=>b.onclick=e=>{e.stopPropagation();openProductEdit(b.dataset.editProduct)});
- document.querySelectorAll('[data-delete-product]').forEach(b=>b.onclick=e=>{e.stopPropagation();deleteManagedProduct(b.dataset.deleteProduct)});
 }
+(function bindProductManagerActionsOnce(){
+ if(window.__rekapinyuProductManagerActionsBound)return;
+ window.__rekapinyuProductManagerActionsBound=true;
+ let lastTouchActionAt=0;
+ const run=event=>{
+  const target=event.target instanceof Element?event.target:null;
+  const button=target?.closest('[data-edit-product],[data-delete-product]');
+  if(!button)return;
+  if(event.type==='click'&&Date.now()-lastTouchActionAt<650){event.preventDefault();event.stopPropagation();return;}
+  if(event.type==='pointerup'&&event.pointerType!=='mouse')lastTouchActionAt=Date.now();
+  event.preventDefault();event.stopPropagation();
+  if(button.hasAttribute('data-edit-product'))openProductEdit(button.dataset.editProduct);
+  else deleteManagedProduct(button.dataset.deleteProduct);
+ };
+ document.addEventListener('pointerup',event=>{if(event.pointerType!=='mouse')run(event);},true);
+ document.addEventListener('click',run,true);
+})();
 function findProductById(id){return products.find(p=>String(p.id)===String(id));}
 function getProductBarcodes(product){
  if(!product)return [];
@@ -3420,7 +3457,7 @@ async function saveManagedProduct(){
  const saveButton=document.getElementById('saveProductBtn');
  if(saveButton?.disabled)return;
  // Ubah status tombol pada awal klik, sebelum pemeriksaan dan proses penyimpanan.
- if(saveButton){saveButton.disabled=true;saveButton.textContent='Sedang menyimpan...';}
+ if(saveButton){saveButton.disabled=true;saveButton.textContent='Menyimpan...';}
  const resetSaveButton=()=>{if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan';}};
  let saved=false;
  if(!isProductStorageReady()){
@@ -3463,6 +3500,7 @@ async function saveManagedProduct(){
    productFolderReady=true;
   }
   await writeProductsToJson();
+  renderProducts();renderCart();
   const fields=['newProductName','newProductHpp','newProductPrice','newProductBarcode','newProductStockManual','newProductStockEcer','newProductUnit','newProductPhoto'];
   fields.forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
   document.getElementById('newProductBarcodeRows').replaceChildren();
@@ -3514,7 +3552,7 @@ function openProductEdit(id){
  document.getElementById('editProductHpp').value=String(Math.round(Number(product.cost??product.price*.8)*1000));
  document.getElementById('editProductPrice').value=String(Math.round(Number(product.price||0)*1000));
  document.getElementById('editProductStockManual').value=String(Math.max(0,Math.floor(Number(product.stockManual)||0)));
- document.getElementById('editProductStockBarcode').value=String(Math.max(0,Math.floor(Number(product.stockBarcode)||0)));
+ document.getElementById('editProductStockEcer').value=String(Math.max(0,Math.floor(Number(product.stockEcer??product.ecerStock??product.pcsStock)||0)));
  document.getElementById('editProductPhotoInput').value='';
  setProductEditPhotoPreview(productPhotoSource(product),product.icon);
  productEditModal.classList.add('is-open');productEditModal.setAttribute('aria-hidden','false');
@@ -3537,22 +3575,25 @@ document.getElementById('editProductPhotoInput').addEventListener('change',event
 });
 document.getElementById('productEditForm').addEventListener('submit',async event=>{
  event.preventDefault();
- if(editingProductId===null)return;
- if(!productFolderReady||!productDirectoryHandle){toast('Subfolder Produk Kasir belum aktif');return;}
- const product=findProductById(editingProductId);if(!product){toast('Produk tidak ditemukan');closeProductEdit();return;}
+ const saveButton=document.getElementById('productEditSave');
+ if(saveButton?.disabled)return;
+ if(saveButton){saveButton.disabled=true;saveButton.textContent='Menyimpan...';}
+ if(editingProductId===null){if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;}
+ if(!productFolderReady||!productDirectoryHandle){toast('Subfolder Produk Kasir belum aktif');if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;}
+ const product=findProductById(editingProductId);if(!product){toast('Produk tidak ditemukan');closeProductEdit();if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;}
  const name=document.getElementById('editProductName').value.trim();
  const category='Umum';
  const barcode=document.getElementById('editProductBarcode').value.trim();
  const hppRaw=document.getElementById('editProductHpp').value.trim();
  const priceRaw=document.getElementById('editProductPrice').value.trim();
  const stockManualRaw=document.getElementById('editProductStockManual').value;
- const stockBarcodeRaw=document.getElementById('editProductStockBarcode').value;
- const hpp=Number(hppRaw.replace(/[^0-9]/g,'')),price=Number(priceRaw.replace(/[^0-9]/g,'')),stockManual=Number(stockManualRaw),stockBarcode=Number(stockBarcodeRaw);
- if(!name){toast('Nama produk wajib diisi');document.getElementById('editProductName').focus();return;}
- if(hppRaw===''||!Number.isFinite(hpp)||hpp<0){toast('HPP tidak valid');document.getElementById('editProductHpp').focus();return;}
- if(priceRaw===''||!Number.isFinite(price)||price<=0){toast('Harga jual tidak valid');document.getElementById('editProductPrice').focus();return;}
- if(!Number.isInteger(stockManual)||stockManual<0||!Number.isInteger(stockBarcode)||stockBarcode<0){toast('Stok harus berupa bilangan bulat nol atau lebih');return;}
- if(products.some(p=>String(p.id)!==String(editingProductId)&&p.name.toLowerCase()===name.toLowerCase())){toast('Nama produk sudah digunakan');return;}
+ const stockEcerRaw=document.getElementById('editProductStockEcer').value;
+ const hpp=Number(hppRaw.replace(/[^0-9]/g,'')),price=Number(priceRaw.replace(/[^0-9]/g,'')),stockManual=Number(stockManualRaw),stockEcer=Number(stockEcerRaw);
+ if(!name){toast('Nama produk wajib diisi');document.getElementById('editProductName').focus();if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;}
+ if(hppRaw===''||!Number.isFinite(hpp)||hpp<0){toast('HPP tidak valid');document.getElementById('editProductHpp').focus();if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;}
+ if(priceRaw===''||!Number.isFinite(price)||price<=0){toast('Harga jual tidak valid');document.getElementById('editProductPrice').focus();if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;}
+ if(!Number.isInteger(stockManual)||stockManual<0||!Number.isInteger(stockEcer)||stockEcer<0){toast('Stok harus berupa bilangan bulat nol atau lebih');if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;}
+ if(products.some(p=>String(p.id)!==String(editingProductId)&&p.name.toLowerCase()===name.toLowerCase())){toast('Nama produk sudah digunakan');if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;}
  const before={...product,barcodes:[...(product.barcodes||[])],barcodeStocks:(product.barcodeStocks||[]).map(row=>({...row}))};
  const oldPrimary=String(product.barcode||product.barcodes?.[0]||'').trim();
  let nextBarcodes=getProductBarcodes(product);
@@ -3561,16 +3602,13 @@ document.getElementById('productEditForm').addEventListener('submit',async event
  if(barcode&&!nextBarcodes.includes(barcode))nextBarcodes.push(barcode);
  nextRows=nextRows.filter(row=>nextBarcodes.includes(row.code));
  for(const code of nextBarcodes)if(!nextRows.some(row=>row.code===code))nextRows.push({code,stock:0});
- let currentBarcodeTotal=nextRows.reduce((sum,row)=>sum+row.stock,0),difference=stockBarcode-currentBarcodeTotal;
- if(difference>0){const primary=nextRows.find(row=>row.code===barcode)||nextRows[0];if(primary)primary.stock+=difference;}
- else if(difference<0){let remaining=-difference;for(const row of nextRows){const cut=Math.min(row.stock,remaining);row.stock-=cut;remaining-=cut;if(remaining<=0)break;}}
  nextRows=nextRows.filter(row=>row.code);
  nextBarcodes=nextRows.map(row=>row.code);
  const nextBarcodeTotal=nextRows.reduce((sum,row)=>sum+row.stock,0);
- Object.assign(product,{name,category,barcode:nextBarcodes[0]||'',barcodes:nextBarcodes,barcodeStocks:nextRows,barcodeStock:nextBarcodeTotal,cost:hpp/1000,price:price/1000,stockManual,manualStock:stockManual,stockBarcode:nextBarcodeTotal,photo:editedPhotoDataUrl!==null?editedPhotoDataUrl:(product.photo||'')});
+ Object.assign(product,{name,category,barcode:nextBarcodes[0]||'',barcodes:nextBarcodes,barcodeStocks:nextRows,barcodeStock:nextBarcodeTotal,cost:hpp/1000,price:price/1000,stockManual,manualStock:stockManual,stockEcer,ecerStock:stockEcer,pcsStock:stockEcer,stockBarcode:nextBarcodeTotal,photo:editedPhotoDataUrl!==null?editedPhotoDataUrl:(product.photo||'')});
  try{await writeProductsToJson();}
- catch(error){Object.assign(product,before);renderProducts();renderCart();toast('Edit gagal disimpan ke file JSON stok produk. Periksa izin folder target.');return;}
- closeProductEdit();renderProducts();renderCart();toast(`Perubahan file JSON stok ${name} berhasil disimpan.`);
+ catch(error){Object.assign(product,before);renderProducts();renderCart();toast('Edit gagal disimpan ke file JSON stok produk. Periksa izin folder target.');if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;}
+ closeProductEdit();renderProducts();renderCart();toast(`Perubahan file JSON stok ${name} berhasil disimpan.`);if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}
 });
 async function deleteManagedProduct(id){
  const product=findProductById(id);if(!product){toast('Produk tidak ditemukan');return;}
@@ -3802,7 +3840,7 @@ document.getElementById('kasirPaymentSavePrint')?.addEventListener('click',async
  const button=document.getElementById('kasirPaymentSavePrint');if(button.disabled)return;
  const values=updateKasirPaymentPreview(),customer=String(document.getElementById('kasirCustomerName').value||'').trim(),cashier=String(document.getElementById('kasirCashierName').value||'SHIFT').trim()||'SHIFT';
  if(values.received<values.total){toast('Uang diterima masih kurang dari total belanja');return;}
- button.disabled=true;button.textContent='Menyimpan...';
+ button.disabled=true;button.textContent='Mencetak Struk...';
  try{
   const receiptText=buildKasirReceipt({customer,cashier,...values});
   try{
@@ -3814,7 +3852,7 @@ document.getElementById('kasirPaymentSavePrint')?.addEventListener('click',async
   }
   const done=await completeSale({requirePayment:false,closeDrawer:true,paymentData:{customer,cashier,...values}});
   if(!done)return;
-  closeKasirPayment();button.textContent='Mencetak...';
+  closeKasirPayment();
   try{await printKasirReceipt(receiptText);toast('Transaksi tersimpan dan struk berhasil dicetak.');}
   catch(error){console.warn('Cetak struk Cleanter gagal:',error);toast('Transaksi tersimpan, tetapi cetak gagal: '+(error.message||'periksa Cleanter dan printer'));}
  }finally{button.disabled=false;button.textContent='Simpan dan Cetak';}
@@ -4323,12 +4361,15 @@ async function resumeRekapinyuAfterLifecycle(){
  return rekapinyuLifecycleRestorePromise;
 }
 // Gunakan jalur pemulihan tunggal juga pada pemuatan halaman pertama.
+function wakeRekapinyuScreen(){
+ if(document.hidden)return;
+ try{renderProducts();renderCart();}catch(error){console.warn('Render cepat saat aplikasi aktif gagal:',error);}
+ Promise.resolve().then(()=>resumeRekapinyuAfterLifecycle());
+}
 window.addEventListener('load',()=>resumeRekapinyuAfterLifecycle(),{once:true});
-window.addEventListener('pageshow',()=>{bindRupiahNominalInputs();resumeRekapinyuAfterLifecycle();});
-window.addEventListener('focus',()=>{resumeRekapinyuAfterLifecycle();});
-document.addEventListener('visibilitychange',()=>{
- if(!document.hidden)resumeRekapinyuAfterLifecycle();
-});
+window.addEventListener('pageshow',()=>{bindRupiahNominalInputs();wakeRekapinyuScreen();});
+window.addEventListener('focus',wakeRekapinyuScreen);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)wakeRekapinyuScreen();});
 </script>
 <script type="module">
   import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js';
