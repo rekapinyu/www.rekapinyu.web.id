@@ -3597,16 +3597,23 @@ document.getElementById('kasirPaymentSavePrint')?.addEventListener('click',async
  const customer=String(document.getElementById('kasirCustomerName').value||'').trim();
  const cashier=String(document.getElementById('kasirCashierName').value||'SHIFT').trim()||'SHIFT';
  if(values.received<values.total){toast('Uang diterima masih kurang dari total belanja');return;}
- button.disabled=true;button.textContent='Mencetak Struk...';
- await yieldToUi();
+ button.disabled=true;button.textContent='Menyimpan & Cetak...';
  try{
   const receiptText=buildKasirReceipt({customer,cashier,...values});
+  // Mulai pemeriksaan printer bersamaan dengan penyimpanan transaksi,
+  // bukan setelah penyimpanan selesai. Jika printer sudah terhubung,
+  // lewati pemeriksaan /health yang tidak perlu.
+  const printerState=window.__rekapinyuCleanterState;
+  const printerCheck=(printerState?.connected===true)
+   ?Promise.resolve(true)
+   :Promise.resolve().then(()=>window.checkRekapinyuCleanter()).then(()=>true).catch(error=>error);
   const done=await completeSale({requirePayment:false,closeDrawer:true,paymentData:{customer,cashier,...values}});
-  if(!done)return;
-  // Hide the payment dialog as soon as stock and transaction data are safely written.
+  if(!done){await printerCheck;return;}
+  // Modal ditutup setelah stok dan transaksi aman tersimpan.
   closeKasirPayment();
   try{
-   await window.checkRekapinyuCleanter();
+   const printerResult=await printerCheck;
+   if(printerResult!==true)throw printerResult;
    await printKasirReceipt(receiptText);
    toast('Transaksi tersimpan dan struk berhasil dicetak.');
   }catch(error){
