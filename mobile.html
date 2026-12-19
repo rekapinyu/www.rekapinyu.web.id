@@ -4282,7 +4282,35 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
     } catch (analyticsError) {
       console.warn('Firebase Analytics tidak tersedia pada lingkungan ini:', analyticsError);
     }
-    window.rekapinyuFirebaseSignOut = () => signOut(auth);
+    // Status kehadiran disamakan persis dengan desktop: Pengguna/{UID}.
+    // Antrean menjaga urutan penulisan aktif lalu tidak aktif saat logout.
+    let mobilePresenceWriteQueue = Promise.resolve();
+    function queueMobilePenggunaPresence(uid, isOnline) {
+      if (!uid) return Promise.reject(new Error('UID Firebase tidak tersedia untuk memperbarui status sesi.'));
+      const timestamp = serverTimestamp();
+      const presence = {
+        uid: String(uid),
+        isOnline: !!isOnline,
+        statusAktif: isOnline ? 'aktif' : 'tidak aktif',
+        updatedAt: timestamp,
+        ...(isOnline ? { lastLoginAt: timestamp } : { lastLogoutAt: timestamp })
+      };
+      mobilePresenceWriteQueue = mobilePresenceWriteQueue
+        .catch(() => {})
+        .then(() => setDoc(doc(db, 'Pengguna', uid), presence, { merge: true }));
+      return mobilePresenceWriteQueue;
+    }
+    window.rekapinyuFirebaseSignOut = async () => {
+      const uid = auth.currentUser?.uid;
+      if (uid) {
+        try {
+          await queueMobilePenggunaPresence(uid, false);
+        } catch (error) {
+          console.warn('Status logout gagal ditulis ke koleksi Pengguna:', error);
+        }
+      }
+      return signOut(auth);
+    };
     window.rekapinyuFirebaseAuth = auth;
     // If Firebase restores an existing signed-in session or a user signs in again on this page,
     // try reconnecting to the already-authorized printer without prompting for a new device.
@@ -4290,6 +4318,9 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
       if (scannerSnapshotUnsubscribe) { scannerSnapshotUnsubscribe(); scannerSnapshotUnsubscribe = null; }
       lastExternalScannerEventId = '';
       if (user) {
+        queueMobilePenggunaPresence(user.uid, true).catch(error => {
+          console.warn('Status login gagal ditulis ke koleksi Pengguna:', error);
+        });
         const kasirRef = doc(db, 'Kasir', user.uid);
         // Ensure the scanner app has an existing Kasir/{uid} document to update.
         setDoc(kasirRef, { Seting: { ScannerReceiver: { enabled: true, device: 'Rekapinyu Kasir Desktop/Mobile', updatedAt: serverTimestamp() } } }, { merge: true })
