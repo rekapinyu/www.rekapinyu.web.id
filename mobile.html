@@ -986,6 +986,8 @@ body.mobile-product-menu #productAddFloatingButton{display:flex!important}
  body.mobile-cashier-menu .rekapinyu-grid-card .product-admin-actions {display:none!important}
  body.mobile-product-menu .rekapinyu-grid-card .product-admin-actions {display:flex!important;gap:5px!important;margin-top:0!important}
  body.mobile-product-menu .rekapinyu-grid-card .product-admin-actions button {height:27px!important;font-size:9px!important}
+  body.mobile-product-menu .rekapinyu-grid-card .product-admin-actions {position:relative!important;z-index:8!important;pointer-events:auto!important;touch-action:manipulation!important}
+body.mobile-product-menu .rekapinyu-grid-card .product-admin-actions button {position:relative!important;z-index:9!important;pointer-events:auto!important;touch-action:manipulation!important}
  body.mobile-cashier-menu .rekapinyu-grid-card .add {display:none!important}
  body.mobile-product-menu .rekapinyu-grid-card .add {display:none!important}
 }
@@ -2735,24 +2737,23 @@ function renderProducts(){
 (function bindProductManagerActionsOnce(){
  if(window.__rekapinyuProductManagerActionsBound)return;
  window.__rekapinyuProductManagerActionsBound=true;
+ let lastActionButton=null,lastActionAt=0;
  const activate=event=>{
   const target=event.target instanceof Element?event.target:event.target?.parentElement;
   const button=target?.closest('[data-edit-product],[data-delete-product]');
   if(!button)return false;
+  const now=Date.now();
+  if(button===lastActionButton&&now-lastActionAt<650)return true;
+  lastActionButton=button;lastActionAt=now;
   event.preventDefault();event.stopPropagation();
   if(button.hasAttribute('data-edit-product'))openProductEdit(button.dataset.editProduct);
   else deleteManagedProduct(button.dataset.deleteProduct);
   return true;
  };
- // Pointer-up opens the editor immediately on touch, pen, and mouse.
+ // Pointer-up untuk respons sentuh cepat; click menjadi fallback untuk WebView
+ // yang tidak mengirim pointer-up pada tombol paling bawah/terakhir.
  document.addEventListener('pointerup',activate,true);
- // Keyboard activation only; pointer-generated clicks are consumed but never run twice.
- document.addEventListener('click',event=>{
-  const button=event.target instanceof Element?event.target.closest('[data-edit-product],[data-delete-product]'):null;
-  if(!button)return;
-  event.preventDefault();event.stopPropagation();
-  if(event.detail===0)activate(event);
- },true);
+ document.addEventListener('click',activate,true);
 })();
 function findProductById(id){return products.find(p=>String(p.id)===String(id));}
 function getProductBarcodes(product){
@@ -3339,7 +3340,8 @@ function openProductEdit(id){
  productEditModal.classList.add('is-open');productEditModal.setAttribute('aria-hidden','false');
  if(!editInlinePhoto)loadProductEditPhotoFromCache(product).catch(error=>console.warn('Foto pratinjau edit produk gagal dimuat:',error));
  document.body.classList.add('product-edit-open');
- document.getElementById('editProductName').focus({preventScroll:true});
+ // Jangan fokus otomatis: popup edit tampil tanpa memunculkan keyboard HP.
+ if(document.activeElement&&document.activeElement!==document.body)document.activeElement.blur();
 }
 function closeProductEdit(){
  productEditModal.classList.remove('is-open');productEditModal.setAttribute('aria-hidden','true');
