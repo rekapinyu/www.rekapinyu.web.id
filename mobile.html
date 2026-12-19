@@ -2081,7 +2081,7 @@ async function ensureProductPhotoFile(product,fs=getPhoneFS()){
   product.photo=compressedDataUrl;
   product.photoFile=targetFile;
   product.photoDataDirty=false;
-  productPhotoReadCache.set(targetFile,compressedDataUrl);
+  productPhotoReadCache.set(targetFile,compressedDataUrl);productPhotoFailedFiles.delete(targetFile);
   return targetFile;
  }
  if(currentFile){
@@ -2330,49 +2330,83 @@ function productPhotoMarkup(product,alt){
  return `<span class="product-placeholder-icon" aria-hidden="true">▣</span>`;
 }
 let productPhotoBatchState=null;
+const productPhotoFailedFiles=new Set();
 function productPhotoScrollPosition(root){return root===window?(window.scrollY||document.documentElement.scrollTop||0):(root?.scrollTop||0);}
 function productPhotoViewportBottom(root){return root===window?window.innerHeight:(root?.getBoundingClientRect().bottom||window.innerHeight);}
 function finishProductPhotoFrame(frame,img,marker,ok){
  if(!frame||frame.dataset.photoFinished==='1')return;
  frame.dataset.photoFinished='1';
+ if(frame._photoShimmerTimer){clearTimeout(frame._photoShimmerTimer);frame._photoShimmerTimer=null;}
  frame.classList.remove('product-photo-loading');
  if(ok){
-  img.classList.add('is-loaded');
+  if(img){img.classList.add('is-loaded');img.style.opacity='1';}
   if(marker)marker.hidden=true;
  }else{
   if(img?.parentNode)img.remove();
   if(marker)marker.hidden=false;
  }
 }
-function loadProductPhotoFrame(frame){
+function loadProductPhotoFrame(frame,{showShimmer=false}={}){
  if(!frame||frame.dataset.photoStarted==='1')return;
  const marker=frame.querySelector('.product-placeholder-icon[data-photo-file]');
  const file=normalizeProductPhotoFile(marker?.dataset.photoFile||'');
  if(!marker||!file)return;
  frame.dataset.photoStarted='1';
- frame.classList.add('product-photo-loading');
- const src=readProductPhotoDataUrl(file);
- if(!src){finishProductPhotoFrame(frame,null,marker,false);return;}
- const img=document.createElement('img');
- img.className='product-photo-img';img.alt=marker.dataset.photoAlt||'';
- img.decoding='async';img.loading='eager';
- img.style.cssText='display:block;position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;object-fit:cover;object-position:center;z-index:2;opacity:0;transition:opacity .16s ease';
- img.addEventListener('load',()=>{finishProductPhotoFrame(frame,img,marker,img.naturalWidth>0);img.style.opacity='1';},{once:true});
- img.addEventListener('error',()=>finishProductPhotoFrame(frame,img,marker,false),{once:true});
- frame.appendChild(img);
- img.src=src;
- if(img.complete)finishProductPhotoFrame(frame,img,marker,img.naturalWidth>0);
+ const photoAlreadyRead=productPhotoReadCache.has(file);
+ const shimmerEnabled=!!showShimmer&&!photoAlreadyRead&&!productPhotoFailedFiles.has(file);
+ if(shimmerEnabled){
+  frame.classList.add('product-photo-loading');
+  // Shimmer is a short cue, not an endless loading animation.
+  frame._photoShimmerTimer=setTimeout(()=>{
+   frame.classList.remove('product-photo-loading');
+   frame._photoShimmerTimer=null;
+  },680);
+ }
+ const readAndAttach=()=>{
+  if(!frame.isConnected){
+   if(frame._photoShimmerTimer){clearTimeout(frame._photoShimmerTimer);frame._photoShimmerTimer=null;}
+   frame.classList.remove('product-photo-loading');
+   return;
+  }
+  const src=productPhotoReadCache.get(file)||readProductPhotoDataUrl(file);
+  if(!src){productPhotoFailedFiles.add(file);finishProductPhotoFrame(frame,null,marker,false);return;}
+  const img=document.createElement('img');
+  img.className='product-photo-img';img.alt=marker.dataset.photoAlt||'';
+  img.decoding='async';img.loading='eager';
+  img.style.cssText='display:block;position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;object-fit:cover;object-position:center;z-index:2;opacity:0;transition:opacity .14s ease';
+  img.addEventListener('load',()=>finishProductPhotoFrame(frame,img,marker,img.naturalWidth>0),{once:true});
+  img.addEventListener('error',()=>finishProductPhotoFrame(frame,img,marker,false),{once:true});
+  frame.appendChild(img);
+  img.src=src;
+  if(img.complete)finishProductPhotoFrame(frame,img,marker,img.naturalWidth>0);
+ };
+ // Let the shimmer paint before the synchronous APK file bridge is called.
+ setTimeout(readAndAttach,shimmerEnabled?45:0);
 }
-function loadProductPhotoBatch(state,count){
+function loadProductPhotoBatch(state,count,{showShimmer=false}={}){
  if(!state||state!==productPhotoBatchState||state.busy)return;
  state.busy=true;
- const end=Math.min(state.frames.length,state.nextIndex+count);
- for(;state.nextIndex<end;state.nextIndex++)loadProductPhotoFrame(state.frames[state.nextIndex]);
- state.busy=false;
- if(state.nextIndex>=state.frames.length&&state.scrollRoot&&state.scrollHandler){
-  state.scrollRoot.removeEventListener('scroll',state.scrollHandler);
-  state.scrollHandler=null;
- }
+ const start=state.nextIndex;
+ const end=Math.min(state.frames.length,start+count);
+ state.nextIndex=end;
+ const processIndex=index=>{
+  if(state!==productPhotoBatchState){state.busy=false;return;}
+  if(index>=end){
+   state.busy=false;
+   if(state.nextIndex>=state.frames.length&&state.scrollRoot&&state.scrollHandler){
+    state.scrollRoot.removeEventListener('scroll',state.scrollHandler);
+    state.scrollHandler=null;
+   }else if(state.scrollHandler){
+    // Recheck movement that occurred while the previous batch was still reading.
+    requestAnimationFrame(()=>state.scrollHandler?.());
+   }
+   return;
+  }
+  loadProductPhotoFrame(state.frames[index],{showShimmer});
+  // One file per turn keeps scroll, shimmer and touch feedback responsive.
+  setTimeout(()=>processIndex(index+1),showShimmer?85:20);
+ };
+ requestAnimationFrame(()=>processIndex(start));
 }
 function activateProductPhotoLoading(host){
  const previous=productPhotoBatchState;
@@ -2380,7 +2414,7 @@ function activateProductPhotoLoading(host){
  const inlineImages=[...host.querySelectorAll('.rekapinyu-card-top .productpic img.product-photo-img')];
  inlineImages.forEach(img=>{
   const frame=img.closest('.productpic');if(!frame)return;
-  frame.classList.add('product-photo-loading');
+  frame.classList.remove('product-photo-loading');
   const finish=ok=>finishProductPhotoFrame(frame,img,null,ok);
   if(img.complete){finish(img.naturalWidth>0);return;}
   img.addEventListener('load',()=>finish(img.naturalWidth>0),{once:true});
@@ -2388,23 +2422,33 @@ function activateProductPhotoLoading(host){
  });
  const frames=[...host.querySelectorAll('.rekapinyu-card-top .productpic')]
   .filter(frame=>!!frame.querySelector('.product-placeholder-icon[data-photo-file]'));
- frames.forEach(frame=>{frame.classList.add('product-photo-loading');frame.removeAttribute('data-photo-started');frame.removeAttribute('data-photo-finished');});
+ // Do not pre-activate shimmer on every card. Only a new downward-scroll batch gets it.
+ frames.forEach(frame=>frame.classList.remove('product-photo-loading'));
  const scrollRoot=host.closest('.main')||window;
- const state={host,frames,nextIndex:0,scrollRoot,scrollHandler:null,busy:false,scheduled:true,lastTriggerScroll:productPhotoScrollPosition(scrollRoot)};
+ const initialPosition=productPhotoScrollPosition(scrollRoot);
+ const state={host,frames,nextIndex:0,scrollRoot,scrollHandler:null,busy:false,scheduled:true,lastScroll:initialPosition,lastBatchTriggerScroll:initialPosition};
  productPhotoBatchState=state;
- // Batas pembacaan awal: tepat 3 foto file lokal.
- requestAnimationFrame(()=>{state.scheduled=false;loadProductPhotoBatch(state,3);});
+ // The first three visible photos get one short shimmer on initial load.
+ // Every later batch is started only by downward scrolling.
+ requestAnimationFrame(()=>{state.scheduled=false;loadProductPhotoBatch(state,3,{showShimmer:true});});
  if(frames.length>3){
   state.scrollHandler=()=>{
    if(state!==productPhotoBatchState||state.busy||state.scheduled||state.nextIndex>=state.frames.length)return;
    const position=productPhotoScrollPosition(scrollRoot);
-   if(position-state.lastTriggerScroll<120)return;
+   const movement=position-state.lastScroll;
+   state.lastScroll=position;
+   // Upward scroll never starts a photo batch or a shimmer animation.
+   if(movement<=0)return;
+   if(position-state.lastBatchTriggerScroll<55)return;
    const nextFrame=state.frames[state.nextIndex];
    const rect=nextFrame?.getBoundingClientRect();
    const viewportBottom=productPhotoViewportBottom(scrollRoot);
    if(!rect||rect.top>viewportBottom+170)return;
-   state.lastTriggerScroll=position;state.scheduled=true;
-   requestAnimationFrame(()=>{state.scheduled=false;loadProductPhotoBatch(state,5);});
+   state.lastBatchTriggerScroll=position;state.scheduled=true;
+   requestAnimationFrame(()=>{
+    state.scheduled=false;
+    loadProductPhotoBatch(state,5,{showShimmer:true});
+   });
   };
   scrollRoot.addEventListener('scroll',state.scrollHandler,{passive:true});
  }
@@ -6081,26 +6125,25 @@ body.home-role-auth-open {overflow:hidden!important}
 }
 </style>
 <style id="rekapinyu-product-photo-single-implementation">
-/* Satu animasi loading untuk foto produk; aturan ukuran desktop tetap seperti sebelumnya. */
+/* Satu shimmer singkat, hanya untuk batch yang dimulai saat scroll ke bawah. */
 .rekapinyu-card-top .productpic{position:relative!important;overflow:hidden!important;isolation:isolate!important}
 .rekapinyu-card-top .productpic.product-photo-loading{background:#edf0f3!important}
 .rekapinyu-card-top .productpic.product-photo-loading::before{
  content:"";position:absolute;inset:0;z-index:3;pointer-events:none;
  background:linear-gradient(105deg,#e9edf2 20%,#f8fafc 38%,#e9edf2 58%);
- background-size:220% 100%;animation:rekapinyuPhotoShimmer 1.1s ease-in-out infinite;
+ background-size:220% 100%;animation:rekapinyuPhotoShimmer .62s ease-out 1 forwards;
 }
-.rekapinyu-card-top .productpic.product-photo-loading img{opacity:0!important}
 .rekapinyu-card-top .productpic .product-placeholder-icon{position:relative;z-index:1}
 @media screen and (max-width:1100px){
  .rekapinyu-card-top .productpic img.product-photo-img{
   display:block!important;position:absolute!important;inset:0!important;
   width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;
   margin:0!important;padding:0!important;object-fit:cover!important;object-position:center!important;
-  z-index:2!important;opacity:1!important;transition:opacity .16s ease!important;
+  z-index:2!important;opacity:1!important;transition:opacity .14s ease!important;
  }
 }
 @keyframes rekapinyuPhotoShimmer{to{background-position-x:-220%}}
-@media(prefers-reduced-motion:reduce){.rekapinyu-card-top .productpic.product-photo-loading::before{animation:none;opacity:.4}}
+@media(prefers-reduced-motion:reduce){.rekapinyu-card-top .productpic.product-photo-loading::before{animation:none;opacity:.35}}
 </style>
 
 <style id="rekapinyu-mobile-resume-viewport-fix">
