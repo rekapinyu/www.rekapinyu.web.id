@@ -2336,9 +2336,17 @@ function canonicalProductData(p){
  const costInternal=Number(p.cost??p.price*.8)||0,priceInternal=Number(p.price)||0;
  const costActual=Math.round(costInternal*1000),priceActual=Math.round(priceInternal*1000);
  const stockManual=Math.max(0,Math.floor(Number(p.stockManual??p.manualStock)||0));
- const barcodes=[...new Set((Array.isArray(p.barcodes)?p.barcodes:[p.barcode]).map(v=>String(v??'').trim()).filter(Boolean))];
- const barcodeStocks=(Array.isArray(p.barcodeStocks)?p.barcodeStocks:[]).map(row=>({code:String(row?.code||'').trim(),stock:Math.max(0,Math.floor(Number(row?.stock)||0))})).filter(row=>row.code);
- const barcodeStock=barcodeStocks.length?barcodeStocks.reduce((sum,row)=>sum+row.stock,0):Math.max(0,Math.floor(Number(p.stockBarcode??p.barcodeStock)||0));
+ // Jika daftar per-kode tersedia, daftar tersebut menjadi sumber utama.
+ // Kode dengan stok 0 dibuang dari JSON dan tidak boleh muncul kembali dari
+ // daftar barcode lama/alias.
+ const hasBarcodeRows=Array.isArray(p.barcodeStocks);
+ const barcodeStocks=(hasBarcodeRows?p.barcodeStocks:[]).map(row=>({code:String(row?.code||'').trim(),stock:Math.max(0,Math.floor(Number(row?.stock)||0))})).filter(row=>row.code&&row.stock>0);
+ const barcodes=hasBarcodeRows
+  ?[...new Set(barcodeStocks.map(row=>row.code))]
+  :[...new Set((Array.isArray(p.barcodes)?p.barcodes:[p.barcode]).map(v=>String(v??'').trim()).filter(Boolean))];
+ const barcodeStock=hasBarcodeRows
+  ?barcodeStocks.reduce((sum,row)=>sum+row.stock,0)
+  :Math.max(0,Math.floor(Number(p.stockBarcode??p.barcodeStock)||0));
  const stockEcer=Math.max(0,Math.floor(Number(p.stockEcer??p.ecerStock??p.pcsStock)||0));
  const photoFile=normalizeProductPhotoFile(p.photoFile||(!/^data:image\//i.test(String(p.photo||''))?p.photo:''));
  const remotePhoto=/^https?:\/\//i.test(String(p.photo||''))?String(p.photo):'';
@@ -3452,7 +3460,16 @@ async function writeKasirStockProductsToJson(changedProducts){
   for(const product of rows){
    for(const type of types){
     const path=`Produk Kasir/${productTypeJsonFileName(product,type)}`;
-    if(!phoneWriteJson(path,productDataForStockType(product,type)))throw new Error(`Gagal memperbarui ${path}`);
+    const jsonData=productDataForStockType(product,type);
+    if(type==='Barcode'){
+     jsonData.barcodeStocks=(jsonData.barcodeStocks||[]).filter(row=>String(row?.code||'').trim()&&Math.max(0,Math.floor(Number(row?.stock)||0))>0);
+     jsonData.barcodes=jsonData.barcodeStocks.map(row=>row.code);
+     jsonData.barcode=jsonData.barcodes[0]||'';
+     jsonData.barcodeStock=jsonData.barcodeStocks.reduce((sum,row)=>sum+row.stock,0);
+     jsonData.stockBarcode=jsonData.barcodeStock;
+     jsonData.stokBarcode=jsonData.barcodeStock;
+    }
+    if(!phoneWriteJson(path,jsonData))throw new Error(`Gagal memperbarui ${path}`);
    }
   }
   lastJsonSignature='';
