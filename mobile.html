@@ -1552,6 +1552,13 @@ body.mobile-product-menu #productAddFloatingButton{display:flex!important}
   </section>
 </section>
 <section class="transaction-kasir-screen" id="transactionKasirScreen" aria-label="Transaksi Kasir">
+ <div class="transaction-kasir-filters" id="transactionKasirFilters" aria-label="Filter laporan kasir">
+  <label class="transaction-filter-field"><span>Tgl</span><select id="transactionKasirFilterDay" aria-label="Filter tanggal"><option value="">Semua</option>
+   <option value="01">01</option><option value="02">02</option><option value="03">03</option><option value="04">04</option><option value="05">05</option><option value="06">06</option><option value="07">07</option><option value="08">08</option><option value="09">09</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option><option value="21">21</option><option value="22">22</option><option value="23">23</option><option value="24">24</option><option value="25">25</option><option value="26">26</option><option value="27">27</option><option value="28">28</option><option value="29">29</option><option value="30">30</option><option value="31">31</option>
+  </select></label>
+  <label class="transaction-filter-field"><span>Bulan</span><select id="transactionKasirFilterMonth" aria-label="Filter bulan"><option value="">Semua</option><option value="01">Januari</option><option value="02">Februari</option><option value="03">Maret</option><option value="04">April</option><option value="05">Mei</option><option value="06">Juni</option><option value="07">Juli</option><option value="08">Agustus</option><option value="09">September</option><option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option></select></label>
+  <label class="transaction-filter-field"><span>Tahun</span><select id="transactionKasirFilterYear" aria-label="Filter tahun"><option value="">Semua</option></select></label>
+ </div>
  <div class="transaction-kasir-list" id="transactionKasirList"></div>
 </section>
 
@@ -3795,15 +3802,42 @@ function summarizeTransactionShift(rows){
 function transactionMetric(icon,label,value,tone){
  return `<div class="transaction-metric tone-${tone}"><small><span class="material-symbols-rounded">${icon}</span>${label}</small><strong class="${tone}">${value}</strong></div>`;
 }
+function setupTransactionKasirFilters(rows){
+ const day=document.getElementById('transactionKasirFilterDay');
+ const month=document.getElementById('transactionKasirFilterMonth');
+ const year=document.getElementById('transactionKasirFilterYear');
+ if(!day||!month||!year)return;
+ [day,month,year].forEach(select=>{
+  if(select.dataset.filterBound==='1')return;
+  select.dataset.filterBound='1';
+  select.addEventListener('change',()=>renderTransactionKasir(true));
+ });
+ const selectedYear=year.value;
+ const currentYear=String(new Date().getFullYear());
+ const years=[...new Set(rows.map(row=>String(row.dateKey||'').slice(0,4)).filter(value=>/^\d{4}$/.test(value)))];
+ if(!years.includes(currentYear))years.push(currentYear);
+ years.sort((a,b)=>Number(b)-Number(a));
+ year.innerHTML='<option value="">Semua</option>'+years.map(value=>`<option value="${value}">${value}</option>`).join('');
+ if(years.includes(selectedYear))year.value=selectedYear;
+}
 function renderTransactionKasir(skipFolderRefresh=false){
  const list=document.getElementById('transactionKasirList');if(!list)return;
  if(!skipFolderRefresh)loadTransactionKasirRows().then(()=>renderTransactionKasir(true)).catch(error=>console.warn('Gagal memuat subfolder Transaksi Kasir:',error));
  const rows=readTransactionKasirRows();
+ setupTransactionKasirFilters(rows);
  const today=new Date(),todayKey=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+ const selectedDay=document.getElementById('transactionKasirFilterDay')?.value||'';
+ const selectedMonth=document.getElementById('transactionKasirFilterMonth')?.value||'';
+ const selectedYear=document.getElementById('transactionKasirFilterYear')?.value||'';
+ const filterActive=!!(selectedDay||selectedMonth||selectedYear);
  const byDate=new Map();
  rows.forEach(row=>{const key=row.dateKey||todayKey;if(!byDate.has(key))byDate.set(key,[]);byDate.get(key).push(row);});
- if(!byDate.has(todayKey))byDate.set(todayKey,[]);
- const dates=[...byDate.keys()].sort((a,b)=>a===todayKey?-1:b===todayKey?1:b.localeCompare(a));
+ if(!filterActive&&!byDate.has(todayKey))byDate.set(todayKey,[]);
+ const dates=[...byDate.keys()].filter(dateKey=>{
+  const [yearPart,monthPart,dayPart]=String(dateKey).split('-');
+  return (!selectedDay||dayPart===selectedDay)&&(!selectedMonth||monthPart===selectedMonth)&&(!selectedYear||yearPart===selectedYear);
+ }).sort((a,b)=>a===todayKey?-1:b===todayKey?1:b.localeCompare(a));
+ if(!dates.length){list.innerHTML='<div class="transaction-filter-empty">Tidak ada laporan pada periode ini.</div>';return;}
  list.innerHTML=dates.map((dateKey,index)=>{
   const dayRows=byDate.get(dateKey)||[];
   const shift1=summarizeTransactionShift(dayRows.filter(row=>row.shift==='shift1'));
@@ -4792,12 +4826,6 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
   padding:16px 12px 100px!important;
   background:#f5f7fb!important;
  }
- body.mobile-transaction-menu #transactionKasirScreen::before{
-  content:"RINGKASAN AKTIVITAS\A Pantau pendapatan dan performa kasir harian";
-  white-space:pre-line;display:block;max-width:720px;margin:0 auto 15px;
-  padding:2px 2px 12px;color:#718096;font-size:9px;line-height:1.55;
-  font-weight:700;letter-spacing:.08em;
- }
  .transaction-kasir-list{
   gap:14px!important;max-width:720px!important;
  }
@@ -4953,6 +4981,48 @@ body.mobile-transaction-menu #transactionKasirScreen .transaction-metric strong.
   border:0!important;
   padding:0!important;
   color:#29364b!important;
+}
+/* Filter kapsul mengambang khusus layar Laporan Kasir/Transaksi Kasir. */
+body.mobile-transaction-menu #transactionKasirFilters{
+ position:sticky!important;top:calc(env(safe-area-inset-top,0px) + 7px)!important;z-index:40!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ gap:6px!important;width:max-content!important;max-width:calc(100% - 12px)!important;
+ margin:7px auto 14px!important;padding:6px!important;box-sizing:border-box!important;
+ border:1px solid rgba(224,231,241,.95)!important;border-radius:999px!important;
+ background:rgba(255,255,255,.94)!important;
+ box-shadow:0 5px 18px rgba(35,52,82,.12)!important;
+ -webkit-backdrop-filter:blur(12px)!important;backdrop-filter:blur(12px)!important;
+}
+body.mobile-transaction-menu #transactionKasirFilters .transaction-filter-field{
+ display:flex!important;align-items:center!important;gap:5px!important;min-width:0!important;
+ padding:5px 9px!important;border:1px solid #e8edf5!important;border-radius:999px!important;
+ background:#f8faff!important;box-sizing:border-box!important;
+}
+body.mobile-transaction-menu #transactionKasirFilters .transaction-filter-field span{
+ color:#748198!important;font-size:9px!important;font-weight:800!important;white-space:nowrap!important;
+}
+body.mobile-transaction-menu #transactionKasirFilters select{
+ display:block!important;min-width:0!important;max-width:95px!important;height:20px!important;
+ margin:0!important;padding:0 13px 0 0!important;border:0!important;outline:0!important;
+ background:transparent!important;color:#27364d!important;font-size:10px!important;
+ line-height:20px!important;font-weight:750!important;appearance:auto!important;
+}
+body.mobile-transaction-menu #transactionKasirFilters #transactionKasirFilterDay{width:43px!important}
+body.mobile-transaction-menu #transactionKasirFilters #transactionKasirFilterMonth{width:72px!important}
+body.mobile-transaction-menu #transactionKasirFilters #transactionKasirFilterYear{width:54px!important}
+body.mobile-transaction-menu #transactionKasirList{min-width:0!important}
+body.mobile-transaction-menu #transactionKasirList .transaction-filter-empty{
+ margin:20px auto!important;padding:24px 14px!important;text-align:center!important;
+ border:1px solid #e8edf4!important;border-radius:14px!important;background:#fff!important;
+ color:#8591a4!important;font-size:11px!important;font-weight:650!important;
+}
+@media screen and (max-width:360px){
+ body.mobile-transaction-menu #transactionKasirFilters{gap:4px!important;padding:5px!important}
+ body.mobile-transaction-menu #transactionKasirFilters .transaction-filter-field{gap:3px!important;padding:5px 7px!important}
+ body.mobile-transaction-menu #transactionKasirFilters .transaction-filter-field span{font-size:8px!important}
+ body.mobile-transaction-menu #transactionKasirFilters #transactionKasirFilterDay{width:40px!important}
+ body.mobile-transaction-menu #transactionKasirFilters #transactionKasirFilterMonth{width:62px!important}
+ body.mobile-transaction-menu #transactionKasirFilters #transactionKasirFilterYear{width:45px!important}
 }
 </style>
 
