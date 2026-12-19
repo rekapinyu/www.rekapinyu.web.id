@@ -2514,10 +2514,10 @@ function activateProductPhotoLoading(host){
  const initialPosition=productPhotoScrollPosition(scrollRoot);
  const state={host,frames,nextIndex:0,scrollRoot,scrollHandler:null,busy:false,scheduled:true,lastScroll:initialPosition,lastBatchTriggerScroll:initialPosition};
  productPhotoBatchState=state;
- // The first three visible photos get one short shimmer on initial load.
+ // The first ten visible photos get one short shimmer on initial load.
  // Every later batch is started only by downward scrolling.
- requestAnimationFrame(()=>{state.scheduled=false;loadProductPhotoBatch(state,3,{showShimmer:true});});
- if(frames.length>3){
+ requestAnimationFrame(()=>{state.scheduled=false;loadProductPhotoBatch(state,10,{showShimmer:true});});
+ if(frames.length>10){
   state.scrollHandler=()=>{
    if(state!==productPhotoBatchState||state.busy||state.scheduled||state.nextIndex>=state.frames.length)return;
    const position=productPhotoScrollPosition(scrollRoot);
