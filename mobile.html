@@ -2225,6 +2225,7 @@ function persistProductCacheSnapshot(){
    // File handles and large embedded photos are reloaded from the selected folder.
    if(/^data:image\//i.test(String(copy.photo||'')))copy.photo='';
    if(/^blob:/i.test(String(copy.photo||'')))copy.photo='';
+   copy.photoDataDirty=false;
    return copy;
   });
   localStorage.setItem(PRODUCT_UI_CACHE_KEY,JSON.stringify(snapshot));
@@ -2376,9 +2377,14 @@ function normalizeProduct(raw,index=0){
  }
  for(const row of barcodeStocks)if(row.code&&!barcodes.includes(row.code))barcodes.push(row.code);
  const stockBarcode=barcodeStocks.reduce((sum,row)=>sum+Math.max(0,Number(row.stock)||0),0);
- const photo=String(firstValue(source,['photo','foto','Foto','Foto Produk','fotoProduk','foto_produk','imageUrl','image','gambar','urlFoto'])??'');
+ const photoRaw=String(firstValue(source,['photo','foto','Foto','Foto Produk','fotoProduk','foto_produk','imageUrl','image','gambar','urlFoto'])??'').trim();
+ const photoFileRaw=String(firstValue(source,['photoFile','fotoFile','imageFile','fileFoto'])??'').trim();
+ const photoIsData=/^data:image\//i.test(photoRaw);
+ const photoIsRemote=/^(https?:|blob:)/i.test(photoRaw);
+ const photoFile=normalizeProductPhotoFile(photoFileRaw||(!photoIsData&&!photoIsRemote?photoRaw:''));
+ const photo=photoIsData||photoIsRemote?photoRaw:'';
  const unit=String(firstValue(source,['unit','satuan','satuanProduk'])??'').trim();
- return {...source,id,name,category,desc:String(firstValue(source,['desc','deskripsi','satuan','unit'])??'1 pcs'),unit,price,cost,barcode,barcodes,barcodeStocks,barcodeStock:stockBarcode,stockManual,manualStock:stockManual,stockBarcode,stockEcer,ecerStock:stockEcer,pcsStock:stockEcer,photo,icon:String(firstValue(source,['icon','emoji'])??'📦')};
+ return {...source,id,name,category,desc:String(firstValue(source,['desc','deskripsi','satuan','unit'])??'1 pcs'),unit,price,cost,barcode,barcodes,barcodeStocks,barcodeStock:stockBarcode,stockManual,manualStock:stockManual,stockBarcode,stockEcer,ecerStock:stockEcer,pcsStock:stockEcer,photo,photoFile,photoDataDirty:false,icon:String(firstValue(source,['icon','emoji'])??'📦')};
 }
 function productIdentity(p){
  const barcode=String(p.barcode||'').trim().toLowerCase();
@@ -2435,6 +2441,186 @@ function jsonContentFingerprint(value){
  return `${raw.length}:${hash>>>0}`;
 }
 
+const PRODUCT_PHOTO_MAX_BYTES=100*1024;
+const productPhotoReadCache=new Map();
+function normalizeProductPhotoFile(value){
+ const raw=String(value||'').trim().split('/').pop().split(String.fromCharCode(92)).pop();
+ if(!raw||/^data:image\//i.test(raw)||/^(https?:|blob:)/i.test(raw))return '';
+ return /\.(jpe?g)$/i.test(raw)?raw:'';
+}
+function productPhotoFileName(product){
+ const base=String(product?.name||'Produk').trim()
+  .replace(/[\\:*?"<>|]/g,'')
+  .replace(/\//g,'')
+  .replace(/\s+/g,' ')
+  .replace(/[. ]+$/,'')
+  .slice(0,100)||'Produk';
+ return `${base}.jpg`;
+}
+function imageElementFromDataUrl(dataUrl){
+ return new Promise((resolve,reject)=>{
+  const img=new Image();
+  img.onload=()=>resolve(img);
+  img.onerror=()=>reject(new Error('Format foto produk tidak dapat dibaca.'));
+  img.src=dataUrl;
+ });
+}
+function canvasToJpegBlob(canvas,quality){
+ return new Promise((resolve,reject)=>{
+  if(typeof canvas.toBlob==='function'){
+   canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Kompresi JPG gagal.')),'image/jpeg',quality);
+   return;
+  }
+  try{
+   const dataUrl=canvas.toDataURL('image/jpeg',quality);
+   const parts=dataUrl.split(',');
+   const binary=atob(parts[1]||'');
+   const bytes=new Uint8Array(binary.length);
+   for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+   resolve(new Blob([bytes],{type:'image/jpeg'}));
+  }catch(error){reject(error);}
+ });
+}
+async function compressProductPhotoToJpeg(sourceDataUrl,maxBytes=PRODUCT_PHOTO_MAX_BYTES){
+ if(!/^data:image\//i.test(String(sourceDataUrl||'')))throw new Error('Foto produk belum tersedia untuk dikompres.');
+ let bitmap=null,image=null,width=0,height=0;
+ try{
+  const sourceBlob=await fetch(sourceDataUrl).then(response=>response.blob());
+  if(typeof createImageBitmap==='function'){
+   try{bitmap=await createImageBitmap(sourceBlob);width=bitmap.width;height=bitmap.height;}catch(_){bitmap=null;}
+  }
+  if(!bitmap){image=await imageElementFromDataUrl(sourceDataUrl);width=image.naturalWidth||image.width;height=image.naturalHeight||image.height;}
+  if(!width||!height)throw new Error('Ukuran foto produk tidak valid.');
+  let scale=Math.min(1,1600/Math.max(width,height));
+  let smallest=null;
+  const qualities=[0.86,0.80,0.74,0.68,0.62,0.56,0.50,0.44,0.38];
+  for(let pass=0;pass<14;pass++){
+   const outWidth=Math.max(160,Math.round(width*scale));
+   const outHeight=Math.max(160,Math.round(height*scale));
+   const canvas=document.createElement('canvas');
+   canvas.width=outWidth;canvas.height=outHeight;
+   const context=canvas.getContext('2d',{alpha:false});
+   if(!context)throw new Error('Canvas foto tidak tersedia.');
+   context.fillStyle='#ffffff';context.fillRect(0,0,outWidth,outHeight);
+   context.imageSmoothingEnabled=true;context.imageSmoothingQuality='high';
+   context.drawImage(bitmap||image,0,0,outWidth,outHeight);
+   for(const quality of qualities){
+    const blob=await canvasToJpegBlob(canvas,quality);
+    if(!smallest||blob.size<smallest.size)smallest=blob;
+    if(blob.size<=maxBytes){canvas.width=1;canvas.height=1;return blob;}
+   }
+   canvas.width=1;canvas.height=1;
+   scale*=0.82;
+  }
+  if(smallest&&smallest.size<=maxBytes)return smallest;
+  throw new Error('Foto terlalu besar untuk dikompres hingga 100 KB.');
+ }finally{
+  if(bitmap&&typeof bitmap.close==='function')bitmap.close();
+ }
+}
+function blobToBase64(blob){
+ return new Promise((resolve,reject)=>{
+  const reader=new FileReader();
+  reader.onload=()=>{
+   const value=String(reader.result||'');
+   const comma=value.indexOf(',');
+   if(comma<0)reject(new Error('Hasil kompresi foto tidak valid.'));
+   else resolve(value.slice(comma+1));
+  };
+  reader.onerror=()=>reject(reader.error||new Error('Hasil kompresi foto gagal dibaca.'));
+  reader.readAsDataURL(blob);
+ });
+}
+function writeProductPhotoBytes(relativePath,base64){
+ const fs=getPhoneFS();
+ if(!fs||!fs.hasAccess())throw new Error('Akses folder HP tidak tersedia untuk menyimpan foto.');
+ let result=null;
+ if(typeof fs.writeAll==='function')result=fs.writeAll(relativePath,base64);
+ else if(typeof fs.writeBytes==='function')result=fs.writeBytes(relativePath,base64,0,'truncate');
+ else throw new Error('Bridge APK belum mendukung penulisan file foto biner. Aktifkan Native Folder Access (SAF) dan gunakan build APK terbaru.');
+ if(!result||result.ok!==true)throw new Error(`Gagal menyimpan foto ${relativePath}: ${result?.error||'penulisan file JPG gagal'}`);
+ return result;
+}
+function readProductPhotoDataUrl(fileName,fs=getPhoneFS()){
+ const normalized=normalizeProductPhotoFile(fileName);
+ if(!normalized||!fs||!fs.hasAccess())return '';
+ if(productPhotoReadCache.has(normalized))return productPhotoReadCache.get(normalized);
+ try{
+  const path=`Produk Kasir/${normalized}`;
+  let base64='';
+  if(typeof fs.readAll==='function'){
+   const result=fs.readAll(path);
+   if(!result||result.ok!==true||!result.base64)return '';
+   base64=result.base64;
+  }else if(typeof fs.readBytes==='function'){
+   const result=fs.readBytes(path,0,PRODUCT_PHOTO_MAX_BYTES+4096);
+   if(!result||result.ok!==true||!result.base64)return '';
+   base64=result.base64;
+  }else return '';
+  const dataUrl=`data:image/jpeg;base64,${base64}`;
+  productPhotoReadCache.set(normalized,dataUrl);
+  return dataUrl;
+ }catch(error){console.warn('Foto produk gagal dibaca dari subfolder Produk Kasir:',normalized,error);return '';}
+}
+async function ensureProductPhotoFile(product,fs=getPhoneFS()){
+ if(!product||!fs||!fs.hasAccess())return '';
+ const currentPhoto=String(product.photo||'').trim();
+ const currentFile=normalizeProductPhotoFile(product.photoFile||(!/^data:image\//i.test(currentPhoto)?currentPhoto:''));
+ const targetFile=productPhotoFileName(product);
+ const hasDataUrl=/^data:image\//i.test(currentPhoto);
+ const needsWrite=hasDataUrl&&(product.photoDataDirty===true||!currentFile||currentFile!==targetFile);
+ if(needsWrite){
+  const jpgBlob=await compressProductPhotoToJpeg(currentPhoto,PRODUCT_PHOTO_MAX_BYTES);
+  if(jpgBlob.size>PRODUCT_PHOTO_MAX_BYTES)throw new Error('Ukuran foto hasil kompresi masih melebihi 100 KB.');
+  const base64=await blobToBase64(jpgBlob);
+  writeProductPhotoBytes(`Produk Kasir/${targetFile}`,base64);
+  const compressedDataUrl=`data:image/jpeg;base64,${base64}`;
+  product.photo=compressedDataUrl;
+  product.photoFile=targetFile;
+  product.photoDataDirty=false;
+  productPhotoReadCache.set(targetFile,compressedDataUrl);
+  return targetFile;
+ }
+ if(currentFile){
+  if(currentFile!==targetFile){
+   const previousData=currentPhoto.startsWith('data:image/')?currentPhoto:readProductPhotoDataUrl(currentFile,fs);
+   if(previousData){
+    product.photo=previousData;
+    product.photoDataDirty=true;
+    return ensureProductPhotoFile(product,fs);
+   }
+  }
+  product.photoFile=currentFile;
+  return currentFile;
+ }
+ if(hasDataUrl){
+  product.photoDataDirty=true;
+  return ensureProductPhotoFile(product,fs);
+ }
+ return '';
+}
+function hydrateProductPhotosFromFolder(rows,fs=getPhoneFS()){
+ if(!Array.isArray(rows)||!fs||!fs.hasAccess())return;
+ for(const product of rows){
+  let fileName=normalizeProductPhotoFile(product.photoFile||(!/^data:image\//i.test(String(product.photo||''))?product.photo:''));
+  if(!fileName)continue;
+  product.photoFile=fileName;
+  if(!/^data:image\//i.test(String(product.photo||''))){
+   const loaded=readProductPhotoDataUrl(fileName,fs);
+   if(loaded)product.photo=loaded;
+  }
+ }
+}
+function removeUnusedProductPhotoFiles(fs=getPhoneFS()){
+ if(!fs||!fs.hasAccess())return;
+ const used=new Set(products.map(product=>normalizeProductPhotoFile(product.photoFile||(!/^data:image\//i.test(String(product.photo||''))?product.photo:''))).filter(Boolean));
+ const entries=fs.list('Produk Kasir')||[];
+ for(const entry of entries){
+  if(entry.isDirectory||!/\.jpe?g$/i.test(entry.name)||used.has(entry.name))continue;
+  try{fs.delete(`Produk Kasir/${entry.name}`);productPhotoReadCache.delete(entry.name);}catch(_){}
+ }
+}
+
 async function refreshProductsFromFolder(force=false,showError=false){
  if(folderReadBusy)return false;
  const fs=getPhoneFS();
@@ -2474,6 +2660,7 @@ async function refreshProductsFromFolder(force=false,showError=false){
    product.stockManual=Math.max(0,numberValue(product.stockManual));
    product.stockBarcode=Math.max(0,numberValue(product.stockBarcode));
   }
+  hydrateProductPhotosFromFolder(next,fs);
   products=next;
   lastJsonSignature=signature;
   persistProductCacheSnapshot();
@@ -2493,7 +2680,12 @@ function canonicalProductData(p){
  const barcodeStocks=(Array.isArray(p.barcodeStocks)?p.barcodeStocks:[]).map(row=>({code:String(row?.code||'').trim(),stock:Math.max(0,Math.floor(Number(row?.stock)||0))})).filter(row=>row.code);
  const barcodeStock=barcodeStocks.length?barcodeStocks.reduce((sum,row)=>sum+row.stock,0):Math.max(0,Math.floor(Number(p.stockBarcode??p.barcodeStock)||0));
  const stockEcer=Math.max(0,Math.floor(Number(p.stockEcer??p.ecerStock??p.pcsStock)||0));
- return {...p,id:p.id,name:p.name,namaProduk:p.name,category:p.category,kategori:p.category,desc:p.desc||'1 pcs',unit:p.unit||'',price:priceActual,priceInternal,hargaJual:priceActual,cost:costActual,costInternal,hpp:costActual,barcode:barcodes[0]||'',barcodes,barcodeStocks,barcodeStock,stockManual,manualStock:stockManual,stokManual:stockManual,stockBarcode:barcodeStock,stokBarcode:barcodeStock,stockEcer,ecerStock:stockEcer,pcsStock:stockEcer,photo:p.photo||'',icon:p.icon||'▣'};
+ const photoFile=normalizeProductPhotoFile(p.photoFile||(!/^data:image\//i.test(String(p.photo||''))?p.photo:''));
+ const remotePhoto=/^https?:\/\//i.test(String(p.photo||''))?String(p.photo):'';
+ const photoReference=photoFile||remotePhoto;
+ const data={...p,id:p.id,name:p.name,namaProduk:p.name,category:p.category,kategori:p.category,desc:p.desc||'1 pcs',unit:p.unit||'',price:priceActual,priceInternal,hargaJual:priceActual,cost:costActual,costInternal,hpp:costActual,barcode:barcodes[0]||'',barcodes,barcodeStocks,barcodeStock,stockManual,manualStock:stockManual,stokManual:stockManual,stockBarcode:barcodeStock,stokBarcode:barcodeStock,stockEcer,ecerStock:stockEcer,pcsStock:stockEcer,photo:photoReference,photoFile,icon:p.icon||'▣'};
+ delete data.photoDataDirty;
+ return data;
 }
 
 function productTypeJsonFileName(product,type){
@@ -2530,18 +2722,21 @@ function mergeTypedProduct(merged,raw,fileName,sequence){
   current.stockManual=product.stockManual;current.manualStock=product.stockManual;current.stokManual=product.stockManual;
   if(!current.category||current.category==='Lainnya')current.category=product.category;
   if(!current.unit)current.unit=product.unit;
-  if(!current.photo)current.photo=product.photo;
+  if(!current.photo&&product.photo)current.photo=product.photo;
+  if(!current.photoFile&&product.photoFile)current.photoFile=product.photoFile;
  }else if(type==='barcode'){
   current.barcode=product.barcode;current.barcodes=product.barcodes;current.barcodeStocks=product.barcodeStocks;
   current.stockBarcode=product.stockBarcode;current.barcodeStock=product.stockBarcode;
   if(!current.category||current.category==='Lainnya')current.category=product.category;
   if(!current.unit)current.unit=product.unit;
-  if(!current.photo)current.photo=product.photo;
+  if(!current.photo&&product.photo)current.photo=product.photo;
+  if(!current.photoFile&&product.photoFile)current.photoFile=product.photoFile;
  }else if(type==='ecer'){
   current.stockEcer=product.stockEcer;current.ecerStock=product.stockEcer;current.pcsStock=product.stockEcer;
   if(!current.category||current.category==='Lainnya')current.category=product.category;
   if(!current.unit)current.unit=product.unit;
-  if(!current.photo)current.photo=product.photo;
+  if(!current.photo&&product.photo)current.photo=product.photo;
+  if(!current.photoFile&&product.photoFile)current.photoFile=product.photoFile;
  }else{
   Object.assign(current,product);
  }
@@ -2551,6 +2746,8 @@ async function writeProductsToJson(){
  if(!isProductStorageReady())throw new Error('Akses penyimpanan HP belum aktif.');
  if(!ensurePhoneDataFolders())throw new Error('Subfolder Produk Kasir gagal disiapkan.');
  const fs=getPhoneFS(),wanted=new Set(),writes=[];
+ // Satu foto JPG per produk. Tiga JSON stok tetap memakai referensi nama foto yang sama.
+ for(const product of products)await ensureProductPhotoFile(product,fs);
  for(const product of products){
   for(const type of types){
    const name=productTypeJsonFileName(product,type),path=`Produk Kasir/${name}`;
@@ -2566,6 +2763,7 @@ async function writeProductsToJson(){
    try{fs.delete(`Produk Kasir/${entry.name}`);}catch(_){}
   }
  }
+ removeUnusedProductPhotoFiles(fs);
  lastJsonSignature='';
  persistProductCacheSnapshot();
  Promise.resolve().then(()=>window.__rekapinyuSyncProdukBarcodeCollection?.(products)).catch(error=>console.warn('Sinkronisasi barcode tertunda:',error));
@@ -2593,7 +2791,12 @@ async function restoreProductFolderOnStartup(){
  }
 }
 function renderCategories(){}
-function productPhotoSource(p){return String(p?.photo||'').trim();}
+function productPhotoSource(p){
+ const value=String(p?.photo||'').trim();
+ if(/^data:image\//i.test(value)||/^https?:\/\//i.test(value)||/^blob:/i.test(value))return value;
+ const file=normalizeProductPhotoFile(p?.photoFile||value);
+ return file?readProductPhotoDataUrl(file):'';
+}
 function productPhotoMarkup(product,alt){
  const src=productPhotoSource(product);
  if(src)return `<img class="product-photo-img" loading="lazy" decoding="async" src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" style="width:100%;height:100%;object-fit:contain;position:relative;z-index:1">`;
@@ -2652,7 +2855,8 @@ function buildKasirProductGroups(){
   const stockManual=variants.reduce((n,p)=>n+Math.max(0,Number(p.stockManual??p.manualStock??p.stokManual??0)||0),0);
   const stockBarcode=variants.reduce((n,p)=>n+getProductBarcodeRows(p).reduce((a,row)=>a+Math.max(0,Number(row.stock)||0),0),0);
   const stockEcer=variants.reduce((n,p)=>n+Math.max(0,Number(p.stockEcer??p.stokEcer??p.ecerStock??0)||0),0);
-  kasirProductGroups.set(id,{id,name:String(first.name||name),category:first.category||'',photo:first.photo||'',price:Number(first.price)||0,cost:Number(first.cost)||0,stockManual,stockBarcode,stockEcer,units,variants});
+  const photoProduct=variants.find(product=>productPhotoSource(product))||first;
+  kasirProductGroups.set(id,{id,name:String(first.name||name),category:first.category||'',photo:productPhotoSource(photoProduct),photoFile:photoProduct.photoFile||'',price:Number(first.price)||0,cost:Number(first.cost)||0,stockManual,stockBarcode,stockEcer,units,variants});
  });
  return [...kasirProductGroups.values()];
 }
@@ -3262,7 +3466,7 @@ async function saveManagedProduct(){
  const stockManual=Math.max(0,Math.floor(Number(document.getElementById('newProductStockManual').value)||0));
  const stockEcer=Math.max(0,Math.floor(Number(document.getElementById('newProductStockEcer').value)||0));
  const unit=document.getElementById('newProductUnit').value;
- const product={id,name,category,desc:'1 pcs',unit,price:price/1000,cost:hpp/1000,barcode,barcodes:barcodeRows.map(row=>row.code),barcodeStocks:barcodeRows,barcodeStock:barcodeRows.reduce((sum,row)=>sum+row.stock,0),stockManual,manualStock:stockManual,stockBarcode:barcodeRows.reduce((sum,row)=>sum+row.stock,0),stockEcer,ecerStock:stockEcer,pcsStock:stockEcer,photo:selectedProductPhoto,icon:'📦'};
+ const product={id,name,category,desc:'1 pcs',unit,price:price/1000,cost:hpp/1000,barcode,barcodes:barcodeRows.map(row=>row.code),barcodeStocks:barcodeRows,barcodeStock:barcodeRows.reduce((sum,row)=>sum+row.stock,0),stockManual,manualStock:stockManual,stockBarcode:barcodeRows.reduce((sum,row)=>sum+row.stock,0),stockEcer,ecerStock:stockEcer,pcsStock:stockEcer,photo:selectedProductPhoto,photoFile:'',photoDataDirty:!!selectedProductPhoto,icon:'📦'};
  const previousProducts=products.slice();
  products.push(product);
  try{
@@ -3377,7 +3581,7 @@ document.getElementById('productEditForm').addEventListener('submit',async event
  nextRows=nextRows.filter(row=>row.code);
  nextBarcodes=nextRows.map(row=>row.code);
  const nextBarcodeTotal=nextRows.reduce((sum,row)=>sum+row.stock,0);
- Object.assign(product,{name,category,barcode:nextBarcodes[0]||'',barcodes:nextBarcodes,barcodeStocks:nextRows,barcodeStock:nextBarcodeTotal,cost:hpp/1000,price:price/1000,stockManual,manualStock:stockManual,stockEcer,ecerStock:stockEcer,pcsStock:stockEcer,stockBarcode:nextBarcodeTotal,photo:editedPhotoDataUrl!==null?editedPhotoDataUrl:(product.photo||'')});
+ Object.assign(product,{name,category,barcode:nextBarcodes[0]||'',barcodes:nextBarcodes,barcodeStocks:nextRows,barcodeStock:nextBarcodeTotal,cost:hpp/1000,price:price/1000,stockManual,manualStock:stockManual,stockEcer,ecerStock:stockEcer,pcsStock:stockEcer,stockBarcode:nextBarcodeTotal,photo:editedPhotoDataUrl!==null?editedPhotoDataUrl:(product.photo||''),photoFile:product.photoFile||'',photoDataDirty:editedPhotoDataUrl!==null?true:!!product.photoDataDirty});
  try{await writeProductsToJson();}
  catch(error){Object.assign(product,before);renderProducts();renderCart();toast('Edit gagal disimpan ke file JSON stok produk. Periksa izin folder target.');if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;}
  persistProductCacheSnapshot();closeProductEdit();renderProducts();renderCart();toast(`Perubahan file JSON stok ${name} berhasil disimpan.`);if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}
@@ -3444,6 +3648,7 @@ async function writeKasirStockProductsToJson(changedProducts){
  folderReadBusy=true;
  try{
   if(!ensurePhoneDataFolders())throw new Error('Subfolder Produk Kasir pada penyimpanan HP tidak tersedia.');
+  for(const product of rows)await ensureProductPhotoFile(product,getPhoneFS());
   for(const product of rows){
    for(const type of types){
     const path=`Produk Kasir/${productTypeJsonFileName(product,type)}`;
