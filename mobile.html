@@ -2034,18 +2034,18 @@ function blobToDataUrl(blob){
   reader.readAsDataURL(blob);
  });
 }
-// Cache RAM bersama untuk menu Kasir dan Produk Kasir. Foto yang sudah dibaca
-// tetap tersedia saat berpindah menu sehingga folder HP tidak dibaca ulang.
-const productPhotoReadPromises=new Map();
+// Satu cache RAM dan satu antrean baca bersama untuk Kasir + Produk Kasir.
+// Cache bertahan selama halaman/APK yang sama masih hidup; pindah menu tidak membaca folder lagi.
 const productPhotoMemoryCache=new Map();
+const productPhotoReadPromises=new Map();
 const productPhotoObjectUrls=new WeakMap();
 async function readProductPhotoBlob(fileName,fs=getPhoneFS(),onCacheMiss=null){
  const normalized=normalizeProductPhotoFile(fileName);
  if(!normalized)return null;
  if(productPhotoMemoryCache.has(normalized))return productPhotoMemoryCache.get(normalized);
  if(productPhotoReadPromises.has(normalized))return productPhotoReadPromises.get(normalized);
- // Semua foto produk hanya dibaca dari Cache Thumbnail; tidak ada fallback ke Produk Kasir.
  const pending=(async()=>{
+  // Pembacaan fisik hanya satu kali per file selama cache RAM masih hidup.
   try{
    const cached=await getProductPhotoCacheBlob(normalized,fs);
    if(cached){productPhotoMemoryCache.set(normalized,cached);return cached;}
@@ -2054,12 +2054,14 @@ async function readProductPhotoBlob(fileName,fs=getPhoneFS(),onCacheMiss=null){
   return null;
  })();
  productPhotoReadPromises.set(normalized,pending);
- try{return await pending;}finally{productPhotoReadPromises.delete(normalized);}
+ try{return await pending;}finally{if(productPhotoReadPromises.get(normalized)===pending)productPhotoReadPromises.delete(normalized);}
 }
 function productPhotoBlobObjectUrl(blob){
  if(!(blob instanceof Blob))return '';
- const existing=productPhotoObjectUrls.get(blob);if(existing)return existing;
- try{const url=URL.createObjectURL(blob);productPhotoObjectUrls.set(blob,url);return url;}catch(error){console.warn('URL foto produk gagal dibuat:',error);return '';}
+ const cachedUrl=productPhotoObjectUrls.get(blob);
+ if(cachedUrl)return cachedUrl;
+ try{const url=URL.createObjectURL(blob);productPhotoObjectUrls.set(blob,url);return url;}
+ catch(error){console.warn('URL foto produk gagal dibuat:',error);return '';}
 }
 function normalizeProductPhotoFile(value){
  const raw=String(value||'').trim().split('/').pop().split(String.fromCharCode(92)).pop();
@@ -2195,7 +2197,7 @@ async function ensureProductPhotoFile(product,fs=getPhoneFS()){
 }
 function hydrateProductPhotosFromFolder(rows,fs=getPhoneFS()){
  // Hydrasi hanya metadata nama file. Foto tidak dibaca saat JSON dimuat;
- // pembacaan fisik dilakukan bertahap oleh loader kartu produk (3 lalu 5).
+ // pembacaan fisik dilakukan bertahap oleh loader kartu produk (10 foto awal, lalu 5 per batch).
  if(!Array.isArray(rows)||!fs||!fs.hasAccess())return;
  for(const product of rows){
   const fileName=normalizeProductPhotoFile(product.photoFile||(!/^data:image\//i.test(String(product.photo||''))&&!/^(https?:|blob:)/i.test(String(product.photo||''))?product.photo:''));
@@ -3261,7 +3263,7 @@ async function loadProductEditPhotoFromCache(product){
  const file=productPhotoFileReference(product);if(!file)return;
  const id=String(product.id),blob=await readProductPhotoBlob(file);
  if(!blob||String(editingProductId)!==id||!productEditModal.classList.contains('is-open'))return;
- const url=productPhotoBlobObjectUrl(blob);if(!url)return;
+ let url='';try{url=URL.createObjectURL(blob);}catch(error){console.warn('Pratinjau foto gagal dibuat:',error);return;}
  const img=document.getElementById('editProductPhotoPreview');
  if(editProductPhotoObjectUrl){try{URL.revokeObjectURL(editProductPhotoObjectUrl);}catch(_){}}
  editProductPhotoObjectUrl=url;img.src=url;img.style.display='block';
