@@ -1970,7 +1970,6 @@ function jsonContentFingerprint(value){
  return `${raw.length}:${hash>>>0}`;
 }
 
-const PRODUCT_PHOTO_MAX_BYTES=100*1024;
 const PRODUCT_THUMBNAIL_MAX_BYTES=10*1024;
 // Cache thumbnail foto produk disimpan sebagai JPG maksimal 10 KB di folder pilihan HP:
 // Cache Thumbnail/<nama-produk>.jpg. Tidak memakai IndexedDB untuk foto produk.
@@ -1988,7 +1987,7 @@ function readProductPhotoFileBlob(relativePath,fs=getPhoneFS()){
    if(!result||result.ok!==true||!result.base64)return null;
    base64=result.base64;
   }else if(typeof fs.readBytes==='function'){
-   const result=fs.readBytes(relativePath,0,PRODUCT_PHOTO_MAX_BYTES+4096);
+   const result=fs.readBytes(relativePath,0,PRODUCT_THUMBNAIL_MAX_BYTES+4096);
    if(!result||result.ok!==true||!result.base64)return null;
    base64=result.base64;
   }else return null;
@@ -2004,7 +2003,7 @@ async function putProductPhotoCacheBlob(fileName,blob,fs=getPhoneFS()){
  const path=productPhotoCachePath(fileName);
  if(!path||!(blob instanceof Blob)||!fs||!fs.hasAccess())return false;
  if(typeof fs.mkdir==='function'&&fs.mkdir(PRODUCT_PHOTO_CACHE_DIR)!==true)throw new Error('Folder Cache Thumbnail tidak dapat dibuat.');
- // Thumbnail selalu dikompres ulang; file asli di Produk Kasir tidak disentuh.
+ // Thumbnail disimpan langsung sebagai satu-satunya file foto produk.
  const sourceDataUrl=await blobToDataUrl(blob);
  const thumbnailBlob=await compressProductPhotoToJpeg(sourceDataUrl,PRODUCT_THUMBNAIL_MAX_BYTES);
  if(!(thumbnailBlob instanceof Blob)||thumbnailBlob.size>PRODUCT_THUMBNAIL_MAX_BYTES)throw new Error('Thumbnail gagal mencapai batas 10 KB.');
@@ -2040,25 +2039,13 @@ const productPhotoReadPromises=new Map();
 async function readProductPhotoBlob(fileName,fs=getPhoneFS(),onCacheMiss=null){
  const normalized=normalizeProductPhotoFile(fileName);
  if(!normalized)return null;
- // Thumbnail folder dibaca dahulu. Jika ada, file asli Produk Kasir tidak disentuh.
+ // Semua foto produk hanya dibaca dari Cache Thumbnail; tidak ada fallback ke Produk Kasir.
  try{
   const cached=await getProductPhotoCacheBlob(normalized,fs);
   if(cached)return cached;
- }catch(error){console.warn('Cache folder thumbnail tidak dapat dibaca, mencoba foto asli:',error);}
- const pending=productPhotoReadPromises.get(normalized);
- if(pending){if(typeof onCacheMiss==='function')onCacheMiss();return pending;}
- const readPromise=(async()=>{
-  if(typeof onCacheMiss==='function')onCacheMiss();
-  if(!fs||!fs.hasAccess())return null;
-  const blob=readProductPhotoFileBlob(`Produk Kasir/${normalized}`,fs);
-  if(!blob)return null;
-  try{await putProductPhotoCacheBlob(normalized,blob,fs);}
-  catch(error){console.warn('Foto terbaca tetapi gagal disimpan ke folder Cache Thumbnail:',normalized,error);}
-  return blob;
- })();
- productPhotoReadPromises.set(normalized,readPromise);
- try{return await readPromise;}
- finally{if(productPhotoReadPromises.get(normalized)===readPromise)productPhotoReadPromises.delete(normalized);}
+ }catch(error){console.warn('Cache Thumbnail gagal dibaca:',normalized,error);}
+ if(typeof onCacheMiss==='function')onCacheMiss();
+ return null;
 }
 function productPhotoBlobObjectUrl(blob){
  if(!(blob instanceof Blob))return '';
@@ -2102,7 +2089,7 @@ function canvasToJpegBlob(canvas,quality){
   }catch(error){reject(error);}
  });
 }
-async function compressProductPhotoToJpeg(sourceDataUrl,maxBytes=PRODUCT_PHOTO_MAX_BYTES){
+async function compressProductPhotoToJpeg(sourceDataUrl,maxBytes=PRODUCT_THUMBNAIL_MAX_BYTES){
  if(!/^data:image\//i.test(String(sourceDataUrl||'')))throw new Error('Foto produk belum tersedia untuk dikompres.');
  let bitmap=null,image=null,width=0,height=0;
  try{
@@ -2171,42 +2158,27 @@ async function ensureProductPhotoFile(product,fs=getPhoneFS()){
  const hasDataUrl=/^data:image\//i.test(currentPhoto);
  const needsWrite=hasDataUrl&&(product.photoDataDirty===true||!currentFile||currentFile!==targetFile);
  if(needsWrite){
-  const jpgBlob=await compressProductPhotoToJpeg(currentPhoto,PRODUCT_PHOTO_MAX_BYTES);
-  if(jpgBlob.size>PRODUCT_PHOTO_MAX_BYTES)throw new Error('Ukuran foto hasil kompresi masih melebihi 100 KB.');
-  const base64=await blobToBase64(jpgBlob);
-  writeProductPhotoBytes(`Produk Kasir/${targetFile}`,base64);
-  // Keep only the filename in the product model; the cached image bytes live in IndexedDB.
+  // Foto baru langsung dikompres maksimal 10 KB dan hanya ditulis ke Cache Thumbnail.
+  const thumbnailBlob=await compressProductPhotoToJpeg(currentPhoto,PRODUCT_THUMBNAIL_MAX_BYTES);
+  if(!(thumbnailBlob instanceof Blob)||thumbnailBlob.size>PRODUCT_THUMBNAIL_MAX_BYTES)throw new Error('Ukuran thumbnail hasil kompresi masih melebihi 10 KB.');
+  const base64=await blobToBase64(thumbnailBlob);
+  if(typeof fs.mkdir==='function'&&fs.mkdir(PRODUCT_PHOTO_CACHE_DIR)!==true)throw new Error('Folder Cache Thumbnail tidak dapat dibuat.');
+  writeProductPhotoBytes(productPhotoCachePath(targetFile),base64);
   product.photo=targetFile;
   product.photoFile=targetFile;
   product.photoDataDirty=false;
-  try{await putProductPhotoCacheBlob(targetFile,jpgBlob);}
-  catch(error){console.warn('Foto tersimpan di folder tetapi cache IndexedDB gagal diperbarui:',targetFile,error);}
   productPhotoFailedFiles.delete(targetFile);
   if(currentFile&&currentFile!==targetFile){
-   try{await deleteProductPhotoCacheBlob(currentFile);}catch(error){console.warn('Cache foto lama gagal dibersihkan:',currentFile,error);}
+   try{await deleteProductPhotoCacheBlob(currentFile,fs);}catch(error){console.warn('Cache foto lama gagal dibersihkan:',currentFile,error);}
   }
   return targetFile;
  }
  if(currentFile){
-  if(currentFile!==targetFile){
-   let previousData=currentPhoto.startsWith('data:image/')?currentPhoto:'';
-   if(!previousData){
-    const previousBlob=await readProductPhotoBlob(currentFile,fs);
-    if(previousBlob)previousData=await blobToDataUrl(previousBlob);
-   }
-   if(previousData){
-    product.photo=previousData;
-    product.photoDataDirty=true;
-    return ensureProductPhotoFile(product,fs);
-   }
-  }
+  if(currentFile!==targetFile&&hasDataUrl){product.photoDataDirty=true;return ensureProductPhotoFile(product,fs);}
   product.photoFile=currentFile;
   return currentFile;
  }
- if(hasDataUrl){
-  product.photoDataDirty=true;
-  return ensureProductPhotoFile(product,fs);
- }
+ if(hasDataUrl){product.photoDataDirty=true;return ensureProductPhotoFile(product,fs);}
  return '';
 }
 function hydrateProductPhotosFromFolder(rows,fs=getPhoneFS()){
@@ -2220,15 +2192,23 @@ function hydrateProductPhotosFromFolder(rows,fs=getPhoneFS()){
 }
 async function removeUnusedProductPhotoFiles(fs=getPhoneFS()){
  if(!fs||!fs.hasAccess())return;
+ // Migrasikan foto lama yang masih dipakai ke Cache Thumbnail, lalu hapus semua JPG dari Produk Kasir.
  const used=new Set(products.map(product=>normalizeProductPhotoFile(product.photoFile||(!/^data:image\//i.test(String(product.photo||''))?product.photo:''))).filter(Boolean));
  const entries=fs.list('Produk Kasir')||[];
  for(const entry of entries){
-  if(entry.isDirectory||! /\.jpe?g$/i.test(entry.name)||used.has(entry.name))continue;
-  try{fs.delete(`Produk Kasir/${entry.name}`);}catch(error){console.warn('Foto produk lama gagal dihapus:',entry.name,error);}
-  try{await deleteProductPhotoCacheBlob(entry.name);}catch(error){console.warn('Cache foto produk lama gagal dihapus:',entry.name,error);}
+  if(entry.isDirectory||! /\.jpe?g$/i.test(entry.name))continue;
+  try{
+   if(used.has(entry.name)){
+    const cached=await getProductPhotoCacheBlob(entry.name,fs);
+    if(!cached){
+     const legacyBlob=readProductPhotoFileBlob(`Produk Kasir/${entry.name}`,fs);
+     if(legacyBlob)await putProductPhotoCacheBlob(entry.name,legacyBlob,fs);
+    }
+   }
+   fs.delete(`Produk Kasir/${entry.name}`);
+  }catch(error){console.warn('Migrasi/penghapusan foto produk lama gagal:',entry.name,error);}
  }
 }
-
 async function refreshProductsFromFolder(force=false,showError=false){
  if(folderReadBusy)return false;
  const fs=getPhoneFS();
@@ -2454,7 +2434,7 @@ async function loadProductPhotoFrame(frame,{showShimmer=false}={}){
  const file=normalizeProductPhotoFile(marker?.dataset.photoFile||'');
  if(!marker||!file)return;
  frame.dataset.photoStarted='1';
- // Shimmer hanya dimulai jika Cache Thumbnail miss dan file asli perlu dibaca dari Produk Kasir.
+ // Shimmer hanya dimulai saat file foto belum tersedia di Cache Thumbnail.
  const startShimmer=()=>{
   if(!showShimmer||!frame.isConnected||frame.dataset.photoFinished==='1'||frame._photoShimmerTimer)return;
   frame.classList.add('product-photo-loading');
