@@ -3,6 +3,19 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<script id="rekapinyu-mobile-entry-login-guard">
+/* Aplikasi mobile selalu masuk melalui halaman login sebelum dashboard dirender.
+   Hindari redirect berulang jika URL saat ini memang halaman login. */
+(function () {
+  'use strict';
+  var loginUrl = 'https://rekapinyu.web.id/login';
+  var currentPath = String(window.location.pathname || '/').replace(/\/+$/, '') || '/';
+  var normalizedPath = currentPath.toLowerCase();
+  var isLoginPath = normalizedPath === '/login' || normalizedPath === '/login.html';
+  if (isLoginPath) return;
+  window.location.replace(loginUrl);
+})();
+</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300,0,0">
 <title>Rekapinyu - Manajemen Kasir Toko Sembako, Grosir & Kelontong.</title>
 <style>
