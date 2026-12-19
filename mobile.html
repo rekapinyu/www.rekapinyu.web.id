@@ -965,43 +965,7 @@ body { min-height: 100%; }
   body.mobile-cashier-menu .inventory-price {display:block!important}
   body.mobile-cashier-menu .productmeta {display:flex!important;font-size:8px!important}
   body.mobile-cashier-menu .add {display:none!important}
-  body.mobile-cashier-menu .cart-fab {
-    display:grid!important; position:fixed!important; z-index:1320!important;
-    left:auto!important; right:max(16px,env(safe-area-inset-right))!important;
-    bottom:104px!important; width:58px!important;height:58px!important;
-    border:0!important;border-radius:50%!important;background:#2563eb!important;color:#fff!important;
-    box-shadow:0 5px 16px #1d4ed84a!important;
-    padding:0!important;place-items:center!important;align-content:center!important;justify-content:center!important;
-    box-sizing:border-box!important;overflow:visible!important;
-  }
-  body.mobile-cashier-menu .cart-fab svg {display:block!important;width:28px!important;height:28px!important;margin:0!important;align-self:center!important;justify-self:center!important;stroke:#fff!important;stroke-width:2.2!important;fill:none!important;stroke-linecap:round!important;stroke-linejoin:round!important}
-  body.mobile-cashier-menu .cart-fab-count {
-    position:absolute!important;top:-3px!important;right:-3px!important;
-    min-width:19px!important;width:auto!important;height:19px!important;padding:0 4px!important;
-    display:flex!important;align-items:center!important;justify-content:center!important;
-    box-sizing:border-box!important;border:2px solid #fff!important;border-radius:20px!important;
-    background:#ef4444!important;color:#fff!important;font-size:9px!important;font-weight:700!important;
-    line-height:1!important;text-align:center!important;white-space:nowrap!important;
-  }
-  body.mobile-cashier-menu .cart-drawer-backdrop {
-    display:block!important;position:fixed!important;inset:0!important;z-index:1300!important;
-    background:#10182770!important;opacity:0!important;visibility:hidden!important;
-    pointer-events:none!important;
-  }
-  body.mobile-cashier-menu .cart-drawer-backdrop.is-open {
-    opacity:1!important;visibility:visible!important;pointer-events:auto!important;
-  }
-  body.mobile-cashier-menu .order.cart-drawer-panel {
-    display:flex!important;position:fixed!important;z-index:1310!important;
-    left:0!important;right:0!important;bottom:0!important;top:auto!important;
-    width:100%!important;height:min(78dvh,680px)!important;max-height:calc(100dvh - 24px)!important;
-    min-height:0!important;margin:0!important;padding:0!important;
-    border:1px solid #e1e7ef!important;border-radius:18px 18px 0 0!important;
-    background:#fff!important;box-shadow:0 -8px 30px #17264a20!important;
-    pointer-events:none!important;overflow:hidden!important;
-  }
-  body.mobile-cashier-menu .order.cart-drawer-panel.is-open {;pointer-events:auto!important;
-  }
+  /* Cart button, backdrop, and drawer are defined once in the final mobile rules. */
   body.mobile-cashier-menu .order.cart-drawer-panel .orderhead {
     display:flex!important;flex:0 0 43px!important;align-items:center!important;
     min-height:43px!important;padding:0 15px!important;border-bottom:1px solid #edf0f4!important;
@@ -1637,7 +1601,7 @@ body { min-height: 100%; }
     z-index:1311!important;
     transform:translateY(calc(-80px - max(12px, env(safe-area-inset-bottom))))!important;
   }
-  #cartDrawerBackdrop{position:fixed!important;inset:0!important;z-index:1300!important;background:rgba(16,24,39,.40)!important;opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity 90ms linear!important;will-change:opacity;}
+  #cartDrawerBackdrop{display:block!important;position:fixed!important;inset:0!important;z-index:1300!important;background:rgba(16,24,39,.40)!important;opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity 90ms linear!important;will-change:opacity;}
   #cartDrawerBackdrop.is-open{opacity:1!important;visibility:visible!important;pointer-events:auto!important}
 }
 @media screen and (max-width:390px){
@@ -3956,6 +3920,7 @@ function openCartDrawer(){
  backdrop.classList.add('is-open');
  backdrop.setAttribute('aria-hidden','false');
  button.setAttribute('aria-expanded','true');
+ button.setAttribute('aria-label','Tutup keranjang');
  document.body.classList.add('cart-drawer-body-open');
 }
 function closeCartDrawer(){
@@ -3963,6 +3928,7 @@ function closeCartDrawer(){
  document.getElementById('cartDrawerBackdrop').classList.remove('is-open');
  document.getElementById('cartDrawerBackdrop').setAttribute('aria-hidden','true');
  document.getElementById('cartFab').setAttribute('aria-expanded','false');
+ document.getElementById('cartFab').setAttribute('aria-label','Buka keranjang');
  document.body.classList.remove('cart-drawer-body-open');
 }
 async function saveCartDrawer(){
@@ -4256,16 +4222,11 @@ document.addEventListener('click', event => {
 navigateMobileView('beranda');
 
 const cartFabButton=document.getElementById('cartFab');
-let cartFabPointerActivationAt=0;
-// Touch/pen membuka panel pada pointerup, tanpa menunggu click sintetis WebView.
-cartFabButton.addEventListener('pointerup',event=>{
- if(event.pointerType==='mouse'&&event.button!==0)return;
- cartFabPointerActivationAt=performance.now();
- openCartDrawer();
-},{passive:true});
-// Click tetap mendukung keyboard/aksesibilitas dan browser tanpa Pointer Events.
+// Satu event click menangani tap Android, mouse, dan keyboard tanpa pengunci waktu.
+// openCartDrawer() bertindak sebagai toggle: buka, tutup, lalu dapat dibuka lagi.
 cartFabButton.addEventListener('click',event=>{
- if(event.detail>0&&performance.now()-cartFabPointerActivationAt<800)return;
+ event.preventDefault();
+ event.stopPropagation();
  openCartDrawer();
 });
 document.getElementById('cartSaveBtn').addEventListener('click', openKasirPayment);
@@ -6609,17 +6570,19 @@ body.home-role-auth-open {overflow:hidden!important}
   body.mobile-cashier-menu .rekapinyu-grid-card .product-admin-actions {display:none!important}
 
   /* Tombol keranjang mengambang tepat di atas dock seperti referensi. */
-  body.mobile-cashier-menu .cart-fab {
+  body.mobile-cashier-menu #cartFab.cart-fab {
     display:grid!important;position:fixed!important;
     right:14px!important;left:auto!important;
     bottom:calc(97px + env(safe-area-inset-bottom,0px))!important;
-    z-index:1320!important;
+    z-index:2147483001!important;
     width:55px!important;height:55px!important;min-width:55px!important;min-height:55px!important;
     margin:0!important;padding:0!important;
     place-items:center!important;
     border:0!important;border-radius:50%!important;
     background:#2563eb!important;color:#fff!important;
     box-shadow:0 7px 20px rgba(37,99,235,.30)!important;
+    pointer-events:auto!important;touch-action:manipulation!important;
+    -webkit-tap-highlight-color:transparent!important;isolation:isolate!important;
   }
   body.mobile-cashier-menu .cart-fab svg {
     display:block!important;width:27px!important;height:27px!important;
