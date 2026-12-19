@@ -1765,7 +1765,7 @@ let cart=new Map(),cartSources=new Map(),discount=0,currentMobileMenu='kasir';
 let targetDirectoryHandle=null,productDirectoryHandle=null,productFolderReady=false,lastJsonSignature='',folderReadBusy=false;
 // FreeWebToApk SAF bridge: the APK grants one phone folder and all paths below
 // are relative to that folder. Browser File System Access remains as desktop fallback.
-const PHONE_DATA_DIRS=['Input Data','Kasbon','Pengeluaran','Produk Kasir','Transaksi Kasir'];
+const PHONE_DATA_DIRS=['Input Data','Kasbon','Pengeluaran','Produk Kasir','Cache Thumbnail','Transaksi Kasir'];
 let phoneStorageMode=true,phoneFolderName='';
 const PHONE_FOLDER_NAME_KEY='rekapinyu_selected_phone_folder_name_v1';
 function getPhoneFS(){return window.WebToApkFS&&typeof window.WebToApkFS.hasAccess==='function'?window.WebToApkFS:null;}
@@ -1971,62 +1971,51 @@ function jsonContentFingerprint(value){
 }
 
 const PRODUCT_PHOTO_MAX_BYTES=100*1024;
-// Foto produk hanya menggunakan cache persisten IndexedDB (Blob), bukan Map/localStorage.
-const PRODUCT_PHOTO_CACHE_DB='rekapinyu_product_photo_cache_v1';
-const PRODUCT_PHOTO_CACHE_STORE='photos';
-let productPhotoCacheDbPromise=null;
-function openProductPhotoCacheDB(){
- if(productPhotoCacheDbPromise)return productPhotoCacheDbPromise;
- productPhotoCacheDbPromise=new Promise((resolve,reject)=>{
-  if(!('indexedDB' in window)){reject(new Error('IndexedDB tidak tersedia pada WebView ini.'));return;}
-  const request=indexedDB.open(PRODUCT_PHOTO_CACHE_DB,1);
-  request.onupgradeneeded=()=>{
-   const db=request.result;
-   if(!db.objectStoreNames.contains(PRODUCT_PHOTO_CACHE_STORE))db.createObjectStore(PRODUCT_PHOTO_CACHE_STORE);
-  };
-  request.onsuccess=()=>{
-   const db=request.result;
-   db.onversionchange=()=>{db.close();productPhotoCacheDbPromise=null;};
-   resolve(db);
-  };
-  request.onerror=()=>reject(request.error||new Error('Gagal membuka IndexedDB foto produk.'));
-  request.onblocked=()=>reject(new Error('IndexedDB foto produk sedang digunakan tab lain.'));
- });
- productPhotoCacheDbPromise.catch(()=>{productPhotoCacheDbPromise=null;});
- return productPhotoCacheDbPromise;
-}
-async function getProductPhotoCacheBlob(fileName){
- const key=normalizeProductPhotoFile(fileName);if(!key)return null;
- const db=await openProductPhotoCacheDB();
- return new Promise((resolve,reject)=>{
-  const tx=db.transaction(PRODUCT_PHOTO_CACHE_STORE,'readonly');
-  const request=tx.objectStore(PRODUCT_PHOTO_CACHE_STORE).get(key);
-  request.onsuccess=()=>resolve(request.result instanceof Blob?request.result:null);
-  request.onerror=()=>reject(request.error||new Error('Gagal membaca cache foto produk.'));
- });
-}
-async function putProductPhotoCacheBlob(fileName,blob){
+// Cache thumbnail foto produk disimpan sebagai JPG di folder pilihan HP:
+// Cache Thumbnail/<nama-produk>.jpg. Tidak memakai IndexedDB untuk foto produk.
+const PRODUCT_PHOTO_CACHE_DIR='Cache Thumbnail';
+function productPhotoCachePath(fileName){
  const key=normalizeProductPhotoFile(fileName);
- if(!key||!(blob instanceof Blob))return false;
- const db=await openProductPhotoCacheDB();
- return new Promise((resolve,reject)=>{
-  const tx=db.transaction(PRODUCT_PHOTO_CACHE_STORE,'readwrite');
-  tx.objectStore(PRODUCT_PHOTO_CACHE_STORE).put(blob,key);
-  tx.oncomplete=()=>resolve(true);
-  tx.onerror=()=>reject(tx.error||new Error('Gagal menyimpan cache foto produk.'));
-  tx.onabort=()=>reject(tx.error||new Error('Penyimpanan cache foto produk dibatalkan.'));
- });
+ return key?`${PRODUCT_PHOTO_CACHE_DIR}/${key}`:'';
 }
-async function deleteProductPhotoCacheBlob(fileName){
- const key=normalizeProductPhotoFile(fileName);if(!key)return false;
- const db=await openProductPhotoCacheDB();
- return new Promise((resolve,reject)=>{
-  const tx=db.transaction(PRODUCT_PHOTO_CACHE_STORE,'readwrite');
-  tx.objectStore(PRODUCT_PHOTO_CACHE_STORE).delete(key);
-  tx.oncomplete=()=>resolve(true);
-  tx.onerror=()=>reject(tx.error||new Error('Gagal menghapus cache foto produk.'));
-  tx.onabort=()=>reject(tx.error||new Error('Penghapusan cache foto produk dibatalkan.'));
- });
+function readProductPhotoFileBlob(relativePath,fs=getPhoneFS()){
+ if(!relativePath||!fs||!fs.hasAccess())return null;
+ let base64='';
+ try{
+  if(typeof fs.readAll==='function'){
+   const result=fs.readAll(relativePath);
+   if(!result||result.ok!==true||!result.base64)return null;
+   base64=result.base64;
+  }else if(typeof fs.readBytes==='function'){
+   const result=fs.readBytes(relativePath,0,PRODUCT_PHOTO_MAX_BYTES+4096);
+   if(!result||result.ok!==true||!result.base64)return null;
+   base64=result.base64;
+  }else return null;
+  return base64ToJpegBlob(base64);
+ }catch(error){console.warn('Gagal membaca thumbnail foto:',relativePath,error);return null;}
+}
+async function getProductPhotoCacheBlob(fileName,fs=getPhoneFS()){
+ const path=productPhotoCachePath(fileName);
+ if(!path)return null;
+ return readProductPhotoFileBlob(path,fs);
+}
+async function putProductPhotoCacheBlob(fileName,blob,fs=getPhoneFS()){
+ const path=productPhotoCachePath(fileName);
+ if(!path||!(blob instanceof Blob)||!fs||!fs.hasAccess())return false;
+ if(typeof fs.mkdir==='function'&&fs.mkdir(PRODUCT_PHOTO_CACHE_DIR)!==true)throw new Error('Folder Cache Thumbnail tidak dapat dibuat.');
+ const base64=await blobToBase64(blob);
+ writeProductPhotoBytes(path,base64);
+ return true;
+}
+async function deleteProductPhotoCacheBlob(fileName,fs=getPhoneFS()){
+ const path=productPhotoCachePath(fileName);
+ if(!path||!fs||!fs.hasAccess())return false;
+ try{
+  const stat=typeof fs.stat==='function'?fs.stat(path):null;
+  if(stat&&stat.ok===false)return true;
+  if(typeof fs.delete==='function')return fs.delete(path)===true;
+  return false;
+ }catch(error){console.warn('Gagal menghapus thumbnail cache:',path,error);return false;}
 }
 function base64ToJpegBlob(base64){
  const clean=String(base64||'').replace(/^data:image\/[^;]+;base64,/i,'').replace(/\s/g,'');
@@ -2041,40 +2030,26 @@ function blobToDataUrl(blob){
   reader.readAsDataURL(blob);
  });
 }
-// Promise map ini hanya mencegah pembacaan SAF ganda yang sedang berlangsung.
-// Cache foto permanen tetap satu-satunya IndexedDB; tidak ada cache Map foto.
+// Satu pembacaan aktif per nama file, dipakai bersama oleh menu Kasir dan Produk Kasir.
 const productPhotoReadPromises=new Map();
 async function readProductPhotoBlob(fileName,fs=getPhoneFS(),onCacheMiss=null){
  const normalized=normalizeProductPhotoFile(fileName);
  if(!normalized)return null;
- // IndexedDB selalu diperiksa lebih dahulu. Cache hit langsung dipakai tanpa shimmer.
+ // Thumbnail folder dibaca dahulu. Jika ada, file asli Produk Kasir tidak disentuh.
  try{
-  const cached=await getProductPhotoCacheBlob(normalized);
+  const cached=await getProductPhotoCacheBlob(normalized,fs);
   if(cached)return cached;
- }catch(error){console.warn('Cache IndexedDB foto produk tidak dapat dibaca, mencoba folder HP:',error);}
- // Jika menu lain sedang membaca file yang sama, gunakan proses yang sedang berjalan.
+ }catch(error){console.warn('Cache folder thumbnail tidak dapat dibaca, mencoba foto asli:',error);}
  const pending=productPhotoReadPromises.get(normalized);
  if(pending){if(typeof onCacheMiss==='function')onCacheMiss();return pending;}
  const readPromise=(async()=>{
   if(typeof onCacheMiss==='function')onCacheMiss();
   if(!fs||!fs.hasAccess())return null;
-  try{
-   const path=`Produk Kasir/${normalized}`;
-   let base64='';
-   if(typeof fs.readAll==='function'){
-    const result=fs.readAll(path);
-    if(!result||result.ok!==true||!result.base64)return null;
-    base64=result.base64;
-   }else if(typeof fs.readBytes==='function'){
-    const result=fs.readBytes(path,0,PRODUCT_PHOTO_MAX_BYTES+4096);
-    if(!result||result.ok!==true||!result.base64)return null;
-    base64=result.base64;
-   }else return null;
-   const blob=base64ToJpegBlob(base64);
-   try{await putProductPhotoCacheBlob(normalized,blob);}
-   catch(error){console.warn('Foto terbaca tetapi gagal disimpan ke IndexedDB:',normalized,error);}
-   return blob;
-  }catch(error){console.warn('Foto produk gagal dibaca dari subfolder Produk Kasir:',normalized,error);return null;}
+  const blob=readProductPhotoFileBlob(`Produk Kasir/${normalized}`,fs);
+  if(!blob)return null;
+  try{await putProductPhotoCacheBlob(normalized,blob,fs);}
+  catch(error){console.warn('Foto terbaca tetapi gagal disimpan ke folder Cache Thumbnail:',normalized,error);}
+  return blob;
  })();
  productPhotoReadPromises.set(normalized,readPromise);
  try{return await readPromise;}
