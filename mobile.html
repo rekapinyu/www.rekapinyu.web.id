@@ -1945,7 +1945,107 @@ function jsonContentFingerprint(value){
 }
 
 const PRODUCT_PHOTO_MAX_BYTES=100*1024;
-const productPhotoReadCache=new Map();
+// Foto produk hanya menggunakan cache persisten IndexedDB (Blob), bukan Map/localStorage.
+const PRODUCT_PHOTO_CACHE_DB='rekapinyu_product_photo_cache_v1';
+const PRODUCT_PHOTO_CACHE_STORE='photos';
+let productPhotoCacheDbPromise=null;
+function openProductPhotoCacheDB(){
+ if(productPhotoCacheDbPromise)return productPhotoCacheDbPromise;
+ productPhotoCacheDbPromise=new Promise((resolve,reject)=>{
+  if(!('indexedDB' in window)){reject(new Error('IndexedDB tidak tersedia pada WebView ini.'));return;}
+  const request=indexedDB.open(PRODUCT_PHOTO_CACHE_DB,1);
+  request.onupgradeneeded=()=>{
+   const db=request.result;
+   if(!db.objectStoreNames.contains(PRODUCT_PHOTO_CACHE_STORE))db.createObjectStore(PRODUCT_PHOTO_CACHE_STORE);
+  };
+  request.onsuccess=()=>{
+   const db=request.result;
+   db.onversionchange=()=>{db.close();productPhotoCacheDbPromise=null;};
+   resolve(db);
+  };
+  request.onerror=()=>reject(request.error||new Error('Gagal membuka IndexedDB foto produk.'));
+  request.onblocked=()=>reject(new Error('IndexedDB foto produk sedang digunakan tab lain.'));
+ });
+ productPhotoCacheDbPromise.catch(()=>{productPhotoCacheDbPromise=null;});
+ return productPhotoCacheDbPromise;
+}
+async function getProductPhotoCacheBlob(fileName){
+ const key=normalizeProductPhotoFile(fileName);if(!key)return null;
+ const db=await openProductPhotoCacheDB();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(PRODUCT_PHOTO_CACHE_STORE,'readonly');
+  const request=tx.objectStore(PRODUCT_PHOTO_CACHE_STORE).get(key);
+  request.onsuccess=()=>resolve(request.result instanceof Blob?request.result:null);
+  request.onerror=()=>reject(request.error||new Error('Gagal membaca cache foto produk.'));
+ });
+}
+async function putProductPhotoCacheBlob(fileName,blob){
+ const key=normalizeProductPhotoFile(fileName);
+ if(!key||!(blob instanceof Blob))return false;
+ const db=await openProductPhotoCacheDB();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(PRODUCT_PHOTO_CACHE_STORE,'readwrite');
+  tx.objectStore(PRODUCT_PHOTO_CACHE_STORE).put(blob,key);
+  tx.oncomplete=()=>resolve(true);
+  tx.onerror=()=>reject(tx.error||new Error('Gagal menyimpan cache foto produk.'));
+  tx.onabort=()=>reject(tx.error||new Error('Penyimpanan cache foto produk dibatalkan.'));
+ });
+}
+async function deleteProductPhotoCacheBlob(fileName){
+ const key=normalizeProductPhotoFile(fileName);if(!key)return false;
+ const db=await openProductPhotoCacheDB();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(PRODUCT_PHOTO_CACHE_STORE,'readwrite');
+  tx.objectStore(PRODUCT_PHOTO_CACHE_STORE).delete(key);
+  tx.oncomplete=()=>resolve(true);
+  tx.onerror=()=>reject(tx.error||new Error('Gagal menghapus cache foto produk.'));
+  tx.onabort=()=>reject(tx.error||new Error('Penghapusan cache foto produk dibatalkan.'));
+ });
+}
+function base64ToJpegBlob(base64){
+ const clean=String(base64||'').replace(/^data:image\/[^;]+;base64,/i,'').replace(/\s/g,'');
+ const binary=atob(clean),bytes=new Uint8Array(binary.length);
+ for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+ return new Blob([bytes],{type:'image/jpeg'});
+}
+function blobToDataUrl(blob){
+ return new Promise((resolve,reject)=>{
+  const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||''));
+  reader.onerror=()=>reject(reader.error||new Error('Foto tidak dapat dikonversi.'));
+  reader.readAsDataURL(blob);
+ });
+}
+async function readProductPhotoBlob(fileName,fs=getPhoneFS()){
+ const normalized=normalizeProductPhotoFile(fileName);
+ if(!normalized)return null;
+ // Selalu periksa cache persisten terlebih dahulu; file SAF hanya dibaca saat cache kosong.
+ try{
+  const cached=await getProductPhotoCacheBlob(normalized);
+  if(cached)return cached;
+ }catch(error){console.warn('Cache IndexedDB foto produk tidak dapat dibaca, mencoba folder HP:',error);}
+ if(!fs||!fs.hasAccess())return null;
+ try{
+  const path=`Produk Kasir/${normalized}`;
+  let base64='';
+  if(typeof fs.readAll==='function'){
+   const result=fs.readAll(path);
+   if(!result||result.ok!==true||!result.base64)return null;
+   base64=result.base64;
+  }else if(typeof fs.readBytes==='function'){
+   const result=fs.readBytes(path,0,PRODUCT_PHOTO_MAX_BYTES+4096);
+   if(!result||result.ok!==true||!result.base64)return null;
+   base64=result.base64;
+  }else return null;
+  const blob=base64ToJpegBlob(base64);
+  try{await putProductPhotoCacheBlob(normalized,blob);}
+  catch(error){console.warn('Foto terbaca tetapi gagal disimpan ke IndexedDB:',normalized,error);}
+  return blob;
+ }catch(error){console.warn('Foto produk gagal dibaca dari subfolder Produk Kasir:',normalized,error);return null;}
+}
+function productPhotoBlobObjectUrl(blob){
+ if(!(blob instanceof Blob))return '';
+ try{return URL.createObjectURL(blob);}catch(error){console.warn('URL foto produk gagal dibuat:',error);return '';}
+}
 function normalizeProductPhotoFile(value){
  const raw=String(value||'').trim().split('/').pop().split(String.fromCharCode(92)).pop();
  if(!raw||/^data:image\//i.test(raw)||/^(https?:|blob:)/i.test(raw))return '';
@@ -2044,27 +2144,7 @@ function writeProductPhotoBytes(relativePath,base64){
  if(!result||result.ok!==true)throw new Error(`Gagal menyimpan foto ${relativePath}: ${result?.error||'penulisan file JPG gagal'}`);
  return result;
 }
-function readProductPhotoDataUrl(fileName,fs=getPhoneFS()){
- const normalized=normalizeProductPhotoFile(fileName);
- if(!normalized||!fs||!fs.hasAccess())return '';
- if(productPhotoReadCache.has(normalized))return productPhotoReadCache.get(normalized);
- try{
-  const path=`Produk Kasir/${normalized}`;
-  let base64='';
-  if(typeof fs.readAll==='function'){
-   const result=fs.readAll(path);
-   if(!result||result.ok!==true||!result.base64)return '';
-   base64=result.base64;
-  }else if(typeof fs.readBytes==='function'){
-   const result=fs.readBytes(path,0,PRODUCT_PHOTO_MAX_BYTES+4096);
-   if(!result||result.ok!==true||!result.base64)return '';
-   base64=result.base64;
-  }else return '';
-  const dataUrl=`data:image/jpeg;base64,${base64}`;
-  productPhotoReadCache.set(normalized,dataUrl);
-  return dataUrl;
- }catch(error){console.warn('Foto produk gagal dibaca dari subfolder Produk Kasir:',normalized,error);return '';}
-}
+
 async function ensureProductPhotoFile(product,fs=getPhoneFS()){
  if(!product||!fs||!fs.hasAccess())return '';
  const currentPhoto=String(product.photo||'').trim();
@@ -2077,16 +2157,25 @@ async function ensureProductPhotoFile(product,fs=getPhoneFS()){
   if(jpgBlob.size>PRODUCT_PHOTO_MAX_BYTES)throw new Error('Ukuran foto hasil kompresi masih melebihi 100 KB.');
   const base64=await blobToBase64(jpgBlob);
   writeProductPhotoBytes(`Produk Kasir/${targetFile}`,base64);
-  const compressedDataUrl=`data:image/jpeg;base64,${base64}`;
-  product.photo=compressedDataUrl;
+  // Keep only the filename in the product model; the cached image bytes live in IndexedDB.
+  product.photo=targetFile;
   product.photoFile=targetFile;
   product.photoDataDirty=false;
-  productPhotoReadCache.set(targetFile,compressedDataUrl);productPhotoFailedFiles.delete(targetFile);
+  try{await putProductPhotoCacheBlob(targetFile,jpgBlob);}
+  catch(error){console.warn('Foto tersimpan di folder tetapi cache IndexedDB gagal diperbarui:',targetFile,error);}
+  productPhotoFailedFiles.delete(targetFile);
+  if(currentFile&&currentFile!==targetFile){
+   try{await deleteProductPhotoCacheBlob(currentFile);}catch(error){console.warn('Cache foto lama gagal dibersihkan:',currentFile,error);}
+  }
   return targetFile;
  }
  if(currentFile){
   if(currentFile!==targetFile){
-   const previousData=currentPhoto.startsWith('data:image/')?currentPhoto:readProductPhotoDataUrl(currentFile,fs);
+   let previousData=currentPhoto.startsWith('data:image/')?currentPhoto:'';
+   if(!previousData){
+    const previousBlob=await readProductPhotoBlob(currentFile,fs);
+    if(previousBlob)previousData=await blobToDataUrl(previousBlob);
+   }
    if(previousData){
     product.photo=previousData;
     product.photoDataDirty=true;
@@ -2111,13 +2200,14 @@ function hydrateProductPhotosFromFolder(rows,fs=getPhoneFS()){
   if(fileName)product.photoFile=fileName;
  }
 }
-function removeUnusedProductPhotoFiles(fs=getPhoneFS()){
+async function removeUnusedProductPhotoFiles(fs=getPhoneFS()){
  if(!fs||!fs.hasAccess())return;
  const used=new Set(products.map(product=>normalizeProductPhotoFile(product.photoFile||(!/^data:image\//i.test(String(product.photo||''))?product.photo:''))).filter(Boolean));
  const entries=fs.list('Produk Kasir')||[];
  for(const entry of entries){
-  if(entry.isDirectory||!/\.jpe?g$/i.test(entry.name)||used.has(entry.name))continue;
-  try{fs.delete(`Produk Kasir/${entry.name}`);productPhotoReadCache.delete(entry.name);}catch(_){}
+  if(entry.isDirectory||! /\.jpe?g$/i.test(entry.name)||used.has(entry.name))continue;
+  try{fs.delete(`Produk Kasir/${entry.name}`);}catch(error){console.warn('Foto produk lama gagal dihapus:',entry.name,error);}
+  try{await deleteProductPhotoCacheBlob(entry.name);}catch(error){console.warn('Cache foto produk lama gagal dihapus:',entry.name,error);}
  }
 }
 
@@ -2277,7 +2367,7 @@ async function writeProductsToJson(){
    try{fs.delete(`Produk Kasir/${entry.name}`);}catch(_){}
   }
  }
- removeUnusedProductPhotoFiles(fs);
+ await removeUnusedProductPhotoFiles(fs);
  lastJsonSignature='';
  persistProductCacheSnapshot();
  Promise.resolve().then(()=>window.__rekapinyuSyncProdukBarcodeCollection?.(products)).catch(error=>console.warn('Sinkronisasi barcode tertunda:',error));
@@ -2314,12 +2404,6 @@ function productPhotoInlineSource(product){
  return /^data:image\//i.test(value)||/^https?:\/\//i.test(value)||/^blob:/i.test(value)?value:'';
 }
 function productHasPhoto(product){return !!(productPhotoFileReference(product)||productPhotoInlineSource(product));}
-function productPhotoSource(p){
- const inline=productPhotoInlineSource(p);
- if(inline)return inline;
- const file=productPhotoFileReference(p);
- return file?readProductPhotoDataUrl(file):'';
-}
 function productPhotoMarkup(product,alt){
  // File lokal hanya ditampilkan sebagai placeholder. Tidak ada readAll/readBytes
  // di proses render: foto diambil oleh loader batch setelah kartu terpasang.
@@ -2346,42 +2430,45 @@ function finishProductPhotoFrame(frame,img,marker,ok){
   if(marker)marker.hidden=false;
  }
 }
-function loadProductPhotoFrame(frame,{showShimmer=false}={}){
+async function loadProductPhotoFrame(frame,{showShimmer=false}={}){
  if(!frame||frame.dataset.photoStarted==='1')return;
  const marker=frame.querySelector('.product-placeholder-icon[data-photo-file]');
  const file=normalizeProductPhotoFile(marker?.dataset.photoFile||'');
  if(!marker||!file)return;
  frame.dataset.photoStarted='1';
- const photoAlreadyRead=productPhotoReadCache.has(file);
- const shimmerEnabled=!!showShimmer&&!photoAlreadyRead&&!productPhotoFailedFiles.has(file);
- if(shimmerEnabled){
+ // Shimmer hanya efek visual: maksimal 3 detik per foto, berhenti begitu foto siap.
+ if(showShimmer){
   frame.classList.add('product-photo-loading');
-  // Shimmer is a short cue, not an endless loading animation.
   frame._photoShimmerTimer=setTimeout(()=>{
    frame.classList.remove('product-photo-loading');
    frame._photoShimmerTimer=null;
-  },680);
+  },3000);
  }
- const readAndAttach=()=>{
+ try{
+  const blob=await readProductPhotoBlob(file);
   if(!frame.isConnected){
    if(frame._photoShimmerTimer){clearTimeout(frame._photoShimmerTimer);frame._photoShimmerTimer=null;}
    frame.classList.remove('product-photo-loading');
    return;
   }
-  const src=productPhotoReadCache.get(file)||readProductPhotoDataUrl(file);
-  if(!src){productPhotoFailedFiles.add(file);finishProductPhotoFrame(frame,null,marker,false);return;}
+  if(!blob){productPhotoFailedFiles.add(file);finishProductPhotoFrame(frame,null,marker,false);return;}
+  const objectUrl=productPhotoBlobObjectUrl(blob);
+  if(!objectUrl){productPhotoFailedFiles.add(file);finishProductPhotoFrame(frame,null,marker,false);return;}
   const img=document.createElement('img');
   img.className='product-photo-img';img.alt=marker.dataset.photoAlt||'';
   img.decoding='async';img.loading='eager';
   img.style.cssText='display:block;position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;object-fit:cover;object-position:center;z-index:2;opacity:0;transition:opacity .14s ease';
-  img.addEventListener('load',()=>finishProductPhotoFrame(frame,img,marker,img.naturalWidth>0),{once:true});
-  img.addEventListener('error',()=>finishProductPhotoFrame(frame,img,marker,false),{once:true});
+  const releaseUrl=()=>{try{URL.revokeObjectURL(objectUrl);}catch(_){}};
+  img.addEventListener('load',()=>{finishProductPhotoFrame(frame,img,marker,img.naturalWidth>0);releaseUrl();},{once:true});
+  img.addEventListener('error',()=>{finishProductPhotoFrame(frame,img,marker,false);releaseUrl();},{once:true});
   frame.appendChild(img);
-  img.src=src;
-  if(img.complete)finishProductPhotoFrame(frame,img,marker,img.naturalWidth>0);
- };
- // Let the shimmer paint before the synchronous APK file bridge is called.
- setTimeout(readAndAttach,shimmerEnabled?45:0);
+  img.src=objectUrl;
+  if(img.complete){finishProductPhotoFrame(frame,img,marker,img.naturalWidth>0);releaseUrl();}
+ }catch(error){
+  console.warn('Foto produk gagal dimuat melalui IndexedDB:',file,error);
+  productPhotoFailedFiles.add(file);
+  finishProductPhotoFrame(frame,null,marker,false);
+ }
 }
 function loadProductPhotoBatch(state,count,{showShimmer=false}={}){
  if(!state||state!==productPhotoBatchState||state.busy)return;
@@ -2775,14 +2862,34 @@ function changeQty(id,delta){
  }
  renderCart();updateCartFabCount();
 }
+async function hydrateCartProductPhotos(){
+ const host=document.getElementById('cart');if(!host)return;
+ const markers=[...host.querySelectorAll('[data-cart-photo-file]')];
+ for(const marker of markers){
+  if(!marker.isConnected||marker.dataset.photoStarted==='1')continue;
+  marker.dataset.photoStarted='1';
+  const file=normalizeProductPhotoFile(marker.dataset.cartPhotoFile||'');
+  if(!file)continue;
+  try{
+   const blob=await readProductPhotoBlob(file);
+   if(!blob||!marker.isConnected)continue;
+   const url=productPhotoBlobObjectUrl(blob);if(!url)continue;
+   const img=document.createElement('img');img.alt=marker.dataset.photoAlt||'';img.decoding='async';
+   img.onload=()=>{try{URL.revokeObjectURL(url);}catch(_){}};
+   img.onerror=()=>{try{URL.revokeObjectURL(url);}catch(_){}};
+   img.src=url;marker.replaceWith(img);
+  }catch(error){console.warn('Foto thumbnail keranjang gagal dimuat:',file,error);}
+ }
+}
 function renderCart(){
  const entries=[...cart.entries()];
  const compactDrawer=window.matchMedia('(orientation: landscape) and (max-width: 1100px)').matches||(document.body.classList.contains('mobile-cashier-menu')&&window.matchMedia('(orientation: portrait) and (max-width: 1100px)').matches);
  document.getElementById('cart').innerHTML=entries.length?entries.map(([key,qty])=>{
   const meta=getCartLineMeta(key),id=meta.productId??key,source=String(meta.source||'manual');
   const product=findProductById(id);if(!product)return '';
-  const photoSrc=productPhotoSource(product)||product.imageUrl||product.image;
-  const photo=photoSrc?`<img src="${escapeHtml(photoSrc)}" alt="${escapeHtml(product.name)}" decoding="async">`:`<span class="product-placeholder-icon" aria-hidden="true">▣</span>`;
+  const photoFile=productPhotoFileReference(product);
+  const photoSrc=productPhotoInlineSource(product)||product.imageUrl||product.image;
+  const photo=photoSrc?`<img src="${escapeHtml(photoSrc)}" alt="${escapeHtml(product.name)}" decoding="async">`:photoFile?`<span class="product-placeholder-icon" data-cart-photo-file="${escapeHtml(photoFile)}" data-photo-alt="${escapeHtml(product.name)}" aria-hidden="true">▣</span>`:`<span class="product-placeholder-icon" aria-hidden="true">▣</span>`;
   // Barcode tetap dipakai untuk identifikasi dan pengurangan stok, tetapi kode
   // barcode tidak ditampilkan pada keterangan item keranjang.
   const unitLabel=source==='barcode'?'':source==='ecer'?'ECER / PCS':String(product.unit||product.desc||'MANUAL').toUpperCase();
@@ -2800,6 +2907,8 @@ function renderCart(){
  document.getElementById('discount').textContent=money(discount);
  document.getElementById('total').textContent=money(total);
  updateCartFabCount();
+ // Thumbnail keranjang mengambil Blob dari IndexedDB; folder HP hanya dibaca jika cache kosong.
+ hydrateCartProductPhotos();
 }
 function toast(msg){let el=document.getElementById('toast');if(!el)return;if(el.parentElement!==document.body)document.body.appendChild(el);el.textContent=msg;el.classList.toggle('barcode-toast',/barcode|radar|pemindaian|scanner|scan/i.test(String(msg)));el.style.display='block';clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>{el.style.display='none';el.classList.remove('barcode-toast')},2200)}
 document.getElementById('search').addEventListener('input',renderProducts);
@@ -3132,11 +3241,23 @@ document.getElementById('saveProductBtn').addEventListener('click',saveManagedPr
 
 let editingProductId=null, editedPhotoDataUrl=null;
 const productEditModal=document.getElementById('productEditModal');
+let editProductPhotoObjectUrl='';
 function setProductEditPhotoPreview(src,icon='📦'){
  const img=document.getElementById('editProductPhotoPreview');
  const fallback=document.getElementById('editProductPhotoFallback');
+ if(editProductPhotoObjectUrl){try{URL.revokeObjectURL(editProductPhotoObjectUrl);}catch(_){}editProductPhotoObjectUrl='';}
  if(src){img.src=src;img.style.display='block';fallback.style.display='none';}
  else{img.removeAttribute('src');img.style.display='none';fallback.textContent=icon||'📦';fallback.style.display='block';}
+}
+async function loadProductEditPhotoFromCache(product){
+ const file=productPhotoFileReference(product);if(!file)return;
+ const id=String(product.id),blob=await readProductPhotoBlob(file);
+ if(!blob||String(editingProductId)!==id||!productEditModal.classList.contains('is-open'))return;
+ const url=productPhotoBlobObjectUrl(blob);if(!url)return;
+ const img=document.getElementById('editProductPhotoPreview');
+ if(editProductPhotoObjectUrl){try{URL.revokeObjectURL(editProductPhotoObjectUrl);}catch(_){}}
+ editProductPhotoObjectUrl=url;img.src=url;img.style.display='block';
+ document.getElementById('editProductPhotoFallback').style.display='none';
 }
 function openProductEdit(id){
  if(!productFolderReady||!productDirectoryHandle){toast('Pilih Folder Target terlebih dahulu');return;}
@@ -3149,14 +3270,17 @@ function openProductEdit(id){
  document.getElementById('editProductStockManual').value=String(Math.max(0,Math.floor(Number(product.stockManual)||0)));
  document.getElementById('editProductStockEcer').value=String(Math.max(0,Math.floor(Number(product.stockEcer??product.ecerStock??product.pcsStock)||0)));
  document.getElementById('editProductPhotoInput').value='';
- setProductEditPhotoPreview(productPhotoSource(product),product.icon);
+ const editInlinePhoto=productPhotoInlineSource(product);
+ setProductEditPhotoPreview(editInlinePhoto,product.icon);
  productEditModal.classList.add('is-open');productEditModal.setAttribute('aria-hidden','false');
+ if(!editInlinePhoto)loadProductEditPhotoFromCache(product).catch(error=>console.warn('Foto pratinjau edit produk gagal dimuat:',error));
  document.body.classList.add('product-edit-open');
  document.getElementById('editProductName').focus({preventScroll:true});
 }
 function closeProductEdit(){
  productEditModal.classList.remove('is-open');productEditModal.setAttribute('aria-hidden','true');
  document.body.classList.remove('product-edit-open');editingProductId=null;editedPhotoDataUrl=null;
+ if(editProductPhotoObjectUrl){try{URL.revokeObjectURL(editProductPhotoObjectUrl);}catch(_){}editProductPhotoObjectUrl='';}
  document.getElementById('editProductPhotoInput').value='';
 }
 document.getElementById('productEditClose').addEventListener('click',closeProductEdit);
@@ -6131,7 +6255,7 @@ body.home-role-auth-open {overflow:hidden!important}
 .rekapinyu-card-top .productpic.product-photo-loading::before{
  content:"";position:absolute;inset:0;z-index:3;pointer-events:none;
  background:linear-gradient(105deg,#e9edf2 20%,#f8fafc 38%,#e9edf2 58%);
- background-size:220% 100%;animation:rekapinyuPhotoShimmer .62s ease-out 1 forwards;
+ background-size:220% 100%;animation:rekapinyuPhotoShimmer 3s ease-in-out 1 forwards;
 }
 .rekapinyu-card-top .productpic .product-placeholder-icon{position:relative;z-index:1}
 @media screen and (max-width:1100px){
