@@ -2600,15 +2600,12 @@ async function ensureProductPhotoFile(product,fs=getPhoneFS()){
  return '';
 }
 function hydrateProductPhotosFromFolder(rows,fs=getPhoneFS()){
+ // Hydrasi hanya metadata nama file. Foto tidak dibaca saat JSON dimuat;
+ // pembacaan fisik dilakukan bertahap oleh loader kartu produk (3 lalu 5).
  if(!Array.isArray(rows)||!fs||!fs.hasAccess())return;
  for(const product of rows){
-  let fileName=normalizeProductPhotoFile(product.photoFile||(!/^data:image\//i.test(String(product.photo||''))?product.photo:''));
-  if(!fileName)continue;
-  product.photoFile=fileName;
-  if(!/^data:image\//i.test(String(product.photo||''))){
-   const loaded=readProductPhotoDataUrl(fileName,fs);
-   if(loaded)product.photo=loaded;
-  }
+  const fileName=normalizeProductPhotoFile(product.photoFile||(!/^data:image\//i.test(String(product.photo||''))&&!/^(https?:|blob:)/i.test(String(product.photo||''))?product.photo:''));
+  if(fileName)product.photoFile=fileName;
  }
 }
 function removeUnusedProductPhotoFiles(fs=getPhoneFS()){
@@ -2791,46 +2788,109 @@ async function restoreProductFolderOnStartup(){
  }
 }
 function renderCategories(){}
+function productPhotoFileReference(product){
+ const value=String(product?.photo||'').trim();
+ return normalizeProductPhotoFile(product?.photoFile||(!/^data:image\//i.test(value)&&!/^(https?:|blob:)/i.test(value)?value:''));
+}
+function productPhotoInlineSource(product){
+ const value=String(product?.photo||'').trim();
+ return /^data:image\//i.test(value)||/^https?:\/\//i.test(value)||/^blob:/i.test(value)?value:'';
+}
+function productHasPhoto(product){return !!(productPhotoFileReference(product)||productPhotoInlineSource(product));}
 function productPhotoSource(p){
- const value=String(p?.photo||'').trim();
- if(/^data:image\//i.test(value)||/^https?:\/\//i.test(value)||/^blob:/i.test(value))return value;
- const file=normalizeProductPhotoFile(p?.photoFile||value);
+ const inline=productPhotoInlineSource(p);
+ if(inline)return inline;
+ const file=productPhotoFileReference(p);
  return file?readProductPhotoDataUrl(file):'';
 }
 function productPhotoMarkup(product,alt){
- const src=productPhotoSource(product);
+ // File lokal hanya ditampilkan sebagai placeholder. Tidak ada readAll/readBytes
+ // di proses render: foto diambil oleh loader batch setelah kartu terpasang.
+ const file=productPhotoFileReference(product);
+ if(file)return `<span class="product-placeholder-icon" data-photo-file="${escapeHtml(file)}" data-photo-alt="${escapeHtml(alt)}" aria-hidden="true">▣</span>`;
+ const src=productPhotoInlineSource(product);
  if(src)return `<img class="product-photo-img" loading="lazy" decoding="async" src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" style="width:100%;height:100%;object-fit:contain;position:relative;z-index:1">`;
  return `<span class="product-placeholder-icon" aria-hidden="true">▣</span>`;
 }
+let productPhotoBatchState=null;
+function productPhotoScrollPosition(root){return root===window?(window.scrollY||document.documentElement.scrollTop||0):(root?.scrollTop||0);}
+function productPhotoViewportBottom(root){return root===window?window.innerHeight:(root?.getBoundingClientRect().bottom||window.innerHeight);}
+function finishProductPhotoFrame(frame,img,marker,ok){
+ if(!frame||frame.dataset.photoFinished==='1')return;
+ frame.dataset.photoFinished='1';
+ frame.classList.remove('product-photo-loading');
+ if(ok){
+  img.classList.add('is-loaded');
+  if(marker)marker.hidden=true;
+ }else{
+  if(img?.parentNode)img.remove();
+  if(marker)marker.hidden=false;
+ }
+}
+function loadProductPhotoFrame(frame){
+ if(!frame||frame.dataset.photoStarted==='1')return;
+ const marker=frame.querySelector('.product-placeholder-icon[data-photo-file]');
+ const file=normalizeProductPhotoFile(marker?.dataset.photoFile||'');
+ if(!marker||!file)return;
+ frame.dataset.photoStarted='1';
+ frame.classList.add('product-photo-loading');
+ const src=readProductPhotoDataUrl(file);
+ if(!src){finishProductPhotoFrame(frame,null,marker,false);return;}
+ const img=document.createElement('img');
+ img.className='product-photo-img';img.alt=marker.dataset.photoAlt||'';
+ img.decoding='async';img.loading='eager';
+ img.style.cssText='display:block;position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;object-fit:cover;object-position:center;z-index:2;opacity:0;transition:opacity .16s ease';
+ img.addEventListener('load',()=>{finishProductPhotoFrame(frame,img,marker,img.naturalWidth>0);img.style.opacity='1';},{once:true});
+ img.addEventListener('error',()=>finishProductPhotoFrame(frame,img,marker,false),{once:true});
+ frame.appendChild(img);
+ img.src=src;
+ if(img.complete)finishProductPhotoFrame(frame,img,marker,img.naturalWidth>0);
+}
+function loadProductPhotoBatch(state,count){
+ if(!state||state!==productPhotoBatchState||state.busy)return;
+ state.busy=true;
+ const end=Math.min(state.frames.length,state.nextIndex+count);
+ for(;state.nextIndex<end;state.nextIndex++)loadProductPhotoFrame(state.frames[state.nextIndex]);
+ state.busy=false;
+ if(state.nextIndex>=state.frames.length&&state.scrollRoot&&state.scrollHandler){
+  state.scrollRoot.removeEventListener('scroll',state.scrollHandler);
+  state.scrollHandler=null;
+ }
+}
 function activateProductPhotoLoading(host){
- const images=[...host.querySelectorAll('.rekapinyu-card-top .productpic img.product-photo-img')];
- const finish=(frame,img,ok)=>{
-  if(img.dataset.photoFinished==='1')return;
-  img.dataset.photoFinished='1';
-  frame.classList.remove('product-photo-loading');
-  if(ok){
-   img.classList.add('is-loaded');
-   const placeholder=frame.querySelector('.product-placeholder-icon');
-   if(placeholder)placeholder.hidden=true;
-  }else{
-   img.remove();
-   if(!frame.querySelector('.product-placeholder-icon')){
-    const placeholder=document.createElement('span');
-    placeholder.className='product-placeholder-icon';
-    placeholder.setAttribute('aria-hidden','true');
-    placeholder.textContent='▣';
-    frame.appendChild(placeholder);
-   }
-  }
- };
- images.forEach(img=>{
-  const frame=img.closest('.productpic');
-  if(!frame)return;
+ const previous=productPhotoBatchState;
+ if(previous?.scrollRoot&&previous.scrollHandler)previous.scrollRoot.removeEventListener('scroll',previous.scrollHandler);
+ const inlineImages=[...host.querySelectorAll('.rekapinyu-card-top .productpic img.product-photo-img')];
+ inlineImages.forEach(img=>{
+  const frame=img.closest('.productpic');if(!frame)return;
   frame.classList.add('product-photo-loading');
-  if(img.complete){finish(frame,img,img.naturalWidth>0);return;}
-  img.addEventListener('load',()=>finish(frame,img,img.naturalWidth>0),{once:true});
-  img.addEventListener('error',()=>finish(frame,img,false),{once:true});
+  const finish=ok=>finishProductPhotoFrame(frame,img,null,ok);
+  if(img.complete){finish(img.naturalWidth>0);return;}
+  img.addEventListener('load',()=>finish(img.naturalWidth>0),{once:true});
+  img.addEventListener('error',()=>finish(false),{once:true});
  });
+ const frames=[...host.querySelectorAll('.rekapinyu-card-top .productpic')]
+  .filter(frame=>!!frame.querySelector('.product-placeholder-icon[data-photo-file]'));
+ frames.forEach(frame=>{frame.classList.add('product-photo-loading');frame.removeAttribute('data-photo-started');frame.removeAttribute('data-photo-finished');});
+ const scrollRoot=host.closest('.main')||window;
+ const state={host,frames,nextIndex:0,scrollRoot,scrollHandler:null,busy:false,scheduled:true,lastTriggerScroll:productPhotoScrollPosition(scrollRoot)};
+ productPhotoBatchState=state;
+ // Batas pembacaan awal: tepat 3 foto file lokal.
+ requestAnimationFrame(()=>{state.scheduled=false;loadProductPhotoBatch(state,3);});
+ if(frames.length>3){
+  state.scrollHandler=()=>{
+   if(state!==productPhotoBatchState||state.busy||state.scheduled||state.nextIndex>=state.frames.length)return;
+   const position=productPhotoScrollPosition(scrollRoot);
+   if(position-state.lastTriggerScroll<120)return;
+   const nextFrame=state.frames[state.nextIndex];
+   const rect=nextFrame?.getBoundingClientRect();
+   const viewportBottom=productPhotoViewportBottom(scrollRoot);
+   if(!rect||rect.top>viewportBottom+170)return;
+   state.lastTriggerScroll=position;state.scheduled=true;
+   requestAnimationFrame(()=>{state.scheduled=false;loadProductPhotoBatch(state,5);});
+  };
+  scrollRoot.addEventListener('scroll',state.scrollHandler,{passive:true});
+ }
 }
 const kasirProductGroups=new Map();
 function kasirProductUnitList(p){
@@ -2855,8 +2915,8 @@ function buildKasirProductGroups(){
   const stockManual=variants.reduce((n,p)=>n+Math.max(0,Number(p.stockManual??p.manualStock??p.stokManual??0)||0),0);
   const stockBarcode=variants.reduce((n,p)=>n+getProductBarcodeRows(p).reduce((a,row)=>a+Math.max(0,Number(row.stock)||0),0),0);
   const stockEcer=variants.reduce((n,p)=>n+Math.max(0,Number(p.stockEcer??p.stokEcer??p.ecerStock??0)||0),0);
-  const photoProduct=variants.find(product=>productPhotoSource(product))||first;
-  kasirProductGroups.set(id,{id,name:String(first.name||name),category:first.category||'',photo:productPhotoSource(photoProduct),photoFile:photoProduct.photoFile||'',price:Number(first.price)||0,cost:Number(first.cost)||0,stockManual,stockBarcode,stockEcer,units,variants});
+  const photoProduct=variants.find(productHasPhoto)||first;
+  kasirProductGroups.set(id,{id,name:String(first.name||name),category:first.category||'',photo:productPhotoInlineSource(photoProduct),photoFile:productPhotoFileReference(photoProduct),price:Number(first.price)||0,cost:Number(first.cost)||0,stockManual,stockBarcode,stockEcer,units,variants});
  });
  return [...kasirProductGroups.values()];
 }
@@ -2917,7 +2977,7 @@ function renderProducts(){
  }else{
   host.innerHTML=filtered.map(group=>{
    const variants=group.variants;
-   const photoProduct=variants.find(p=>productPhotoSource(p))||variants[0];
+   const photoProduct=variants.find(productHasPhoto)||variants[0];
    const configuredUnit=String(group.variants.find(p=>p.unit||p.satuan)?.unit||group.variants.find(p=>p.unit||p.satuan)?.satuan||'').trim();
    const selectedUnit=selectedUnitFor(group.id,group.units,configuredUnit);
    const options=`<option value="">PILIH</option>${group.units.map(u=>`<option value="${escapeHtml(u)}"${u===selectedUnit?' selected':''}>${escapeHtml(u)}</option>`).join('')}`;
