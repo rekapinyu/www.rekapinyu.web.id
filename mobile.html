@@ -421,7 +421,7 @@ body { min-height: 100%; }
   .products .product { cursor:pointer; -webkit-tap-highlight-color:transparent; }
 }
 @media screen and (orientation:landscape) and (max-width:600px) {
-  .cart-fab { width:52px; height:52px; right:max(11px, env(safe-area-inset-right)); bottom:max(11px, env(safe-area-inset-bottom)); }
+  .cart-fab { width:52px; height:52px; right:max(11px, env(safe-area-inset-right)); bottom:max(11px, env(safe-area-inset-bottom)); touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
   .cart-fab svg { width:24px; height:24px; }
   .order.cart-drawer-panel { width:min(355px, calc(100vw - 44px)) !important; }
   .order.cart-drawer-panel .orderhead { min-height:35px; padding:7px 10px 6px; }
@@ -997,7 +997,7 @@ body { min-height: 100%; }
     width:100%!important;height:min(78dvh,680px)!important;max-height:calc(100dvh - 24px)!important;
     min-height:0!important;margin:0!important;padding:0!important;
     border:1px solid #e1e7ef!important;border-radius:18px 18px 0 0!important;
-    background:#fff!important;box-shadow:0 -8px 30px #17264a20!important;transition:none!important;
+    background:#fff!important;box-shadow:0 -8px 30px #17264a20!important;
     pointer-events:none!important;overflow:hidden!important;
   }
   body.mobile-cashier-menu .order.cart-drawer-panel.is-open {;pointer-events:auto!important;
@@ -1093,13 +1093,8 @@ body { min-height: 100%; }
 }
 
 
-/* Order Details: smooth bottom-sheet motion and simplified action area. */
+/* Gaya aksi drawer; posisi dan gerakan panel ditangani oleh satu aturan drawer. */
 @media screen and (orientation:portrait) and (max-width:1100px) {
-  body.mobile-cashier-menu .order.cart-drawer-panel {;
-    backface-visibility: hidden;
-  }
-  body.mobile-cashier-menu .order.cart-drawer-panel.is-open {
-}
   body.mobile-cashier-menu .order.cart-drawer-panel .summary .payment,
   body.mobile-cashier-menu .order.cart-drawer-panel .summary .placeorder {
     display:none !important;
@@ -1596,10 +1591,13 @@ body { min-height: 100%; }
     flex-direction:column!important;overflow:hidden!important;
     border:1px solid #e1e7ef!important;border-bottom:0!important;
     border-radius:18px 18px 0 0!important;background:#fff!important;
-    box-shadow:0 -8px 30px rgba(23,38,74,.13)!important;transition:none!important;
+    box-shadow:0 -8px 30px rgba(23,38,74,.13)!important;
+    transform:translate3d(0,100%,0)!important;
+    transition:transform 110ms cubic-bezier(.2,.75,.25,1)!important;
+    will-change:transform;backface-visibility:hidden;-webkit-backface-visibility:hidden;
     pointer-events:none!important;box-sizing:border-box!important;
   }
-  #cartDrawer.order.cart-drawer-panel.is-open{;pointer-events:auto!important}
+  #cartDrawer.order.cart-drawer-panel.is-open{transform:translate3d(0,0,0)!important;pointer-events:auto!important}
   #cartDrawer .orderhead{display:flex!important;flex:0 0 64px!important;min-height:64px!important;align-items:center!important;padding:0 28px!important;border-bottom:1px solid #edf0f3!important}
   #cartDrawer .orderhead h2{font-size:20px!important;line-height:1.2!important;font-weight:800!important;color:#17191b!important}
   #cartDrawer .orderhead .more,#cartDrawer .orderselectors{display:none!important}
@@ -1639,7 +1637,7 @@ body { min-height: 100%; }
     z-index:1311!important;
     transform:translateY(calc(-80px - max(12px, env(safe-area-inset-bottom))))!important;
   }
-  #cartDrawerBackdrop{position:fixed!important;inset:0!important;z-index:1300!important;background:rgba(16,24,39,.40)!important;opacity:0!important;visibility:hidden!important;pointer-events:none!important;}
+  #cartDrawerBackdrop{position:fixed!important;inset:0!important;z-index:1300!important;background:rgba(16,24,39,.40)!important;opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity 90ms linear!important;will-change:opacity;}
   #cartDrawerBackdrop.is-open{opacity:1!important;visibility:visible!important;pointer-events:auto!important}
 }
 @media screen and (max-width:390px){
@@ -1904,35 +1902,6 @@ body { min-height: 100%; }
 
 
 
-<style id="rekapinyu-cart-drawer-motion-single">
-/* Gerakan drawer keranjang mobile: satu implementasi tunggal. */
-@media screen and (max-width:1100px) {
-  #cartDrawer.order.cart-drawer-panel {
-    transform:translate3d(0,100%,0);
-    transition:transform 150ms ease-out;
-    will-change:transform;
-    backface-visibility:hidden;
-    -webkit-backface-visibility:hidden;
-  }
-  #cartDrawer.order.cart-drawer-panel.is-open {
-    transform:translate3d(0,0,0);
-    pointer-events:auto;
-  }
-  #cartDrawerBackdrop {
-    transition:opacity 120ms linear;
-    will-change:opacity;
-  }
-  #cartDrawerBackdrop.is-open {
-    opacity:1;
-    visibility:visible;
-    pointer-events:auto;
-  }
-}
-@media (prefers-reduced-motion:reduce) {
-  #cartDrawer.order.cart-drawer-panel,
-  #cartDrawerBackdrop { transition:none; }
-}
-</style>
 
 <style id="rekapinyu-mobile-scanner-status-single">
 @media screen and (max-width:1100px){
@@ -3235,7 +3204,7 @@ function renderCart(){
   const meta=getCartLineMeta(key),id=meta.productId??key,source=String(meta.source||'manual');
   const product=findProductById(id);if(!product)return '';
   const photoSrc=productPhotoSource(product)||product.imageUrl||product.image;
-  const photo=photoSrc?`<img src="${escapeHtml(photoSrc)}" alt="${escapeHtml(product.name)}">`:`<span class="product-placeholder-icon" aria-hidden="true">▣</span>`;
+  const photo=photoSrc?`<img src="${escapeHtml(photoSrc)}" alt="${escapeHtml(product.name)}" decoding="async">`:`<span class="product-placeholder-icon" aria-hidden="true">▣</span>`;
   // Barcode tetap dipakai untuk identifikasi dan pengurangan stok, tetapi kode
   // barcode tidak ditampilkan pada keterangan item keranjang.
   const unitLabel=source==='barcode'?'':source==='ecer'?'ECER / PCS':String(product.unit||product.desc||'MANUAL').toUpperCase();
@@ -3262,7 +3231,6 @@ document.getElementById('clear').onclick=()=>{
  cart.clear();cartSources.clear();discount=0;
  const promo=document.getElementById('promo');if(promo)promo.value='';
  const payment=document.getElementById('payment');if(payment)payment.value='';
- cartDrawerSnapshot={cart:new Map(),cartSources:new Map(),discount:0,promo:'',payment:''};
  renderCart();updateCartFabCount();
  toast('Keranjang berhasil dikosongkan');
 };
@@ -3958,7 +3926,6 @@ async function completeSale({requirePayment=false,closeDrawer=false,paymentData=
  cart.clear();cartSources.clear();discount=0;
  const promo=document.getElementById('promo');if(promo)promo.value='';
  const payment=document.getElementById('payment');if(payment)payment.value='';
- cartDrawerSnapshot=null;
  renderProducts();renderCart();
  if(closeDrawer)closeCartDrawer();
  toast(`Transaksi berhasil. Stok di ${selectedProductsPath()} telah diperbarui.`);
@@ -3967,8 +3934,7 @@ async function completeSale({requirePayment=false,closeDrawer=false,paymentData=
 
 // JSON dibaca saat menu dibuka dan saat aplikasi kembali aktif; tidak ada polling berulang.
 
-// Mobile cart drawer: preserve the cart snapshot until the user saves or cancels.
-let cartDrawerSnapshot=null;
+// Mobile cart drawer: reuse the already-rendered cart content for immediate opening.
 function updateCartFabCount(){
  const count=[...cart.values()].reduce((sum,qty)=>sum+qty,0);
  const badge=document.getElementById('cartFabCount');
@@ -3976,12 +3942,15 @@ function updateCartFabCount(){
 }
 function openCartDrawer(){
  const drawer=document.getElementById('cartDrawer');
- if(drawer.classList.contains('is-open')) return;
- cartDrawerSnapshot={cart:new Map(cart),cartSources:new Map([...cartSources].map(([id,value])=>[id,{...value,usedBarcodes:[...(value?.usedBarcodes||[])]}])),discount,promo:document.getElementById('promo').value,payment:document.getElementById('payment').value};
+ const backdrop=document.getElementById('cartDrawerBackdrop');
+ const button=document.getElementById('cartFab');
+ if(!drawer||!backdrop||!button||drawer.classList.contains('is-open'))return;
+ // Isi keranjang sudah dirender setiap kali berubah. Jangan clone Map/array
+ // saat tombol ditekan: snapshot lama tidak pernah dipakai untuk restore.
  drawer.classList.add('is-open');
- document.getElementById('cartDrawerBackdrop').classList.add('is-open');
- document.getElementById('cartDrawerBackdrop').setAttribute('aria-hidden','false');
- document.getElementById('cartFab').setAttribute('aria-expanded','true');
+ backdrop.classList.add('is-open');
+ backdrop.setAttribute('aria-hidden','false');
+ button.setAttribute('aria-expanded','true');
  document.body.classList.add('cart-drawer-body-open');
 }
 function closeCartDrawer(){
@@ -3994,12 +3963,10 @@ function closeCartDrawer(){
 async function saveCartDrawer(){
  // On the mobile cashier drawer, Simpan finalizes the current sale and writes the reduced stock to JSON.
  const done=await completeSale({requirePayment:false,closeDrawer:true});
- if(done)cartDrawerSnapshot=null;
 }
 function cancelCartDrawer(){
  // Menutup drawer hanya menyembunyikan panel; isi keranjang tetap dipertahankan.
  // Keranjang hanya dikosongkan setelah transaksi berhasil disimpan.
- cartDrawerSnapshot=null;
  closeCartDrawer();
 }
 // Transaksi Kasir: ringkasan harian per shift, mengikuti susunan kartu pada referensi.
@@ -4283,7 +4250,19 @@ document.addEventListener('click', event => {
 // Start on Beranda without firing a synthetic click or rendering product cards.
 navigateMobileView('beranda');
 
-document.getElementById('cartFab').addEventListener('click', openCartDrawer);
+const cartFabButton=document.getElementById('cartFab');
+let cartFabPointerActivationAt=0;
+// Touch/pen membuka panel pada pointerup, tanpa menunggu click sintetis WebView.
+cartFabButton.addEventListener('pointerup',event=>{
+ if(event.pointerType==='mouse'&&event.button!==0)return;
+ cartFabPointerActivationAt=performance.now();
+ openCartDrawer();
+},{passive:true});
+// Click tetap mendukung keyboard/aksesibilitas dan browser tanpa Pointer Events.
+cartFabButton.addEventListener('click',event=>{
+ if(event.detail>0&&performance.now()-cartFabPointerActivationAt<800)return;
+ openCartDrawer();
+});
 document.getElementById('cartSaveBtn').addEventListener('click', openKasirPayment);
 document.getElementById('cartCancelBtn').addEventListener('click', cancelCartDrawer);
 document.getElementById('cartDrawerBackdrop').addEventListener('click', cancelCartDrawer);
@@ -6707,5 +6686,12 @@ body.home-role-auth-open {overflow:hidden!important}
  }
 }
 </style>
+
+<style id="rekapinyu-cart-drawer-reduced-motion">
+@media (prefers-reduced-motion:reduce) and (max-width:1100px){
+ #cartDrawer.order.cart-drawer-panel,#cartDrawerBackdrop{transition:none!important}
+}
+</style>
+
 </body>
 </html>
