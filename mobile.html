@@ -966,7 +966,7 @@ body { min-height: 100%; }
   body.mobile-cashier-menu .productmeta {display:flex!important;font-size:8px!important}
   body.mobile-cashier-menu .add {display:none!important}
   body.mobile-cashier-menu .cart-fab {
-    display:grid!important; position:fixed!important; z-index:1190!important;
+    display:grid!important; position:fixed!important; z-index:1320!important;
     left:auto!important; right:max(16px,env(safe-area-inset-right))!important;
     bottom:104px!important; width:58px!important;height:58px!important;
     border:0!important;border-radius:50%!important;background:#2563eb!important;color:#fff!important;
@@ -3944,7 +3944,12 @@ function openCartDrawer(){
  const drawer=document.getElementById('cartDrawer');
  const backdrop=document.getElementById('cartDrawerBackdrop');
  const button=document.getElementById('cartFab');
- if(!drawer||!backdrop||!button||drawer.classList.contains('is-open'))return;
+ if(!drawer||!backdrop||!button)return;
+ // Tombol tetap dapat disentuh saat drawer terbuka: tekan lagi untuk menutup.
+ if(drawer.classList.contains('is-open')){
+  closeCartDrawer();
+  return;
+ }
  // Isi keranjang sudah dirender setiap kali berubah. Jangan clone Map/array
  // saat tombol ditekan: snapshot lama tidak pernah dipakai untuk restore.
  drawer.classList.add('is-open');
@@ -6608,7 +6613,7 @@ body.home-role-auth-open {overflow:hidden!important}
     display:grid!important;position:fixed!important;
     right:14px!important;left:auto!important;
     bottom:calc(97px + env(safe-area-inset-bottom,0px))!important;
-    z-index:1190!important;
+    z-index:1320!important;
     width:55px!important;height:55px!important;min-width:55px!important;min-height:55px!important;
     margin:0!important;padding:0!important;
     place-items:center!important;
