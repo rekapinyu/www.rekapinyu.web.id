@@ -4,16 +4,29 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <script id="rekapinyu-mobile-entry-login-guard">
-/* Aplikasi mobile selalu masuk melalui halaman login sebelum dashboard dirender.
-   Hindari redirect berulang jika URL saat ini memang halaman login. */
+/* Gerbang login mobile: arahkan pengguna yang belum memiliki sesi valid ke login.
+   Halaman login dan aplikasi memakai origin www yang sama agar sesi lokal terbaca. */
 (function () {
   'use strict';
-  var loginUrl = 'https://rekapinyu.web.id/login';
+  var loginUrl = 'https://www.rekapinyu.web.id/login';
   var currentPath = String(window.location.pathname || '/').replace(/\/+$/, '') || '/';
   var normalizedPath = currentPath.toLowerCase();
   var isLoginPath = normalizedPath === '/login' || normalizedPath === '/login.html';
   if (isLoginPath) return;
-  window.location.replace(loginUrl);
+
+  var session = null;
+  try {
+    var rawSession = window.localStorage.getItem('finance_active_session');
+    session = rawSession ? JSON.parse(rawSession) : null;
+  } catch (error) {
+    console.warn('Sesi login Rekapinyu tidak dapat dibaca:', error);
+  }
+
+  var hasValidSession = !!(
+    session && typeof session === 'object' && !Array.isArray(session) &&
+    (String(session.uid || '').trim() || String(session.phone || '').replace(/\D/g, ''))
+  );
+  if (!hasValidSession) window.location.replace(loginUrl);
 })();
 </script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300,0,0">
@@ -4033,7 +4046,7 @@ async function logoutAndRedirectToLogin(){
     if (typeof toast === 'function') toast('Logout Firebase gagal. Periksa koneksi lalu coba lagi.');
     return; // Do not pretend Firebase logout succeeded or redirect while the account may remain signed in.
   }
-  window.location.replace('https://rekapinyu.web.id/login');
+  window.location.replace('https://www.rekapinyu.web.id/login');
 }
 const mobileLogoutButton = document.querySelector('.mobile-logout');
 if (mobileLogoutButton) {
@@ -5056,7 +5069,7 @@ body.mobile-transaction-menu #transactionKasirScreen .transaction-metric strong.
     }
     removeKeys.forEach(key=>storage.removeItem(key));
    }
-   window.location.replace('https://rekapinyu.web.id/login');
+   window.location.replace('https://www.rekapinyu.web.id/login');
   }catch(error){
    console.error('Logout profil gagal:',error);
    if(profileButton){profileButton.disabled=false;profileButton.removeAttribute('aria-busy');}
