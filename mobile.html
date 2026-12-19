@@ -1971,7 +1971,8 @@ function jsonContentFingerprint(value){
 }
 
 const PRODUCT_PHOTO_MAX_BYTES=100*1024;
-// Cache thumbnail foto produk disimpan sebagai JPG di folder pilihan HP:
+const PRODUCT_THUMBNAIL_MAX_BYTES=10*1024;
+// Cache thumbnail foto produk disimpan sebagai JPG maksimal 10 KB di folder pilihan HP:
 // Cache Thumbnail/<nama-produk>.jpg. Tidak memakai IndexedDB untuk foto produk.
 const PRODUCT_PHOTO_CACHE_DIR='Cache Thumbnail';
 function productPhotoCachePath(fileName){
@@ -2003,7 +2004,11 @@ async function putProductPhotoCacheBlob(fileName,blob,fs=getPhoneFS()){
  const path=productPhotoCachePath(fileName);
  if(!path||!(blob instanceof Blob)||!fs||!fs.hasAccess())return false;
  if(typeof fs.mkdir==='function'&&fs.mkdir(PRODUCT_PHOTO_CACHE_DIR)!==true)throw new Error('Folder Cache Thumbnail tidak dapat dibuat.');
- const base64=await blobToBase64(blob);
+ // Thumbnail selalu dikompres ulang; file asli di Produk Kasir tidak disentuh.
+ const sourceDataUrl=await blobToDataUrl(blob);
+ const thumbnailBlob=await compressProductPhotoToJpeg(sourceDataUrl,PRODUCT_THUMBNAIL_MAX_BYTES);
+ if(!(thumbnailBlob instanceof Blob)||thumbnailBlob.size>PRODUCT_THUMBNAIL_MAX_BYTES)throw new Error('Thumbnail gagal mencapai batas 10 KB.');
+ const base64=await blobToBase64(thumbnailBlob);
  writeProductPhotoBytes(path,base64);
  return true;
 }
@@ -2129,7 +2134,7 @@ async function compressProductPhotoToJpeg(sourceDataUrl,maxBytes=PRODUCT_PHOTO_M
    scale*=0.82;
   }
   if(smallest&&smallest.size<=maxBytes)return smallest;
-  throw new Error('Foto terlalu besar untuk dikompres hingga 100 KB.');
+  throw new Error(`Foto terlalu besar untuk dikompres hingga ${Math.round(maxBytes/1024)} KB.`);
  }finally{
   if(bitmap&&typeof bitmap.close==='function')bitmap.close();
  }
@@ -2449,7 +2454,7 @@ async function loadProductPhotoFrame(frame,{showShimmer=false}={}){
  const file=normalizeProductPhotoFile(marker?.dataset.photoFile||'');
  if(!marker||!file)return;
  frame.dataset.photoStarted='1';
- // Shimmer hanya dimulai jika IndexedDB miss dan file benar-benar perlu dibaca dari folder.
+ // Shimmer hanya dimulai jika Cache Thumbnail miss dan file asli perlu dibaca dari Produk Kasir.
  const startShimmer=()=>{
   if(!showShimmer||!frame.isConnected||frame.dataset.photoFinished==='1'||frame._photoShimmerTimer)return;
   frame.classList.add('product-photo-loading');
@@ -2479,7 +2484,7 @@ async function loadProductPhotoFrame(frame,{showShimmer=false}={}){
   img.src=objectUrl;
   if(img.complete){finishProductPhotoFrame(frame,img,marker,img.naturalWidth>0);releaseUrl();}
  }catch(error){
-  console.warn('Foto produk gagal dimuat melalui IndexedDB:',file,error);
+  console.warn('Foto produk gagal dimuat dari Cache Thumbnail/Produk Kasir:',file,error);
   productPhotoFailedFiles.add(file);
   finishProductPhotoFrame(frame,null,marker,false);
  }
