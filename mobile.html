@@ -504,6 +504,11 @@ body { min-height: 100%; }
 .product-edit-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
 .product-edit-field { display:flex; flex-direction:column; min-width:0; gap:4px; color:#586273; font-size:9px; font-weight:600; }
 .product-edit-field.full { grid-column:1 / -1; }
+.product-edit-barcode-panel { display:flex; flex-direction:column; gap:7px; padding:9px; border:1px solid #dce4ee; border-radius:8px; background:#f8fafc; }
+.product-edit-barcode-panel header { display:flex; align-items:center; justify-content:space-between; color:#475569; font-size:10px; }
+.product-edit-barcode-row { display:grid; grid-template-columns:minmax(0,1fr) 30px 62px; align-items:center; gap:6px; }
+.product-edit-barcode-row span { color:#64748b; font-size:9px; text-align:center; }
+.product-edit-barcode-row input { width:100%; min-width:0; height:30px; padding:0 7px; border:1px solid #dce4ee; border-radius:7px; background:#fff; color:#172033; font:400 10px/1.2 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; box-sizing:border-box; }
 .product-edit-field input, .product-edit-field select {
   width:100%; min-width:0; height:32px; padding:0 8px; border:1px solid #dce4ee; border-radius:7px;
   outline:none; background:#fff; color:#172033; font:400 11px/1.2 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; box-sizing:border-box;
@@ -528,6 +533,7 @@ body { min-height: 100%; }
   .product-edit-field { gap:3px; font-size:8px; }
   .product-edit-field input, .product-edit-field select { height:28px; padding:0 6px; font-size:10px; }
   .product-edit-preview { flex-basis:36px; width:36px; height:36px; }
+  .product-edit-barcode-row { grid-template-columns:minmax(0,1fr) 25px 52px; gap:4px; }
   .product-edit-actions { gap:6px; padding:7px 9px; }
   .product-edit-actions button { min-height:30px; font-size:10px; }
 }
@@ -1740,18 +1746,32 @@ body.mobile-product-menu .rekapinyu-grid-card .product-admin-actions button {pos
   <div class="product-edit-heading"><h2 id="productEditTitle">Edit Produk</h2><button type="button" class="product-edit-close" id="productEditClose" aria-label="Tutup">×</button></div>
   <form id="productEditForm" class="product-edit-form">
    <div class="product-edit-grid">
-    <label class="product-edit-field full">Nama Produk<input id="editProductName" type="text" required autocomplete="off"></label>
-    
-    <label class="product-edit-field">Barcode<input id="editProductBarcode" type="text" autocomplete="off"></label>
-    <label class="product-edit-field">HPP (Rp)<input id="editProductHpp" type="number" min="0" step="1" required></label>
-    <label class="product-edit-field">Harga Jual (Rp)<input id="editProductPrice" type="number" min="1" step="1" required></label>
-    <label class="product-edit-field">Stok Manual<input id="editProductStockManual" type="number" min="0" step="1" required></label>
-    <label class="product-edit-field">Stok Ecer<input id="editProductStockEcer" type="number" min="0" step="1" required></label>
+    <label class="product-edit-field full">Nama Produk<input id="editProductName" type="text" required autocomplete="off" placeholder="Nama Produk"></label>
+    <label class="product-edit-field full">Foto Produk
+     <div class="product-edit-photo-row">
+      <div class="product-edit-preview"><img id="editProductPhotoPreview" alt="Pratinjau foto produk"><span id="editProductPhotoFallback">📦</span></div>
+      <input id="editProductPhotoInput" type="file" accept="image/*" aria-label="Pilih file foto produk">
+     </div>
+    </label>
+    <label class="product-edit-field">HPP (Rp)<input id="editProductHpp" type="number" min="0" step="100" required placeholder="HPP"></label>
+    <label class="product-edit-field">Harga Jual (Rp)<input id="editProductPrice" type="number" min="0" step="100" required placeholder="Harga Jual"></label>
+    <label class="product-edit-field">Satuan
+     <select id="editProductUnit" aria-label="Satuan">
+      <option value="">Satuan</option><option>Bungkus</option><option>Renceng</option><option>Strip</option><option>Bendit</option><option>Pack</option><option>Pcs</option><option>Kaleng</option><option>Slop</option><option>Galon</option><option>Kg</option><option>Ons</option><option>Perempat</option><option>Box</option><option>Ecer</option><option>Setengah</option>
+     </select>
+    </label>
+    <label class="product-edit-field">Stok Manual<input id="editProductStockManual" type="number" min="0" step="1" required placeholder="Stok Manual"></label>
+    <label class="product-edit-field">Stok Ecer<input id="editProductStockEcer" type="number" min="0" step="1" required placeholder="Stok Ecer"></label>
    </div>
-   <div class="product-edit-photo-row">
-    <div class="product-edit-preview"><img id="editProductPhotoPreview" alt="Pratinjau foto produk"><span id="editProductPhotoFallback">📦</span></div>
-    <label class="product-edit-field" style="flex:1 1 auto">Ganti Foto (opsional)<input id="editProductPhotoInput" type="file" accept="image/*"></label>
-   </div>
+   <label class="product-edit-field full">Barcode<input id="editProductBarcode" type="text" autocomplete="off" placeholder="Barcode"></label>
+   <section class="product-edit-barcode-panel" aria-label="Stok Barcode Aktif">
+    <header><strong>Stok Barcode Aktif</strong></header>
+    <div class="product-edit-barcode-row">
+     <input type="text" aria-label="Kode barcode" placeholder="Masukkan barcode">
+     <span>Stok</span>
+     <input type="number" min="0" step="1" value="0" aria-label="Jumlah stok barcode" placeholder="0">
+    </div>
+   </section>
   </form>
   <div class="product-edit-actions"><button type="button" class="product-edit-cancel" id="productEditCancel">Batalkan</button><button type="submit" form="productEditForm" class="product-edit-save" id="productEditSave">Simpan Perubahan</button></div>
  </section>
