@@ -1513,26 +1513,6 @@ body.mobile-product-menu .rekapinyu-grid-card .product-admin-actions button {pos
 
 
 
-<style id="rekapinyu-kasir-cart-white-body-edit-popup-visibility-fix">
-/* Kasir: keep the scrolling cart body uniformly white; keep the cart button above it. */
-@media screen and (max-width:1100px) {
-  #cartDrawer.order.cart-drawer-panel,
-  #cartDrawer #cart.cartitems {
-    background-color:#fff !important;
-  }
-  body.mobile-cashier-menu #cartFab.cart-fab {
-    z-index:1320 !important;
-  }
-  /* Product edit popup must not reveal the Kasir Order Details drawer behind it. */
-  body.product-edit-open #cartDrawer,
-  body.product-edit-open #cartDrawerBackdrop,
-  body.product-edit-open #cartFab {
-    display:none !important;
-    visibility:hidden !important;
-    pointer-events:none !important;
-  }
-}
-</style>
 </head>
 <body>
 <div class="stage">
@@ -6732,6 +6712,33 @@ body.mobile-cashier-menu .rekapinyu-card-top .productpic .product-placeholder-ic
  display:none !important;
  width:0 !important;height:0 !important;min-width:0 !important;min-height:0 !important;
  border:0 !important;background:transparent !important;box-shadow:none !important;
+}
+
+/* Single-source final overrides for the Kasir drawer. Keep these after every drawer rule. */
+@media screen and (max-width:1100px){
+  /* The complete scrolling area and each row stay solid white while scrolling. */
+  #cartDrawer.order.cart-drawer-panel,
+  #cartDrawer.order.cart-drawer-panel #cart.cartitems,
+  #cartDrawer.order.cart-drawer-panel #cart.cartitems .cartitem,
+  #cartDrawer.order.cart-drawer-panel #cart.cartitems .cartitem-compact{
+    background:#fff!important;
+    background-color:#fff!important;
+  }
+  /* Floating cart control remains above the white drawer body and dock. */
+  body.mobile-cashier-menu #cartFab.cart-fab{
+    z-index:2147483001!important;
+  }
+  /* Edit Product is a separate screen: suppress every Kasir drawer layer.
+     Higher selector specificity is intentional so later drawer display rules cannot override it. */
+  body.product-edit-open #cartDrawer.order.cart-drawer-panel,
+  body.product-edit-open #cartDrawerBackdrop,
+  body.product-edit-open #cartFab.cart-fab{
+    display:none!important;
+    visibility:hidden!important;
+    opacity:0!important;
+    pointer-events:none!important;
+    transform:translate3d(0,100%,0)!important;
+  }
 }
 
 /* Laporan Kasir: beri ruang nyata antara kapsul filter dan kartu pertama. */
