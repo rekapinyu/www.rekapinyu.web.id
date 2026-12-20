@@ -471,7 +471,8 @@ body { min-height: 100%; }
 
 
 /* Produk Kasir: Edit/Hapus actions and edit popup. */
-.product-admin-actions { display:flex; width:100%; gap:4px; margin-top:5px; }
+.product-admin-actions { display:flex; position:relative; z-index:12; width:100%; gap:4px; margin-top:5px; pointer-events:auto; }
+.product-admin-actions button { position:relative; z-index:13; pointer-events:auto; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
 .product-admin-actions button {
   flex:1 1 0; min-width:0; height:24px; padding:0 4px; border-radius:6px;
   font:600 9px/1 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
@@ -2742,26 +2743,34 @@ function renderProducts(){
   toast('Stok produk habis');
  });
 }
+/* Satu pengendali aksi Produk Kasir.
+   Semua kartu (termasuk kartu paling akhir dan kartu hasil render ulang)
+   memakai delegasi click pada document; tidak ada handler per-kartu,
+   pointerup ganda, atau pengikatan ulang setelah render. */
 (function bindProductManagerActionsOnce(){
- if(window.__rekapinyuProductManagerActionsBound)return;
- window.__rekapinyuProductManagerActionsBound=true;
- let lastActionButton=null,lastActionAt=0;
- const activate=event=>{
-  const target=event.target instanceof Element?event.target:event.target?.parentElement;
-  const button=target?.closest('[data-edit-product],[data-delete-product]');
-  if(!button)return false;
-  const now=Date.now();
-  if(button===lastActionButton&&now-lastActionAt<650)return true;
-  lastActionButton=button;lastActionAt=now;
-  event.preventDefault();event.stopPropagation();
-  if(button.hasAttribute('data-edit-product'))openProductEdit(button.dataset.editProduct);
-  else deleteManagedProduct(button.dataset.deleteProduct);
-  return true;
- };
- // Pointer-up untuk respons sentuh cepat; click menjadi fallback untuk WebView
- // yang tidak mengirim pointer-up pada tombol paling bawah/terakhir.
- document.addEventListener('pointerup',activate,true);
- document.addEventListener('click',activate,true);
+ const key='__rekapinyuProductManagerActionsV2Bound';
+ if(window[key])return;
+ window[key]=true;
+ document.addEventListener('click',function(event){
+  const rawTarget=event.target;
+  const target=rawTarget&&rawTarget.nodeType===1?rawTarget:rawTarget?.parentElement;
+  if(!target||typeof target.closest!=='function')return;
+  const button=target.closest('#products .product-admin-actions button[data-edit-product], #products .product-admin-actions button[data-delete-product]');
+  if(!button)return;
+  event.preventDefault();
+  event.stopPropagation();
+  if(typeof event.stopImmediatePropagation==='function')event.stopImmediatePropagation();
+  if(button.disabled||button.getAttribute('aria-disabled')==='true')return;
+  const editId=button.getAttribute('data-edit-product');
+  const deleteId=button.getAttribute('data-delete-product');
+  if(editId!==null&&editId!==''){
+   openProductEdit(editId);
+   return;
+  }
+  if(deleteId!==null&&deleteId!==''){
+   deleteManagedProduct(deleteId);
+  }
+ },true);
 })();
 function findProductById(id){return products.find(p=>String(p.id)===String(id));}
 function getProductBarcodes(product){
