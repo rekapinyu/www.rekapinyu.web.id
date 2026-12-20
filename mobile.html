@@ -4226,6 +4226,11 @@ function navigateMobileView(view) {
   const body = document.body;
   const homeScreen = document.getElementById('mobileHome');
 
+  // Tutup popup Edit Produk setiap kali pengguna berpindah menu.
+  // Gunakan fungsi penutupan yang sama agar status, pratinjau foto,
+  // dan object URL dibersihkan dengan benar.
+  if (typeof closeProductEdit === 'function') closeProductEdit();
+
   // Hapus override tampilan Beranda sebelum berpindah menu agar tidak menimpa CSS menu lain.
   if (homeScreen) {
     homeScreen.style.removeProperty('display');
