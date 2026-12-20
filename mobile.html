@@ -519,6 +519,15 @@ body { min-height: 100%; }
 .product-edit-preview img { display:none; width:100%; height:100%; object-fit:contain; padding:2px; box-sizing:border-box; }
 .product-edit-preview span { font-size:20px; line-height:1; }
 .product-edit-photo-row input[type=file] { height:auto; padding:5px; font-size:9px; }
+.product-edit-barcode-panel { display:flex; flex-direction:column; gap:7px; padding:9px; border:1px solid #e5eaf1; border-radius:9px; background:#fbfcfe; }
+.product-edit-barcode-panel>header { display:flex; align-items:center; justify-content:space-between; gap:8px; color:#667085; font-size:10px; }
+.product-edit-barcode-panel>header button { flex:0 0 auto; min-height:27px; padding:0 8px; border:1px solid #bfdbfe; border-radius:6px; background:#eff6ff; color:#1d4ed8; font-size:9px; font-weight:650; }
+.product-edit-barcode-rows { display:flex; flex-direction:column; gap:6px; }
+.product-edit-barcode-row { display:flex; align-items:center; gap:6px; min-width:0; padding:5px; border:1px solid #e5eaf1; border-radius:7px; background:#fff; }
+.product-edit-barcode-row input[type=text] { flex:1 1 auto; width:0; min-width:0; }
+.product-edit-barcode-row .edit-barcode-stock-label { flex:0 0 auto; color:#7b8492; font-size:9px; font-weight:650; }
+.product-edit-barcode-row input[type=number] { flex:0 0 62px; width:62px; }
+.product-edit-barcode-row .edit-barcode-remove { flex:0 0 27px; width:27px; height:27px; padding:0; border:1px solid #fecdd3; border-radius:6px; background:#fff1f2; color:#be123c; font-size:17px; line-height:1; }
 .product-edit-actions { position:sticky; bottom:0; display:flex; flex:0 0 auto; gap:8px; padding:9px 12px; border-top:1px solid #edf1f5; background:#fff; }
 .product-edit-actions button { flex:1 1 0; min-height:35px; border-radius:8px; font:600 11px/1.2 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; cursor:pointer; }
 .product-edit-cancel { border:1px solid #cbd5e1; background:#f8fafc; color:#475569; }
@@ -534,6 +543,10 @@ body { min-height: 100%; }
   .product-edit-field input, .product-edit-field select { height:28px; padding:0 6px; font-size:10px; }
   .product-edit-preview { flex-basis:36px; width:36px; height:36px; }
   .product-edit-barcode-row { grid-template-columns:minmax(0,1fr) 25px 52px; gap:4px; }
+  .product-edit-barcode-panel { padding:7px; gap:5px; }
+  .product-edit-barcode-row { gap:4px; padding:4px; }
+  .product-edit-barcode-row input[type=number] { flex-basis:52px; width:52px; }
+  .product-edit-barcode-row .edit-barcode-remove { flex-basis:24px; width:24px; height:25px; }
   .product-edit-actions { gap:6px; padding:7px 9px; }
   .product-edit-actions button { min-height:30px; font-size:10px; }
 }
@@ -1763,14 +1776,9 @@ body.mobile-product-menu .rekapinyu-grid-card .product-admin-actions button {pos
     <label class="product-edit-field">Stok Manual<input id="editProductStockManual" type="number" min="0" step="1" required placeholder="Stok Manual"></label>
     <label class="product-edit-field">Stok Ecer<input id="editProductStockEcer" type="number" min="0" step="1" required placeholder="Stok Ecer"></label>
    </div>
-   <label class="product-edit-field full">Barcode<input id="editProductBarcode" type="text" autocomplete="off" placeholder="Barcode"></label>
    <section class="product-edit-barcode-panel" aria-label="Stok Barcode Aktif">
-    <header><strong>Stok Barcode Aktif</strong></header>
-    <div class="product-edit-barcode-row">
-     <input type="text" aria-label="Kode barcode" placeholder="Masukkan barcode">
-     <span>Stok</span>
-     <input type="number" min="0" step="1" value="0" aria-label="Jumlah stok barcode" placeholder="0">
-    </div>
+    <header><strong>Stok Barcode Aktif</strong><button type="button" id="addEditProductBarcodeRow">+ Tambah Barcode</button></header>
+    <div class="product-edit-barcode-rows" id="editProductBarcodeRows"></div>
    </section>
   </form>
   <div class="product-edit-actions"><button type="button" class="product-edit-cancel" id="productEditCancel">Batalkan</button><button type="submit" form="productEditForm" class="product-edit-save" id="productEditSave">Simpan Perubahan</button></div>
@@ -3366,11 +3374,17 @@ function openProductEdit(id){
  const product=findProductById(id);if(!product){toast('Produk tidak ditemukan');return;}
  editingProductId=product.id;editedPhotoDataUrl=null;
  document.getElementById('editProductName').value=product.name||'';
- document.getElementById('editProductBarcode').value=product.barcode||'';
+ document.getElementById('editProductUnit').value=product.unit||'';
  document.getElementById('editProductHpp').value=String(Math.round(Number(product.cost??product.price*.8)*1000));
  document.getElementById('editProductPrice').value=String(Math.round(Number(product.price||0)*1000));
  document.getElementById('editProductStockManual').value=String(Math.max(0,Math.floor(Number(product.stockManual)||0)));
  document.getElementById('editProductStockEcer').value=String(Math.max(0,Math.floor(Number(product.stockEcer??product.ecerStock??product.pcsStock)||0)));
+ const editBarcodeRows=document.getElementById('editProductBarcodeRows');
+ editBarcodeRows.replaceChildren();
+ const existingBarcodeRows=getProductBarcodeRows(product);
+ if(existingBarcodeRows.length)existingBarcodeRows.forEach(row=>addEditProductBarcodeRow(row.code,row.stock));
+ else if(product.barcode)addEditProductBarcodeRow(product.barcode,Number(product.barcodeStock??product.stockBarcode)||0);
+ else addEditProductBarcodeRow();
  document.getElementById('editProductPhotoInput').value='';
  const editInlinePhoto=productPhotoInlineSource(product);
  setProductEditPhotoPreview(editInlinePhoto,product.icon);
@@ -3386,6 +3400,16 @@ function closeProductEdit(){
  if(editProductPhotoObjectUrl){try{URL.revokeObjectURL(editProductPhotoObjectUrl);}catch(_){}editProductPhotoObjectUrl='';}
  document.getElementById('editProductPhotoInput').value='';
 }
+function addEditProductBarcodeRow(code='',stock=0){
+ const wrap=document.getElementById('editProductBarcodeRows');if(!wrap)return;
+ const row=document.createElement('div');row.className='product-edit-barcode-row';
+ row.innerHTML='<input class="edit-barcode-code" type="text" inputmode="numeric" autocomplete="off" aria-label="Kode barcode" placeholder="Masukkan barcode"><span class="edit-barcode-stock-label">Stok</span><input class="edit-barcode-qty" type="number" min="0" step="1" value="0" aria-label="Jumlah stok barcode" placeholder="0"><button type="button" class="edit-barcode-remove" aria-label="Hapus barcode">×</button>';
+ row.querySelector('.edit-barcode-code').value=String(code||'');
+ row.querySelector('.edit-barcode-qty').value=String(Math.max(0,Math.floor(Number(stock)||0)));
+ row.querySelector('.edit-barcode-remove').addEventListener('click',()=>{row.remove();if(!wrap.children.length)addEditProductBarcodeRow();});
+ wrap.appendChild(row);
+}
+document.getElementById('addEditProductBarcodeRow').addEventListener('click',()=>addEditProductBarcodeRow());
 document.getElementById('productEditClose').addEventListener('click',closeProductEdit);
 document.getElementById('productEditCancel').addEventListener('click',closeProductEdit);
 productEditModal.addEventListener('click',e=>{if(e.target===productEditModal)closeProductEdit();});
@@ -3406,7 +3430,16 @@ document.getElementById('productEditForm').addEventListener('submit',async event
  const product=findProductById(editingProductId);if(!product){toast('Produk tidak ditemukan');closeProductEdit();if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;}
  const name=document.getElementById('editProductName').value.trim();
  const category='Umum';
- const barcode=document.getElementById('editProductBarcode').value.trim();
+ const unit=document.getElementById('editProductUnit').value;
+ const editBarcodeRows=[...document.querySelectorAll('#editProductBarcodeRows .product-edit-barcode-row')]
+  .map(row=>({code:row.querySelector('.edit-barcode-code').value.trim(),stock:Math.max(0,Math.floor(Number(row.querySelector('.edit-barcode-qty').value)||0))}))
+  .filter(row=>row.code);
+ const seenEditBarcodes=new Set();
+ for(const row of editBarcodeRows){
+  const key=row.code.toLowerCase();
+  if(seenEditBarcodes.has(key)){toast('Kode barcode tidak boleh sama dalam satu produk');document.querySelector('#editProductBarcodeRows .edit-barcode-code')?.focus();if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;}
+  seenEditBarcodes.add(key);
+ }
  const hppRaw=document.getElementById('editProductHpp').value.trim();
  const priceRaw=document.getElementById('editProductPrice').value.trim();
  const stockManualRaw=document.getElementById('editProductStockManual').value;
@@ -3418,17 +3451,10 @@ document.getElementById('productEditForm').addEventListener('submit',async event
  if(!Number.isInteger(stockManual)||stockManual<0||!Number.isInteger(stockEcer)||stockEcer<0){toast('Stok harus berupa bilangan bulat nol atau lebih');if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;}
  if(products.some(p=>String(p.id)!==String(editingProductId)&&p.name.toLowerCase()===name.toLowerCase())){toast('Nama produk sudah digunakan');if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;}
  const before={...product,barcodes:[...(product.barcodes||[])],barcodeStocks:(product.barcodeStocks||[]).map(row=>({...row}))};
- const oldPrimary=String(product.barcode||product.barcodes?.[0]||'').trim();
- let nextBarcodes=getProductBarcodes(product);
- let nextRows=getProductBarcodeRows(product).map(row=>({code:String(row.code||''),stock:Math.max(0,Math.floor(Number(row.stock)||0))}));
- if(oldPrimary&&oldPrimary!==barcode)nextBarcodes=nextBarcodes.filter(code=>code!==oldPrimary);
- if(barcode&&!nextBarcodes.includes(barcode))nextBarcodes.push(barcode);
- nextRows=nextRows.filter(row=>nextBarcodes.includes(row.code));
- for(const code of nextBarcodes)if(!nextRows.some(row=>row.code===code))nextRows.push({code,stock:0});
- nextRows=nextRows.filter(row=>row.code);
- nextBarcodes=nextRows.map(row=>row.code);
+ const nextRows=editBarcodeRows.map(row=>({code:row.code,stock:row.stock}));
+ const nextBarcodes=nextRows.map(row=>row.code);
  const nextBarcodeTotal=nextRows.reduce((sum,row)=>sum+row.stock,0);
- Object.assign(product,{name,category,barcode:nextBarcodes[0]||'',barcodes:nextBarcodes,barcodeStocks:nextRows,barcodeStock:nextBarcodeTotal,cost:hpp/1000,price:price/1000,stockManual,manualStock:stockManual,stockEcer,ecerStock:stockEcer,pcsStock:stockEcer,stockBarcode:nextBarcodeTotal,photo:editedPhotoDataUrl!==null?editedPhotoDataUrl:(product.photo||''),photoFile:product.photoFile||'',photoDataDirty:editedPhotoDataUrl!==null?true:!!product.photoDataDirty});
+ Object.assign(product,{name,category,unit,barcode:nextBarcodes[0]||'',barcodes:nextBarcodes,barcodeStocks:nextRows,barcodeStock:nextBarcodeTotal,cost:hpp/1000,price:price/1000,stockManual,manualStock:stockManual,stockEcer,ecerStock:stockEcer,pcsStock:stockEcer,stockBarcode:nextBarcodeTotal,photo:editedPhotoDataUrl!==null?editedPhotoDataUrl:(product.photo||''),photoFile:product.photoFile||'',photoDataDirty:editedPhotoDataUrl!==null?true:!!product.photoDataDirty});
  try{await writeProductsToJson();}
  catch(error){Object.assign(product,before);renderProducts();renderCart();toast('Edit gagal disimpan ke file JSON stok produk. Periksa izin folder target.');if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;}
  persistProductCacheSnapshot();closeProductEdit();renderProducts();renderCart();toast(`Perubahan file JSON stok ${name} berhasil disimpan.`);if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}
