@@ -4220,6 +4220,15 @@ function scheduleMobileProductRefresh() {
 
 function navigateMobileView(view) {
   const body = document.body;
+  const homeScreen = document.getElementById('mobileHome');
+
+  // Hapus override tampilan Beranda sebelum berpindah menu agar tidak menimpa CSS menu lain.
+  if (homeScreen) {
+    homeScreen.style.removeProperty('display');
+    homeScreen.style.removeProperty('visibility');
+    homeScreen.style.removeProperty('opacity');
+    homeScreen.hidden = false;
+  }
 
   // Always clear every previous view first; this prevents stale screens stacking.
   body.classList.remove(
@@ -4238,6 +4247,13 @@ function navigateMobileView(view) {
 
   if (view === 'beranda') {
     currentMobileMenu = 'beranda';
+    // Pastikan Beranda benar-benar tampil setelah login atau pemulihan dari cache browser.
+    if (homeScreen && window.matchMedia('(max-width: 1100px)').matches) {
+      homeScreen.hidden = false;
+      homeScreen.style.setProperty('display', 'flex', 'important');
+      homeScreen.style.setProperty('visibility', 'visible', 'important');
+      homeScreen.style.setProperty('opacity', '1', 'important');
+    }
     setMobileSidebarActive(0);
     setMobileDockActive('beranda');
     return;
@@ -4495,7 +4511,12 @@ window.addEventListener('load',()=>{
  if('requestIdleCallback' in window)window.requestIdleCallback(hydrateTransactions,{timeout:3000});
  else setTimeout(hydrateTransactions,1800);
 },{once:true});
-window.addEventListener('pageshow',event=>{bindRupiahNominalInputs();wakeRekapinyuScreen(event.persisted?'pageshow-bfcache':'pageshow');});
+window.addEventListener('pageshow',event=>{
+ bindRupiahNominalInputs();
+ // Saat halaman dipulihkan dari BFCache, kelas menu lama dapat membuat #mobileHome tersembunyi.
+ if(event.persisted && window.matchMedia('(max-width: 1100px)').matches) navigateMobileView('beranda');
+ wakeRekapinyuScreen(event.persisted?'pageshow-bfcache':'pageshow');
+});
 window.addEventListener('focus',()=>wakeRekapinyuScreen('focus'));
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden)preserveRekapinyuVisibleCache();
