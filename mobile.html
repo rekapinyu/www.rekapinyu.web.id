@@ -1696,20 +1696,22 @@ body.mobile-product-menu .rekapinyu-grid-card .product-admin-actions button {pos
    <aside class="order cart-drawer-panel" id="cartDrawer">
     <div class="orderhead"><h2>Order Details</h2><button class="more" title="More options">···</button></div>
     <div class="orderselectors"><select aria-label="Order type"><option>Dine In</option><option>Take Away</option><option>Delivery</option></select><select aria-label="Table"><option>Table 21</option><option>Table 01</option><option>Table 02</option><option>Table 03</option><option>Table 04</option></select></div>
-    <div class="itemshead"><strong>Items</strong><button class="clear" id="clear">▤ &nbsp;Clear All</button></div>
-    <div class="cartitems" id="cart"></div>
-    <div class="summary">
-     <div class="sumrow"><span>Subtotal</span><span id="subtotal">Rp. 0</span></div>
-     <div class="sumrow"><span>Tax (10%)</span><span id="tax">Rp. 0</span></div>
-     <div class="sumrow"><span>Discount</span><span id="discount">Rp. 0</span></div>
-     <div class="sumrow total"><span>Total</span><span id="total">Rp. 0</span></div>
-     <div class="promo"><input id="promo" placeholder="Enter promo code..."><button id="apply">Apply</button></div>
-     <select class="payment" id="payment"><option value="">Select payment method</option><option>Cash</option><option>Credit / Debit Card</option><option>E-Wallet</option></select>
-     <button class="placeorder" id="place">Place Order</button>
-    </div>
-    <div class="cart-drawer-actions" aria-label="Aksi keranjang">
-     <button type="button" id="cartCancelBtn" class="cart-drawer-cancel">Batalkan</button>
-     <button type="button" id="cartSaveBtn" class="cart-drawer-save">Simpan</button>
+    <div class="cart-drawer-body" id="cartDrawerBody">
+     <div class="itemshead"><strong>Items</strong><button class="clear" id="clear">▤ &nbsp;Clear All</button></div>
+     <div class="cartitems" id="cart"></div>
+     <div class="summary">
+      <div class="sumrow"><span>Subtotal</span><span id="subtotal">Rp. 0</span></div>
+      <div class="sumrow"><span>Tax (10%)</span><span id="tax">Rp. 0</span></div>
+      <div class="sumrow"><span>Discount</span><span id="discount">Rp. 0</span></div>
+      <div class="sumrow total"><span>Total</span><span id="total">Rp. 0</span></div>
+      <div class="promo"><input id="promo" placeholder="Enter promo code..."><button id="apply">Apply</button></div>
+      <select class="payment" id="payment"><option value="">Select payment method</option><option>Cash</option><option>Credit / Debit Card</option><option>E-Wallet</option></select>
+      <button class="placeorder" id="place">Place Order</button>
+     </div>
+     <div class="cart-drawer-actions" aria-label="Aksi keranjang">
+      <button type="button" id="cartCancelBtn" class="cart-drawer-cancel">Batalkan</button>
+      <button type="button" id="cartSaveBtn" class="cart-drawer-save">Simpan</button>
+     </div>
     </div>
    </aside>
   </div>
@@ -6541,211 +6543,85 @@ body.mobile-cashier-menu .rekapinyu-card-top .productpic .product-placeholder-ic
 </style>
 
 <style id="rekapinyu-cart-single-source">
-.cart-drawer-backdrop { display:none; }
-.cart-fab { display:none; }
-.cart-drawer-actions { display:none; }
-@media screen and (orientation:landscape) and (max-width:1100px) {
-  .cart-fab {
-    position:fixed; right:max(15px, env(safe-area-inset-right)); bottom:max(15px, env(safe-area-inset-bottom));
-    z-index:1090; display:grid; place-items:center; width:58px; height:58px; padding:0;
-    border:0; border-radius:50%; background:#2563eb; color:#fff;
-    box-shadow:0 7px 20px rgba(37,99,235,.34); cursor:pointer;
-    -webkit-tap-highlight-color:transparent;
-  }
-  .cart-fab:active {; background:#1d4ed8; }
-  .cart-fab svg { display:block; width:27px; height:27px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
-  .cart-fab-count {
-    position:absolute; top:-3px; right:-3px; min-width:21px; height:21px; padding:0 5px;
-    display:flex; align-items:center; justify-content:center; border:2px solid #fff; border-radius:999px;
-    background:#0f172a; color:#fff; font:700 10px/1 Arial,sans-serif;
-  }
-  .cart-drawer-backdrop {
-    display:block; position:fixed; inset:0; z-index:1100; background:rgba(15,23,42,.34);
-    opacity:0; visibility:hidden; pointer-events:none;
-    -webkit-tap-highlight-color:transparent;
-  }
-  .cart-item-photo .product-placeholder-icon {
-    display:block; width:auto; height:auto; font-size:18px !important; line-height:1 !important;
-    transform:none !important; filter:none !important; margin:0; padding:0;
-  }
-  .order.cart-drawer-panel .cartitems .empty { padding:26px 8px; font-size:11px; }
-  .cart-drawer-actions {
-    display:flex !important; flex:0 0 auto; gap:8px; padding:7px 13px calc(8px + env(safe-area-inset-bottom));
-    border-top:1px solid #edf1f5; background:#fff; position:relative; z-index:1;
-  }
-  body.cart-drawer-body-open { overflow:hidden !important; }
+.cart-drawer-backdrop{display:none}
+.cart-fab{display:none}
+.cart-drawer-actions{display:none}
+@media screen and (orientation:landscape) and (max-width:1100px){
+ .cart-fab{position:fixed;right:max(15px,env(safe-area-inset-right));bottom:max(15px,env(safe-area-inset-bottom));z-index:1090;display:grid;place-items:center;width:58px;height:58px;padding:0;border:0;border-radius:50%;background:#2563eb;color:#fff;box-shadow:0 7px 20px rgba(37,99,235,.34);cursor:pointer;-webkit-tap-highlight-color:transparent}
+ .cart-fab:active{background:#1d4ed8}
+ .cart-fab svg{display:block;width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+ .cart-fab-count{position:absolute;top:-3px;right:-3px;min-width:21px;height:21px;padding:0 5px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;border-radius:999px;background:#0f172a;color:#fff;font:700 10px/1 Arial,sans-serif}
+ .cart-drawer-backdrop{display:block;position:fixed;inset:0;z-index:1100;background:rgba(15,23,42,.34);opacity:0;visibility:hidden;pointer-events:none;-webkit-tap-highlight-color:transparent}
+ .cart-item-photo .product-placeholder-icon{display:block;width:auto;height:auto;font-size:18px!important;line-height:1!important;transform:none!important;filter:none!important;margin:0;padding:0}
+ .order.cart-drawer-panel .cartitems .empty{padding:26px 8px;font-size:11px}
+ body.cart-drawer-body-open{overflow:hidden!important}
 }
-@media screen and (orientation:landscape) and (max-width:600px) {
-  .cart-fab { width:52px; height:52px; right:max(11px, env(safe-area-inset-right)); bottom:max(11px, env(safe-area-inset-bottom)); touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
-  .cart-fab svg { width:24px; height:24px; }
-  .cart-drawer-actions { padding:7px 10px calc(7px + env(safe-area-inset-bottom)); }
+@media screen and (orientation:landscape) and (max-width:600px){
+ .cart-fab{width:52px;height:52px;right:max(11px,env(safe-area-inset-right));bottom:max(11px,env(safe-area-inset-bottom));touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+ .cart-fab svg{width:24px;height:24px}
 }
-@media screen and (orientation: landscape) and (max-width:1100px) {
-  body.mobile-product-menu .cart-fab { display:none !important; }
+@media screen and (orientation:landscape) and (max-width:1100px){body.mobile-product-menu .cart-fab{display:none!important}}
+@media screen and (orientation:landscape) and (max-width:1100px){body.mobile-cashier-menu .cart-fab{display:grid!important}}
+@media(max-width:1100px){
+ body.mobile-profile-menu #cartFab,body.mobile-profile-menu .cart-fab,body.mobile-profile-menu #cartDrawer,body.mobile-profile-menu .cart-drawer-backdrop{display:none!important;visibility:hidden!important;pointer-events:none!important}
 }
-@media screen and (orientation:landscape) and (max-width:1100px) {
-  body.mobile-cashier-menu .cart-fab { display:grid !important; }
-}
-@media (max-width: 1100px) {
-  body.mobile-profile-menu #cartFab,
-  body.mobile-profile-menu .cart-fab,
-  body.mobile-profile-menu #cartDrawer,
-  body.mobile-profile-menu .cart-drawer-backdrop {
-    display: none !important;
-    visibility: hidden !important;
-    pointer-events: none !important;
-  }
-}
-/* Satu implementasi tampilan Order Details mobile. Hanya elemen keranjang Kasir. */
+/* Satu body terpadu: daftar barang, Total, dan tombol berada dalam satu bidang putih. */
 @media screen and (max-width:1100px){
-  #cartDrawer.order.cart-drawer-panel{
-    display:flex!important;position:fixed!important;z-index:1310!important;
-    left:0!important;right:0!important;top:auto!important;bottom:0!important;
-    width:100%!important;height:88dvh!important;max-height:calc(100dvh - 18px)!important;
-    min-height:0!important;margin:0!important;padding:0!important;
-    flex-direction:column!important;overflow:hidden!important;
-    border:1px solid #e1e7ef!important;border-bottom:0!important;
-    border-radius:18px 18px 0 0!important;background:#fff!important;
-    box-shadow:0 -8px 30px rgba(23,38,74,.13)!important;
-    transform:translate3d(0,100%,0)!important;
-    transition:transform 110ms cubic-bezier(.2,.75,.25,1)!important;
-    will-change:transform;backface-visibility:hidden;-webkit-backface-visibility:hidden;
-    pointer-events:none!important;box-sizing:border-box!important;
-  }
-  #cartDrawer.order.cart-drawer-panel.is-open{transform:translate3d(0,0,0)!important;pointer-events:auto!important}
-  #cartDrawer .orderhead{display:flex!important;flex:0 0 64px!important;min-height:64px!important;align-items:center!important;padding:0 28px!important;border-bottom:1px solid #edf0f3!important}
-  #cartDrawer .orderhead h2{font-size:20px!important;line-height:1.2!important;font-weight:800!important;color:#17191b!important}
-  #cartDrawer .orderhead .more,#cartDrawer .orderselectors{display:none!important}
-  #cartDrawer .itemshead{display:flex!important;flex:0 0 60px!important;min-height:60px!important;align-items:center!important;justify-content:space-between!important;padding:0 27px!important;border-bottom:1px solid #edf0f3!important}
-  #cartDrawer .itemshead strong{font-size:19px!important;font-weight:750!important;color:#17191b!important}
-  #cartDrawer .itemshead .clear{font-size:14px!important;color:#b46d75!important}
-  #cartDrawer #cart.cartitems{display:block!important;flex:1 1 auto!important;min-height:0!important;height:auto!important;max-height:none!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch!important;scroll-padding-bottom:190px!important;padding:10px 0 calc(190px + env(safe-area-inset-bottom))!important;box-sizing:border-box!important}
-  #cartDrawer #cart .cartitem.cartitem-compact{
-    display:grid!important;grid-template-columns:108px minmax(0,1fr) auto!important;
-    align-items:center!important;column-gap:16px!important;row-gap:0!important;
-    width:100%!important;min-height:116px!important;margin:0!important;
-    padding:10px 26px 10px 0!important;box-sizing:border-box!important;
-    border:0!important;border-bottom:1px solid #edf0f3!important;border-radius:0!important;background:#fff!important;
-  }
-  #cartDrawer #cart .cart-item-photo{display:grid!important;place-items:center!important;flex:0 0 108px!important;width:108px!important;height:108px!important;min-width:108px!important;overflow:hidden!important;border:0!important;border-radius:0!important;background:#fff!important}
-  #cartDrawer #cart .cart-item-photo img{display:block!important;width:100%!important;height:100%!important;padding:1px!important;object-fit:cover!important;object-position:center!important}
-  #cartDrawer #cart .cart-item-info{display:grid!important;grid-template-columns:max-content minmax(0,1fr)!important;grid-template-rows:auto auto!important;align-items:center!important;column-gap:14px!important;row-gap:12px!important;min-width:0!important;align-self:center!important}
-  #cartDrawer #cart .cart-item-name{grid-column:1/-1!important;grid-row:1!important;min-width:0!important;margin:0!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;color:#17191b!important;font-size:17px!important;line-height:1.25!important;font-weight:750!important}
-  #cartDrawer #cart .cart-item-unit{grid-column:1!important;grid-row:2!important;margin:0!important;padding:0!important;color:#92999f!important;font-size:15px!important;line-height:1.2!important;white-space:nowrap!important}
-  #cartDrawer #cart .cart-item-quantity{grid-column:2!important;grid-row:2!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:9px!important;min-width:0!important;margin:0!important}
-  #cartDrawer #cart .cart-item-quantity-label{display:inline!important;margin:0!important;color:#111827!important;font-size:13px!important;font-weight:800!important;white-space:nowrap!important}
-  #cartDrawer #cart .cart-item-quantity button{display:grid!important;place-items:center!important;flex:0 0 50px!important;width:50px!important;height:50px!important;padding:0!important;border:1px solid #e4e8ee!important;border-radius:12px!important;background:#fff!important;color:#222!important;font-size:23px!important;line-height:1!important}
-  #cartDrawer #cart .cart-item-qty-num{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-width:17px!important;color:#17191b!important;font-size:15px!important;font-weight:800!important}
-  #cartDrawer #cart .cart-item-total{align-self:center!important;max-width:none!important;padding:0 0 0 6px!important;color:#111!important;font-size:19px!important;line-height:1.2!important;font-weight:800!important;text-align:right!important;white-space:nowrap!important}
-  #cartDrawer .summary{display:flex!important;flex:0 0 auto!important;flex-direction:column!important;padding:14px 27px 12px!important;border-top:1px solid #edf0f3!important;background:#fff!important}
-  #cartDrawer .summary .sumrow:not(.total){display:none!important}
-  #cartDrawer .summary .sumrow.total{display:flex!important;align-items:center!important;justify-content:space-between!important;margin:0 0 14px!important;padding:0!important;color:#17191b!important;font-size:18px!important;font-weight:800!important}
-  #cartDrawer .summary .sumrow.total span:last-child{color:#159b82!important;font-size:22px!important;font-weight:850!important}
-  #cartDrawer .summary .promo{display:none!important}
-  #cartDrawer .summary .payment,#cartDrawer .summary .placeorder{display:none!important}
-  #cartDrawer .cart-drawer-actions{display:flex!important;flex:0 0 auto!important;gap:14px!important;padding:12px 25px calc(14px + env(safe-area-inset-bottom))!important;border-top:1px solid #edf0f3!important;background:#fff!important}
-  #cartDrawer .cart-drawer-actions button{flex:1 1 0!important;height:66px!important;min-height:66px!important;border:0!important;border-radius:15px!important;background:#2563eb!important;color:#fff!important;font-size:15px!important;font-weight:800!important}
-  /* Angkat hanya Total dan tombol agar seluruhnya berada di atas dock mobile. */
-  #cartDrawer .summary,
-  #cartDrawer .cart-drawer-actions{
-    position:relative!important;
-    z-index:1311!important;
-    transform:translateY(calc(-145px - max(12px, env(safe-area-inset-bottom))))!important;
-  }
-  #cartDrawerBackdrop{display:block!important;position:fixed!important;inset:0!important;z-index:1300!important;background:rgba(16,24,39,.40)!important;opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity 90ms linear!important;will-change:opacity;}
-  #cartDrawerBackdrop.is-open{opacity:1!important;visibility:visible!important;pointer-events:auto!important}
+ #cartDrawer.order.cart-drawer-panel{display:flex!important;position:fixed!important;z-index:1310!important;left:0!important;right:0!important;top:auto!important;bottom:0!important;width:100%!important;height:88dvh!important;max-height:calc(100dvh - 18px)!important;min-height:0!important;margin:0!important;padding:0!important;flex-direction:column!important;overflow:hidden!important;border:1px solid #e1e7ef!important;border-bottom:0!important;border-radius:18px 18px 0 0!important;background:#fff!important;box-shadow:0 -8px 30px rgba(23,38,74,.13)!important;transform:translate3d(0,100%,0)!important;transition:transform 110ms cubic-bezier(.2,.75,.25,1)!important;will-change:transform;backface-visibility:hidden;-webkit-backface-visibility:hidden;pointer-events:none!important;box-sizing:border-box!important}
+ #cartDrawer.order.cart-drawer-panel.is-open{transform:translate3d(0,0,0)!important;pointer-events:auto!important}
+ #cartDrawer .orderhead{display:flex!important;flex:0 0 64px!important;min-height:64px!important;align-items:center!important;padding:0 28px!important;border-bottom:1px solid #edf0f3!important}
+ #cartDrawer .orderhead h2{font-size:20px!important;line-height:1.2!important;font-weight:800!important;color:#17191b!important}
+ #cartDrawer .orderhead .more,#cartDrawer .orderselectors{display:none!important}
+ #cartDrawer .cart-drawer-body{display:flex!important;flex:1 1 auto!important;flex-direction:column!important;min-height:0!important;overflow:hidden!important;background:#fff!important;position:relative!important;transform:translateY(calc(-145px - max(12px,env(safe-area-inset-bottom))))!important;z-index:1311!important}
+ #cartDrawer .itemshead{display:flex!important;flex:0 0 60px!important;min-height:60px!important;align-items:center!important;justify-content:space-between!important;padding:0 27px!important;border-bottom:1px solid #edf0f3!important;background:#fff!important}
+ #cartDrawer .itemshead strong{font-size:19px!important;font-weight:750!important;color:#17191b!important}
+ #cartDrawer .itemshead .clear{font-size:14px!important;color:#b46d75!important}
+ #cartDrawer #cart.cartitems{display:block!important;flex:1 1 auto!important;min-height:0!important;height:auto!important;max-height:none!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch!important;scroll-padding-bottom:12px!important;padding:10px 0 12px!important;box-sizing:border-box!important;background:#fff!important}
+ #cartDrawer #cart .cartitem.cartitem-compact{display:grid!important;grid-template-columns:108px minmax(0,1fr) auto!important;align-items:center!important;column-gap:16px!important;row-gap:0!important;width:100%!important;min-height:116px!important;margin:0!important;padding:10px 26px 10px 0!important;box-sizing:border-box!important;border:0!important;border-bottom:1px solid #edf0f3!important;border-radius:0!important;background:#fff!important}
+ #cartDrawer #cart .cart-item-photo{display:grid!important;place-items:center!important;flex:0 0 108px!important;width:108px!important;height:108px!important;min-width:108px!important;overflow:hidden!important;border:0!important;border-radius:0!important;background:#fff!important}
+ #cartDrawer #cart .cart-item-photo img{display:block!important;width:100%!important;height:100%!important;padding:1px!important;object-fit:cover!important;object-position:center!important}
+ #cartDrawer #cart .cart-item-info{display:grid!important;grid-template-columns:max-content minmax(0,1fr)!important;grid-template-rows:auto auto!important;align-items:center!important;column-gap:14px!important;row-gap:12px!important;min-width:0!important;align-self:center!important}
+ #cartDrawer #cart .cart-item-name{grid-column:1/-1!important;grid-row:1!important;min-width:0!important;margin:0!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;color:#17191b!important;font-size:17px!important;line-height:1.25!important;font-weight:750!important}
+ #cartDrawer #cart .cart-item-unit{grid-column:1!important;grid-row:2!important;margin:0!important;padding:0!important;color:#92999f!important;font-size:15px!important;line-height:1.2!important;white-space:nowrap!important}
+ #cartDrawer #cart .cart-item-quantity{grid-column:2!important;grid-row:2!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:9px!important;min-width:0!important;margin:0!important}
+ #cartDrawer #cart .cart-item-quantity-label{display:inline!important;margin:0!important;color:#111827!important;font-size:13px!important;font-weight:800!important;white-space:nowrap!important}
+ #cartDrawer #cart .cart-item-quantity button{display:grid!important;place-items:center!important;flex:0 0 50px!important;width:50px!important;height:50px!important;padding:0!important;border:1px solid #e4e8ee!important;border-radius:12px!important;background:#fff!important;color:#222!important;font-size:23px!important;line-height:1!important}
+ #cartDrawer #cart .cart-item-qty-num{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-width:17px!important;color:#17191b!important;font-size:15px!important;font-weight:800!important}
+ #cartDrawer #cart .cart-item-total{align-self:center!important;max-width:none!important;padding:0 0 0 6px!important;color:#111!important;font-size:19px!important;line-height:1.2!important;font-weight:800!important;text-align:right!important;white-space:nowrap!important}
+ #cartDrawer .summary{display:flex!important;flex:0 0 auto!important;flex-direction:column!important;margin:0!important;padding:14px 27px 12px!important;border-top:1px solid #edf0f3!important;background:#fff!important}
+ #cartDrawer .summary .sumrow:not(.total){display:none!important}
+ #cartDrawer .summary .sumrow.total{display:flex!important;align-items:center!important;justify-content:space-between!important;margin:0 0 14px!important;padding:0!important;color:#17191b!important;font-size:18px!important;font-weight:800!important}
+ #cartDrawer .summary .sumrow.total span:last-child{color:#159b82!important;font-size:22px!important;font-weight:850!important}
+ #cartDrawer .summary .promo,#cartDrawer .summary .payment,#cartDrawer .summary .placeorder{display:none!important}
+ #cartDrawer .cart-drawer-actions{display:flex!important;flex:0 0 auto!important;gap:14px!important;margin:0!important;padding:12px 25px calc(14px + env(safe-area-inset-bottom))!important;border-top:1px solid #edf0f3!important;background:#fff!important}
+ #cartDrawer .cart-drawer-actions button{flex:1 1 0!important;height:66px!important;min-height:66px!important;border:0!important;border-radius:15px!important;background:#2563eb!important;color:#fff!important;font-size:15px!important;font-weight:800!important}
+ #cartDrawerBackdrop{display:block!important;position:fixed!important;inset:0!important;z-index:1300!important;background:rgba(16,24,39,.40)!important;opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity 90ms linear!important;will-change:opacity}
+ #cartDrawerBackdrop.is-open{opacity:1!important;visibility:visible!important;pointer-events:auto!important}
 }
 @media screen and (max-width:390px){
-  #cartDrawer #cart .cartitem.cartitem-compact{grid-template-columns:76px minmax(0,1fr) auto!important;column-gap:9px!important;padding-right:12px!important;min-height:88px!important}
-  #cartDrawer #cart .cart-item-photo{flex-basis:76px!important;width:76px!important;min-width:76px!important;height:76px!important}
-  #cartDrawer #cart .cart-item-info{column-gap:6px!important;row-gap:8px!important}
-  #cartDrawer #cart .cart-item-name{font-size:12px!important}
-  #cartDrawer #cart .cart-item-unit{font-size:10px!important}
-  #cartDrawer #cart .cart-item-quantity{gap:5px!important}
-  #cartDrawer #cart .cart-item-quantity-label{font-size:9px!important}
-  #cartDrawer #cart .cart-item-quantity button{flex-basis:30px!important;width:30px!important;height:31px!important;font-size:16px!important}
-  #cartDrawer #cart .cart-item-qty-num{font-size:10px!important}
-  #cartDrawer #cart .cart-item-total{font-size:12px!important}
-  #cartDrawer .orderhead{flex-basis:48px!important;min-height:48px!important;padding:0 18px!important}
-  #cartDrawer .orderhead h2{font-size:16px!important}
-  #cartDrawer .itemshead{flex-basis:44px!important;min-height:44px!important;padding:0 17px!important}
-  #cartDrawer .itemshead strong{font-size:14px!important}
-  #cartDrawer .summary{padding:9px 17px 8px!important}
-  #cartDrawer .summary .sumrow.total{font-size:14px!important;margin-bottom:9px!important}
-  #cartDrawer .summary .sumrow.total span:last-child{font-size:17px!important}
-  #cartDrawer .cart-drawer-actions{gap:8px!important;padding:8px 15px calc(9px + env(safe-area-inset-bottom))!important}
-  #cartDrawer .cart-drawer-actions button{height:46px!important;min-height:46px!important;border-radius:10px!important;font-size:12px!important}
+ #cartDrawer #cart .cartitem.cartitem-compact{grid-template-columns:76px minmax(0,1fr) auto!important;column-gap:9px!important;padding-right:12px!important;min-height:88px!important}
+ #cartDrawer #cart .cart-item-photo{flex-basis:76px!important;width:76px!important;min-width:76px!important;height:76px!important}
+ #cartDrawer #cart .cart-item-info{column-gap:6px!important;row-gap:8px!important}
+ #cartDrawer #cart .cart-item-name{font-size:12px!important}
+ #cartDrawer #cart .cart-item-unit{font-size:10px!important}
+ #cartDrawer #cart .cart-item-quantity{gap:5px!important}
+ #cartDrawer #cart .cart-item-quantity-label{font-size:9px!important}
+ #cartDrawer #cart .cart-item-quantity button{flex-basis:30px!important;width:30px!important;height:31px!important;font-size:16px!important}
+ #cartDrawer #cart .cart-item-qty-num{font-size:10px!important}
+ #cartDrawer #cart .cart-item-total{font-size:12px!important}
+ #cartDrawer .orderhead{flex-basis:48px!important;min-height:48px!important;padding:0 18px!important}
+ #cartDrawer .orderhead h2{font-size:16px!important}
+ #cartDrawer .itemshead{flex-basis:44px!important;min-height:44px!important;padding:0 17px!important}
+ #cartDrawer .itemshead strong{font-size:14px!important}
+ #cartDrawer .summary{padding:9px 17px 8px!important}
+ #cartDrawer .summary .sumrow.total{font-size:14px!important;margin-bottom:9px!important}
+ #cartDrawer .summary .sumrow.total span:last-child{font-size:17px!important}
+ #cartDrawer .cart-drawer-actions{gap:8px!important;padding:8px 15px calc(9px + env(safe-area-inset-bottom))!important}
+ #cartDrawer .cart-drawer-actions button{height:46px!important;min-height:46px!important;border-radius:10px!important;font-size:12px!important}
 }
-@media screen and (orientation:portrait) and (max-width:1100px) {
-  body.mobile-cashier-menu #cartFab.cart-fab {
-    display:grid!important;position:fixed!important;
-    right:14px!important;left:auto!important;
-    bottom:calc(97px + env(safe-area-inset-bottom,0px))!important;
-    z-index:2147483001!important;
-    width:55px!important;height:55px!important;min-width:55px!important;min-height:55px!important;
-    margin:0!important;padding:0!important;
-    place-items:center!important;
-    border:0!important;border-radius:50%!important;
-    background:#2563eb!important;color:#fff!important;
-    box-shadow:0 7px 20px rgba(37,99,235,.30)!important;
-    pointer-events:auto!important;touch-action:manipulation!important;
-    -webkit-tap-highlight-color:transparent!important;isolation:isolate!important;
-  }
-  body.mobile-cashier-menu .cart-fab svg {
-    display:block!important;width:27px!important;height:27px!important;
-    margin:0!important;stroke:#fff!important;stroke-width:2.2!important;fill:none!important;
-  }
-  body.mobile-cashier-menu .cart-fab-count {
-    position:absolute!important;top:-3px!important;right:-3px!important;
-    display:flex!important;align-items:center!important;justify-content:center!important;
-    min-width:18px!important;height:18px!important;padding:0 4px!important;
-    border:2px solid #fff!important;border-radius:99px!important;
-    background:#ef4444!important;color:#fff!important;font-size:9px!important;font-weight:800!important;
-  }
-}
-@media (prefers-reduced-motion:reduce) and (max-width:1100px){
- #cartDrawer.order.cart-drawer-panel,#cartDrawerBackdrop{transition:none!important}
-}
-
-/* Local photo marker is an invisible anchor; the frame itself owns the shimmer. */
-.product-placeholder-icon[data-photo-file] {
- display:none !important;
- width:0 !important;height:0 !important;min-width:0 !important;min-height:0 !important;
- border:0 !important;background:transparent !important;box-shadow:none !important;
-}
-
-/* Single-source final overrides for the Kasir drawer. Keep these after every drawer rule. */
-@media screen and (max-width:1100px){
-  /* The complete scrolling area and each row stay solid white while scrolling. */
-  #cartDrawer.order.cart-drawer-panel,
-  #cartDrawer.order.cart-drawer-panel #cart.cartitems,
-  #cartDrawer.order.cart-drawer-panel #cart.cartitems .cartitem,
-  #cartDrawer.order.cart-drawer-panel #cart.cartitems .cartitem-compact{
-    background:#fff!important;
-    background-color:#fff!important;
-  }
-  /* Floating cart control remains above the white drawer body and dock. */
-  body.mobile-cashier-menu #cartFab.cart-fab{
-    z-index:2147483001!important;
-  }
-  /* Edit Product is a separate screen: suppress every Kasir drawer layer.
-     Higher selector specificity is intentional so later drawer display rules cannot override it. */
-  body.product-edit-open #cartDrawer.order.cart-drawer-panel,
-  body.product-edit-open #cartDrawerBackdrop,
-  body.product-edit-open #cartFab.cart-fab{
-    display:none!important;
-    visibility:hidden!important;
-    opacity:0!important;
-    pointer-events:none!important;
-    transform:translate3d(0,100%,0)!important;
-  }
-}
-
-/* Laporan Kasir: beri ruang nyata antara kapsul filter dan kartu pertama. */
 @media screen and (orientation:portrait) and (max-width:1100px){
- body.mobile-transaction-menu #transactionKasirFilters{
-  margin-bottom:34px!important;
- }
+ body.mobile-cashier-menu #cartFab.cart-fab{display:grid!important;position:fixed!important;right:14px!important;left:auto!important;bottom:calc(97px + env(safe-area-inset-bottom,0px))!important;z-index:2147483001!important;width:55px!important;height:55px!important;min-width:55px!important;min-height:55px!important;margin:0!important;padding:0!important;place-items:center!important;border:0!important;border-radius:50%!important;background:#2563eb!important;color:#fff!important;box-shadow:0 7px 20px rgba(37,99,235,.30)!important;pointer-events:auto!important;touch-action:manipulation!important;-webkit-tap-highlight-color:transparent!important}
+ body.mobile-cashier-menu #cartFab.cart-fab svg{width:25px!important;height:25px!important}
 }
 </style>
 
