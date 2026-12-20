@@ -3861,13 +3861,27 @@ document.getElementById('kasirPaymentSave')?.addEventListener('click',async()=>{
 });
 document.getElementById('kasirPaymentModal')?.addEventListener('click',event=>{if(event.target.id==='kasirPaymentModal')closeKasirPayment();});
 document.getElementById('kasirPaymentSavePrint')?.addEventListener('click',async()=>{
- const button=document.getElementById('kasirPaymentSavePrint');if(button.disabled)return;
- const values=updateKasirPaymentPreview();
- const customer=String(document.getElementById('kasirCustomerName').value||'').trim();
- const cashier=String(document.getElementById('kasirCashierName').value||'SHIFT').trim()||'SHIFT';
- if(values.received<values.total){toast('Uang diterima masih kurang dari total belanja');return;}
- button.disabled=true;button.textContent='Sedang Mencetak . .';
+ const button=document.getElementById('kasirPaymentSavePrint');
+ if(!button||button.disabled)return;
+
+ // Ubah label dan nonaktifkan tombol pada giliran klik yang sama.
+ button.disabled=true;
+ button.textContent='Sedang Mencetak . .';
+ button.setAttribute('aria-busy','true');
+
  try{
+  // Beri browser dua frame agar label baru benar-benar sempat digambar
+  // sebelum proses transaksi yang lebih berat dimulai.
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+
+  const values=updateKasirPaymentPreview();
+  const customer=String(document.getElementById('kasirCustomerName').value||'').trim();
+  const cashier=String(document.getElementById('kasirCashierName').value||'SHIFT').trim()||'SHIFT';
+  if(values.received<values.total){
+   toast('Uang diterima masih kurang dari total belanja');
+   return;
+  }
+
   const receiptText=buildKasirReceipt({customer,cashier,...values});
   // Mulai pemeriksaan printer bersamaan dengan penyimpanan transaksi,
   // bukan setelah penyimpanan selesai. Jika printer sudah terhubung,
@@ -3878,6 +3892,7 @@ document.getElementById('kasirPaymentSavePrint')?.addEventListener('click',async
    :Promise.resolve().then(()=>window.checkRekapinyuCleanter()).then(()=>true).catch(error=>error);
   const done=await completeSale({requirePayment:false,closeDrawer:true,paymentData:{customer,cashier,...values}});
   if(!done){await printerCheck;return;}
+
   // Modal ditutup setelah stok dan transaksi aman tersimpan.
   closeKasirPayment();
   try{
@@ -3889,7 +3904,14 @@ document.getElementById('kasirPaymentSavePrint')?.addEventListener('click',async
    console.warn('Cetak struk Cleanter gagal:',error);
    toast('Transaksi tersimpan, tetapi cetak gagal: '+(error.message||'periksa Cleanter dan printer'));
   }
- }finally{button.disabled=false;button.textContent='Simpan dan Cetak';}
+ }catch(error){
+  console.error('Proses Simpan dan Cetak gagal:',error);
+  toast('Transaksi/cetak gagal: '+(error.message||'silakan coba kembali'));
+ }finally{
+  button.disabled=false;
+  button.removeAttribute('aria-busy');
+  button.textContent='Simpan dan Cetak';
+ }
 });
 
 async function completeSale({requirePayment=false,closeDrawer=false,paymentData=null}={}){
