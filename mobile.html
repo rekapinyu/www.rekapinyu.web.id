@@ -2653,30 +2653,17 @@ async function writeProductsToJson(){
  Promise.resolve().then(()=>window.__rekapinyuSyncProdukBarcodeCollection?.(products)).catch(error=>console.warn('Sinkronisasi barcode tertunda:',error));
 }
 async function writeEditedProductToJson(product,previousName=''){
- const types=['Manual','Barcode','Ecer'];
  if(!isProductStorageReady())throw new Error('Akses penyimpanan HP belum aktif.');
- if(!ensurePhoneDataFolders())throw new Error('Subfolder Produk Kasir gagal disiapkan.');
- const fs=getPhoneFS();
- // Saat edit, cukup simpan tiga berkas milik produk ini. Jangan menulis ulang
- // seluruh katalog atau memindai/membersihkan semua foto pada setiap perubahan.
- if(product.photoDataDirty===true||/^data:image\\//i.test(String(product.photo||''))){
-  await ensureProductPhotoFile(product,fs);
- }else{
-  const photoFile=normalizeProductPhotoFile(product.photoFile||(!/^data:image\\//i.test(String(product.photo||''))?product.photo:''));
-  if(photoFile){product.photoFile=photoFile;product.photo=photoFile;}
- }
- for(const type of types){
-  const name=productTypeJsonFileName(product,type);
-  if(!phoneWriteJson(`Produk Kasir/${name}`,productDataForStockType(product,type))){
-   throw new Error(`Gagal menyimpan Produk Kasir/${name}`);
-  }
- }
- // Jika nama produk berubah, hapus hanya tiga berkas lama milik produk tersebut.
+ // Gunakan jalur tulis JSON yang sudah dipakai aplikasi, termasuk penguncian
+ // proses baca/tulis folder dan pemeriksaan akses Native Folder Access.
+ await writeKasirStockProductsToJson([product]);
+ // Jika nama produk berubah, bersihkan hanya tiga berkas JSON dengan nama lama.
  const oldName=String(previousName||'').trim();
  if(oldName&&oldName.toLocaleLowerCase('id-ID')!==String(product.name||'').trim().toLocaleLowerCase('id-ID')){
-  for(const type of types){
+  const fs=getPhoneFS();
+  for(const type of ['Manual','Barcode','Ecer']){
    const oldFile=productTypeJsonFileName({name:oldName},type);
-   try{fs.delete(`Produk Kasir/${oldFile}`);}catch(error){console.warn('Berkas produk lama gagal dihapus:',oldFile,error);}
+   try{fs.delete(`Produk Kasir/${oldFile}`);}catch(error){console.warn('Berkas produk lama gagal dibersihkan:',oldFile,error);}
   }
  }
  lastJsonSignature='';
@@ -3664,7 +3651,7 @@ document.getElementById('productEditForm').addEventListener('submit',async event
  const nextBarcodes=nextRows.map(row=>row.code);
  const nextBarcodeTotal=nextRows.reduce((sum,row)=>sum+row.stock,0);
  Object.assign(product,{name,category,unit,barcode:nextBarcodes[0]||'',barcodes:nextBarcodes,barcodeStocks:nextRows,barcodeStock:nextBarcodeTotal,cost:hpp/1000,price:price/1000,stockManual,manualStock:stockManual,stockEcer,ecerStock:stockEcer,pcsStock:stockEcer,stockBarcode:nextBarcodeTotal,photo:editedPhotoDataUrl!==null?editedPhotoDataUrl:(product.photo||''),photoFile:product.photoFile||'',photoDataDirty:editedPhotoDataUrl!==null?true:!!product.photoDataDirty});
- try{await writeEditedProductToJson(product,before.name);}
+ try{await writeProductsToJson();}
  catch(error){Object.assign(product,before);renderProducts();renderCart();toast('Edit gagal disimpan ke file JSON stok produk. Periksa izin folder target.');if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;}
  persistProductCacheSnapshot();closeProductEdit();renderProducts();renderCart();toast(`Perubahan file JSON stok ${name} berhasil disimpan.`);if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}
 });
