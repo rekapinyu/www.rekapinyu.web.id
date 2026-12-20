@@ -80,7 +80,7 @@ button, input, select{font:inherit}button{cursor:pointer}
 .kasir-payment-total strong{color:#1d4ed8;font-size:14px}.kasir-payment-change{background:#effbf3}.kasir-payment-change strong{color:#078b6d;font-size:14px}
 .kasir-payment-actions{display:flex;gap:8px;padding:10px 14px 14px;border-top:1px solid #edf1f5}
 .kasir-payment-actions button{flex:1;min-height:39px;border-radius:8px;font:650 11px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
-#kasirPaymentCancel{border:1px solid #cbd5e1;background:#f8fafc;color:#475569}#kasirPaymentSavePrint{border:1px solid #087c62;background:#0aa883;color:#fff}
+#kasirPaymentSave{border:1px solid #087c62;background:#0aa883;color:#fff}#kasirPaymentSavePrint{border:1px solid #087c62;background:#0aa883;color:#fff}
 #kasirPaymentSavePrint:disabled{opacity:.65;cursor:wait}
 /* Barcode scan notifications stay centered on screen, clear of the mobile dock. */
 .toast.barcode-toast{left:50%;top:50%;bottom:auto;transform:translate(-50%,-50%);z-index:15000;max-width:calc(100vw - 36px);text-align:center}
@@ -1920,7 +1920,7 @@ body.mobile-product-menu .rekapinyu-grid-card .product-admin-actions button {pos
    <label>Diskon<input id="kasirPaymentDiscount" type="text" inputmode="numeric" placeholder="Masukkan diskon (opsional)"></label>
    <div class="kasir-payment-change"><span>Kembalian</span><strong id="kasirPaymentChange">Rp 0</strong></div>
   </div>
-  <footer class="kasir-payment-actions"><button type="button" id="kasirPaymentCancel">Batal</button><button type="button" id="kasirPaymentSavePrint">Simpan dan Cetak</button></footer>
+  <footer class="kasir-payment-actions"><button type="button" id="kasirPaymentSave">Simpan</button><button type="button" id="kasirPaymentSavePrint">Simpan dan Cetak</button></footer>
  </section>
 </div>
 <div id="productEditModal" class="product-edit-modal" aria-hidden="true">
@@ -3841,7 +3841,20 @@ document.getElementById('kasirCashReceived')?.addEventListener('input',updateKas
 document.getElementById('kasirPaymentDiscount')?.addEventListener('blur',updateKasirPaymentPreview);
 document.getElementById('kasirCashReceived')?.addEventListener('blur',updateKasirPaymentPreview);
 document.getElementById('kasirPaymentClose')?.addEventListener('click',closeKasirPayment);
-document.getElementById('kasirPaymentCancel')?.addEventListener('click',closeKasirPayment);
+document.getElementById('kasirPaymentSave')?.addEventListener('click',async()=>{
+ const button=document.getElementById('kasirPaymentSave');if(button.disabled)return;
+ const values=updateKasirPaymentPreview();
+ const customer=String(document.getElementById('kasirCustomerName').value||'').trim();
+ const cashier=String(document.getElementById('kasirCashierName').value||'SHIFT').trim()||'SHIFT';
+ if(values.received<values.total){toast('Uang diterima masih kurang dari total belanja');return;}
+ button.disabled=true;button.textContent='Menyimpan . .';
+ try{
+  const done=await completeSale({requirePayment:false,closeDrawer:true,paymentData:{customer,cashier,...values}});
+  if(!done)return;
+  closeKasirPayment();
+  toast('Transaksi berhasil disimpan.');
+ }finally{button.disabled=false;button.textContent='Simpan';}
+});
 document.getElementById('kasirPaymentModal')?.addEventListener('click',event=>{if(event.target.id==='kasirPaymentModal')closeKasirPayment();});
 document.getElementById('kasirPaymentSavePrint')?.addEventListener('click',async()=>{
  const button=document.getElementById('kasirPaymentSavePrint');if(button.disabled)return;
@@ -6884,7 +6897,7 @@ body.mobile-cashier-menu .rekapinyu-card-top .productpic .product-placeholder-ic
   body.mobile-cashier-menu #cartFab{
     display:grid!important;position:fixed!important;right:14px!important;left:auto!important;
     bottom:calc(68px + max(12px,env(safe-area-inset-bottom,0px)) + 12px)!important;
-    z-index:2147483001!important;width:55px!important;height:55px!important;
+    z-index:4999!important;width:55px!important;height:55px!important;
     min-width:55px!important;min-height:55px!important;margin:0!important;padding:0!important;
     place-items:center!important;border:0!important;border-radius:50%!important;
     background:#2563eb!important;color:#fff!important;
