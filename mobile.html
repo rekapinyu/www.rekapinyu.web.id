@@ -3651,7 +3651,7 @@ document.getElementById('productEditForm').addEventListener('submit',async event
  const nextBarcodes=nextRows.map(row=>row.code);
  const nextBarcodeTotal=nextRows.reduce((sum,row)=>sum+row.stock,0);
  Object.assign(product,{name,category,unit,barcode:nextBarcodes[0]||'',barcodes:nextBarcodes,barcodeStocks:nextRows,barcodeStock:nextBarcodeTotal,cost:hpp/1000,price:price/1000,stockManual,manualStock:stockManual,stockEcer,ecerStock:stockEcer,pcsStock:stockEcer,stockBarcode:nextBarcodeTotal,photo:editedPhotoDataUrl!==null?editedPhotoDataUrl:(product.photo||''),photoFile:product.photoFile||'',photoDataDirty:editedPhotoDataUrl!==null?true:!!product.photoDataDirty});
- try{await writeProductsToJson();}
+ try{await writeEditedProductToJson(product,before.name);}
  catch(error){Object.assign(product,before);renderProducts();renderCart();toast('Edit gagal disimpan ke file JSON stok produk. Periksa izin folder target.');if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;}
  persistProductCacheSnapshot();closeProductEdit();renderProducts();renderCart();toast(`Perubahan file JSON stok ${name} berhasil disimpan.`);if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}
 });
