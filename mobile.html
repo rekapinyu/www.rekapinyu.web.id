@@ -6543,41 +6543,34 @@ body.mobile-cashier-menu .rekapinyu-card-top .productpic .product-placeholder-ic
 </style>
 
 <style id="rekapinyu-cart-single-source">
-/* Order Details mobile: satu layout flex, daftar barang scroll, footer selalu di atas dock. */
+/* Satu implementasi mobile Order Details: hanya aktif di Kasir dan mengikuti dock. */
 .cart-drawer-backdrop,
 .cart-fab,
 .cart-drawer-actions{display:none}
 
 @media screen and (orientation:portrait) and (max-width:1100px){
-  body.mobile-profile-menu #cartFab,
-  body.mobile-profile-menu #cartDrawer,
-  body.mobile-profile-menu #cartDrawerBackdrop{
-    display:none!important;visibility:hidden!important;pointer-events:none!important
-  }
-
+  /* Drawer benar-benar tidak dirender di Beranda/menu lain. */
   #cartDrawer.order.cart-drawer-panel{
-    display:flex!important;position:fixed!important;
-    inset:12dvh 0 calc(76px + max(12px,env(safe-area-inset-bottom,0px))) 0!important;
+    display:none!important;position:fixed!important;
+    inset:12dvh 0 0 0!important;
     width:100%!important;height:auto!important;max-height:none!important;min-height:0!important;
     margin:0!important;padding:0!important;flex-direction:column!important;
     overflow:hidden!important;box-sizing:border-box!important;
     border:1px solid #e1e7ef!important;border-bottom:0!important;
     border-radius:18px 18px 0 0!important;background:#fff!important;
     box-shadow:0 -8px 30px rgba(23,38,74,.13)!important;
-    z-index:1310!important;transform:translate3d(0,100%,0)!important;
-    transition:transform 110ms cubic-bezier(.2,.75,.25,1)!important;
-    will-change:transform;backface-visibility:hidden;-webkit-backface-visibility:hidden;
+    z-index:1310!important;transform:none!important;
     pointer-events:none!important
   }
-  #cartDrawer.order.cart-drawer-panel.is-open{
-    transform:translate3d(0,0,0)!important;pointer-events:auto!important
+  body.mobile-cashier-menu.cart-drawer-body-open #cartDrawer.order.cart-drawer-panel.is-open{
+    display:flex!important;pointer-events:auto!important
   }
 
   #cartDrawer .orderhead{
     display:flex!important;position:relative!important;flex:0 0 44px!important;
     min-height:44px!important;align-items:center!important;
     padding:0 17px!important;border-bottom:1px solid #edf0f3!important;
-    box-sizing:border-box!important
+    box-sizing:border-box!important;background:#fff!important
   }
   #cartDrawer .orderhead h2{
     margin:0!important;font-size:14px!important;line-height:1.2!important;
@@ -6589,7 +6582,10 @@ body.mobile-cashier-menu .rekapinyu-card-top .productpic .product-placeholder-ic
   #cartDrawer .cart-drawer-body{
     display:flex!important;position:relative!important;flex:1 1 auto!important;
     flex-direction:column!important;min-width:0!important;min-height:0!important;
-    overflow:hidden!important;background:#fff!important;transform:none!important
+    overflow:hidden!important;background:#fff!important;transform:none!important;
+    box-sizing:border-box!important;
+    /* Ruang bawah tetap putih sampai dasar layar; dock mengambang di atasnya. */
+    padding-bottom:calc(68px + max(12px,env(safe-area-inset-bottom,0px)))!important
   }
   #cartDrawer .itemshead{
     display:flex!important;position:relative!important;flex:0 0 42px!important;
@@ -6670,7 +6666,7 @@ body.mobile-cashier-menu .rekapinyu-card-top .productpic .product-placeholder-ic
     font-weight:800!important;text-align:right!important;white-space:nowrap!important
   }
 
-  /* Total dan tombol berada dalam alur flex normal, bukan absolute/fixed. */
+  /* Total dan tombol tetap di alur flex; daftar produk saja yang dapat di-scroll. */
   #cartDrawer .summary{
     display:flex!important;position:relative!important;flex:0 0 46px!important;
     min-height:46px!important;flex-direction:column!important;justify-content:center!important;
@@ -6693,8 +6689,7 @@ body.mobile-cashier-menu .rekapinyu-card-top .productpic .product-placeholder-ic
     display:flex!important;position:relative!important;inset:auto!important;
     flex:0 0 54px!important;min-height:54px!important;gap:7px!important;
     margin:0!important;padding:5px 14px 3px!important;box-sizing:border-box!important;
-    border-top:1px solid #edf0f3!important;background:#fff!important;
-    transform:none!important
+    border-top:1px solid #edf0f3!important;background:#fff!important;transform:none!important
   }
   #cartDrawer .cart-drawer-actions button{
     display:flex!important;flex:1 1 0!important;align-items:center!important;justify-content:center!important;
@@ -6704,28 +6699,35 @@ body.mobile-cashier-menu .rekapinyu-card-top .productpic .product-placeholder-ic
   }
 
   #cartDrawerBackdrop{
-    display:block!important;position:fixed!important;inset:0!important;z-index:1300!important;
+    display:none!important;position:fixed!important;inset:0!important;z-index:1300!important;
     background:rgba(16,24,39,.40)!important;opacity:0!important;visibility:hidden!important;
     pointer-events:none!important;transition:opacity 90ms linear!important;will-change:opacity
   }
-  #cartDrawerBackdrop.is-open{opacity:1!important;visibility:visible!important;pointer-events:auto!important}
+  body.mobile-cashier-menu.cart-drawer-body-open #cartDrawerBackdrop.is-open{
+    display:block!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important
+  }
 
-  /* Tombol keranjang mengambang di atas area Total, tepat di atas tombol Simpan. */
+  /* Tombol keranjang hanya muncul di menu Kasir. Saat drawer ditutup, tepat di atas dock. */
   body.mobile-cashier-menu #cartFab{
     display:grid!important;position:fixed!important;right:14px!important;left:auto!important;
-    bottom:25%!important;z-index:2147483001!important;
-    width:55px!important;height:55px!important;min-width:55px!important;min-height:55px!important;
-    margin:0!important;padding:0!important;place-items:center!important;
-    border:0!important;border-radius:50%!important;background:#2563eb!important;color:#fff!important;
+    bottom:calc(68px + max(12px,env(safe-area-inset-bottom,0px)) + 12px)!important;
+    z-index:2147483001!important;width:55px!important;height:55px!important;
+    min-width:55px!important;min-height:55px!important;margin:0!important;padding:0!important;
+    place-items:center!important;border:0!important;border-radius:50%!important;
+    background:#2563eb!important;color:#fff!important;
     box-shadow:0 7px 20px rgba(37,99,235,.30)!important;
     pointer-events:auto!important;touch-action:manipulation!important;-webkit-tap-highlight-color:transparent!important
   }
-  body.mobile-cashier-menu #cartFab svg{
+  /* Saat drawer terbuka, ikon naik ke posisi pada foto acuan. */
+  body.mobile-cashier-menu.cart-drawer-body-open #cartFab{
+    bottom:25%!important
+  }
+  #cartFab svg{
     display:block!important;width:25px!important;height:25px!important;
     fill:none!important;stroke:#fff!important;stroke-width:1.8!important;
     stroke-linecap:round!important;stroke-linejoin:round!important
   }
-  body.mobile-cashier-menu #cartFab .cart-fab-count{
+  #cartFab .cart-fab-count{
     position:absolute!important;top:-3px!important;right:-3px!important;
     display:flex!important;align-items:center!important;justify-content:center!important;
     min-width:21px!important;height:21px!important;padding:0 5px!important;
