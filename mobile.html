@@ -1421,8 +1421,9 @@ body.mobile-product-menu .rekapinyu-grid-card .product-admin-actions button {pos
   body.mobile-settings-menu .transaction-kasir-screen,
   body.mobile-settings-menu .mobile-profile-screen { display:none!important; }
   body.mobile-settings-menu .main { display:block!important; position:static!important; height:auto!important; min-height:0!important; overflow:visible!important; }
-  .rekapinyu-settings-screen { display:none; position:fixed; inset:0 0 78px 0; z-index:30; overflow-y:auto; overscroll-behavior:contain; padding:calc(14px + env(safe-area-inset-top,0px)) 14px 24px; box-sizing:border-box; background:#f4f6fb; font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; }
-  body.mobile-settings-menu .rekapinyu-settings-screen { display:block; }
+  .rekapinyu-settings-screen { display:none; position:fixed; inset:0 0 78px 0; z-index:30; flex-direction:column; overflow:hidden; padding:0; box-sizing:border-box; background:#f4f6fb; font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; }
+  .settings-content-scroll { flex:1 1 auto; min-height:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:calc(14px + env(safe-area-inset-top,0px)) 14px 12px; box-sizing:border-box; }
+  body.mobile-settings-menu .rekapinyu-settings-screen { display:flex; }
   .rekapinyu-settings-header { display:flex; align-items:center; gap:12px; margin:0 0 16px; }
   .rekapinyu-settings-header button { flex:0 0 42px; width:42px; height:42px; border:1px solid #e2e8f0; border-radius:12px; background:#fff; color:#334155; display:grid; place-items:center; }
   .rekapinyu-settings-header h2 { margin:0; font-size:20px; color:#172033; font-weight:750; }
@@ -1446,7 +1447,8 @@ body.mobile-product-menu .rekapinyu-grid-card .product-admin-actions button {pos
   .settings-shift-block:first-of-type { border-top:0; padding-top:0; }
   .settings-shift-block h4 { margin:0 0 11px; color:#2563eb; font-size:12px; font-weight:750; }
   .settings-time-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-  .settings-save-row { position:sticky; bottom:0; padding:10px 0 calc(8px + env(safe-area-inset-bottom,0px)); background:linear-gradient(transparent,#f4f6fb 22%); }
+  .settings-save-row { flex:0 0 auto; position:relative; bottom:auto; margin:0; padding:9px 14px 5px; background:#f4f6fb; border-top:1px solid #e7ebf2; }
+  .settings-save-feedback { flex:0 0 auto; min-height:20px; padding:0 14px calc(5px + env(safe-area-inset-bottom,0px)); background:#f4f6fb; }
   .settings-save-row button { min-height:48px; background:#059669; font-size:13px; box-shadow:0 5px 14px #05966925; }
   .settings-save-feedback { min-height:17px; text-align:center; color:#059669; font-size:11px; font-weight:650; }
 }
@@ -1762,6 +1764,7 @@ body.mobile-product-menu .rekapinyu-grid-card .product-admin-actions button {pos
 </section>
 
 <section class="rekapinyu-settings-screen" id="rekapinyuSettingsScreen" aria-label="Pengaturan">
+  <div class="settings-content-scroll">
   <header class="rekapinyu-settings-header">
     <button type="button" id="settingsBackButton" aria-label="Kembali"><span class="material-symbols-rounded">arrow_back</span></button>
     <div><h2>Pengaturan</h2><p>Atur printer, struk, karyawan, dan jam shift</p></div>
@@ -1804,6 +1807,7 @@ body.mobile-product-menu .rekapinyu-grid-card .product-admin-actions button {pos
     </div>
   </section>
 
+  </div>
   <div class="settings-save-row"><button type="button" id="settingsSaveButton"><span class="material-symbols-rounded">save</span> Simpan Pengaturan</button></div>
   <div class="settings-save-feedback" id="settingsSaveFeedback" role="status" aria-live="polite"></div>
 </section>
