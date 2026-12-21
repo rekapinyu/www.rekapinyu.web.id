@@ -50,7 +50,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
  <section id="activePanel" class="card hidden">
   <div class="active-head"><div class="active-title"><small>TAB KASIR YANG DIGUNAKAN</small><strong id="activeTabTitle">Tab 1</strong></div><span class="pill-process">SEDANG SCAN</span></div>
   <div class="camera-wrap"><video id="camera" autoplay muted playsinline></video><div class="camera-help" id="cameraHelp">Aktifkan kamera untuk memindai barcode</div></div>
-  <div class="camera-actions"><button type="button" id="cameraButton" class="btn btn-primary">Aktifkan Kamera</button><button type="button" id="switchCameraButton" class="btn btn-secondary">Ganti Kamera</button></div>
+  <div class="camera-actions"><button type="button" id="cameraButton" class="btn btn-primary">Aktifkan Kamera</button><button type="button" id="exitTabButton" class="btn btn-secondary">Keluar Tab</button></div>
   <div class="manual-row"><input id="manualBarcode" type="text" inputmode="numeric" autocomplete="off" placeholder="Input kode barcode manual"><button type="button" id="manualBarcodeButton" class="btn btn-secondary">Cari</button></div>
   <div id="productResult" class="product-result hidden">
    <div class="product-result-head"><strong>HASIL PEMINDAIAN</strong><span class="found" id="productFound">PRODUK DITEMUKAN</span></div>
@@ -184,6 +184,44 @@ async function finishCurrentTab(){
   });
   stopScanner();activeTabId='';pendingProduct=null;renderPending();renderAll();setMessage('Proses scan selesai. Tab berubah hijau dan siap dibayar.','success');
  }catch(error){alert(error?.message||'Status tab belum berhasil diperbarui.');}
+}
+async function exitCurrentTab(){
+ if(!activeTabId)return;
+ const id=String(activeTabId);
+ const localTab=tabs.find(tab=>String(tab.id)===id);
+ if(Array.isArray(localTab?.cart)&&localTab.cart.length){
+  const message='Tab masih berisi produk yang sudah dikirim. Selesaikan pembayaran terlebih dahulu agar isi keranjang tidak hilang.';
+  setMessage(message,'error');alert(message);return;
+ }
+ const button=$('exitTabButton');
+ if(button)button.disabled=true;
+ try{
+  const updated=await runTransaction(db,async tx=>{
+   const snap=await tx.get(kasirRef);
+   if(!snap.exists())throw new Error('Dokumen Kasir tidak ditemukan.');
+   const data=snap.data()||{},setting=data.Seting&&typeof data.Seting==='object'?data.Seting:{};
+   const current=safeTabs(setting.ScannerKasirTabs);
+   const index=current.findIndex(tab=>String(tab.id)===id);
+   if(index<0)throw new Error('Tab tidak ditemukan.');
+   const tab=current[index];
+   if(String(tab.deviceId||'')!==deviceId||statusOf(tab)!=='proses')throw new Error('Tab ini bukan lagi milik sesi scanner ini.');
+   if(Array.isArray(tab.cart)&&tab.cart.length)throw new Error('Tab sudah berisi produk. Selesaikan pembayaran sebelum keluar dari tab.');
+   current[index]={...tab,name:'Transaksi '+(index+1),employeeName:'',status:'kosong',deviceId:'',cart:[],lastSelectedAt:0,updatedAt:new Date().toISOString()};
+   tx.set(kasirRef,{Seting:{...setting,ScannerKasirTabs:current}},{merge:true});
+   return current;
+  });
+  tabs=updated;
+  stopScanner();
+  activeTabId='';employeeName='';pendingProduct=null;
+  renderPending();renderAll();
+  setMessage('Berhasil keluar dari tab. Tab kembali kosong dan tersedia.','success');
+ }catch(error){
+  console.error('Gagal keluar dari tab:',error);
+  const message=error?.message||'Tab belum berhasil dilepaskan.';
+  setMessage(message,'error');alert(message);
+ }finally{
+  if(button)button.disabled=false;
+ }
 }
 function barcodeReservationCount(currentTabs,code){
  const normalized=String(code||'').trim().toLowerCase();let count=0;
@@ -331,7 +369,7 @@ $('logoutButton').addEventListener('click',async()=>{
  stopScanner();try{await updateConnection(false)}catch{}if(unsubscribeKasir)unsubscribeKasir();unsubscribeKasir=null;await signOut(auth)
 });
 $('cameraButton').addEventListener('click',()=>scanLoop?stopScanner():startScanner());
-$('switchCameraButton').addEventListener('click',async()=>{cameraFacing=cameraFacing==='environment'?'user':'environment';stopScanner();await startScanner()});
+$('exitTabButton').addEventListener('click',exitCurrentTab);
 $('manualBarcodeButton').addEventListener('click',()=>scanBarcode($('manualBarcode').value));
 $('manualBarcode').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();scanBarcode($('manualBarcode').value)}});
 $('qtyMinus').addEventListener('click',()=>{if(!pendingProduct||pendingProduct.sent)return;pendingProduct.qty=Math.max(1,pendingProduct.qty-1);renderPending()});
