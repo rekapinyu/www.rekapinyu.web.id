@@ -3085,7 +3085,10 @@ function renderMobileCashierTabs(){
   button.textContent=String(tab.name||('Tab '+(index+1)));
   button.classList.toggle('is-active',id===mobileScannerActiveTabId);
   const colour=status==='proses'?{bg:'#fee2e2',border:'#ef4444',text:'#991b1b'}:status==='siap'?{bg:'#dcfce7',border:'#16a34a',text:'#166534'}:{bg:'#e5e7eb',border:'#9ca3af',text:'#374151'};
-  button.style.backgroundColor=colour.bg;button.style.borderColor=colour.border;button.style.color=colour.text;
+  button.dataset.scannerStatus=status;
+  button.style.setProperty('background-color',colour.bg,'important');
+  button.style.setProperty('border-color',colour.border,'important');
+  button.style.setProperty('color',colour.text,'important');
  });
 }
 function loadMobileCartFromTab(tab){
