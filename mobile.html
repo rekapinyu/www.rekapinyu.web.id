@@ -3070,8 +3070,8 @@ function mobileScannerCartPayload(){
 function mobileScannerStatusOf(tab){
  const status=String(tab?.status||'kosong');
  const hasCart=Array.isArray(tab?.cart)&&tab.cart.length>0;
- // Abaikan reservasi kosong dari versi sebelumnya; tab tetap tersedia sampai produk masuk.
- if(status==='siap'&&tab?.operatorReserved===true&&!hasCart)return 'kosong';
+ // Tab berstatus siap tanpa isi keranjang tetap dianggap kosong.
+ if(status==='siap'&&!hasCart)return 'kosong';
  return status;
 }
 function getMobileCashierTab(tabId){
@@ -3088,7 +3088,8 @@ function renderMobileCashierTabs(){
   button.setAttribute('aria-pressed',id===mobileScannerActiveTabId?'true':'false');
   button.textContent=String(tab.name||('Tab '+(index+1)));
   button.classList.toggle('is-active',id===mobileScannerActiveTabId);
-  const colour=status==='proses'?{bg:'#fee2e2',border:'#ef4444',text:'#991b1b'}:status==='siap'?{bg:'#dcfce7',border:'#16a34a',text:'#166534'}:{bg:'#e5e7eb',border:'#9ca3af',text:'#374151'};
+  const operatorCart=tab.operatorReserved===true;
+   const colour=status==='proses'||operatorCart?{bg:'#fee2e2',border:'#ef4444',text:'#991b1b'}:status==='siap'&&Array.isArray(tab.cart)&&tab.cart.length>0?{bg:'#dcfce7',border:'#16a34a',text:'#166534'}:{bg:'#e5e7eb',border:'#9ca3af',text:'#374151'};
   button.dataset.scannerStatus=status;
   button.style.setProperty('background-color',colour.bg,'important');
   button.style.setProperty('border-color',colour.border,'important');
@@ -3133,10 +3134,13 @@ async function persistMobileScannerTabCart(tabId,payload,expectedUpdatedAt){
  if(!tabId||typeof window.__rekapinyuPatchScannerKasirTabCloud!=='function')return null;
  const tab=getMobileCashierTab(tabId);
  if(!tab||mobileScannerStatusOf(tab)==='proses')return null;
- const patch={cart:payload,updatedAt:new Date().toISOString(),operatorReserved:false};
  const rawStatus=String(tab?.status||'kosong');
+ const wasOperatorReserved=tab?.operatorReserved===true;
+ const operatorCart=payload.length>0&&(wasOperatorReserved||mobileScannerStatusOf(tab)==='kosong');
+ const patch={cart:payload,updatedAt:new Date().toISOString(),operatorReserved:operatorCart};
  if(payload.length){
-  // Set status siap bersama keranjang agar Scanner langsung menghilangkan tab ini.
+  // Tab manual menjadi merah dan tidak tersedia di Scanner setelah produk masuk.
+  // Tab hasil scan yang sudah siap tetap mempertahankan status hijau.
   patch.status='siap';
  }else if(rawStatus==='siap'||mobileScannerStatusOf(tab)==='siap'){
   patch.status='kosong';
@@ -3152,7 +3156,7 @@ function scheduleMobileScannerTabSync(){
  const id=String(mobileScannerActiveTabId),payload=mobileScannerCartPayload(),expectedUpdatedAt=getMobileCashierTab(id)?.updatedAt;
  const localActiveTab=getMobileCashierTab(id);
  if(payload.length&&localActiveTab&&mobileScannerStatusOf(localActiveTab)==='kosong'){
-  localActiveTab.status='siap';localActiveTab.operatorReserved=false;
+  localActiveTab.status='siap';localActiveTab.operatorReserved=true;
   mobileScannerActiveTabStatus='siap';
   renderMobileCashierTabs();
  }
@@ -3197,19 +3201,19 @@ function applyMobileScannerTabs(rawTabs){
  const remoteActive=rawTabs.find(tab=>String(tab?.id||'')===String(mobileScannerActiveTabId||''));
  const remoteActiveStatus=String(remoteActive?.status||'kosong');
  const remoteActiveCart=Array.isArray(remoteActive?.cart)?remoteActive.cart:[];
- const staleActiveReservation=remoteActiveStatus==='siap'&&remoteActive?.operatorReserved===true&&!remoteActiveCart.length;
+ const staleActiveReservation=remoteActiveStatus==='siap'&&!remoteActiveCart.length;
  const remoteActiveReleased=!!remoteActive&&(remoteActiveStatus==='kosong'||staleActiveReservation);
  const previousActiveOccupied=mobileScannerActiveTabStatus!=='kosong'||!!(previousActive&&(mobileScannerStatusOf(previousActive)!=='kosong'||(Array.isArray(previousActive.cart)&&previousActive.cart.length)));
  const activeTabReleased=remoteActiveReleased&&previousActiveOccupied;
  mobileScannerTabsCache=(rawTabs.length?[...rawTabs]:Array.from({length:5},(_,index)=>({id:'kasir-tab-'+(index+1),name:'Transaksi '+(index+1),employeeName:'',status:'kosong',cart:[]}))).map((tab,index)=>{
   const status=String(tab?.status||'kosong');
   const remoteCart=Array.isArray(tab?.cart)?tab.cart:[];
-  const staleReservation=status==='siap'&&tab?.operatorReserved===true&&!remoteCart.length;
+  const staleReservation=status==='siap'&&!remoteCart.length;
   if(status==='kosong'||staleReservation){
    const match=String(tab?.id||'').match(/^kasir-tab-(\d+)$/),number=match?Number(match[1]):index+1;
    return {...tab,name:'Transaksi '+number,employeeName:'',status:'kosong',operatorReserved:false,cart:[],lastSelectedAt:0};
   }
-  return {...tab,operatorReserved:false,cart:remoteCart};
+  return {...tab,operatorReserved:tab?.operatorReserved===true&&remoteCart.length>0,cart:remoteCart};
  }).sort((a,b)=>{
   const numberOf=tab=>{const match=String(tab?.id||'').match(/^kasir-tab-(\d+)/);return match?Number(match[1]):9999};
   return numberOf(a)-numberOf(b);
