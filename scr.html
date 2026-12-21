@@ -65,7 +65,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
   <div id="scanMessage" class="muted" style="margin-top:10px;min-height:17px;text-align:center">Setiap hasil scan harus dikirim terlebih dahulu.</div>
   <button type="button" id="finishButton" class="btn finish-btn">SELESAI SCAN</button>
  </section>
- <div class="note">Tab merah berarti sedang diproses. Setelah tombol SELESAI SCAN ditekan, tab berubah hijau dan siap dibayar. Tab hanya kembali kosong setelah pembayaran berhasil.</div>
+ <div class="note">Tab merah berarti sedang diproses. Setelah tombol SELESAI SCAN ditekan, tab berubah hijau dan siap dibayar. Tombol Keluar Tab mengosongkan keranjang tab dan mengembalikan warnanya menjadi abu-abu.</div>
  <button type="button" id="logoutButton" class="btn btn-secondary" style="width:100%">Keluar akun toko</button>
 </section>
 <div class="footer">Rekapinyu · Scanner Barcode Terintegrasi</div>
@@ -188,11 +188,6 @@ async function finishCurrentTab(){
 async function exitCurrentTab(){
  if(!activeTabId)return;
  const id=String(activeTabId);
- const localTab=tabs.find(tab=>String(tab.id)===id);
- if(Array.isArray(localTab?.cart)&&localTab.cart.length){
-  const message='Tab masih berisi produk yang sudah dikirim. Selesaikan pembayaran terlebih dahulu agar isi keranjang tidak hilang.';
-  setMessage(message,'error');alert(message);return;
- }
  const button=$('exitTabButton');
  if(button)button.disabled=true;
  try{
@@ -205,7 +200,6 @@ async function exitCurrentTab(){
    if(index<0)throw new Error('Tab tidak ditemukan.');
    const tab=current[index];
    if(String(tab.deviceId||'')!==deviceId||statusOf(tab)!=='proses')throw new Error('Tab ini bukan lagi milik sesi scanner ini.');
-   if(Array.isArray(tab.cart)&&tab.cart.length)throw new Error('Tab sudah berisi produk. Selesaikan pembayaran sebelum keluar dari tab.');
    current[index]={...tab,name:'Transaksi '+(index+1),employeeName:'',status:'kosong',deviceId:'',cart:[],lastSelectedAt:0,updatedAt:new Date().toISOString()};
    tx.set(kasirRef,{Seting:{...setting,ScannerKasirTabs:current}},{merge:true});
    return current;
