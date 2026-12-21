@@ -8430,7 +8430,7 @@ window.__rekapinyuSyncProdukKasirCatalogCollections=async function(rows,knownOwn
     const barcodeRows=Array.isArray(product.barcodeStocks)?product.barcodeStocks:
       (Array.isArray(product.barcodes)?product.barcodes.map(code=>({code,stock:0})):
       (product.barcode?[{code:product.barcode,stock:Number(product.barcodeStock??product.stockBarcode)||0}]:[]));
-    const meta={NamaProduk:name,Satuan:unit,Hpp:Math.max(0,Number(product.cost??product.grosir??product.hpp)||0),HargaJual:Math.max(0,Number(product.price??product.hargaJual)||0)};
+    const meta={NamaProduk:name,Satuan:unit,KategoriProduk:String(product.category||product.KategoriProduk||product.Kategori||'Lainnya'),Hpp:Math.round(Math.max(0,Number(product.cost??product.grosir??product.hpp)||0)*1000),HargaJual:Math.round(Math.max(0,Number(product.price??product.hargaJual)||0)*1000),HargaSkala:1000};
     writes.push({ref:doc(db,'ProdukKasir',owner,'StokManual',key),payload:{...meta,Stok:manualStock,updatedAt:serverTimestamp()}});
     writes.push({ref:doc(db,'ProdukKasir',owner,'StokEcer',key),payload:{...meta,Stok:ecerStock,updatedAt:serverTimestamp()}});
     const activeCodes=new Set();
@@ -8496,7 +8496,13 @@ window.__rekapinyuStartProdukKasirRealtime=async function(uid){
       if(!name)return null;
       const key=rekapinyuCatalogProductKey({name,unit});
       let row=rows.get(key);
-      if(!row){row={name,unit,manualStock:0,ecerStock:0,barcodeStocks:[],hasStockData:true,hasBarcodeData:false,_codes:new Map()};rows.set(key,row)}
+      const scale=Number(data?.HargaSkala)===1000?1000:1;
+      if(!row){row={id:`firestore_${key}`,name,unit,category:String(data?.KategoriProduk||data?.Kategori||data?.category||'Lainnya'),cost:Math.max(0,Number(data?.Hpp??0)||0)/scale,price:Math.max(0,Number(data?.HargaJual??0)||0)/scale,manualStock:0,ecerStock:0,barcodeStocks:[],hasStockData:true,hasBarcodeData:false,_codes:new Map()};rows.set(key,row)}
+      else{
+        if(data?.Hpp!==undefined)row.cost=Math.max(0,Number(data.Hpp)||0)/scale;
+        if(data?.HargaJual!==undefined)row.price=Math.max(0,Number(data.HargaJual)||0)/scale;
+        if(data?.KategoriProduk||data?.Kategori||data?.category)row.category=String(data.KategoriProduk||data.Kategori||data.category);
+      }
       return row;
     };
     state.manual.docs.forEach(item=>{const data=item.data()||{};const row=ensure(data);if(row)row.manualStock=Math.max(0,Number(data.Stok??0)||0)});
@@ -10476,6 +10482,14 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     try{await window.__rekapinyuLoadLocalRekap?.()}catch(_){ }
     try{await window.__rekapinyuLoadKasirFolder?.()}catch(_){ }
     try{await window.__rekapinyuLoadProdukKasirFolder?.()}catch(_){ }
+    /* Setelah folder dipilih, produk dari Mobile yang sudah ada di Firestore
+       langsung digabungkan dan disimpan sebagai JSON ke subfolder Produk Kasir. */
+    let firestoreMerged=false;
+    try{firestoreMerged=await window.__rekapinyuApplyProdukKasirFirestoreToInventory?.(window.__rekapinyuProdukKasirFirestoreData)}catch(error){console.warn('Produk Firestore belum berhasil digabungkan setelah folder dipilih:',error)}
+    if(!firestoreMerged){
+      try{await syncProdukKasirJson(products)}catch(error){console.warn('JSON Produk Kasir setelah folder dipilih belum berhasil disimpan:',error)}
+      try{await window.__initKasirViews?.()}catch(_){ }
+    }
     return shopFolder;
   }
 
@@ -10978,7 +10992,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       products=[];
       window.__rekapinyuProdukKasirData=[];
     }
-    try{window.__rekapinyuApplyProdukKasirFirestoreToInventory?.(window.__rekapinyuProdukKasirFirestoreData)}catch(_){}
+    try{await window.__rekapinyuApplyProdukKasirFirestoreToInventory?.(window.__rekapinyuProdukKasirFirestoreData)}catch(_){}
     render();
     await updateFolderStatus();
     await refreshRenderedPhotos();
@@ -11573,21 +11587,73 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     updateFolderStatus();
     try{window.__initKasirViews?.()}catch(_){}
   };
-  window.__rekapinyuApplyProdukKasirFirestoreToInventory=function(rows){
+  window.__rekapinyuApplyProdukKasirFirestoreToInventory=async function(rows){
     rows=Array.isArray(rows)?rows:[];
-    if(!rows.length||!Array.isArray(products)||!products.length)return;
+    if(!rows.length)return;
+    if(!Array.isArray(products))products=[];
     const key=(name,unit)=>String(name||'').trim().toLocaleLowerCase('id')+'::'+String(unit||'Bungkus').trim().toLocaleLowerCase('id');
-    const remote=new Map(rows.map(row=>[key(row.name,row.unit),row]));
+    const localByKey=new Map(products.map((product,index)=>[key(product?.name,product?.unit),index]));
     let changed=false;
-    products=products.map(product=>{
-      const cloud=remote.get(key(product.name,product.unit));if(!cloud)return product;
-      const next={...product};
-      if(cloud.hasStockData){next.manualStock=Number(cloud.manualStock)||0;next.stockManual=next.manualStock;next.ecerStock=Number(cloud.ecerStock)||0;next.stockEcer=next.ecerStock;changed=true;}
-      if(cloud.hasBarcodeData){next.barcodeStocks=Array.isArray(cloud.barcodeStocks)?cloud.barcodeStocks.map(row=>({...row})):[];next.barcodes=next.barcodeStocks.map(row=>row.code);next.barcode=next.barcodes[0]||'';next.barcodeStock=next.barcodeStocks.reduce((sum,row)=>sum+(Number(row.stock)||0),0);changed=true;}
-      if(changed)next.stock=(Number(next.manualStock)||0)+(Number(next.ecerStock)||0)+(Number(next.barcodeStock)||0);
-      return next;
+    rows.forEach(cloud=>{
+      const productKey=key(cloud?.name,cloud?.unit);
+      if(!cloud?.name||!productKey)return;
+      const localIndex=localByKey.get(productKey);
+      if(localIndex===undefined){
+        const barcodeStocks=Array.isArray(cloud.barcodeStocks)?cloud.barcodeStocks.map(row=>({code:String(row?.code||'').trim(),stock:Math.max(0,Number(row?.stock)||0)})).filter(row=>row.code):[];
+        const imported=normalizeProduct({
+          id:String(cloud.id||`firestore_${encodeURIComponent(productKey)}`),
+          name:String(cloud.name||'').trim(),
+          category:String(cloud.category||'Lainnya'),
+          unit:String(cloud.unit||'Bungkus'),
+          cost:Math.max(0,Number(cloud.cost)||0),
+          grosir:Math.max(0,Number(cloud.cost)||0),
+          price:Math.max(0,Number(cloud.price)||0),
+          manualStock:Math.max(0,Number(cloud.manualStock)||0),
+          ecerStock:Math.max(0,Number(cloud.ecerStock)||0),
+          barcodeStocks,
+          barcodes:barcodeStocks.map(row=>row.code),
+          barcodeStock:barcodeStocks.reduce((sum,row)=>sum+row.stock,0),
+          photoFileName:'',photo:''
+        });
+        products.push(imported);
+        localByKey.set(productKey,products.length-1);
+        changed=true;
+        return;
+      }
+      const current=products[localIndex]||{};
+      const next={...current};
+      if(cloud.hasStockData){
+        next.manualStock=Math.max(0,Number(cloud.manualStock)||0);
+        next.stockManual=next.manualStock;
+        next.ecerStock=Math.max(0,Number(cloud.ecerStock)||0);
+        next.stockEcer=next.ecerStock;
+      }
+      if(cloud.hasBarcodeData){
+        next.barcodeStocks=Array.isArray(cloud.barcodeStocks)?cloud.barcodeStocks.map(row=>({code:String(row?.code||'').trim(),stock:Math.max(0,Number(row?.stock)||0)})).filter(row=>row.code):[];
+        next.barcodes=next.barcodeStocks.map(row=>row.code);
+        next.barcode=next.barcodes[0]||'';
+        next.barcodeStock=next.barcodeStocks.reduce((sum,row)=>sum+row.stock,0);
+      }
+      if(Number.isFinite(Number(cloud.cost))) {next.cost=Math.max(0,Number(cloud.cost)||0);next.grosir=next.cost;}
+      if(Number.isFinite(Number(cloud.price))) next.price=Math.max(0,Number(cloud.price)||0);
+      if(cloud.category&&cloud.category!=='Lainnya')next.category=String(cloud.category);
+      next.stock=(Number(next.manualStock)||0)+(Number(next.ecerStock)||0)+(Number(next.barcodeStock)||0);
+      const before=JSON.stringify([current.category,current.cost,current.price,current.manualStock,current.ecerStock,current.barcodeStocks,current.stock]);
+      const after=JSON.stringify([next.category,next.cost,next.price,next.manualStock,next.ecerStock,next.barcodeStocks,next.stock]);
+      if(before!==after){products[localIndex]=next;changed=true;}
     });
-    if(changed){window.__rekapinyuProdukKasirData=products;window.__rekapinyuProdukKasirLoaded=true;render();try{window.__initKasirViews?.()}catch(_){}}
+    if(changed){
+      window.__rekapinyuProdukKasirData=products;
+      window.__rekapinyuProdukKasirLoaded=true;
+      render();
+      /* Simpan JSON hanya bila folder tujuan Produk Kasir sudah dipilih.
+         Impor realtime tidak menulis ulang ke Firestore sehingga tidak terjadi loop. */
+      try{
+        const folderSaved=await window.__rekapinyuSyncProdukKasirJson?.(products);
+        if(folderSaved===true){try{await window.__initKasirViews?.()}catch(_){ }}
+      }catch(error){console.warn('JSON Produk Kasir dari Mobile belum berhasil diperbarui:',error)}
+    }
+    return changed;
   };
   document.addEventListener('rekapinyu-produk-kasir-firestore-updated',e=>window.__rekapinyuApplyProdukKasirFirestoreToInventory?.(e?.detail?.products));
   document.addEventListener('rekapinyu-produk-stok-realtime-updated',e=>{
