@@ -11510,6 +11510,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
         await writer(id,{
           name:String(tab.name||'').trim()||'Transaksi',employeeName:String(tab.employeeName||'').trim(),
           status:['proses','siap'].includes(String(tab.status))?String(tab.status):'kosong',
+          operatorReserved:tab.operatorReserved===true,
           cart:scannerCartToCloud(tab.cart||[]),lastSelectedAt:Number(tab.lastSelectedAt)||0,
           updatedAt:new Date().toISOString()
         },options);
@@ -11577,14 +11578,17 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       const mergedTabs=remoteTabs.map((remote,index)=>{
         const existing=kasirTransactionTabs.find(local=>String(local.id)===String(remote.id));
         const remoteStatus=String(remote?.status||'');
-        const released=remoteStatus==='kosong';
+        const operatorReserved=remote?.operatorReserved===true;
+        const released=remoteStatus==='kosong'&&!operatorReserved;
+        const effectiveRemoteStatus=remoteStatus==='kosong'&&operatorReserved?'siap':remoteStatus;
         const defaultName='Transaksi '+(index+1);
         const remoteCart=Array.isArray(remote?.cart)?remote.cart:[];
         const tab={
           ...(existing||{}),...remote,
           id:String(remote.id),
           name:released?defaultName:String(remote.name||defaultName),
-          status:['proses','siap'].includes(remoteStatus)?remoteStatus:'kosong',
+          status:['proses','siap'].includes(effectiveRemoteStatus)?effectiveRemoteStatus:'kosong',
+          operatorReserved:operatorReserved,
           employeeName:released?'':String(remote.employeeName||''),
           cart:released?[]:normalizeScannerRemoteCart(remoteCart),
           lastSelectedAt:released?0:(Number(remote.lastSelectedAt)||0)
@@ -11596,7 +11600,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       for(let slot=1;mergedTabs.length<5&&slot<=5;slot++){
         const id='kasir-tab-'+slot;
         if(usedIds.has(id))continue;
-        mergedTabs.push({id,name:'Transaksi '+slot,cart:[],status:'kosong',employeeName:'',lastSelectedAt:0});
+        mergedTabs.push({id,name:'Transaksi '+slot,cart:[],status:'kosong',operatorReserved:false,employeeName:'',lastSelectedAt:0});
         usedIds.add(id);
       }
       kasirTransactionTabs=mergedTabs.slice(0,5);
@@ -11661,20 +11665,42 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     if(!tab)return;
     tab.cart=kasirCart;
     if(!applyingRemoteScannerTabs){
-      if(String(tab.status||'kosong')==='kosong'&&tab.cart.length)tab.status='siap';
-      else if(String(tab.status||'')==='siap'&&!tab.cart.length){tab.status='kosong';tab.name='Transaksi '+(kasirTransactionTabs.indexOf(tab)+1);tab.employeeName='';tab.lastSelectedAt=0;}
+      if(String(tab.status||'kosong')==='kosong'&&tab.cart.length){tab.status='siap';tab.operatorReserved=tab.operatorReserved===true;}
+      else if(String(tab.status||'')==='siap'&&!tab.cart.length&&tab.operatorReserved!==true){tab.status='kosong';tab.name='Transaksi '+(kasirTransactionTabs.indexOf(tab)+1);tab.employeeName='';tab.lastSelectedAt=0;tab.operatorReserved=false;}
       if(!kasirScannerPaymentLockId&&String(tab.status||'')!=='proses')queueScannerTabCloudWrite(tab);
       renderKasirTransactionTabs();
     }
   }
+  function reserveKasirManualTab(tab){
+    if(!tab||String(tab.status||'kosong')!=='kosong'||(Array.isArray(tab.cart)&&tab.cart.length))return false;
+    const index=kasirTransactionTabs.findIndex(item=>String(item.id)===String(tab.id));
+    if(index<0)return false;
+    tab.name='Transaksi '+(index+1);
+    tab.employeeName='';
+    tab.status='siap';
+    tab.operatorReserved=true;
+    tab.lastSelectedAt=Date.now();
+    return true;
+  }
   function switchKasirTransactionTab(id){
-    if(kasirScannerPaymentLockId||String(id)===String(kasirActiveTransactionTabId))return;
+    if(kasirScannerPaymentLockId)return;
+    const requestedId=String(id);
+    const currentTarget=kasirTransactionTabs.find(x=>String(x.id)===requestedId);
+    if(!currentTarget)return;
+    if(requestedId===String(kasirActiveTransactionTabId)){
+      if(reserveKasirManualTab(currentTarget)){
+        renderKasirTransactionTabs();
+        queueScannerTabCloudWrite(currentTarget,{immediate:true});
+      }
+      return;
+    }
     syncKasirActiveTransactionTab();
-    const target=kasirTransactionTabs.find(x=>String(x.id)===String(id)); if(!target)return;
+    const target=kasirTransactionTabs.find(x=>String(x.id)===requestedId); if(!target)return;
     kasirActiveTransactionTabId=target.id; kasirCart=Array.isArray(target.cart)?target.cart:[]; kasirCartSelectedIndex=-1; kasirLastAddedProductId=null;
+    reserveKasirManualTab(target);
     const search=document.getElementById('kasir-search'),barcode=document.getElementById('kasir-barcode'); if(search)search.value=''; if(barcode)barcode.value='';
     closeKasirSuggestions(); renderKasirTransactionTabs(); renderCart(); renderKasirProducts();
-    const selected=kasirTransactionTabs.find(x=>String(x.id)===String(kasirActiveTransactionTabId));if(selected){selected.lastSelectedAt=Date.now();queueScannerTabCloudWrite(selected)}
+    const selected=kasirTransactionTabs.find(x=>String(x.id)===String(kasirActiveTransactionTabId));if(selected){selected.lastSelectedAt=Date.now();queueScannerTabCloudWrite(selected,{immediate:true})}
   }
   function addKasirTransactionTab(){
     if(kasirScannerPaymentLockId||kasirTransactionTabs.length>=5)return;
@@ -12119,7 +12145,7 @@ async function initKasirViews(){
     kasirTransactionTabs=kasirTransactionTabs.map((tab,index)=>{
       const status=String(tab.status||'kosong');
       if(status==='kosong'&&Array.isArray(tab.cart)&&tab.cart.length){
-        const cleared={...tab,name:'Transaksi '+(index+1),employeeName:'',status:'kosong',cart:[],lastSelectedAt:0};
+        const cleared={...tab,name:'Transaksi '+(index+1),employeeName:'',status:'kosong',operatorReserved:false,cart:[],lastSelectedAt:0};
         queueScannerTabCloudWrite(cleared,{immediate:true});
         return cleared;
       }
@@ -12347,13 +12373,13 @@ async function initKasirViews(){
     const completedTab=kasirTransactionTabs.find(tab=>String(tab.id)===String(kasirActiveTransactionTabId));
     if(completedTab){
       completedTab.name='Transaksi '+(kasirTransactionTabs.indexOf(completedTab)+1);
-      completedTab.employeeName='';completedTab.status='kosong';completedTab.cart=[];completedTab.lastSelectedAt=0;
+      completedTab.employeeName='';completedTab.status='kosong';completedTab.operatorReserved=false;completedTab.cart=[];completedTab.lastSelectedAt=0;
     }
     let latestTabsAfterPayment=null;
     if(completedTab){
       try{
         latestTabsAfterPayment=await window.__rekapinyuPatchScannerKasirTabCloud(completedTab.id,{
-          name:completedTab.name,employeeName:'',status:'kosong',cart:[],lastSelectedAt:0,updatedAt:new Date().toISOString()
+          name:completedTab.name,employeeName:'',status:'kosong',operatorReserved:false,cart:[],lastSelectedAt:0,updatedAt:new Date().toISOString()
         });
       }catch(error){
         console.warn('Pembayaran tersimpan tetapi tab belum berhasil dikosongkan di Firestore:',error);
