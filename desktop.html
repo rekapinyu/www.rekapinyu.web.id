@@ -10735,6 +10735,11 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     return `${base}.jpg`;
   }
 
+  // Alias kompatibilitas untuk pemanggilan lama saat sinkronisasi foto produk.
+  function cleanFileNameForProduct(productName){
+    return fileNameForProduct(productName);
+  }
+
   async function ensureUniquePhotoName(dir,desiredName,excludeName=''){
     const clean=String(desiredName||'Produk.jpg');
     if(clean===excludeName)return clean;
