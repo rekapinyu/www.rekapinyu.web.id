@@ -5178,9 +5178,10 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
           (Array.isArray(product.barcodes)?product.barcodes.map(code=>({code,stock:0})):
           (product.barcode?[{code:product.barcode,stock:Number(product.barcodeStock??product.stockBarcode)||0}]:[]));
         const meta={
-          NamaProduk:name,Satuan:unit,
+          NamaProduk:name,Satuan:unit,KategoriProduk:String(product.category||product.KategoriProduk||product.Kategori||'Lainnya'),
           Hpp:Math.round(Math.max(0,Number(product.cost??product.grosir??product.hpp)||0)*1000),
-          HargaJual:Math.round(Math.max(0,Number(product.price??product.hargaJual)||0)*1000)
+          HargaJual:Math.round(Math.max(0,Number(product.price??product.hargaJual)||0)*1000),
+          HargaSkala:1000
         };
         writes.push({ref:doc(db,'ProdukKasir',owner,'StokManual',key),payload:{...meta,Stok:manualStock,updatedAt:serverTimestamp()}});
         writes.push({ref:doc(db,'ProdukKasir',owner,'StokEcer',key),payload:{...meta,Stok:ecerStock,updatedAt:serverTimestamp()}});
