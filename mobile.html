@@ -1839,7 +1839,7 @@ body.mobile-product-menu .rekapinyu-grid-card .product-admin-actions button {pos
     <button type="button" class="profile-logout-button" id="profileLogoutButton"><span class="material-symbols-rounded">logout</span> Keluar dari Akun</button>
   </section>
 
-    <div class="mobile-toolbar"><button class="mobile-bluetooth" id="mobileBluetooth" type="button" title="Periksa koneksi Cleanter dan printer" aria-label="Periksa koneksi Cleanter dan printer"><span class="material-symbols-rounded" id="bluetoothStatusIcon" aria-hidden="true">bluetooth_searching</span></button><button class="mobile-shift" id="shiftMobile">SHIFT</button><input id="mobileSearch" placeholder="cari produk" aria-label="Cari produk"><div class="mobile-cashier-tabs" aria-label="Tab kasir"><div class="mobile-cashier-tab is-active">Tab 1</div><div class="mobile-cashier-tab">Tab 2</div><div class="mobile-cashier-tab">Tab 3</div><div class="mobile-cashier-tab">Tab 4</div><div class="mobile-cashier-tab">Tab 5</div></div><input id="mobileBarcode" placeholder="barcode / scan" aria-label="Barcode" autocomplete="off"><button id="mobileBarcodeScanButton" class="mobile-barcode-camera mobile-barcode-radar" type="button" title="Aktifkan penerimaan scanner barcode" aria-label="Aktifkan penerimaan scanner barcode"><svg class="mobile-barcode-scanner-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+    <div class="mobile-toolbar"><button class="mobile-bluetooth" id="mobileBluetooth" type="button" title="Periksa koneksi Cleanter dan printer" aria-label="Periksa koneksi Cleanter dan printer"><span class="material-symbols-rounded" id="bluetoothStatusIcon" aria-hidden="true">bluetooth_searching</span></button><button class="mobile-shift" id="shiftMobile">SHIFT</button><input id="mobileSearch" placeholder="cari produk" aria-label="Cari produk"><div class="mobile-cashier-tabs" aria-label="Tab kasir"><div class="mobile-cashier-tab is-active">Tab 1</div><div class="mobile-cashier-tab">Tab 2</div><div class="mobile-cashier-tab">Tab 3</div><div class="mobile-cashier-tab">Tab 4</div><div class="mobile-cashier-tab">Tab 5</div></div><input id="mobileBarcode" placeholder="barcode / scan" aria-label="Barcode" autocomplete="off"><button id="mobileBarcodeScanButton" class="mobile-barcode-camera mobile-barcode-radar is-active" type="button" title="Penerimaan scanner barcode selalu aktif" aria-label="Penerimaan scanner barcode selalu aktif" aria-pressed="true"><svg class="mobile-barcode-scanner-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
 <path d="M14 5H10a5 5 0 0 0-5 5v4M34 5h4a5 5 0 0 1 5 5v4M5 34v4a5 5 0 0 0 5 5h4M43 34v4a5 5 0 0 1-5 5h-4"/>
 <path d="M17 14v20M22 14v20M27 14v20M32 14v20"/>
 </svg></button></div>
@@ -3457,13 +3457,17 @@ if(desktopBarcodeInput){
  });
 }
 const mobileBarcodeRadarButton=document.getElementById('mobileBarcodeScanButton');
+// Radar barcode selalu aktif dan tidak menyediakan status nonaktif.
+mobileBarcodeRadarButton?.classList.add('is-active');
+mobileBarcodeRadarButton?.setAttribute('aria-pressed','true');
+mobileBarcodeRadarButton?.setAttribute('title','Penerimaan scanner barcode selalu aktif');
+mobileBarcodeRadarButton?.setAttribute('aria-label','Penerimaan scanner barcode selalu aktif');
 mobileBarcodeRadarButton?.addEventListener('click',()=>{
- const active=mobileBarcodeRadarButton.classList.toggle('is-active');
- mobileBarcodeRadarButton.setAttribute('aria-pressed',active?'true':'false');
+ mobileBarcodeRadarButton.classList.add('is-active');
+ mobileBarcodeRadarButton.setAttribute('aria-pressed','true');
  const input=document.getElementById('mobileBarcode');
  if(input)input.blur();
- if(active)toast('Scanner aktif — siap menerima barcode.');
- else toast('Scanner dinonaktifkan.');
+ toast('Scanner barcode selalu aktif — siap menerima barcode.');
 });
 
 /* Satu antrean dan satu pemroses untuk event eksternal. Event desktop tetap memakai
@@ -3473,10 +3477,10 @@ const processedExternalBarcodeIds=new Set();
 async function processExternalBarcode(detail,source){
  const code=String(detail?.barcode||'').trim();
  if(!code)return false;
- if(source==='mobile'&&!mobileBarcodeRadarButton?.classList.contains('is-active')){
-  console.warn('[Rekapinyu Scanner Mobile] Barcode diterima, tetapi radar belum aktif.',detail?.id||'');
-  toast('Aktifkan titik radar merah sebelum memindai barcode.');
-  return false;
+ if(source==='mobile'){
+  // Pastikan indikator tetap aktif setiap kali Scanner Mobile mengirim barcode.
+  mobileBarcodeRadarButton?.classList.add('is-active');
+  mobileBarcodeRadarButton?.setAttribute('aria-pressed','true');
  }
  console.info(`[Rekapinyu Scanner ${source==='mobile'?'Mobile':'Desktop'}] Memproses barcode:`,code,detail?.id||'');
  if(!isProductStorageReady()){
