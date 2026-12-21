@@ -10572,17 +10572,14 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     try{await idbSetFolderName(shopFolder.name)}catch(_){ }
     try{localStorage.setItem('rekapinyu_produk_kasir_folder_label_v1',shopFolder.name)}catch(_){ }
     await updateFolderStatus();
+    /* Tombol Buat Folder memuat foto dari subfolder Produk Kasir.
+       Data produk tetap mengikuti Firestore dan tetap diperbarui ke JSON,
+       tanpa membaca isi JSON lama dari folder saat tombol ini diklik. */
     try{await scanTargetFolderPhotos();await refreshRenderedPhotos()}catch(_){ }
-    try{await window.__rekapinyuLoadLocalRekap?.()}catch(_){ }
-    try{await window.__rekapinyuLoadKasirFolder?.()}catch(_){ }
-    try{await window.__rekapinyuLoadProdukKasirFolder?.()}catch(_){ }
-    /* Setelah folder dipilih, produk dari Mobile yang sudah ada di Firestore
-       langsung digabungkan dan disimpan sebagai JSON ke subfolder Produk Kasir. */
     let firestoreMerged=false;
-    try{firestoreMerged=await window.__rekapinyuApplyProdukKasirFirestoreToInventory?.(window.__rekapinyuProdukKasirFirestoreData)}catch(error){console.warn('Produk Firestore belum berhasil digabungkan setelah folder dipilih:',error)}
+    try{firestoreMerged=await window.__rekapinyuApplyProdukKasirFirestoreToInventory?.(window.__rekapinyuProdukKasirFirestoreData)}catch(error){console.warn('Produk Firestore belum berhasil diterapkan setelah folder dipilih:',error)}
     if(!firestoreMerged&&window.__rekapinyuProdukKasirFirestoreReady===true){
-      try{await syncProdukKasirJson(products)}catch(error){console.warn('JSON Produk Kasir setelah folder dipilih belum berhasil disimpan:',error)}
-      try{await window.__initKasirViews?.()}catch(_){ }
+      try{await syncProdukKasirJson(products)}catch(error){console.warn('JSON Produk Kasir belum berhasil diperbarui dari Firestore:',error)}
     }
     return shopFolder;
   }
@@ -14424,12 +14421,6 @@ async function initKasirViews(){
   window.__rekapinyuStartLaporanKasir=start;
   window.__rekapinyuRenderLaporanKasir=refreshFromJson;
 
-  /* Setelah tombol Pilih Folder dipakai, beri kesempatan proses folder baru selesai,
-     kemudian baca ulang JSON dari folder baru. Tidak menyimpan hasil folder lama. */
-  document.addEventListener('click',e=>{
-    const button=e.target?.closest?.('#pk3-folder-pick');
-    if(button)setTimeout(queueRefresh,800);
-  });
 })();
 </script>
 
@@ -16756,7 +16747,6 @@ async function initKasirViews(){
       render();return;
     }
     if(e.target.closest('#nav-penjualan'))setTimeout(render,0);
-    if(e.target.closest('#pk3-folder-pick'))setTimeout(render,900);
   });
   window.__rekapinyuRenderPenjualan=render;
   document.addEventListener('rekapinyu-kasir-transaction-saved',()=>{if(!document.getElementById(rootId)?.classList.contains('hidden'))render();});
