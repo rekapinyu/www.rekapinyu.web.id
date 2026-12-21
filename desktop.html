@@ -11520,12 +11520,40 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
   }
   function normalizeScannerRemoteCart(items){
     return (Array.isArray(items)?items:[]).map((item,index)=>{
-      const codes=(Array.isArray(item.usedBarcodes)?item.usedBarcodes:[]).map(v=>String(v||'').trim()).filter(Boolean);
-      const code=String(item.barcode||codes[0]||'').trim();
-      const product=kasirProducts.find(p=>String(p.id||'')===String(item.id||''))||findKasirProductByBarcode(code);
-      const source=['barcode','ecer','manual'].includes(String(item.stockSource||''))?String(item.stockSource):'barcode';
-      const productId=String(product?.id||item.id||'');
-      return {...(product||{}),...item,id:productId,name:String(product?.name||item.name||''),stockSource:source,qty:Math.max(1,Number(item.qty)||1),usedBarcodes:codes.length?codes:(source==='barcode'?Array(Math.max(1,Number(item.qty)||1)).fill(code):[]),cartKey:String(item.cartKey||`${productId}::${source}::scanner-${index}`)};
+      const codes=(Array.isArray(item?.usedBarcodes)?item.usedBarcodes:[]).map(v=>String(v||'').trim()).filter(Boolean);
+      const code=String(item?.barcode||codes[0]||'').trim();
+      const itemName=String(item?.name||item?.nama||item?.productName||'').trim();
+      const itemUnit=String(item?.unit||item?.satuan||'').trim();
+      const sameNameVariant=kasirProducts.find(p=>
+        String(p.name||'').trim().toLocaleLowerCase('id')===itemName.toLocaleLowerCase('id')&&
+        (!itemUnit||String(p.unit||'Bungkus')===itemUnit)
+      );
+      const product=kasirProducts.find(p=>String(p.id||'')===String(item?.id||''))||
+        (code?findKasirProductByBarcode(code):null)||sameNameVariant||null;
+      const source=['barcode','ecer','manual'].includes(String(item?.stockSource||''))?String(item.stockSource):'barcode';
+      const productId=String(product?.id||item?.id||'');
+      const money=value=>{
+        if(typeof value==='number')return Number.isFinite(value)&&value>0?value:0;
+        const digits=String(value??'').replace(/[^0-9]/g,'');
+        return digits?Number(digits):0;
+      };
+      const itemPrice=money(item?.price)||money(item?.harga_jual)||money(item?.hargaJual)||money(item?.sellingPrice);
+      const productPrice=money(product?.price)||money(product?.harga_jual)||money(product?.hargaJual)||money(product?.sellingPrice);
+      const itemCost=money(item?.cost)||money(item?.grosir)||money(item?.harga_hpp);
+      const productCost=money(product?.cost)||money(product?.grosir)||money(product?.harga_hpp);
+      const qty=Math.max(1,Number(item?.qty)||1);
+      return {
+        ...(product||{}),...item,
+        id:productId,
+        name:String(product?.name||itemName||''),
+        unit:String(itemUnit||product?.unit||'Bungkus'),
+        price:itemPrice||productPrice||0,
+        cost:itemCost||productCost||0,
+        stockSource:source,
+        qty,
+        usedBarcodes:codes.length?codes:(source==='barcode'&&code?Array(qty).fill(code):[]),
+        cartKey:String(item?.cartKey||`${productId}::${source}::scanner-${index}`)
+      };
     }).filter(Boolean);
   }
   function applyRemoteScannerKasirTabs(rawTabs){
@@ -11545,9 +11573,24 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       /* Desktop Kasir menggunakan tepat lima slot tetap. Data lebih dari lima
          tidak ditampilkan; lima tab pertama tetap dipertahankan urutannya. */
       const remoteTabs=rawTabs.slice(0,5);
-      const mergedTabs=remoteTabs.map(remote=>{
+      const scannerTabsToResetCloud=[];
+      const mergedTabs=remoteTabs.map((remote,index)=>{
         const existing=kasirTransactionTabs.find(local=>String(local.id)===String(remote.id));
-        return {...(existing||{}),...remote,id:String(remote.id),name:String(remote.name||'Transaksi'),status:String(remote.status||'kosong'),employeeName:String(remote.employeeName||''),cart:normalizeScannerRemoteCart(remote.cart)};
+        const remoteStatus=String(remote?.status||'');
+        const released=remoteStatus==='kosong';
+        const defaultName='Transaksi '+(index+1);
+        const remoteCart=Array.isArray(remote?.cart)?remote.cart:[];
+        const tab={
+          ...(existing||{}),...remote,
+          id:String(remote.id),
+          name:released?defaultName:String(remote.name||defaultName),
+          status:['proses','siap'].includes(remoteStatus)?remoteStatus:'kosong',
+          employeeName:released?'':String(remote.employeeName||''),
+          cart:released?[]:normalizeScannerRemoteCart(remoteCart),
+          lastSelectedAt:released?0:(Number(remote.lastSelectedAt)||0)
+        };
+        if(released&&(remoteCart.length||String(remote.employeeName||'')||String(remote.name||'')!==defaultName||Number(remote.lastSelectedAt)||0))scannerTabsToResetCloud.push(tab);
+        return tab;
       }).filter(tab=>tab.id);
       const usedIds=new Set(mergedTabs.map(tab=>String(tab.id)));
       for(let slot=1;mergedTabs.length<5&&slot<=5;slot++){
@@ -11570,6 +11613,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       }
       renderKasirTransactionTabs();renderCart();
     }finally{applyingRemoteScannerTabs=false;}
+    scannerTabsToResetCloud.forEach(tab=>queueScannerTabCloudWrite(tab,{immediate:true}));
     scannerTabsToSeed.forEach(tab=>queueScannerTabCloudWrite(tab,{action:'seed'}));
   }
   document.addEventListener('rekapinyu:scanner-tabs-updated',event=>applyRemoteScannerKasirTabs(event?.detail?.tabs));
@@ -12072,6 +12116,15 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
 async function initKasirViews(){
     try{await loadKasirStore();}catch(_){kasirProducts=[];window.__rekapinyuProdukKasirData=[];}
     try{await loadKasirFolderData();}catch(_){ } kasirProducts=kasirProducts.map(p=>({...p,barcodes:productBarcodes(p),barcode:productBarcodes(p)[0]||''}));
+    kasirTransactionTabs=kasirTransactionTabs.map((tab,index)=>{
+      const status=String(tab.status||'kosong');
+      if(status==='kosong'&&Array.isArray(tab.cart)&&tab.cart.length){
+        const cleared={...tab,name:'Transaksi '+(index+1),employeeName:'',status:'kosong',cart:[],lastSelectedAt:0};
+        queueScannerTabCloudWrite(cleared,{immediate:true});
+        return cleared;
+      }
+      return {...tab,cart:normalizeScannerRemoteCart(tab.cart)};
+    });
     const active=kasirTransactionTabs.find(x=>x.id===kasirActiveTransactionTabId); kasirCart=active&&Array.isArray(active.cart)?active.cart:[]; kasirCart=kasirCart.map(x=>({...x,stockSource:x.stockSource==='barcode'?'barcode':x.stockSource==='ecer'?'ecer':x.stockSource==='pcs'?'ecer':'manual',cartKey:x.cartKey||`${x.id}::${x.stockSource==='barcode'?'barcode':x.stockSource==='ecer'?'ecer':'manual'}::legacy`})); if(active)active.cart=kasirCart;
     renderKasirTransactionTabs(); renderKasirProducts(); renderCart(); renderTransactions();
   }
