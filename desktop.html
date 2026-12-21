@@ -8427,117 +8427,14 @@ async function rekapinyuDeleteCatalogReferences(refsToDelete){
     await batch.commit();
   }
 }
-const rekapinyuCatalogReadyByUid=new Map();
 async function rekapinyuEnsureSimpleProdukKasirSchema(owner){
   const uid=String(owner||'').trim();
   if(!uid)throw new Error('UID Firebase tidak ditemukan.');
-  if(!rekapinyuCatalogReadyByUid.has(uid)){
-    const task=(async()=>{
-      const parentRef=doc(db,'ProdukKasir',uid);
-      const parentSnap=await getDoc(parentRef);
-      if(parentSnap.exists()&&parentSnap.data()?.ProdukKasirSimpleStockSchemaV1===true)return true;
-
-      const [manualSnap,ecerSnap,directBarcodeSnap,desktopOldSnap,mobileOldSnap,legacyDesktopSnap,legacyMobileSnap]=await Promise.all([
-        getDocs(collection(db,'ProdukKasir',uid,'StokManual')),
-        getDocs(collection(db,'ProdukKasir',uid,'StokEcer')),
-        getDocs(collection(db,'ProdukKasir',uid,'StokBarcode')),
-        getDocs(collection(db,'ProdukKasir',uid,'StokBarcode','Desktop','Items')),
-        getDocs(collection(db,'ProdukKasir',uid,'StokBarcode','MobileApk','Items')),
-        getDocs(collection(db,'ProdukBarcode',uid,'Desktop')),
-        getDocs(collection(db,'ProdukBarcode',uid,'MobileApk'))
-      ]);
-      // Versi schema Items sebelumnya mungkin menyimpan angka stok di dalam
-      // subcollection anak. Baca hanya subcollection produk yang sudah ada.
-      const [manualNested,ecerNested]=await Promise.all([
-        Promise.all(manualSnap.docs.map(async item=>({item,snapshot:await getDocs(collection(db,'ProdukKasir',uid,'StokManual',item.id,'Items'))}))),
-        Promise.all(ecerSnap.docs.map(async item=>({item,snapshot:await getDocs(collection(db,'ProdukKasir',uid,'StokEcer',item.id,'Items'))})))
-      ]);
-      const writes=new Map(),deletes=[];
-      const setOp=(ref,payload)=>writes.set(ref.path,{ref,payload});
-      const manualKeys=new Set(),ecerKeys=new Set(),barcodeByCode=new Map();
-      const stamp=value=>{if(value?.toMillis)return value.toMillis();if(value?.seconds)return value.seconds*1000;const parsed=Date.parse(value||'');return Number.isFinite(parsed)?parsed:0};
-      const canonical=(data,stock,extra={})=>({
-        ...rekapinyuCatalogMeta(data),
-        Stok:Math.max(0,Math.floor(Number(stock)||0)),
-        ...(extra.Barcode?{Barcode:String(extra.Barcode)}:{}),
-        updatedAt:serverTimestamp()
-      });
-      for(const {item,snapshot} of manualNested){
-        const data=item.data()||{},meta=rekapinyuCatalogMeta(data);if(!meta.NamaProduk)continue;
-        const key=rekapinyuCatalogProductKey({name:meta.NamaProduk,unit:meta.Satuan})||item.id;
-        const nested=snapshot?.docs?.find(child=>child.id==='StokManual')||snapshot?.docs?.[0];
-        const stockSource=nested?(nested.data()||{}):data;
-        manualKeys.add(key);
-        setOp(doc(db,'ProdukKasir',uid,'StokManual',key),canonical(data,rekapinyuCatalogReadStock(stockSource,['StokManual','manualStock','stockManual','stokManual','stok_manual','stock_manual'])));
-        if(item.id!==key)deletes.push(item.ref);
-        if(snapshot?.docs?.length)deletes.push(...snapshot.docs.map(child=>child.ref));
-      }
-      for(const {item,snapshot} of ecerNested){
-        const data=item.data()||{},meta=rekapinyuCatalogMeta(data);if(!meta.NamaProduk)continue;
-        const key=rekapinyuCatalogProductKey({name:meta.NamaProduk,unit:meta.Satuan})||item.id;
-        const nested=snapshot?.docs?.find(child=>child.id==='StokEcer')||snapshot?.docs?.[0];
-        const stockSource=nested?(nested.data()||{}):data;
-        ecerKeys.add(key);
-        setOp(doc(db,'ProdukKasir',uid,'StokEcer',key),canonical(data,rekapinyuCatalogReadStock(stockSource,['StokEcer','ecerStock','stockEcer','stokEcer','pcsStock','stok_pcs'])));
-        if(item.id!==key)deletes.push(item.ref);
-        if(snapshot?.docs?.length)deletes.push(...snapshot.docs.map(child=>child.ref));
-      }
-      function registerBarcode(item,source){
-        const data=item.data()||{};
-        const meta=rekapinyuCatalogMeta(data);
-        const barcode=String(data.Barcode||data.barcode||item.id||'').trim();
-        if(!barcode||barcode==='Desktop'||barcode==='MobileApk'||!meta.NamaProduk||barcode.includes('/'))return;
-        const payload=canonical(data,rekapinyuCatalogReadStock(data,['StokBarcode','Stok','stock']),{Barcode:barcode});
-        const existing=barcodeByCode.get(barcode);
-        if(!existing||stamp(data.updatedAt)>=existing.updatedAt)barcodeByCode.set(barcode,{payload,updatedAt:stamp(data.updatedAt),source});
-      }
-      directBarcodeSnap.docs.forEach(item=>{
-        if(item.id==='Desktop'||item.id==='MobileApk')return;
-        registerBarcode(item,'direct');
-      });
-      for(const item of desktopOldSnap.docs){registerBarcode(item,'ProdukKasir-Desktop');deletes.push(item.ref)}
-      for(const item of mobileOldSnap.docs){registerBarcode(item,'ProdukKasir-MobileApk');deletes.push(item.ref)}
-
-      // Impor indeks ProdukBarcode lama jika masih ada. Data stok yang sudah ada
-      // pada koleksi Manual/Ecer baru tetap diprioritaskan dan tidak ditimpa.
-      for(const item of [...legacyDesktopSnap.docs,...legacyMobileSnap.docs]){
-        const data=item.data()||{};
-        const meta=rekapinyuCatalogMeta(data);
-        const barcode=String(data.Barcode||data.barcode||item.id||'').trim();
-        if(!meta.NamaProduk||!barcode||barcode.includes('/'))continue;
-        const key=rekapinyuCatalogProductKey({name:meta.NamaProduk,unit:meta.Satuan});
-        if(!manualKeys.has(key)&&['StokManual','manualStock','stockManual','stokManual','stok_manual','stock_manual'].some(field=>Object.prototype.hasOwnProperty.call(data,field))){
-          setOp(doc(db,'ProdukKasir',uid,'StokManual',key),canonical(data,rekapinyuCatalogReadStock(data,['StokManual','manualStock','stockManual','stokManual','stok_manual','stock_manual'])));
-          manualKeys.add(key);
-        }
-        if(!ecerKeys.has(key)&&['StokEcer','ecerStock','stockEcer','stokEcer','pcsStock'].some(field=>Object.prototype.hasOwnProperty.call(data,field))){
-          setOp(doc(db,'ProdukKasir',uid,'StokEcer',key),canonical(data,rekapinyuCatalogReadStock(data,['StokEcer','ecerStock','stockEcer','stokEcer','pcsStock'])));
-          ecerKeys.add(key);
-        }
-        registerBarcode(item,'ProdukBarcode');
-        deletes.push(item.ref);
-      }
-      for(const [barcode,row] of barcodeByCode){
-        setOp(doc(db,'ProdukKasir',uid,'StokBarcode',barcode),row.payload);
-      }
-      await rekapinyuCommitCatalogOperations([...writes.values()]);
-      await rekapinyuDeleteCatalogReferences(deletes);
-      await rekapinyuDeleteCatalogReferences([
-        doc(db,'ProdukKasir',uid,'StokBarcode','Desktop'),
-        doc(db,'ProdukKasir',uid,'StokBarcode','MobileApk'),
-        doc(db,'ProdukBarcode',uid)
-      ]);
-      await setDoc(parentRef,{ProdukKasirSimpleStockSchemaV1:true,ProdukKasirSimpleStockSchemaUpdatedAt:serverTimestamp(),updatedAt:serverTimestamp()},{merge:true});
-      return true;
-    })();
-    rekapinyuCatalogReadyByUid.set(uid,task);
-    task.catch(()=>{if(rekapinyuCatalogReadyByUid.get(uid)===task)rekapinyuCatalogReadyByUid.delete(uid)});
-  }
-  try{return await rekapinyuCatalogReadyByUid.get(uid)}
-  catch(error){
-    console.warn('Migrasi schema ProdukKasir lama belum selesai; sinkronisasi schema baru tetap dicoba:',error);
-    return false;
-  }
+  // Skema baru memakai StokManual/{ID_PRODUK}, StokEcer/{ID_PRODUK},
+  // dan StokBarcode/{BARCODE}. Login/listener tidak lagi membaca atau
+  // menghapus koleksi lama ProdukBarcode maupun cabang schema lama.
+  // Data aktif dikirim langsung dari katalog JSON saat aksi simpan berjalan.
+  return true;
 }
 window.__rekapinyuSyncProdukKasirCatalogCollections=async function(rows,source='Desktop',knownOwner=''){
   if(!Array.isArray(rows))throw new Error('Daftar produk tidak valid untuk katalog Firestore.');
@@ -11827,13 +11724,13 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     }
     const scannerTabsToSeed=[];
     const scannerTabsToRestoreCloud=[];
+    const scannerTabsToResetCloud=[];
     applyingRemoteScannerTabs=true;
     try{
       const currentId=String(kasirActiveTransactionTabId||'');
       /* Desktop Kasir menggunakan tepat lima slot tetap. Data lebih dari lima
          tidak ditampilkan; lima tab pertama tetap dipertahankan urutannya. */
       const remoteTabs=rawTabs.slice(0,5);
-      const scannerTabsToResetCloud=[];
       const mergedTabs=remoteTabs.map((remote,index)=>{
         const existing=kasirTransactionTabs.find(local=>String(local.id)===String(remote.id));
         const remoteStatus=String(remote?.status||'');
