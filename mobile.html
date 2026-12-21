@@ -2963,9 +2963,11 @@ function renderProducts(){
   if(!product){toast('Satuan produk tersebut tidak ditemukan');return;}
   const available=getCartSourceStock(product,source)-Math.max(0,Number(cart.get(getCartLineKey(product.id,source)))||0);
   if(available>0){addToCart(product.id,source);return;}
+  // Stok barcode hanya boleh masuk keranjang melalui hasil scan yang valid.
+  // Tombol tambah produk tidak boleh memilih barcode pertama secara otomatis.
   const barcodeProduct=resolveKasirVariant(b.dataset.add,unit,'barcode');
   const barcodeRow=barcodeProduct&&getProductBarcodeRows(barcodeProduct).find(row=>row.code&&row.stock>0);
-  if(barcodeRow){addToCart(barcodeProduct.id,'barcode',barcodeRow.code);return;}
+  if(barcodeRow){toast('Stok barcode hanya dapat ditambahkan dengan scan barcode produk.');return;}
   const fallback=unit?null:resolveKasirVariant(b.dataset.add,'');
   if(fallback&&getCartSourceStock(fallback,'ecer')>Math.max(0,Number(cart.get(getCartLineKey(fallback.id,'ecer')))||0)){addToCart(fallback.id,'ecer');return;}
   toast('Stok produk habis');
@@ -3371,8 +3373,8 @@ function addToCart(id,source='manual',scannedBarcode=''){
   const effectiveUnit=selectedUnit||String(product.unit||product.satuan||'').trim();
   let source=/^(ecer|pcs)$/i.test(effectiveUnit)?'ecer':'manual';
 
-  // Default PILIH: gunakan stok yang memang tersedia. Bila stok manual/ecer
-  // kosong, ambil satu unit dari barcode pertama yang masih memiliki stok.
+  // Stok barcode tidak boleh dipilih otomatis dari kartu produk.
+  // Barcode hanya ditambahkan oleh jalur scanner setelah kode benar-benar diterima.
   if(!selectedUnit&&!/^(ecer|pcs)$/i.test(effectiveUnit)){
    if(getCartSourceStock(product,'manual')<=Math.max(0,Number(cart.get(getCartLineKey(product.id,'manual')))||0)){
     if(getCartSourceStock(product,'ecer')>Math.max(0,Number(cart.get(getCartLineKey(product.id,'ecer')))||0)){
@@ -3380,10 +3382,7 @@ function addToCart(id,source='manual',scannedBarcode=''){
     }else{
      const barcodeProduct=resolveKasirVariant(productId,selectedUnit,'barcode');
      const barcodeRow=barcodeProduct&&getProductBarcodeRows(barcodeProduct).find(row=>row.code&&row.stock>0);
-     if(barcodeRow){
-      addToCart(barcodeProduct.id,'barcode',barcodeRow.code);
-      return;
-     }
+     if(barcodeRow){toast('Stok barcode hanya dapat ditambahkan dengan scan barcode produk.');return;}
     }
    }
   }
