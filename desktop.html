@@ -8392,21 +8392,6 @@ function rekapinyuCatalogProductKey(product){
   const unit=String(product?.unit||product?.Satuan||product?.satuan||'Bungkus').trim().toLocaleLowerCase('id-ID');
   return name?encodeURIComponent(`${name}::${unit}`).slice(0,900):'';
 }
-function rekapinyuCatalogMeta(data){
-  const name=String(data?.NamaProduk||data?.name||data?.namaProduk||data?.nama_produk||'').trim();
-  const unit=String(data?.Satuan||data?.unit||data?.satuan||data?.JenisStok||'Bungkus').trim()||'Bungkus';
-  return {
-    NamaProduk:name,
-    Satuan:unit,
-    Hpp:Math.max(0,Number(data?.Hpp??data?.HargaHpp??data?.hpp??data?.cost??0)||0),
-    HargaJual:Math.max(0,Number(data?.HargaJual??data?.hargaJual??data?.price??0)||0)
-  };
-}
-function rekapinyuCatalogReadStock(data,aliases=[]){
-  if(data&&Object.prototype.hasOwnProperty.call(data,'Stok')&&data.Stok!==null&&data.Stok!=='')return Math.max(0,Math.floor(Number(data.Stok)||0));
-  const values=aliases.map(key=>data?.[key]).filter(value=>value!==undefined&&value!==null&&value!=='').map(value=>Math.max(0,Math.floor(Number(value)||0)));
-  return values.length?Math.max(...values):0;
-}
 async function rekapinyuCommitCatalogOperations(operations){
   const unique=new Map();
   (Array.isArray(operations)?operations:[]).forEach(item=>{if(item?.ref?.path)unique.set(item.ref.path,item)});
@@ -8427,29 +8412,18 @@ async function rekapinyuDeleteCatalogReferences(refsToDelete){
     await batch.commit();
   }
 }
-async function rekapinyuEnsureSimpleProdukKasirSchema(owner){
-  const uid=String(owner||'').trim();
-  if(!uid)throw new Error('UID Firebase tidak ditemukan.');
-  // Skema baru memakai StokManual/{ID_PRODUK}, StokEcer/{ID_PRODUK},
-  // dan StokBarcode/{BARCODE}. Login/listener tidak lagi membaca atau
-  // menghapus koleksi lama ProdukBarcode maupun cabang schema lama.
-  // Data aktif dikirim langsung dari katalog JSON saat aksi simpan berjalan.
-  return true;
-}
-window.__rekapinyuSyncProdukKasirCatalogCollections=async function(rows,source='Desktop',knownOwner=''){
+window.__rekapinyuSyncProdukKasirCatalogCollections=async function(rows,knownOwner=''){
   if(!Array.isArray(rows))throw new Error('Daftar produk tidak valid untuk katalog Firestore.');
   const owner=String(knownOwner||auth.currentUser?.uid||'').trim();
   if(!owner)throw new Error('Sesi Firebase belum aktif; katalog ProdukKasir belum dapat disimpan.');
-  await rekapinyuEnsureSimpleProdukKasirSchema(owner);
   const parentRef=doc(db,'ProdukKasir',owner);
   await setDoc(parentRef,{updatedAt:serverTimestamp()},{merge:true});
-  const writes=[],activeCodesByProduct=new Map(),activeProductKeys=new Set();
+  const writes=[],activeCodesByProduct=new Map();
   for(const product of rows){
     if(!product||typeof product!=='object')continue;
     const name=String(product.name||product.NamaProduk||product.nama_produk||product.namaProduk||'').trim();
     const key=rekapinyuCatalogProductKey(product);
     if(!name||!key)continue;
-    activeProductKeys.add(key);
     const unit=String(product.unit||product.Satuan||product.satuan||'Bungkus').trim()||'Bungkus';
     const manualStock=Object.prototype.hasOwnProperty.call(product,'Stok')?Math.max(0,Math.floor(Number(product.Stok)||0)):Math.max(0,...['manualStock','stockManual','stokManual','stok_manual','stock_manual','StokManual','Stok Manual','stok manual','stokInputManual','stok_input_manual','stock_input_manual'].map(alias=>Math.floor(Number(product[alias])||0)));
     const ecerStock=Math.max(0,...['ecerStock','stockEcer','stokEcer','pcsStock','stok_pcs','StokEcer'].map(alias=>Math.floor(Number(product[alias])||0)));
@@ -8473,7 +8447,7 @@ window.__rekapinyuSyncProdukKasirCatalogCollections=async function(rows,source='
   // Ini aman untuk simpan incremental dan tidak menghapus barcode produk lain.
   const existingBarcodeSnap=await getDocs(collection(db,'ProdukKasir',owner,'StokBarcode'));
   const stale=existingBarcodeSnap.docs.filter(item=>{
-    if(item.id==='Desktop'||item.id==='MobileApk')return false;
+    
     const data=item.data()||{};
     const key=rekapinyuCatalogProductKey(data);
     return activeCodesByProduct.has(key)&&!activeCodesByProduct.get(key).has(item.id);
@@ -8488,7 +8462,7 @@ window.__rekapinyuDeleteProdukKasirCatalogItem=async function(product){
   if(!key)return false;
   const barcodeSnap=await getDocs(collection(db,'ProdukKasir',owner,'StokBarcode'));
   const obsolete=barcodeSnap.docs.filter(item=>{
-    if(item.id==='Desktop'||item.id==='MobileApk')return false;
+    
     return rekapinyuCatalogProductKey(item.data()||{})===key;
   }).map(item=>item.ref);
   await rekapinyuDeleteCatalogReferences([
@@ -8509,7 +8483,6 @@ window.__rekapinyuStartProdukKasirRealtime=async function(uid){
   const owner=String(uid||'').trim();if(!owner)return;
   if(rekapinyuProdukKasirRealtimeUid===owner&&rekapinyuProdukKasirRealtimeUnsubs.length)return;
   window.__rekapinyuStopProdukKasirRealtime();rekapinyuProdukKasirRealtimeUid=owner;
-  await rekapinyuEnsureSimpleProdukKasirSchema(owner);
   if(String(auth.currentUser?.uid||'')!==owner)return;
   const state={manual:null,ecer:null,barcode:null};
   let previous=new Map();
@@ -8529,7 +8502,6 @@ window.__rekapinyuStartProdukKasirRealtime=async function(uid){
     state.manual.docs.forEach(item=>{const data=item.data()||{};const row=ensure(data);if(row)row.manualStock=Math.max(0,Number(data.Stok??0)||0)});
     state.ecer.docs.forEach(item=>{const data=item.data()||{};const row=ensure(data);if(row)row.ecerStock=Math.max(0,Number(data.Stok??0)||0)});
     state.barcode.docs.forEach(item=>{
-      if(item.id==='Desktop'||item.id==='MobileApk')return;
       const data=item.data()||{};const row=ensure(data);if(!row)return;
       row.hasBarcodeData=true;
       const code=String(data.Barcode||item.id||'').trim();if(!code)return;
@@ -10976,14 +10948,14 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     const folderSaved=await syncProdukKasirJson(products);
     if(folderSaved!==true)throw new Error('Subfolder Produk Kasir belum tersedia atau izin akses folder belum diberikan. Buka menu Produk Kasir lalu pilih/buat folder toko yang sudah digunakan.');
 
-    /* Setelah file JSON berhasil disimpan, sinkronkan indeks barcode ke cabang Desktop Firestore. */
+    /* Setelah file JSON berhasil disimpan, sinkronkan katalog ke ProdukKasir. */
     if(typeof window.__rekapinyuSyncProdukKasirCatalogCollections!=='function'){
       throw new Error('Fungsi sinkronisasi Firestore ProdukKasir Desktop tidak tersedia.');
     }
     try{
       await window.__rekapinyuSyncProdukKasirCatalogCollections(products);
     }catch(error){
-      console.error('Indeks barcode Firestore Desktop gagal disinkronkan:',error);
+      console.error('Katalog Firestore ProdukKasir Desktop gagal disinkronkan:',error);
       throw new Error('Produk tersimpan di subfolder Produk Kasir, tetapi sinkronisasi Firestore ProdukKasir gagal: '+(error?.message||'Periksa koneksi dan Rules Firestore.'));
     }
 
