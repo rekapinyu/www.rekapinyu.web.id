@@ -11510,7 +11510,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
         await writer(id,{
           name:String(tab.name||'').trim()||'Transaksi',employeeName:String(tab.employeeName||'').trim(),
           status:['proses','siap'].includes(String(tab.status))?String(tab.status):'kosong',
-          operatorReserved:false,
+          operatorReserved:tab.operatorReserved===true,
           cart:scannerCartToCloud(tab.cart||[]),lastSelectedAt:Number(tab.lastSelectedAt)||0,
           updatedAt:new Date().toISOString()
         },options);
@@ -11581,16 +11581,16 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
         const operatorReserved=remote?.operatorReserved===true;
         const defaultName='Transaksi '+(index+1);
         const remoteCart=Array.isArray(remote?.cart)?remote.cart:[];
-        // Kompatibilitas: hapus reservasi lama yang dibuat saat operator baru memilih tab.
-        const staleOperatorReservation=remoteStatus==='siap'&&operatorReserved&&!remoteCart.length;
-        const released=remoteStatus==='kosong'||staleOperatorReservation;
+        // Tab berstatus siap tanpa isi keranjang dikembalikan ke keadaan kosong.
+        const staleReadyWithoutCart=remoteStatus==='siap'&&!remoteCart.length;
+        const released=remoteStatus==='kosong'||staleReadyWithoutCart;
         const effectiveRemoteStatus=released?'kosong':remoteStatus;
         const tab={
           ...(existing||{}),...remote,
           id:String(remote.id),
           name:released?defaultName:String(remote.name||defaultName),
           status:['proses','siap'].includes(effectiveRemoteStatus)?effectiveRemoteStatus:'kosong',
-          operatorReserved:false,
+          operatorReserved:released?false:operatorReserved,
           employeeName:released?'':String(remote.employeeName||''),
           cart:released?[]:normalizeScannerRemoteCart(remoteCart),
           lastSelectedAt:released?0:(Number(remote.lastSelectedAt)||0)
@@ -11629,7 +11629,9 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     if(!box)return;
     box.innerHTML=kasirTransactionTabs.slice(0,5).map(tab=>{
       const status=String(tab.status||'kosong');
-      const colour=status==='proses'?{bg:'#fee2e2',border:'#ef4444',text:'#991b1b'}:status==='siap'?{bg:'#dcfce7',border:'#16a34a',text:'#166534'}:{bg:'#e5e7eb',border:'#9ca3af',text:'#374151'};
+      const operatorCart=tab.operatorReserved===true;
+      const hasCart=Array.isArray(tab.cart)&&tab.cart.length>0;
+      const colour=status==='proses'||operatorCart?{bg:'#fee2e2',border:'#ef4444',text:'#991b1b'}:status==='siap'&&hasCart?{bg:'#dcfce7',border:'#16a34a',text:'#166534'}:{bg:'#e5e7eb',border:'#9ca3af',text:'#374151'};
       const style=`background:${colour.bg};border-color:${colour.border};color:${colour.text};`;
       return `<button type="button" class="kasir-transaction-tab${tab.id===kasirActiveTransactionTabId?' is-active':''}" style="${style}" data-kasir-transaction-tab="${esc(tab.id)}"><span>${esc(tab.name)}</span></button>`;
     }).join('');
@@ -11667,8 +11669,8 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     if(!tab)return;
     tab.cart=kasirCart;
     if(!applyingRemoteScannerTabs){
-      // Tab baru berubah hijau setelah ada produk di keranjang.
-      if(String(tab.status||'kosong')==='kosong'&&tab.cart.length){tab.status='siap';tab.operatorReserved=false;}
+      // Tab transaksi manual berubah merah setelah ada produk di keranjang.
+      if(String(tab.status||'kosong')==='kosong'&&tab.cart.length){tab.status='siap';tab.operatorReserved=true;}
       else if(String(tab.status||'')==='siap'&&!tab.cart.length){tab.status='kosong';tab.name='Transaksi '+(kasirTransactionTabs.indexOf(tab)+1);tab.employeeName='';tab.lastSelectedAt=0;tab.operatorReserved=false;}
       if(!kasirScannerPaymentLockId&&String(tab.status||'')!=='proses')queueScannerTabCloudWrite(tab);
       renderKasirTransactionTabs();
@@ -12125,13 +12127,13 @@ async function initKasirViews(){
     try{await loadKasirFolderData();}catch(_){ } kasirProducts=kasirProducts.map(p=>({...p,barcodes:productBarcodes(p),barcode:productBarcodes(p)[0]||''}));
     kasirTransactionTabs=kasirTransactionTabs.map((tab,index)=>{
       const status=String(tab.status||'kosong');
-      const staleOperatorReservation=status==='siap'&&tab.operatorReserved===true&&!(Array.isArray(tab.cart)&&tab.cart.length);
-      if((status==='kosong'&&Array.isArray(tab.cart)&&tab.cart.length)||staleOperatorReservation){
+      const staleReadyWithoutCart=status==='siap'&&!(Array.isArray(tab.cart)&&tab.cart.length);
+      if((status==='kosong'&&Array.isArray(tab.cart)&&tab.cart.length)||staleReadyWithoutCart){
         const cleared={...tab,name:'Transaksi '+(index+1),employeeName:'',status:'kosong',operatorReserved:false,cart:[],lastSelectedAt:0};
         queueScannerTabCloudWrite(cleared,{immediate:true});
         return cleared;
       }
-      return {...tab,operatorReserved:false,cart:normalizeScannerRemoteCart(tab.cart)};
+      return {...tab,operatorReserved:tab.operatorReserved===true,cart:normalizeScannerRemoteCart(tab.cart)};
     });
     const active=kasirTransactionTabs.find(x=>x.id===kasirActiveTransactionTabId); kasirCart=active&&Array.isArray(active.cart)?active.cart:[]; kasirCart=kasirCart.map(x=>({...x,stockSource:x.stockSource==='barcode'?'barcode':x.stockSource==='ecer'?'ecer':x.stockSource==='pcs'?'ecer':'manual',cartKey:x.cartKey||`${x.id}::${x.stockSource==='barcode'?'barcode':x.stockSource==='ecer'?'ecer':'manual'}::legacy`})); if(active)active.cart=kasirCart;
     renderKasirTransactionTabs(); renderKasirProducts(); renderCart(); renderTransactions();
