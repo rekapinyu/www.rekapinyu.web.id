@@ -13562,6 +13562,8 @@ async function initKasirViews(){
   let kasirHardwareScanBuffer='';
   let kasirHardwareScanTimer=0;
   let kasirHardwareScanStart=0;
+  let kasirHardwareScanLastKey=0;
+  let kasirHardwareScanIsRapid=true;
   let kasirUsbScannerEnabled=true;
 
   function setKasirUsbScannerEnabled(_active){
@@ -13592,6 +13594,8 @@ async function initKasirViews(){
     kasirHardwareScanBuffer='';
     clearTimeout(kasirHardwareScanTimer);
     kasirHardwareScanStart=0;
+    kasirHardwareScanLastKey=0;
+    kasirHardwareScanIsRapid=true;
   }
 
   const kasirBarcodeInput=document.getElementById('kasir-barcode');
@@ -13651,11 +13655,14 @@ async function initKasirViews(){
       e.stopPropagation();
       // Abaikan Enter biasa dari keyboard. Hanya barcode dengan panjang wajar
       // yang boleh memicu penambahan otomatis ke keranjang.
-      if(kasirHardwareScanBuffer.trim().length>=6){
+      const scanDuration=kasirHardwareScanLastKey&&kasirHardwareScanStart?kasirHardwareScanLastKey-kasirHardwareScanStart:Infinity;
+      if(kasirHardwareScanBuffer.trim().length>=6&&kasirHardwareScanIsRapid&&scanDuration<=1200){
         const code=kasirHardwareScanBuffer.trim();
         kasirHardwareScanBuffer='';
         clearTimeout(kasirHardwareScanTimer);
         kasirHardwareScanStart=0;
+        kasirHardwareScanLastKey=0;
+        kasirHardwareScanIsRapid=true;
         const input=document.getElementById('kasir-barcode');
         if(input)input.value=code;
         setKasirBarcodeIndicator(true);
@@ -13680,7 +13687,12 @@ async function initKasirViews(){
     if(!kasirHardwareScanStart||now-kasirHardwareScanStart>250){
       kasirHardwareScanBuffer='';
       kasirHardwareScanStart=now;
+      kasirHardwareScanIsRapid=true;
+    }else if(kasirHardwareScanLastKey&&now-kasirHardwareScanLastKey>80){
+      // Ketikan keyboard biasa tidak boleh dianggap sebagai hasil scanner.
+      kasirHardwareScanIsRapid=false;
     }
+    kasirHardwareScanLastKey=now;
     kasirHardwareScanBuffer+=e.key;
     const input=document.getElementById('kasir-barcode');
     if(input)input.value=kasirHardwareScanBuffer;
@@ -13690,6 +13702,8 @@ async function initKasirViews(){
       if(!kasirHardwareScanBuffer)return;
       kasirHardwareScanBuffer='';
       kasirHardwareScanStart=0;
+      kasirHardwareScanLastKey=0;
+      kasirHardwareScanIsRapid=true;
       const field=document.getElementById('kasir-barcode');
       if(field)field.value='';
     },1200);
