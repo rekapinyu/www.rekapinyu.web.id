@@ -3069,7 +3069,9 @@ function mobileScannerCartPayload(){
 }
 function mobileScannerStatusOf(tab){
  const status=String(tab?.status||'kosong');
- if(status==='kosong'&&tab?.operatorReserved===true)return 'siap';
+ const hasCart=Array.isArray(tab?.cart)&&tab.cart.length>0;
+ // Abaikan reservasi kosong dari versi sebelumnya; tab tetap tersedia sampai produk masuk.
+ if(status==='siap'&&tab?.operatorReserved===true&&!hasCart)return 'kosong';
  return status;
 }
 function getMobileCashierTab(tabId){
@@ -3131,13 +3133,13 @@ async function persistMobileScannerTabCart(tabId,payload,expectedUpdatedAt){
  if(!tabId||typeof window.__rekapinyuPatchScannerKasirTabCloud!=='function')return null;
  const tab=getMobileCashierTab(tabId);
  if(!tab||mobileScannerStatusOf(tab)==='proses')return null;
- const patch={cart:payload,updatedAt:new Date().toISOString()};
+ const patch={cart:payload,updatedAt:new Date().toISOString(),operatorReserved:false};
  const rawStatus=String(tab?.status||'kosong');
- const status=mobileScannerStatusOf(tab);
- if(payload.length&&status==='kosong')patch.status='siap';
- if(!payload.length&&rawStatus==='siap'&&tab.operatorReserved!==true){
+ if(payload.length){
+  // Set status siap bersama keranjang agar Scanner langsung menghilangkan tab ini.
+  patch.status='siap';
+ }else if(rawStatus==='siap'||mobileScannerStatusOf(tab)==='siap'){
   patch.status='kosong';
-  patch.operatorReserved=false;
   patch.name='Transaksi '+(Math.max(0,mobileScannerTabsCache.findIndex(item=>String(item.id)===String(tabId)))+1);
   patch.employeeName='';patch.lastSelectedAt=0;
  }
@@ -3148,6 +3150,12 @@ function scheduleMobileScannerTabSync(){
  if(mobileScannerApplyingRemoteTabs||mobileScannerSaleLockId||!mobileScannerActiveTabId||mobileScannerActiveTabStatus==='proses'||typeof window.__rekapinyuPatchScannerKasirTabCloud!=='function')return;
  clearTimeout(mobileScannerTabWriteTimer);
  const id=String(mobileScannerActiveTabId),payload=mobileScannerCartPayload(),expectedUpdatedAt=getMobileCashierTab(id)?.updatedAt;
+ const localActiveTab=getMobileCashierTab(id);
+ if(payload.length&&localActiveTab&&mobileScannerStatusOf(localActiveTab)==='kosong'){
+  localActiveTab.status='siap';localActiveTab.operatorReserved=false;
+  mobileScannerActiveTabStatus='siap';
+  renderMobileCashierTabs();
+ }
  mobileScannerTabWriteTimer=setTimeout(async()=>{
   mobileScannerTabWriteTimer=null;
   try{
@@ -3161,30 +3169,8 @@ function scheduleMobileScannerTabSync(){
   }catch(error){console.warn('Keranjang tab Kasir Mobile gagal disinkronkan:',error)}
  },180);
 }
-async function reserveMobileManualTab(tab){
- if(!tab||String(tab.status||'kosong')!=='kosong'||(Array.isArray(tab.cart)&&tab.cart.length))return tab;
- if(typeof window.__rekapinyuPatchScannerKasirTabCloud!=='function')throw new Error('Sinkronisasi tab Kasir belum tersedia.');
- const index=mobileScannerTabsCache.findIndex(item=>String(item.id)===String(tab.id));
- if(index<0)throw new Error('Tab Kasir tidak ditemukan. Muat ulang aplikasi.');
- const patch={name:'Transaksi '+(index+1),employeeName:'',status:'siap',operatorReserved:true,cart:[],lastSelectedAt:Date.now(),updatedAt:new Date().toISOString()};
- const updated=await window.__rekapinyuPatchScannerKasirTabCloud(tab.id,patch,{expectedUpdatedAt:tab.updatedAt});
- if(!Array.isArray(updated))throw new Error('Tab belum berhasil diamankan untuk transaksi manual.');
- mobileScannerTabsCache=updated;
- return getMobileCashierTab(tab.id);
-}
 async function selectMobileCashierTab(tabId){
- const id=String(tabId||'').trim();if(!id||mobileScannerSaleLockId)return;
- if(id===mobileScannerActiveTabId){
-  const current=getMobileCashierTab(id);
-  if(current&&String(current.status||'kosong')==='kosong'){
-   try{
-    const reserved=await reserveMobileManualTab(current);
-    mobileScannerActiveTabStatus=reserved?mobileScannerStatusOf(reserved):'siap';
-    renderMobileCashierTabs();
-   }catch(error){console.warn('Tab Kasir Mobile gagal diamankan:',error);toast(error?.message||'Tab tidak dapat diamankan. Periksa koneksi.');}
-  }
-  return;
- }
+ const id=String(tabId||'').trim();if(!id||id===mobileScannerActiveTabId||mobileScannerSaleLockId)return;
  const previousId=String(mobileScannerActiveTabId||'');
  if(previousId&&mobileScannerActiveTabStatus!=='proses'){
   clearTimeout(mobileScannerTabWriteTimer);mobileScannerTabWriteTimer=null;
@@ -3194,11 +3180,8 @@ async function selectMobileCashierTab(tabId){
    if(Array.isArray(updated))mobileScannerTabsCache=updated;
   }catch(error){console.warn('Keranjang tab sebelumnya belum tersinkron:',error);toast('Keranjang tab sebelumnya belum tersimpan ke server. Periksa koneksi.');return}
  }
- let target=getMobileCashierTab(id);
+ const target=getMobileCashierTab(id);
  if(!target){toast('Tab Kasir belum tersedia. Muat ulang aplikasi.');return}
- try{
-  target=await reserveMobileManualTab(target)||target;
- }catch(error){console.warn('Tab Kasir Mobile gagal diamankan:',error);toast(error?.message||'Tab tidak dapat diamankan. Periksa koneksi.');return}
  mobileScannerActiveTabId=id;
  mobileScannerActiveTabStatus=mobileScannerStatusOf(target);
  mobileCashierTabDiscounts.set(previousId,Math.max(0,Number(discount)||0));
@@ -3212,16 +3195,21 @@ function applyMobileScannerTabs(rawTabs){
  if(!Array.isArray(rawTabs))return;
  const previousActive=getMobileCashierTab(mobileScannerActiveTabId);
  const remoteActive=rawTabs.find(tab=>String(tab?.id||'')===String(mobileScannerActiveTabId||''));
- const remoteActiveReleased=!!remoteActive&&String(remoteActive.status||'kosong')==='kosong'&&remoteActive.operatorReserved!==true;
+ const remoteActiveStatus=String(remoteActive?.status||'kosong');
+ const remoteActiveCart=Array.isArray(remoteActive?.cart)?remoteActive.cart:[];
+ const staleActiveReservation=remoteActiveStatus==='siap'&&remoteActive?.operatorReserved===true&&!remoteActiveCart.length;
+ const remoteActiveReleased=!!remoteActive&&(remoteActiveStatus==='kosong'||staleActiveReservation);
  const previousActiveOccupied=mobileScannerActiveTabStatus!=='kosong'||!!(previousActive&&(mobileScannerStatusOf(previousActive)!=='kosong'||(Array.isArray(previousActive.cart)&&previousActive.cart.length)));
  const activeTabReleased=remoteActiveReleased&&previousActiveOccupied;
  mobileScannerTabsCache=(rawTabs.length?[...rawTabs]:Array.from({length:5},(_,index)=>({id:'kasir-tab-'+(index+1),name:'Transaksi '+(index+1),employeeName:'',status:'kosong',cart:[]}))).map((tab,index)=>{
   const status=String(tab?.status||'kosong');
-  if(status==='kosong'&&tab?.operatorReserved!==true){
+  const remoteCart=Array.isArray(tab?.cart)?tab.cart:[];
+  const staleReservation=status==='siap'&&tab?.operatorReserved===true&&!remoteCart.length;
+  if(status==='kosong'||staleReservation){
    const match=String(tab?.id||'').match(/^kasir-tab-(\d+)$/),number=match?Number(match[1]):index+1;
    return {...tab,name:'Transaksi '+number,employeeName:'',status:'kosong',operatorReserved:false,cart:[],lastSelectedAt:0};
   }
-  return {...tab,status:status==='kosong'&&tab?.operatorReserved===true?'siap':status,cart:Array.isArray(tab?.cart)?tab.cart:[]};
+  return {...tab,operatorReserved:false,cart:remoteCart};
  }).sort((a,b)=>{
   const numberOf=tab=>{const match=String(tab?.id||'').match(/^kasir-tab-(\d+)/);return match?Number(match[1]):9999};
   return numberOf(a)-numberOf(b);
