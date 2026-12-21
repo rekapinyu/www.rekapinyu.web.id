@@ -1996,8 +1996,28 @@ let productFolderInitialReadComplete=false;
 const PHONE_DATA_DIRS=['Input Data','Kasbon','Pengeluaran','Produk Kasir','Cache Thumbnail','Transaksi Kasir'];
 let phoneStorageMode=true,phoneFolderName='';
 const PHONE_FOLDER_NAME_KEY='rekapinyu_selected_phone_folder_name_v1';
+const PHONE_FOLDER_WAS_SELECTED_KEY='rekapinyu_product_folder_was_selected_v1';
+let phoneFolderWasSelected=(()=>{try{return localStorage.getItem(PHONE_FOLDER_WAS_SELECTED_KEY)==='1'||!!localStorage.getItem(PHONE_FOLDER_NAME_KEY);}catch(_){return false;}})();
+let productFolderBlockedUntilCreated=phoneFolderWasSelected;
+if(phoneFolderWasSelected){
+ products=[];
+ clearProductCacheSnapshot();
+}
 function getPhoneFS(){return window.WebToApkFS&&typeof window.WebToApkFS.hasAccess==='function'?window.WebToApkFS:null;}
 function phoneFolderConnected(){const fs=getPhoneFS();return !!(fs&&fs.hasAccess());}
+function phoneProductDirectoryExists(fs=getPhoneFS()){
+ if(!fs||!fs.hasAccess())return false;
+ try{
+  if(typeof fs.stat==='function'){
+   const stat=fs.stat('Produk Kasir');
+   if(stat&&typeof stat.ok==='boolean')return stat.ok;
+   if(stat===false)return false;
+   if(stat&&stat.exists===false)return false;
+  }
+  if(typeof fs.list==='function')return Array.isArray(fs.list('Produk Kasir'));
+ }catch(error){return false;}
+ return false;
+}
 const PHONE_FOLDER_META_FILE='_rekapinyu_folder_info.json';
 function getSavedPhoneFolderName(){try{return String(localStorage.getItem(PHONE_FOLDER_NAME_KEY)||'').trim();}catch(_){return '';}}
 function phoneFolderLabel(uri){
@@ -2026,8 +2046,8 @@ function readPhoneFolderMeta(){
 function savePhoneFolderName(name){
  const value=String(name||'').trim();
  if(!value||value==='Folder HP')return;
- phoneFolderName=value;
- try{localStorage.setItem(PHONE_FOLDER_NAME_KEY,value);}catch(error){console.warn('Nama folder HP tidak dapat disimpan permanen:',error);}
+ phoneFolderName=value;phoneFolderWasSelected=true;productFolderBlockedUntilCreated=false;
+ try{localStorage.setItem(PHONE_FOLDER_NAME_KEY,value);localStorage.setItem(PHONE_FOLDER_WAS_SELECTED_KEY,'1');}catch(error){console.warn('Nama folder HP tidak dapat disimpan permanen:',error);}
  const fs=getPhoneFS();
  if(fs&&fs.hasAccess()){
   try{fs.writeText(PHONE_FOLDER_META_FILE,JSON.stringify({name:value}));}catch(error){console.warn('Nama folder HP tidak dapat disimpan ke folder pilihan:',error);}
@@ -2035,7 +2055,8 @@ function savePhoneFolderName(name){
 }
 function phoneWriteJson(relativePath,value){const fs=getPhoneFS();if(!fs||!fs.hasAccess())return false;return fs.writeText(relativePath,JSON.stringify(value,null,2))===true;}
 function phoneReadJson(relativePath,fallback){const fs=getPhoneFS();if(!fs||!fs.hasAccess())return fallback;try{const stat=fs.stat(relativePath);if(!stat||!stat.ok)return fallback;const raw=fs.readText(relativePath);return raw?JSON.parse(raw):fallback;}catch(error){console.warn('Gagal membaca JSON penyimpanan HP:',relativePath,error);return fallback;}}
-function ensurePhoneDataFolders(){const fs=getPhoneFS();if(!fs||!fs.hasAccess())return false;return PHONE_DATA_DIRS.every(name=>fs.mkdir(name)===true);}
+// Hanya dipanggil setelah pengguna memilih/membuat folder target, bukan saat startup.
+function ensurePhoneDataFolders(){const fs=getPhoneFS();if(!fs||!fs.hasAccess())return false;return PHONE_DATA_DIRS.every(name=>fs.mkdir(name)===true)&&phoneProductDirectoryExists(fs);}
 
 const money=n=>'Rp. '+Math.round(Number(n||0)*1000).toLocaleString('id-ID'); // UI values are in thousands of rupiah.
 function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
@@ -2164,11 +2185,11 @@ function extractProducts(parsed){
 function updateProductFolderButton(handle=targetDirectoryHandle){
  const button=document.getElementById('createProductFolderBtn');
  if(!button)return;
- // Keep the selected folder name stable across rerenders and app restarts.
- const name=String((handle&&handle.name)|| (phoneStorageMode&&(phoneFolderName||readPhoneFolderMeta()||getSavedPhoneFolderName())) || '').trim();
- const selected=!!name && (phoneStorageMode ? phoneFolderConnected() : !!(handle||targetDirectoryHandle));
+ const folderExists=!!productFolderReady&&phoneFolderConnected()&&phoneProductDirectoryExists();
+ const name=folderExists?String((handle&&handle.name)||(phoneFolderName||readPhoneFolderMeta()||getSavedPhoneFolderName())||'').trim():'';
+ const selected=!!name&&folderExists;
  button.replaceChildren();
- if(name){
+ if(selected){
   const icon=document.createElement('span');
   icon.className='material-symbols-rounded pm-folder-icon';
   icon.setAttribute('aria-hidden','true');
@@ -2182,13 +2203,55 @@ function updateProductFolderButton(handle=targetDirectoryHandle){
  }
  button.disabled=selected;
  button.setAttribute('aria-disabled',selected?'true':'false');
- button.title=selected?`Folder ${name} sudah dipilih dan terkunci`:'Pilih Folder Target';
+ button.title=selected?`Folder ${name} sudah dipilih dan terkunci`:'Buat atau pilih folder Produk Kasir';
  button.setAttribute('aria-label',selected?`Folder ${name} sudah dipilih`:'Buat Folder');
- button.classList.toggle('has-selected-folder',!!name);
+ button.classList.toggle('has-selected-folder',selected);
  button.classList.toggle('is-folder-locked',selected);
 }
 function selectedProductsPath(){return `${phoneFolderName||'Folder HP'}/Produk Kasir`;}
-function isProductStorageReady(){return !!phoneStorageMode&&!!productFolderReady&&phoneFolderConnected();}
+function clearProductPhotoRuntimeCache(){
+ try{
+  productPhotoCacheGeneration++;
+  if(productPhotoBatchState?.scrollRoot&&productPhotoBatchState.scrollHandler)productPhotoBatchState.scrollRoot.removeEventListener('scroll',productPhotoBatchState.scrollHandler);
+  productPhotoBatchState=null;
+  for(const url of productPhotoObjectUrls.values()){try{URL.revokeObjectURL(url);}catch(_){}}
+  productPhotoObjectUrls.clear();productPhotoMemoryCache.clear();productPhotoReadPromises.clear();productPhotoImageElements.clear();
+  if(typeof productPhotoFailedFiles!=='undefined')productPhotoFailedFiles.clear();
+ }catch(error){console.warn('Cache RAM foto produk gagal dibersihkan:',error);}
+}
+function clearMobileProductRuntimeData(){
+ products=[];cart.clear();cartSources.clear();
+ try{selectedProductUnits.clear();}catch(_){}
+ try{clearProductCacheSnapshot();}catch(_){}
+ // Lepaskan node gambar terlebih dahulu agar fungsi rememberMountedProductPhotoImages
+ // tidak memasukkan ulang elemen <img> lama ke cache setelah folder dihapus.
+ try{document.getElementById('products')?.replaceChildren();}catch(_){}
+ try{clearProductPhotoRuntimeCache();}catch(_){}
+ lastJsonSignature='';productFolderInitialReadComplete=false;
+ window.__rekapinyuProdukKasirData=[];
+ try{renderProducts();renderCart();}catch(_){}
+}
+function markProductFolderMissing(reason='folder-missing'){
+ productFolderReady=false;productDirectoryHandle=null;targetDirectoryHandle=null;
+ if(phoneFolderWasSelected||getSavedPhoneFolderName()){
+  phoneFolderWasSelected=true;productFolderBlockedUntilCreated=true;
+  try{localStorage.setItem(PHONE_FOLDER_WAS_SELECTED_KEY,'1');}catch(_){}
+ }
+ clearMobileProductRuntimeData();
+ updateProductFolderButton(null);
+ console.info('[Produk Kasir Mobile] Folder target belum tersedia; produk dan cache RAM dikosongkan:',reason);
+}
+function isProductStorageReady(){
+ if(!phoneStorageMode||!productFolderReady||!phoneFolderConnected()){
+  if(productFolderReady&&phoneFolderWasSelected)markProductFolderMissing('akses-folder-terputus');
+  return false;
+ }
+ if(!phoneProductDirectoryExists()){
+  if(phoneFolderWasSelected)markProductFolderMissing('subfolder-Produk-Kasir-dihapus');
+  return false;
+ }
+ return true;
+}
 
 function jsonContentFingerprint(value){
  const raw=String(value??'');let hash=2166136261;
@@ -2273,6 +2336,7 @@ function blobToDataUrl(blob){
 const productPhotoMemoryCache=new Map();
 const productPhotoReadPromises=new Map();
 const productPhotoObjectUrls=new Map();
+let productPhotoCacheGeneration=0;
 // Simpan node <img> yang sudah berhasil dimuat agar dapat dipindahkan antar-render/menu.
 const productPhotoImageElements=new Map();
 function rememberMountedProductPhotoImages(host){
@@ -2303,12 +2367,15 @@ async function readProductPhotoBlob(fileName,fs=getPhoneFS(),onCacheMiss=null){
  if(!normalized)return null;
  if(productPhotoMemoryCache.has(normalized))return productPhotoMemoryCache.get(normalized);
  if(productPhotoReadPromises.has(normalized))return productPhotoReadPromises.get(normalized);
+ const generation=productPhotoCacheGeneration;
  const pending=(async()=>{
   // Pembacaan folder hanya dilakukan satu kali untuk setiap nama file.
   try{
    const cached=await getProductPhotoCacheBlob(normalized,fs);
+   if(generation!==productPhotoCacheGeneration)return null;
    if(cached){productPhotoMemoryCache.set(normalized,cached);return cached;}
   }catch(error){console.warn('Cache Thumbnail gagal dibaca:',normalized,error);}
+  if(generation!==productPhotoCacheGeneration)return null;
   if(typeof onCacheMiss==='function')onCacheMiss();
   return null;
  })();
@@ -2490,9 +2557,9 @@ async function refreshProductsFromFolder(force=false,showError=false){
  // yang boleh mengakses subfolder Produk Kasir.
  if(!force&&productFolderInitialReadComplete)return false;
  const fs=getPhoneFS();
- if(!phoneStorageMode||!fs||!fs.hasAccess()){
-  productFolderReady=false;
-  if(!products.length){renderProducts();renderCart();}
+ if(!phoneStorageMode||!fs||!fs.hasAccess()||!phoneProductDirectoryExists(fs)){
+  if(phoneFolderWasSelected)markProductFolderMissing('refresh-mendeteksi-folder-hilang');
+  else{productFolderReady=false;updateProductFolderButton(null);renderProducts();renderCart();}
   return false;
  }
  folderReadBusy=true;
@@ -2631,11 +2698,12 @@ function mergeTypedProduct(merged,raw,fileName,sequence){
   Object.assign(current,product);
  }
 }
-async function writeProductsToJson(changedProducts=null){
+async function writeProductsToJson(changedProducts=null,options={}){
  const types=['Manual','Barcode','Ecer'];
  if(!isProductStorageReady())throw new Error('Akses penyimpanan HP belum aktif.');
- if(!ensurePhoneDataFolders())throw new Error('Subfolder Produk Kasir gagal disiapkan.');
  const fs=getPhoneFS();
+ if(!phoneProductDirectoryExists(fs))throw new Error('Subfolder Produk Kasir sudah tidak tersedia. Buat folder kembali.');
+ const syncFirestore=options?.syncFirestore!==false;
  // Simpan hanya produk yang berubah saat tambah produk. Operasi hapus tetap
  // memakai full rewrite agar file JSON dan foto yatim dibersihkan dengan benar.
  const incremental=Array.isArray(changedProducts);
@@ -2663,9 +2731,11 @@ async function writeProductsToJson(changedProducts=null){
  }
  lastJsonSignature='';
  persistProductCacheSnapshot();
- if(window.rekapinyuFirebaseReady)await window.rekapinyuFirebaseReady;
- if(typeof window.__rekapinyuSyncProdukKasirCatalogCollections!=='function')throw new Error('Sinkronisasi Firestore ProdukKasir belum siap.');
- await window.__rekapinyuSyncProdukKasirCatalogCollections(rowsToWrite,{cleanupStaleBarcode:!incremental});
+ if(syncFirestore){
+  if(window.rekapinyuFirebaseReady)await window.rekapinyuFirebaseReady;
+  if(typeof window.__rekapinyuSyncProdukKasirCatalogCollections!=='function')throw new Error('Sinkronisasi Firestore ProdukKasir belum siap.');
+  await window.__rekapinyuSyncProdukKasirCatalogCollections(rowsToWrite,{cleanupStaleBarcode:!incremental});
+ }
 }
 async function writeEditedProductToJson(product,previousName=''){
  if(!isProductStorageReady())throw new Error('Akses penyimpanan HP belum aktif.');
@@ -2692,24 +2762,32 @@ async function restoreProductFolderOnStartup(){
  productFolderReady=false;productDirectoryHandle=null;targetDirectoryHandle=null;phoneStorageMode=true;
  const phoneFS=getPhoneFS();
  if(!phoneFS||!phoneFolderConnected()){
-  updateProductFolderButton(null);renderProducts();renderCart();return;
+  if(phoneFolderWasSelected||getSavedPhoneFolderName())markProductFolderMissing('startup-tanpa-akses-folder');
+  else{productFolderBlockedUntilCreated=false;clearMobileProductRuntimeData();updateProductFolderButton(null);}
+  return;
+ }
+ const savedName=readPhoneFolderMeta()||getSavedPhoneFolderName()||
+  phoneFolderLabel(typeof phoneFS.getFolderAccessUri==='function'?phoneFS.getFolderAccessUri():'')||phoneFolderName;
+ if(!phoneProductDirectoryExists(phoneFS)){
+  if(phoneFolderWasSelected||savedName)markProductFolderMissing('startup-subfolder-tidak-ada');
+  else{productFolderBlockedUntilCreated=false;clearMobileProductRuntimeData();updateProductFolderButton(null);}
+  return;
  }
  try{
-  const savedName=readPhoneFolderMeta()||getSavedPhoneFolderName()||
-   phoneFolderLabel(typeof phoneFS.getFolderAccessUri==='function'?phoneFS.getFolderAccessUri():'')||phoneFolderName;
-  if(savedName)savePhoneFolderName(savedName);else phoneFolderName='';
-  if(!phoneFolderName)phoneFolderName='Penyimpanan HP';
-  if(!ensurePhoneDataFolders())throw new Error('Gagal menyiapkan subfolder penyimpanan HP');
-  targetDirectoryHandle={name:phoneFolderName};
+  if(savedName)savePhoneFolderName(savedName);else if(!phoneFolderWasSelected)phoneFolderName='Penyimpanan HP';
+  targetDirectoryHandle={name:phoneFolderName||savedName||'Penyimpanan HP'};
   productDirectoryHandle={name:'Produk Kasir'};
-  productFolderReady=true;lastJsonSignature='';
+  productFolderReady=true;productFolderBlockedUntilCreated=false;lastJsonSignature='';
   updateProductFolderButton(targetDirectoryHandle);
   await refreshProductsFromFolder(true,false);
+  window.__rekapinyuApplyProdukKasirFirestoreToMobile?.(window.__rekapinyuProdukKasirFirestoreData||[]);
  }catch(error){
-  productFolderReady=false;renderProducts();renderCart();
+  if(phoneFolderWasSelected)markProductFolderMissing('startup-restore-gagal');
+  else{productFolderReady=false;renderProducts();renderCart();}
   console.warn('Pemulihan penyimpanan HP gagal:',error);
  }
 }
+
 function renderCategories(){}
 function productPhotoFileReference(product){
  const value=String(product?.photo||'').trim();
@@ -2911,8 +2989,8 @@ function renderProducts(){
  const host=document.getElementById('products');
  // Render menu boleh membangun ulang kartu, tetapi node foto yang sudah tampil dipertahankan.
  rememberMountedProductPhotoImages(host);
- if(!productFolderReady&&!products.length){host.innerHTML='<div class="products-empty">Pilih folder target melalui menu Produk untuk membaca data JSON.</div>';return;}
- if(!products.length){host.innerHTML=`<div class="products-empty">Belum ada produk di ${escapeHtml(selectedProductsPath())} (JSON).</div>`;return;}
+ if(productFolderBlockedUntilCreated){host.innerHTML='<div class="products-empty">Folder penyimpanan Produk Kasir tidak ditemukan. Buat atau pilih folder kembali untuk menampilkan produk.</div>';return;}
+ if(!products.length){host.innerHTML=productFolderReady?`<div class="products-empty">Belum ada produk di ${escapeHtml(selectedProductsPath())} (JSON).</div>`:'<div class="products-empty">Belum ada produk pada Firestore ProdukKasir.</div>';return;}
  let filtered=[];
  if(isInventoryMenu){
   const q=(document.getElementById('productMenuSearch')?.value||'').trim().toLowerCase();
@@ -3015,22 +3093,101 @@ function renderProducts(){
   }
  },true);
 })();
+let lastMobileFirestoreCatalogSignature='';
+let lastMobileFirestoreJsonSignature='';
+let mobileFirestoreJsonSyncQueue=Promise.resolve();
+function mobileFirestoreCatalogSignature(rows){
+ return JSON.stringify((Array.isArray(rows)?rows:[]).map(row=>({
+  id:String(row?.id||''),name:String(row?.name||''),unit:String(row?.unit||'Bungkus'),
+  cost:Number(row?.cost??0),price:Number(row?.price??0),
+  manualStock:Number(row?.manualStock??0),ecerStock:Number(row?.ecerStock??0),
+  barcodeStocks:(Array.isArray(row?.barcodeStocks)?row.barcodeStocks:[]).map(item=>[String(item?.code||''),Number(item?.stock??0)])
+ })).sort((a,b)=>(a.name+'::'+a.unit).localeCompare(b.name+'::'+b.unit,'id')));
+}
+function queueMobileFirestoreProductsToJson(force=false){
+ if(!isProductStorageReady()||productFolderBlockedUntilCreated)return Promise.resolve(false);
+ const signature=mobileFirestoreCatalogSignature(window.__rekapinyuProdukKasirFirestoreData||[]);
+ if(!force&&signature===lastMobileFirestoreJsonSignature)return mobileFirestoreJsonSyncQueue;
+ mobileFirestoreJsonSyncQueue=mobileFirestoreJsonSyncQueue.catch(()=>{}).then(async()=>{
+  if(!isProductStorageReady()||productFolderBlockedUntilCreated)return false;
+  const fs=getPhoneFS();
+  if(!phoneProductDirectoryExists(fs)){markProductFolderMissing('json-sync-folder-hilang');return false;}
+  await writeProductsToJson(null,{syncFirestore:false});
+  if(!isProductStorageReady())return false;
+  lastMobileFirestoreJsonSignature=signature;
+  return true;
+ }).catch(error=>{
+  console.warn('Produk Firestore tampil di Mobile, tetapi penyalinan JSON ke folder HP gagal:',error);
+  toast('Produk sudah tampil dari Firestore, tetapi file JSON belum tersimpan. Periksa izin folder Produk Kasir.');
+  return false;
+ });
+ return mobileFirestoreJsonSyncQueue;
+}
 window.__rekapinyuApplyProdukKasirFirestoreToMobile=function(rows){
  rows=Array.isArray(rows)?rows:[];
- if(!rows.length||!Array.isArray(products)||!products.length)return;
+ window.__rekapinyuProdukKasirFirestoreData=rows;
+ const signature=mobileFirestoreCatalogSignature(rows);
+ const folderBlocked=!!productFolderBlockedUntilCreated;
+ if(folderBlocked){
+  if(products.length)clearMobileProductRuntimeData();
+  else{clearProductCacheSnapshot();renderProducts();renderCart();}
+  lastMobileFirestoreCatalogSignature=signature;
+  return;
+ }
+ const localProducts=productFolderReady?products.slice():[];
  const key=(name,unit)=>String(name||'').trim().toLocaleLowerCase('id')+'::'+String(unit||'Bungkus').trim().toLocaleLowerCase('id');
- const remote=new Map(rows.map(row=>[key(row.name,row.unit),row]));
- let changed=false;
- products=products.map(product=>{
-  const cloud=remote.get(key(product.name,product.unit));if(!cloud)return product;
-  const next={...product};
-  if(cloud.hasStockData){next.manualStock=Number(cloud.manualStock)||0;next.stockManual=next.manualStock;next.ecerStock=Number(cloud.ecerStock)||0;next.stockEcer=next.ecerStock;changed=true;}
-  if(cloud.hasBarcodeData){next.barcodeStocks=Array.isArray(cloud.barcodeStocks)?cloud.barcodeStocks.map(row=>({...row})):[];next.barcodes=next.barcodeStocks.map(row=>row.code);next.barcode=next.barcodes[0]||'';next.barcodeStock=next.barcodeStocks.reduce((sum,row)=>sum+(Number(row.stock)||0),0);changed=true;}
-  if(changed)next.stock=(Number(next.manualStock)||0)+(Number(next.ecerStock)||0)+(Number(next.barcodeStock)||0);
-  return next;
- });
- if(changed){window.__rekapinyuProdukKasirData=products;persistProductCacheSnapshot();renderProducts();renderCart();}
+ const localByKey=new Map(localProducts.map(product=>[key(product.name,product.unit),product]));
+ const nextByKey=new Map();
+ // Bila listener belum memiliki katalog cloud, produk JSON lokal tetap dipertahankan
+ // selama folder yang dipilih masih benar-benar tersedia.
+ if(productFolderReady){
+  localProducts.forEach(product=>nextByKey.set(key(product.name,product.unit),{...product}));
+ }
+ for(const cloud of rows){
+  const name=String(cloud?.name||cloud?.NamaProduk||'').trim();
+  const unit=String(cloud?.unit||cloud?.Satuan||'Bungkus').trim()||'Bungkus';
+  if(!name)continue;
+  const productKey=key(name,unit);
+  const existing=localByKey.get(productKey)||nextByKey.get(productKey)||null;
+  const barcodeStocks=Array.isArray(cloud.barcodeStocks)?cloud.barcodeStocks.map(row=>({code:String(row?.code||'').trim(),stock:Math.max(0,Math.floor(Number(row?.stock)||0))})).filter(row=>row.code):[];
+  const manualStock=Math.max(0,Math.floor(Number(cloud.manualStock??existing?.manualStock??existing?.stockManual??0)||0));
+  const ecerStock=Math.max(0,Math.floor(Number(cloud.ecerStock??existing?.ecerStock??existing?.stockEcer??0)||0));
+  const barcodeStock=barcodeStocks.reduce((sum,row)=>sum+row.stock,0);
+  const hpp=Number(cloud.cost!==undefined&&cloud.cost!==null?cloud.cost:(cloud.Hpp!==undefined&&cloud.Hpp!==null?Number(cloud.Hpp)/1000:(existing?.cost||0)))||0;
+  const hargaJual=Number(cloud.price!==undefined&&cloud.price!==null?cloud.price:(cloud.HargaJual!==undefined&&cloud.HargaJual!==null?Number(cloud.HargaJual)/1000:(existing?.price||0)))||0;
+  const next={
+   ...(existing||{}),
+   id:existing?.id??cloud.id??cloud.productId??encodeURIComponent(productKey),
+   name,category:String(cloud.category||existing?.category||'Lainnya'),
+   desc:String(existing?.desc||unit||'1 pcs'),unit,
+   cost:hpp,price:hargaJual,
+   manualStock,stockManual:manualStock,stokManual:manualStock,
+   ecerStock,stockEcer:ecerStock,pcsStock:ecerStock,stokEcer:ecerStock,
+   barcodeStocks,barcodes:barcodeStocks.map(row=>row.code),barcode:barcodeStocks[0]?.code||'',
+   barcodeStock,stockBarcode:barcodeStock,stokBarcode:barcodeStock,
+   stock:manualStock+ecerStock+barcodeStock,
+   // Produk yang baru datang dari Firestore tidak memiliki foto; produk lokal
+   // yang cocok hanya mempertahankan foto dari folder HP yang benar-benar aktif.
+   photo:productFolderReady?String(existing?.photo||''):'',
+   photoFile:productFolderReady?String(existing?.photoFile||''):'',
+   photoDataDirty:productFolderReady?!!existing?.photoDataDirty:false,
+   icon:String(existing?.icon||'📦')
+  };
+  nextByKey.set(productKey,next);
+ }
+ const nextProducts=[...nextByKey.values()];
+ const changed=signature!==lastMobileFirestoreCatalogSignature||nextProducts.length!==products.length;
+ products=nextProducts;
+ window.__rekapinyuProdukKasirData=products;
+ lastMobileFirestoreCatalogSignature=signature;
+ if(productFolderReady&&isProductStorageReady())persistProductCacheSnapshot();
+ else clearProductCacheSnapshot();
+ if(changed){renderProducts();renderCart();}
+ // Render kartu dahulu. Baru setelah itu JSON lokal ditulis, dan penulisan ini
+ // tidak mengirim balik data ke Firestore karena sumbernya memang listener cloud.
+ if(productFolderReady&&isProductStorageReady())queueMobileFirestoreProductsToJson(false);
 };
+
 document.addEventListener('rekapinyu-produk-kasir-firestore-updated',event=>window.__rekapinyuApplyProdukKasirFirestoreToMobile?.(event?.detail?.products));
 
 function findProductById(id){return products.find(p=>String(p.id)===String(id));}
@@ -3965,32 +4122,45 @@ window.addEventListener('keydown',event=>{if(event.key==='Escape'&&productEditMo
 
 async function chooseProductTargetFolder(){
  phoneStorageMode=true;
- if(phoneFolderConnected())return;
  const phoneFS=getPhoneFS();
  if(!phoneFS){toast('Akses folder HP tidak tersedia. Buka aplikasi melalui APK yang mendukung penyimpanan folder HP.');return;}
  try{
-  let result={success:true,folderUri:''};
+  let result={success:!!phoneFS.hasAccess(),folderUri:''};
   if(!phoneFS.hasAccess())result=await phoneFS.requestAccess();
-  if(!result.success||!phoneFS.hasAccess()){
+  if(!result?.success||!phoneFS.hasAccess()){
    toast('Pemilihan folder penyimpanan HP dibatalkan atau gagal.');return;
   }
-  if(!ensurePhoneDataFolders())throw new Error('Subfolder gagal dibuat');
-  productFolderInitialReadComplete=false;
+  // Tombol Buat Folder juga menjadi jalur untuk membuat ulang Produk Kasir
+  // jika subfolder itu dihapus. Bila URI folder induk ikut hilang, minta pengguna
+  // memilih lokasi penyimpanan baru, meskipun bridge masih menyatakan hasAccess.
+  let folderPrepared=phoneProductDirectoryExists(phoneFS)||ensurePhoneDataFolders();
+  if(!folderPrepared&&typeof phoneFS.requestAccess==='function'){
+   result=await phoneFS.requestAccess();
+   folderPrepared=!!result?.success&&phoneFS.hasAccess()&&ensurePhoneDataFolders();
+  }
+  if(!folderPrepared||!phoneProductDirectoryExists(phoneFS))throw new Error('Subfolder Produk Kasir gagal dibuat ulang pada penyimpanan yang dipilih.');
   const selectedName=phoneFolderLabel(result.folderUri||phoneFS.getFolderAccessUri?.())||readPhoneFolderMeta()||getSavedPhoneFolderName()||phoneFolderName;
   if(selectedName)savePhoneFolderName(selectedName);
   if(!phoneFolderName)phoneFolderName='Penyimpanan HP';
+  phoneFolderWasSelected=true;productFolderBlockedUntilCreated=false;
+  try{localStorage.setItem(PHONE_FOLDER_WAS_SELECTED_KEY,'1');}catch(_){}
   targetDirectoryHandle={name:phoneFolderName};
   productDirectoryHandle={name:'Produk Kasir'};
-  productFolderReady=true;lastJsonSignature='';
+  productFolderInitialReadComplete=false;productFolderReady=true;lastJsonSignature='';
   updateProductFolderButton(targetDirectoryHandle);
   await refreshProductsFromFolder(true,true);
-  toast(`Folder HP ${phoneFolderName} terhubung. Data dibaca dari penyimpanan HP.`);
+  window.__rekapinyuApplyProdukKasirFirestoreToMobile?.(window.__rekapinyuProdukKasirFirestoreData||[]);
+  await queueMobileFirestoreProductsToJson(true);
+  toast(`Folder HP ${phoneFolderName} terhubung. Produk Firestore akan disalin ke subfolder Produk Kasir tanpa foto.`);
  }catch(error){
-  productFolderReady=false;renderProducts();renderCart();
+  productFolderReady=false;productDirectoryHandle=null;targetDirectoryHandle=null;
+  if(phoneFolderWasSelected)productFolderBlockedUntilCreated=true;
+  updateProductFolderButton(null);renderProducts();renderCart();
   console.error('SAF folder setup gagal:',error);
-  toast('Folder HP gagal disiapkan. Periksa izin Native Folder Access (SAF).');
+  toast('Folder HP gagal disiapkan. Periksa izin Native Folder Access (SAF). '+String(error?.message||''));
  }
 }
+
 // Delegated capture handler keeps the folder action clickable after the toolbar
 // is moved into the mobile add-product sheet. Stop any competing sheet handlers.
 document.addEventListener('click',event=>{
@@ -4006,12 +4176,13 @@ async function writeKasirStockProductsToJson(changedProducts,{syncFirestore=true
  const rows=[...(changedProducts||[])];
  if(!rows.length)return true;
  if(!isProductStorageReady())throw new Error('Akses penyimpanan HP Produk Kasir belum aktif.');
+ if(!phoneProductDirectoryExists(getPhoneFS()))throw new Error('Subfolder Produk Kasir tidak ditemukan. Buat folder kembali.');
  const waitStarted=Date.now();
  while(folderReadBusy&&Date.now()-waitStarted<5000)await new Promise(resolve=>setTimeout(resolve,10));
  if(folderReadBusy)throw new Error('Pembacaan JSON Produk Kasir belum selesai.');
  folderReadBusy=true;
  try{
-  if(!ensurePhoneDataFolders())throw new Error('Subfolder Produk Kasir pada penyimpanan HP tidak tersedia.');
+  if(!phoneProductDirectoryExists(getPhoneFS()))throw new Error('Subfolder Produk Kasir pada penyimpanan HP sudah dihapus.');
   for(const product of rows)await ensureProductPhotoFile(product,getPhoneFS());
   for(const product of rows){
    for(const type of types){
@@ -4541,8 +4712,9 @@ function scheduleMobileProductRefresh() {
   const run = () => {
     mobileProductRefreshQueued = false;
     if (document.hidden || !['kasir', 'produk'].includes(currentMobileMenu)) return;
+    if (productFolderReady&&!phoneProductDirectoryExists())markProductFolderMissing('menu-refresh-subfolder-dihapus');
     if (!isProductStorageReady()) {
-      if (currentMobileMenu === 'produk') scheduleRekapinyuStorageRestore('product-menu',0);
+      if (currentMobileMenu === 'produk'&&phoneFolderWasSelected&&!productFolderBlockedUntilCreated) scheduleRekapinyuStorageRestore('product-menu',0);
       return;
     }
     refreshProductsFromFolder(false, false).catch(error => {
@@ -4798,13 +4970,15 @@ function scheduleRekapinyuStorageRestore(reason='resume',attempt=0){
   if(rekapinyuLifecycleRestorePromise)return;
   // Native SAF bridge pada APK kadang baru siap sesudah WebView terlihat kembali.
   if(!rekapinyuHasPhoneAccess()){
+   if(phoneFolderWasSelected)markProductFolderMissing('resume-akses-folder-tidak-tersedia');
    if(attempt<2)scheduleRekapinyuStorageRestore(reason,attempt+1);
    return;
   }
   rekapinyuLifecycleRestorePromise=(async()=>{
    try{
-    // Saat runtime masih hidup, folder telah siap dan cache tetap valid:
-    // jangan enumerasi folder atau membaca semua JSON pada setiap focus/resume.
+    if(productFolderReady&&!phoneProductDirectoryExists())markProductFolderMissing('resume-subfolder-dihapus');
+    // Folder yang hilang tidak dibuat ulang otomatis. Hanya tombol Buat Folder
+    // yang boleh membuat subfolder kembali atas tindakan pengguna.
     if(!productFolderReady||!productDirectoryHandle){
      await restoreProductFolderOnStartup();
     }
@@ -4838,12 +5012,21 @@ function wakeRekapinyuScreen(reason='resume'){
 }
 // Ketika aplikasi dimatikan ke latar belakang, simpan snapshot tampilan yang sudah ada.
 function preserveRekapinyuVisibleCache(){
- try{persistProductCacheSnapshot();}catch(error){console.warn('Snapshot produk sebelum suspend gagal:',error);}
+ try{if(isProductStorageReady())persistProductCacheSnapshot();else clearProductCacheSnapshot();}catch(error){console.warn('Snapshot produk sebelum suspend gagal:',error);}
  try{
   if(Array.isArray(transactionKasirRowsCache))localStorage.setItem(TRANSAKSI_KASIR_STORAGE_KEY,JSON.stringify(transactionKasirRowsCache));
  }catch(error){console.warn('Snapshot transaksi sebelum suspend gagal:',error);}
 }
+let mobileFolderHealthPollTimer=null;
+function startMobileFolderHealthPoller(){
+ if(mobileFolderHealthPollTimer!==null)return;
+ mobileFolderHealthPollTimer=window.setInterval(()=>{
+  if(document.hidden||!productFolderReady)return;
+  if(!phoneFolderConnected()||!phoneProductDirectoryExists())markProductFolderMissing('poll-folder-hilang-dari-penyimpanan');
+ },3000);
+}
 window.addEventListener('load',()=>{
+ startMobileFolderHealthPoller();
  wakeRekapinyuScreen('load');
  // Muat arsip transaksi sekali setelah layar pertama selesai digambar,
  // bukan di jalur resume/focus yang harus segera menampilkan layar.
@@ -5037,42 +5220,46 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
       stopMobileProdukKasirRealtime();produkKasirRealtimeUid=owner;
       if(String(auth.currentUser?.uid||'')!==owner)return;
       const state={manual:null,ecer:null,barcode:null};
-      let previous=new Map();
+      let lastRealtimeSignature='';
       const stamp=value=>{if(value?.toMillis)return value.toMillis();if(value?.seconds)return value.seconds*1000;const n=Date.parse(value||'');return Number.isFinite(n)?n:0};
       const build=()=>{
         if(Object.values(state).some(value=>value===null))return;
         const rows=new Map();
-        const ensure=data=>{
+        const ensure=(data,documentId='')=>{
           const name=String(data?.NamaProduk||data?.name||'').trim();
           const unit=String(data?.Satuan||data?.unit||data?.JenisStok||'Bungkus').trim()||'Bungkus';
           if(!name)return null;
           const key=rekapinyuMobileCatalogProductKey({name,unit});
           let row=rows.get(key);
-          if(!row){row={name,unit,manualStock:0,ecerStock:0,barcodeStocks:[],hasStockData:true,hasBarcodeData:false,_codes:new Map()};rows.set(key,row)}
+          if(!row){row={id:String(data?.ProductId||documentId||key),productId:String(data?.ProductId||documentId||key),name,unit,category:String(data?.KategoriProduk||data?.Kategori||data?.category||'Lainnya'),cost:Math.max(0,Number(data?.Hpp??0)||0)/1000,price:Math.max(0,Number(data?.HargaJual??0)||0)/1000,manualStock:0,ecerStock:0,barcodeStocks:[],hasStockData:true,hasBarcodeData:false,_codes:new Map()};rows.set(key,row)}
+          else{
+            if(data?.Hpp!==undefined)row.cost=Math.max(0,Number(data.Hpp)||0)/1000;
+            if(data?.HargaJual!==undefined)row.price=Math.max(0,Number(data.HargaJual)||0)/1000;
+            if(data?.KategoriProduk||data?.Kategori||data?.category)row.category=String(data.KategoriProduk||data.Kategori||data.category);
+          }
           return row;
         };
-        state.manual.docs.forEach(item=>{const data=item.data()||{};const row=ensure(data);if(row)row.manualStock=Math.max(0,Number(data.Stok??0)||0)});
-        state.ecer.docs.forEach(item=>{const data=item.data()||{};const row=ensure(data);if(row)row.ecerStock=Math.max(0,Number(data.Stok??0)||0)});
+        state.manual.docs.forEach(item=>{const data=item.data()||{};const row=ensure(data,item.id);if(row)row.manualStock=Math.max(0,Number(data.Stok??0)||0)});
+        state.ecer.docs.forEach(item=>{const data=item.data()||{};const row=ensure(data,item.id);if(row)row.ecerStock=Math.max(0,Number(data.Stok??0)||0)});
         state.barcode.docs.forEach(item=>{
-          const data=item.data()||{};const row=ensure(data);if(!row)return;
+          const data=item.data()||{};const row=ensure(data,item.id);if(!row)return;
           row.hasBarcodeData=true;
           const code=String(data.Barcode||item.id||'').trim();if(!code)return;
           const updated=stamp(data.updatedAt),old=row._codes.get(code);
           if(!old||updated>=old.updatedAt)row._codes.set(code,{code,stock:Math.max(0,Number(data.Stok??0)||0),updatedAt:updated});
         });
-        for(const [key,old] of previous){
-          if(!rows.has(key))rows.set(key,{name:old.name,unit:old.unit,manualStock:0,ecerStock:0,barcodeStocks:[],hasStockData:true,hasBarcodeData:!!old.hasBarcodeData,_codes:new Map()});
-          else if(old.hasBarcodeData&&!rows.get(key).hasBarcodeData)rows.get(key).hasBarcodeData=true;
-        }
-        const result=[],nextPrevious=new Map();
+        const result=[];
         for(const [key,row] of rows){
           row.barcodeStocks=[...row._codes.values()].map(({code,stock})=>({code,stock}));
           row.barcodeStock=row.barcodeStocks.reduce((sum,item)=>sum+item.stock,0);
           row.barcodeStocks.sort((a,b)=>a.code.localeCompare(b.code,'id',{numeric:true}));
           delete row._codes;result.push(row);
-          nextPrevious.set(key,{name:row.name,unit:row.unit,hasBarcodeData:row.hasBarcodeData});
         }
-        previous=nextPrevious;window.__rekapinyuProdukKasirFirestoreData=result;
+        result.sort((a,b)=>(a.name+'::'+a.unit).localeCompare(b.name+'::'+b.unit,'id'));
+        const signature=JSON.stringify(result.map(row=>[row.id,row.name,row.unit,row.cost,row.price,row.manualStock,row.ecerStock,row.barcodeStocks]));
+        if(signature===lastRealtimeSignature)return;
+        lastRealtimeSignature=signature;
+        window.__rekapinyuProdukKasirFirestoreData=result;
         document.dispatchEvent(new CustomEvent('rekapinyu-produk-kasir-firestore-updated',{detail:{products:result,uid:owner}}));
       };
       const watch=(key,path)=>produkKasirRealtimeUnsubs.push(onSnapshot(collection(db,...path),snapshot=>{state[key]=snapshot;build()},error=>console.warn(`Listener ProdukKasir ${key} gagal:`,error)));
