@@ -3605,6 +3605,12 @@ function addToCart(id,source='manual',scannedBarcode=''){
  window.__rekapinyuSingleMobileKasirProductActivationBound=true;
 
  let lastActivation={id:'',time:0};
+ let pointerStart=null;
+ document.addEventListener('pointerdown',event=>{
+  const target=event.target instanceof Element?event.target:event.target?.parentElement;
+  const card=target?.closest('#products [data-product-card]');
+  pointerStart=card?{card,x:event.clientX,y:event.clientY,pointerId:event.pointerId}:null;
+ },true);
  function activateCard(event){
   if(!productFolderReady)return;
   if(currentMobileMenu!=='kasir'&&!document.body.classList.contains('mobile-cashier-menu'))return;
@@ -3643,8 +3649,17 @@ function addToCart(id,source='manual',scannedBarcode=''){
   addToCart(product.id,source);
  }
  document.addEventListener('pointerup',event=>{
+  // Jangan anggap akhir gerakan scroll/geser sebagai pilihan produk.
+  const start=pointerStart;
+  pointerStart=null;
+  if(!start||start.pointerId!==event.pointerId)return;
+  const target=event.target instanceof Element?event.target:event.target?.parentElement;
+  const endCard=target?.closest('#products [data-product-card]');
+  const moved=Math.hypot(event.clientX-start.x,event.clientY-start.y);
+  if(endCard!==start.card||moved>10)return;
   if(event.pointerType==='touch'||event.pointerType==='pen'||event.pointerType==='mouse')activateCard(event);
  },true);
+ document.addEventListener('pointercancel',()=>{pointerStart=null;},true);
  document.addEventListener('click',event=>{
   // Click fallback for keyboard activation; touch-generated click is deduplicated.
   activateCard(event);
