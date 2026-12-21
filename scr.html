@@ -74,7 +74,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js';
 import {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut,setPersistence,browserLocalPersistence} from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js';
-import {getFirestore,doc,getDoc,setDoc,onSnapshot,serverTimestamp,runTransaction} from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js';
+import {getFirestore,doc,getDoc,onSnapshot,runTransaction} from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js';
 
 const firebaseConfig={apiKey:'AIzaSyAyzAV68m4BRtwmn0iu2vDplZaJ9r_uQVk',authDomain:'rekapinyu.firebaseapp.com',projectId:'rekapinyu',storageBucket:'rekapinyu.firebasestorage.app',messagingSenderId:'835450919713',appId:'1:835450919713:web:818f9f48c5b05330d67c60',measurementId:'G-4KSJC9ENH8'};
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
@@ -83,14 +83,18 @@ const $=id=>document.getElementById(id);
 const phoneOnly=value=>String(value??'').replace(/\D/g,'');
 const authEmail=phone=>phoneOnly(phone)+'@rekapinyu.app';
 const safeTabs=value=>Array.isArray(value)?value.filter(tab=>tab&&typeof tab==='object'&&String(tab.id||'').trim()):[];
-let kasirRef=null,tabs=[],activeTabId='',employeeName='',deviceId='',unsubscribeKasir=null;
+let kasirRef=null,tabs=[],activeTabId='',employeeName='',deviceId='',scannerSessionId='',unsubscribeKasir=null,connectionHeartbeatTimer=null,isClaimingTab=false;
+let connectionWriteQueue=Promise.resolve();
 let stream=null,scanLoop=false,scannerReader=null,zxingModule=null,cameraFacing='environment';
 let pendingProduct=null,isSending=false,lastScannedCode='',lastScannedAt=0,historyCount=0;
 
 function setConnection(ok,label){$('connection').classList.toggle('ok',!!ok);$('connectionText').textContent=label}
 function setMessage(text,kind='muted'){const el=$('scanMessage');el.textContent=text;el.className=kind;el.style.marginTop='10px';el.style.minHeight='17px';el.style.textAlign='center'}
-function getDeviceId(){try{let value=localStorage.getItem('rekapinyu_scanner_device_id');if(!value){value='scanner-'+Date.now()+'-'+Math.random().toString(36).slice(2,10);localStorage.setItem('rekapinyu_scanner_device_id',value)}return value}catch{return 'scanner-'+Date.now()+'-'+Math.random().toString(36).slice(2,10)}}
-function statusOf(tab){const status=String(tab?.status||'kosong');if(status==='kosong'&&(tab?.operatorReserved===true||(Array.isArray(tab?.cart)&&tab.cart.length)))return 'siap';return status}
+function createScannerId(prefix){const random=window.crypto?.randomUUID?.()||(`${Date.now()}-${Math.random().toString(36).slice(2,12)}`);return prefix+'-'+random}
+function getDeviceId(){try{let value=localStorage.getItem('rekapinyu_scanner_device_id');if(!value){value=createScannerId('scanner-device');localStorage.setItem('rekapinyu_scanner_device_id',value)}return value}catch{return createScannerId('scanner-device')}}
+function getScannerSessionId(){try{let value=sessionStorage.getItem('rekapinyu_scanner_session_id');if(!value){value=createScannerId('scanner-session');sessionStorage.setItem('rekapinyu_scanner_session_id',value)}return value}catch{return createScannerId('scanner-session')}}
+function ownsTab(tab){return !!tab&&!!deviceId&&!!scannerSessionId&&String(tab.deviceId||'')===deviceId&&String(tab.sessionId||'')===scannerSessionId}
+function statusOf(tab){const status=String(tab?.status||'kosong');const hasCart=Array.isArray(tab?.cart)&&tab.cart.length>0;if(status==='siap'&&!hasCart)return 'kosong';if(tab?.operatorReserved===true&&hasCart&&status!=='proses')return 'siap';if(status==='kosong'&&hasCart)return 'siap';return status}
 function renderTabs(){
  const available=tabs.filter(tab=>statusOf(tab)==='kosong');
  $('availableCount').textContent=available.length+' tersedia';
@@ -123,6 +127,18 @@ async function ensureDefaultTab(){
   }
  });
 }
+async function adoptLegacyScannerSession(){
+ if(!kasirRef||!deviceId||!scannerSessionId)return;
+ await runTransaction(db,async tx=>{
+  const snap=await tx.get(kasirRef);if(!snap.exists())return;
+  const data=snap.data()||{},setting=data.Seting&&typeof data.Seting==='object'?data.Seting:{};
+  const current=safeTabs(setting.ScannerKasirTabs);
+  const index=current.findIndex(tab=>String(tab.deviceId||'')===deviceId&&String(tab.status||'')==='proses'&&!String(tab.sessionId||''));
+  if(index<0)return;
+  current[index]={...current[index],sessionId:scannerSessionId,updatedAt:new Date().toISOString()};
+  tx.set(kasirRef,{Seting:{...setting,ScannerKasirTabs:current}},{merge:true});
+ });
+}
 function installStoreListener(){
  if(unsubscribeKasir)unsubscribeKasir();
  unsubscribeKasir=onSnapshot(kasirRef,snapshot=>{
@@ -130,12 +146,12 @@ function installStoreListener(){
   const setting=data.Seting&&typeof data.Seting==='object'?data.Seting:{};
   tabs=safeTabs(setting.ScannerKasirTabs);
   if(!activeTabId){
-   const resumed=tabs.find(tab=>statusOf(tab)==='proses'&&String(tab.deviceId||'')===deviceId);
+   const resumed=tabs.find(tab=>statusOf(tab)==='proses'&&ownsTab(tab));
    if(resumed){activeTabId=String(resumed.id);employeeName=String(resumed.employeeName||resumed.name||'');$('employeeName').value=employeeName;}
   }
   if(activeTabId){
    const current=tabs.find(tab=>String(tab.id)===String(activeTabId));
-   if(!current||statusOf(current)!=='proses'||String(current.deviceId||'')!==deviceId){
+   if(!current||statusOf(current)!=='proses'||!ownsTab(current)){
     stopScanner();activeTabId='';pendingProduct=null;renderPending();
    }
   }
@@ -146,13 +162,41 @@ function installStoreListener(){
  });
 }
 async function updateConnection(connected){
- if(!kasirRef)return;
- await setDoc(kasirRef,{Seting:{ScannerConnection:{connected:!!connected,device:'Rekapinyu Scanner Tab Kasir',updatedAt:serverTimestamp()}}},{merge:true});
+ if(!kasirRef||!deviceId||!scannerSessionId)return;
+ const write=async()=>{
+  await runTransaction(db,async tx=>{
+   const snap=await tx.get(kasirRef);
+   const data=snap.exists()?snap.data()||{}:{};
+   const setting=data.Seting&&typeof data.Seting==='object'?data.Seting:{};
+   const now=Date.now(),maxAge=24*60*60*1000;
+   const current=Array.isArray(setting.ScannerConnections)?setting.ScannerConnections:[];
+   const next=current.filter(item=>item&&typeof item==='object'&&String(item.sessionId||'')!==scannerSessionId&&now-Number(item.lastSeenAt||0)<maxAge);
+   next.push({deviceId,sessionId:scannerSessionId,connected:!!connected,device:'Rekapinyu Scanner Tab Kasir',lastSeenAt:now,updatedAt:new Date(now).toISOString()});
+   const active=next.filter(item=>item.connected===true&&now-Number(item.lastSeenAt||0)<90000);
+   const previous=setting.ScannerConnection&&typeof setting.ScannerConnection==='object'?setting.ScannerConnection:{};
+   tx.set(kasirRef,{Seting:{
+    ...setting,
+    ScannerConnections:next.slice(-50),
+    ScannerConnection:{...previous,connected:active.length>0,activeDevices:active.length,device:'Rekapinyu Scanner Tab Kasir',updatedAt:new Date(now).toISOString()}
+   }},{merge:true});
+  });
+ };
+ connectionWriteQueue=connectionWriteQueue.then(write,write);
+ return connectionWriteQueue;
+}
+function startConnectionHeartbeat(){
+ if(connectionHeartbeatTimer)clearInterval(connectionHeartbeatTimer);
+ connectionHeartbeatTimer=setInterval(()=>updateConnection(true).catch(error=>console.warn('Heartbeat Scanner gagal diperbarui:',error)),30000);
+}
+function stopConnectionHeartbeat(){
+ if(connectionHeartbeatTimer){clearInterval(connectionHeartbeatTimer);connectionHeartbeatTimer=null;}
 }
 async function claimTab(tabId){
+ if(isClaimingTab||activeTabId)return;
  const name=String($('employeeName').value||'').trim();
  if(!name){$('employeeName').focus();alert('Masukkan nama karyawan terlebih dahulu.');return}
  const id=String(tabId||'');
+ isClaimingTab=true;
  try{
   const updated=await runTransaction(db,async tx=>{
    const snap=await tx.get(kasirRef);if(!snap.exists())throw new Error('Data Kasir toko belum tersedia.');
@@ -160,11 +204,12 @@ async function claimTab(tabId){
    const current=safeTabs(setting.ScannerKasirTabs),index=current.findIndex(tab=>String(tab.id)===id);
    if(index<0)throw new Error('Tab tidak ditemukan. Muat ulang daftar tab.');
    if(statusOf(current[index])!=='kosong'||(Array.isArray(current[index].cart)&&current[index].cart.length))throw new Error('Tab sudah digunakan atau masih memiliki isi keranjang. Pilih tab kosong lainnya.');
-   current[index]={...current[index],name,employeeName:name,status:'proses',operatorReserved:false,deviceId,lastSelectedAt:Date.now(),cart:[],updatedAt:new Date().toISOString()};
+   current[index]={...current[index],name,employeeName:name,status:'proses',operatorReserved:false,deviceId,sessionId:scannerSessionId,lastSelectedAt:Date.now(),cart:[],updatedAt:new Date().toISOString()};
    tx.set(kasirRef,{Seting:{...setting,ScannerKasirTabs:current}},{merge:true});return current;
   });
   tabs=updated;activeTabId=id;employeeName=name;pendingProduct=null;renderPending();renderAll();setMessage('Tab berhasil dipilih. Siap memindai produk.','success');
  }catch(error){console.error(error);alert(error?.message||'Tab tidak dapat digunakan.');}
+ finally{isClaimingTab=false;}
 }
 async function finishCurrentTab(){
  if(!activeTabId)return;
@@ -178,7 +223,7 @@ async function finishCurrentTab(){
    const data=snap.data()||{},setting=data.Seting&&typeof data.Seting==='object'?data.Seting:{};
    const current=safeTabs(setting.ScannerKasirTabs),index=current.findIndex(tab=>String(tab.id)===id);
    if(index<0)throw new Error('Tab tidak ditemukan.');
-   if(String(current[index].deviceId||'')!==deviceId||statusOf(current[index])!=='proses')throw new Error('Tab ini bukan lagi milik sesi scanner ini.');
+   if(!ownsTab(current[index])||statusOf(current[index])!=='proses')throw new Error('Tab ini bukan lagi milik sesi scanner ini.');
    current[index]={...current[index],status:'siap',operatorReserved:false,finishedAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
    tx.set(kasirRef,{Seting:{...setting,ScannerKasirTabs:current}},{merge:true});
   });
@@ -199,8 +244,8 @@ async function exitCurrentTab(){
    const index=current.findIndex(tab=>String(tab.id)===id);
    if(index<0)throw new Error('Tab tidak ditemukan.');
    const tab=current[index];
-   if(String(tab.deviceId||'')!==deviceId||statusOf(tab)!=='proses')throw new Error('Tab ini bukan lagi milik sesi scanner ini.');
-   current[index]={...tab,name:'Transaksi '+(index+1),employeeName:'',status:'kosong',operatorReserved:false,deviceId:'',cart:[],lastSelectedAt:0,updatedAt:new Date().toISOString()};
+   if(!ownsTab(tab)||statusOf(tab)!=='proses')throw new Error('Tab ini bukan lagi milik sesi scanner ini.');
+   current[index]={...tab,name:'Transaksi '+(index+1),employeeName:'',status:'kosong',operatorReserved:false,deviceId:'',sessionId:'',cart:[],lastSelectedAt:0,updatedAt:new Date().toISOString()};
    tx.set(kasirRef,{Seting:{...setting,ScannerKasirTabs:current}},{merge:true});
    return current;
   });
@@ -290,7 +335,7 @@ async function sendPendingProduct(){
    if(!tabSnapshot.exists())throw new Error('Dokumen Kasir toko tidak ditemukan.');
    const data=tabSnapshot.data()||{},setting=data.Seting&&typeof data.Seting==='object'?data.Seting:{};
    const current=safeTabs(setting.ScannerKasirTabs),index=current.findIndex(tab=>String(tab.id)===String(activeTabId));
-   if(index<0||statusOf(current[index])!=='proses'||String(current[index].deviceId||'')!==deviceId)throw new Error('Tab tidak lagi aktif pada scanner ini.');
+   if(index<0||statusOf(current[index])!=='proses'||!ownsTab(current[index]))throw new Error('Tab tidak lagi aktif pada scanner ini.');
    const stockDocs=[desktopSnapshot,mobileSnapshot].filter(s=>s.exists()).map(s=>s.data());
    if(!stockDocs.length)throw new Error('Data stok barcode tidak ditemukan.');
    stockDocs.sort((a,b)=>stampValue(b.updatedAt)-stampValue(a.updatedAt));
@@ -345,22 +390,22 @@ $('loginButton').addEventListener('click',async()=>{
 $('logoutButton').addEventListener('click',async()=>{
  if(activeTabId){
   const current=tabs.find(tab=>String(tab.id)===String(activeTabId));
-  if(Array.isArray(current?.cart)&&current.cart.length){alert('Selesaikan proses scan dengan tombol SELESAI SCAN sebelum keluar dari akun.');return}
+  if(ownsTab(current)&&Array.isArray(current?.cart)&&current.cart.length){alert('Selesaikan proses scan dengan tombol SELESAI SCAN sebelum keluar dari akun.');return}
   const id=activeTabId;
   try{
    await runTransaction(db,async tx=>{
     const snap=await tx.get(kasirRef);if(!snap.exists())throw new Error('Dokumen Kasir tidak ditemukan.');
     const data=snap.data()||{},setting=data.Seting&&typeof data.Seting==='object'?data.Seting:{},currentTabs=safeTabs(setting.ScannerKasirTabs);
     const index=currentTabs.findIndex(tab=>String(tab.id)===id);
-    if(index>=0&&String(currentTabs[index].deviceId||'')===deviceId&&statusOf(currentTabs[index])==='proses'&&!(Array.isArray(currentTabs[index].cart)&&currentTabs[index].cart.length)){
-     currentTabs[index]={...currentTabs[index],name:'Transaksi '+(index+1),employeeName:'',status:'kosong',operatorReserved:false,deviceId:'',cart:[],lastSelectedAt:0,updatedAt:new Date().toISOString()};
+    if(index>=0&&ownsTab(currentTabs[index])&&statusOf(currentTabs[index])==='proses'&&!(Array.isArray(currentTabs[index].cart)&&currentTabs[index].cart.length)){
+     currentTabs[index]={...currentTabs[index],name:'Transaksi '+(index+1),employeeName:'',status:'kosong',operatorReserved:false,deviceId:'',sessionId:'',cart:[],lastSelectedAt:0,updatedAt:new Date().toISOString()};
      tx.set(kasirRef,{Seting:{...setting,ScannerKasirTabs:currentTabs}},{merge:true});
     }
    });
    activeTabId='';employeeName='';pendingProduct=null;renderPending();renderAll();
   }catch(error){alert(error?.message||'Tab kosong belum berhasil dilepaskan.');return}
  }
- stopScanner();try{await updateConnection(false)}catch{}if(unsubscribeKasir)unsubscribeKasir();unsubscribeKasir=null;await signOut(auth)
+ stopScanner();stopConnectionHeartbeat();try{await updateConnection(false)}catch(error){console.warn('Status Scanner saat logout belum tersimpan:',error)}if(unsubscribeKasir)unsubscribeKasir();unsubscribeKasir=null;await signOut(auth)
 });
 $('cameraButton').addEventListener('click',()=>scanLoop?stopScanner():startScanner());
 $('exitTabButton').addEventListener('click',exitCurrentTab);
@@ -372,15 +417,20 @@ $('sendButton').addEventListener('click',sendPendingProduct);
 $('finishButton').addEventListener('click',finishCurrentTab);
 
 onAuthStateChanged(auth,async user=>{
- if(!user){stopScanner();if(unsubscribeKasir)unsubscribeKasir();unsubscribeKasir=null;kasirRef=null;tabs=[];activeTabId='';$('appPanel').classList.add('hidden');$('loginPanel').classList.remove('hidden');setConnection(false,'Belum login');return}
+ if(!user){
+  stopScanner();stopConnectionHeartbeat();
+  try{await updateConnection(false)}catch(error){console.warn('Status Scanner saat keluar belum tersimpan:',error)}
+  if(unsubscribeKasir)unsubscribeKasir();unsubscribeKasir=null;kasirRef=null;tabs=[];activeTabId='';deviceId='';scannerSessionId='';
+  $('appPanel').classList.add('hidden');$('loginPanel').classList.remove('hidden');setConnection(false,'Belum login');return
+ }
  try{
-  kasirRef=doc(db,'Kasir',user.uid);deviceId=getDeviceId();
+  kasirRef=doc(db,'Kasir',user.uid);deviceId=getDeviceId();scannerSessionId=getScannerSessionId();
   $('loginPanel').classList.add('hidden');$('appPanel').classList.remove('hidden');setConnection(true,'Akun toko terhubung');
-  await setDoc(kasirRef,{Seting:{ScannerConnection:{connected:true,device:'Rekapinyu Scanner Tab Kasir',updatedAt:serverTimestamp()}}},{merge:true});
-  await ensureDefaultTab();installStoreListener();
+  await updateConnection(true);startConnectionHeartbeat();
+  await ensureDefaultTab();await adoptLegacyScannerSession();installStoreListener();
  }catch(error){console.error(error);setConnection(false,'Gagal terhubung');alert('Scanner berhasil login tetapi gagal membaca Tab Kasir: '+(error?.message||'Periksa akses Firestore.'))}
 });
-window.addEventListener('pagehide',()=>{stopScanner();updateConnection(false).catch(()=>{})});
+window.addEventListener('pagehide',()=>{stopScanner();stopConnectionHeartbeat();updateConnection(false).catch(()=>{})});
 </script>
 </body>
 </html>
