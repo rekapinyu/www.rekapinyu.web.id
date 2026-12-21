@@ -5256,12 +5256,15 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
           const mobileEvent = data?.Seting?.ScannerMobileLastScan || null;
           const mobileEventId = String(mobileEvent?.id || '');
           if (isMobileReceiver) {
-            // Abaikan snapshot awal agar scan lama tidak diputar ulang saat aplikasi dibuka.
-            // Setelah snapshot pertama, setiap ID baru diterima tanpa membandingkan jam perangkat.
-            if (!mobileScannerInitialSnapshotLoaded) {
+            // Snapshot cache dapat berisi ScannerMobileLastScan lama. Jangan pernah
+            // menganggapnya sebagai scan baru; tunggu konfirmasi snapshot dari server.
+            // Snapshot server pertama hanya menjadi baseline, bukan perintah memasukkan produk.
+            if (snapshot.metadata?.fromCache) {
+              console.info('[Rekapinyu Scanner Mobile] Menunggu konfirmasi data scanner dari server.');
+            } else if (!mobileScannerInitialSnapshotLoaded) {
               lastMobileExternalScannerEventId = mobileEventId;
               mobileScannerInitialSnapshotLoaded = true;
-              console.info('[Rekapinyu Scanner Mobile] Penerima Firebase siap.');
+              console.info('[Rekapinyu Scanner Mobile] Penerima Firebase siap; snapshot awal diabaikan.');
             } else if (mobileEventId && mobileEventId !== lastMobileExternalScannerEventId) {
               lastMobileExternalScannerEventId = mobileEventId;
               const mobileBarcode = String(mobileEvent?.barcode || '').trim();
@@ -5284,7 +5287,7 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
             if (auth.currentUser?.uid !== user.uid) return;
             try {
               if (scannerSnapshotUnsubscribe) scannerSnapshotUnsubscribe();
-              scannerSnapshotUnsubscribe = onSnapshot(kasirRef, handleScannerSnapshot, handleScannerListenerError);
+              scannerSnapshotUnsubscribe = onSnapshot(kasirRef, { includeMetadataChanges: true }, handleScannerSnapshot, handleScannerListenerError);
               console.info('[Rekapinyu Scanner] Mencoba mengaktifkan kembali penerima barcode.');
             } catch (reconnectError) {
               console.warn('[Rekapinyu Scanner] Gagal memasang ulang listener:', reconnectError);
@@ -5292,7 +5295,7 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
             }
           }, wait);
         };
-        scannerSnapshotUnsubscribe = onSnapshot(kasirRef, handleScannerSnapshot, handleScannerListenerError);
+        scannerSnapshotUnsubscribe = onSnapshot(kasirRef, { includeMetadataChanges: true }, handleScannerSnapshot, handleScannerListenerError);
         if (typeof window.rekapinyuBluetoothReconnect === 'function') setTimeout(() => window.rekapinyuBluetoothReconnect(), 350);
       }
     });
