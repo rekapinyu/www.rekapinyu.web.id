@@ -11475,7 +11475,13 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
   let kasirProducts=[];
   let kasirCart=[];
   let kasirTransactions=[];
-  let kasirTransactionTabs=[{id:'kasir-tab-1',name:'Transaksi 1',cart:[],status:'kosong',employeeName:''}];
+  let kasirTransactionTabs=[
+    {id:'kasir-tab-1',name:'Transaksi 1',cart:[],status:'kosong',employeeName:''},
+    {id:'kasir-tab-2',name:'Transaksi 2',cart:[],status:'kosong',employeeName:''},
+    {id:'kasir-tab-3',name:'Transaksi 3',cart:[],status:'kosong',employeeName:''},
+    {id:'kasir-tab-4',name:'Transaksi 4',cart:[],status:'kosong',employeeName:''},
+    {id:'kasir-tab-5',name:'Transaksi 5',cart:[],status:'kosong',employeeName:''}
+  ];
   let kasirActiveTransactionTabId='kasir-tab-1';
   let applyingRemoteScannerTabs=false;
   let kasirScannerPaymentLockId='',kasirScannerPendingRemoteTabs=null;
@@ -11532,14 +11538,31 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       }
       return;
     }
+    const scannerTabsToSeed=[];
     applyingRemoteScannerTabs=true;
     try{
       const currentId=String(kasirActiveTransactionTabId||'');
-      kasirTransactionTabs=rawTabs.map(remote=>{
+      /* Desktop Kasir menggunakan tepat lima slot tetap. Data lebih dari lima
+         tidak ditampilkan; lima tab pertama tetap dipertahankan urutannya. */
+      const remoteTabs=rawTabs.slice(0,5);
+      const mergedTabs=remoteTabs.map(remote=>{
         const existing=kasirTransactionTabs.find(local=>String(local.id)===String(remote.id));
         return {...(existing||{}),...remote,id:String(remote.id),name:String(remote.name||'Transaksi'),status:String(remote.status||'kosong'),employeeName:String(remote.employeeName||''),cart:normalizeScannerRemoteCart(remote.cart)};
       }).filter(tab=>tab.id);
-      if(!kasirTransactionTabs.length)kasirTransactionTabs=[{id:'kasir-tab-1',name:'Transaksi 1',cart:[],status:'kosong',employeeName:''}];
+      const usedIds=new Set(mergedTabs.map(tab=>String(tab.id)));
+      for(let slot=1;mergedTabs.length<5&&slot<=5;slot++){
+        const id='kasir-tab-'+slot;
+        if(usedIds.has(id))continue;
+        mergedTabs.push({id,name:'Transaksi '+slot,cart:[],status:'kosong',employeeName:'',lastSelectedAt:0});
+        usedIds.add(id);
+      }
+      kasirTransactionTabs=mergedTabs.slice(0,5);
+      /* Isi lima slot yang belum ada di Firestore tanpa membuat tab keenam. */
+      if(remoteTabs.length<5){
+        kasirTransactionTabs.forEach(tab=>{
+          if(!remoteTabs.some(remote=>String(remote.id||'')===String(tab.id)))scannerTabsToSeed.push(tab);
+        });
+      }
       const active=kasirTransactionTabs.find(tab=>String(tab.id)===currentId);
       if(active){kasirActiveTransactionTabId=active.id;kasirCart=active.cart;}
       else if(!kasirTransactionTabs.some(tab=>String(tab.id)===String(kasirActiveTransactionTabId))){
@@ -11547,18 +11570,19 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       }
       renderKasirTransactionTabs();renderCart();
     }finally{applyingRemoteScannerTabs=false;}
+    scannerTabsToSeed.forEach(tab=>queueScannerTabCloudWrite(tab,{action:'seed'}));
   }
   document.addEventListener('rekapinyu:scanner-tabs-updated',event=>applyRemoteScannerKasirTabs(event?.detail?.tabs));
 
   function renderKasirTransactionTabs(){
     const box=document.getElementById('kasir-transaction-tabs');
     if(!box)return;
-    box.innerHTML=kasirTransactionTabs.map(tab=>{
+    box.innerHTML=kasirTransactionTabs.slice(0,5).map(tab=>{
       const status=String(tab.status||'kosong');
       const colour=status==='proses'?{bg:'#fee2e2',border:'#ef4444',text:'#991b1b'}:status==='siap'?{bg:'#dcfce7',border:'#16a34a',text:'#166534'}:{bg:'#e5e7eb',border:'#9ca3af',text:'#374151'};
       const style=`background:${colour.bg};border-color:${colour.border};color:${colour.text};`;
-      return `<button type="button" class="kasir-transaction-tab${tab.id===kasirActiveTransactionTabId?' is-active':''}" style="${style}" data-kasir-transaction-tab="${esc(tab.id)}"><span>${esc(tab.name)}</span><i class="fa-solid fa-xmark kasir-transaction-tab-close" data-kasir-close-tab="${esc(tab.id)}" title="Hapus tab" aria-label="Hapus tab"></i></button>`;
-    }).join('')+`<button type="button" class="kasir-transaction-tab kasir-transaction-tab-add" id="kasir-add-transaction-tab" title="Tambah tab transaksi" aria-label="Tambah tab transaksi"><i class="fa-solid fa-plus"></i></button>`;
+      return `<button type="button" class="kasir-transaction-tab${tab.id===kasirActiveTransactionTabId?' is-active':''}" style="${style}" data-kasir-transaction-tab="${esc(tab.id)}"><span>${esc(tab.name)}</span></button>`;
+    }).join('');
   }
   function removeKasirTransactionTab(id){
     if(kasirScannerPaymentLockId)return;
@@ -11609,7 +11633,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     const selected=kasirTransactionTabs.find(x=>String(x.id)===String(kasirActiveTransactionTabId));if(selected){selected.lastSelectedAt=Date.now();queueScannerTabCloudWrite(selected)}
   }
   function addKasirTransactionTab(){
-    if(kasirScannerPaymentLockId||kasirTransactionTabs.length>=6)return;
+    if(kasirScannerPaymentLockId||kasirTransactionTabs.length>=5)return;
     syncKasirActiveTransactionTab();
     const id='kasir-tab-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),tab={id,name:'Transaksi '+(kasirTransactionTabs.length+1),employeeName:'',status:'kosong',lastSelectedAt:0,cart:[]};
     kasirTransactionTabs.push(tab);
@@ -13473,11 +13497,8 @@ async function initKasirViews(){
   // Tab transaksi: setiap tab menyimpan keranjangnya sendiri.
   document.addEventListener('click',e=>{
     if(e.target.closest('#kasir-product-grid [data-kasir-unit-select]')){e.stopPropagation();return;}
-    const closeTab=e.target.closest('#kasir-transaction-tabs [data-kasir-close-tab]');
-    if(closeTab){e.preventDefault();e.stopPropagation();removeKasirTransactionTab(closeTab.dataset.kasirCloseTab);return}
     const tab=e.target.closest('#kasir-transaction-tabs [data-kasir-transaction-tab]');
     if(tab){e.preventDefault();switchKasirTransactionTab(tab.dataset.kasirTransactionTab);return}
-    if(e.target.closest('#kasir-add-transaction-tab')){e.preventDefault();addKasirTransactionTab();return}
 
     const suggestion=e.target.closest('#kasir-search-suggestions [data-kasir-suggest]');
     if(suggestion){
