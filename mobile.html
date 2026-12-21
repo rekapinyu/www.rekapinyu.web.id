@@ -3070,8 +3070,8 @@ function mobileScannerCartPayload(){
 function mobileScannerStatusOf(tab){
  const status=String(tab?.status||'kosong');
  const hasCart=Array.isArray(tab?.cart)&&tab.cart.length>0;
- // Tab berstatus siap tanpa isi keranjang tetap dianggap kosong.
- if(status==='siap'&&!hasCart)return 'kosong';
+ // Reservasi manual lokal tidak dianggap kosong saat keranjangnya sedang menunggu sinkronisasi.
+ if(status==='siap'&&!hasCart&&tab?.operatorReserved!==true)return 'kosong';
  return status;
 }
 function getMobileCashierTab(tabId){
@@ -3155,6 +3155,7 @@ function scheduleMobileScannerTabSync(){
  clearTimeout(mobileScannerTabWriteTimer);
  const id=String(mobileScannerActiveTabId),payload=mobileScannerCartPayload(),expectedUpdatedAt=getMobileCashierTab(id)?.updatedAt;
  const localActiveTab=getMobileCashierTab(id);
+ if(localActiveTab)localActiveTab.cart=payload;
  if(payload.length&&localActiveTab&&mobileScannerStatusOf(localActiveTab)==='kosong'){
   localActiveTab.status='siap';localActiveTab.operatorReserved=true;
   mobileScannerActiveTabStatus='siap';
@@ -3197,20 +3198,47 @@ async function selectMobileCashierTab(tabId){
 }
 function applyMobileScannerTabs(rawTabs){
  if(!Array.isArray(rawTabs))return;
- const previousActive=getMobileCashierTab(mobileScannerActiveTabId);
+ const localTabsBeforeRemote=mobileScannerTabsCache.slice();
+ const activeLocalPayload=mobileScannerCartPayload();
+ const previousActive=localTabsBeforeRemote.find(tab=>String(tab?.id||'')===String(mobileScannerActiveTabId||''))||null;
  const remoteActive=rawTabs.find(tab=>String(tab?.id||'')===String(mobileScannerActiveTabId||''));
  const remoteActiveStatus=String(remoteActive?.status||'kosong');
  const remoteActiveCart=Array.isArray(remoteActive?.cart)?remoteActive.cart:[];
- const staleActiveReservation=remoteActiveStatus==='siap'&&!remoteActiveCart.length;
- const remoteActiveReleased=!!remoteActive&&(remoteActiveStatus==='kosong'||staleActiveReservation);
+ const localActiveManualCart=!!previousActive&&previousActive.operatorReserved===true&&(
+  (Array.isArray(previousActive.cart)&&previousActive.cart.length>0)||activeLocalPayload.length>0
+ );
+ const staleActiveReservation=remoteActiveStatus==='siap'&&!remoteActiveCart.length&&!localActiveManualCart;
+ const remoteActiveReleased=!!remoteActive&&(
+  (remoteActiveStatus==='kosong'&&!localActiveManualCart)||staleActiveReservation
+ );
  const previousActiveOccupied=mobileScannerActiveTabStatus!=='kosong'||!!(previousActive&&(mobileScannerStatusOf(previousActive)!=='kosong'||(Array.isArray(previousActive.cart)&&previousActive.cart.length)));
  const activeTabReleased=remoteActiveReleased&&previousActiveOccupied;
+ const tabsToRestoreCloud=[];
  mobileScannerTabsCache=(rawTabs.length?[...rawTabs]:Array.from({length:5},(_,index)=>({id:'kasir-tab-'+(index+1),name:'Transaksi '+(index+1),employeeName:'',status:'kosong',cart:[]}))).map((tab,index)=>{
+  const id=String(tab?.id||'');
   const status=String(tab?.status||'kosong');
   const remoteCart=Array.isArray(tab?.cart)?tab.cart:[];
+  const existingLocal=localTabsBeforeRemote.find(local=>String(local?.id||'')===id)||null;
+  const activePayloadForTab=id===String(mobileScannerActiveTabId||'')?activeLocalPayload:[];
+  const localCart=activePayloadForTab.length?activePayloadForTab:(Array.isArray(existingLocal?.cart)?existingLocal.cart:[]);
+  const preserveLocalOperatorCart=!!existingLocal&&existingLocal.operatorReserved===true&&localCart.length>0&&!remoteCart.length&&['kosong','siap'].includes(status);
+  if(preserveLocalOperatorCart){
+   const preserved={
+    ...tab,...existingLocal,
+    id,
+    name:String(existingLocal.name||tab.name||('Transaksi '+(index+1))),
+    employeeName:String(existingLocal.employeeName||''),
+    status:'siap',operatorReserved:true,cart:localCart,
+    lastSelectedAt:Number(existingLocal.lastSelectedAt)||Number(tab.lastSelectedAt)||0,
+    updatedAt:tab.updatedAt
+   };
+   tabsToRestoreCloud.push({tab:preserved,expectedUpdatedAt:tab.updatedAt});
+   return preserved;
+  }
   const staleReservation=status==='siap'&&!remoteCart.length;
-  if(status==='kosong'||staleReservation){
-   const match=String(tab?.id||'').match(/^kasir-tab-(\d+)$/),number=match?Number(match[1]):index+1;
+  const released=(status==='kosong'&&!remoteCart.length)||staleReservation;
+  if(released){
+   const match=id.match(/^kasir-tab-(\d+)$/),number=match?Number(match[1]):index+1;
    return {...tab,name:'Transaksi '+number,employeeName:'',status:'kosong',operatorReserved:false,cart:[],lastSelectedAt:0};
   }
   return {...tab,operatorReserved:tab?.operatorReserved===true&&remoteCart.length>0,cart:remoteCart};
@@ -3225,10 +3253,22 @@ function applyMobileScannerTabs(rawTabs){
  const active=getMobileCashierTab(mobileScannerActiveTabId);
  mobileScannerActiveTabStatus=active?mobileScannerStatusOf(active):'kosong';
  renderMobileCashierTabs();
- // Status kosong dari Scanner adalah reset resmi. Batalkan penulisan tertunda
- // agar keranjang lama di perangkat Mobile tidak menghidupkan kembali tab tersebut.
+ // Pemulihan hanya menulis tab manual yang lokalnya masih berisi produk,
+ // dengan versi updatedAt dari snapshot agar tidak menimpa klaim Scanner yang lebih baru.
+ tabsToRestoreCloud.forEach(({tab,expectedUpdatedAt})=>{
+  // Tab aktif yang sudah memiliki timer sinkronisasi akan dipulihkan oleh timer itu sendiri.
+  if(String(tab.id)===String(mobileScannerActiveTabId)&&mobileScannerTabWriteTimer)return;
+  const writer=window.__rekapinyuPatchScannerKasirTabCloud;
+  if(typeof writer!=='function')return;
+  writer(tab.id,{
+   name:String(tab.name||'Transaksi'),employeeName:String(tab.employeeName||''),
+   status:'siap',operatorReserved:true,cart:tab.cart,
+   lastSelectedAt:Number(tab.lastSelectedAt)||0,updatedAt:new Date().toISOString()
+  },{expectedUpdatedAt}).catch(error=>console.warn('Keranjang manual tab Mobile dipertahankan; sinkronisasi ulang tertunda:',error));
+ });
+ // Status kosong dari Scanner hanya mengosongkan tab aktif bila tidak ada
+ // keranjang manual lokal yang sedang menunggu sinkronisasi.
  if(activeTabReleased){clearTimeout(mobileScannerTabWriteTimer);mobileScannerTabWriteTimer=null;}
- // Untuk snapshot biasa, pertahankan perubahan lokal yang masih menunggu sinkronisasi.
  if(mobileScannerTabWriteTimer&&!activeTabReleased)return;
  mobileScannerApplyingRemoteTabs=true;
  try{
