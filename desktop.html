@@ -5024,7 +5024,7 @@ main > .max-w-4xl:has(#view-komunitas:not(.hidden)){
 </div>
 <div aria-label="Kotak ketik barcode" class="kasir-barcode-wrap kasir-barcode-input-wrap">
 <input autocomplete="off" id="kasir-barcode" placeholder="Ketik barcode" type="text" inputmode="numeric" aria-label="Ketik barcode produk">
-<button type="button" id="kasir-usb-scan-toggle" class="kasir-usb-scan-toggle" aria-pressed="false" aria-label="Aktifkan penerimaan scanner USB" title="Aktifkan scanner USB">
+<button type="button" id="kasir-usb-scan-toggle" class="kasir-usb-scan-toggle is-active" aria-pressed="true" aria-label="Penerimaan scanner USB selalu aktif" title="Scan Barcode : SELALU AKTIF">
 <span class="kasir-usb-radar" aria-hidden="true"><span class="kasir-usb-radar-dot"></span></span>
 </button>
 </div>
@@ -13206,17 +13206,18 @@ async function initKasirViews(){
   let kasirHardwareScanBuffer='';
   let kasirHardwareScanTimer=0;
   let kasirHardwareScanStart=0;
-  let kasirUsbScannerEnabled=false;
+  let kasirUsbScannerEnabled=true;
 
-  function setKasirUsbScannerEnabled(active){
-    kasirUsbScannerEnabled=!!active;
+  function setKasirUsbScannerEnabled(_active){
+    // Radar barcode selalu aktif dan tidak dapat dinonaktifkan dari UI.
+    kasirUsbScannerEnabled=true;
     const btn=document.getElementById('kasir-usb-scan-toggle');
     const input=document.getElementById('kasir-barcode');
     if(btn){
       btn.classList.toggle('is-active',kasirUsbScannerEnabled);
-      btn.setAttribute('aria-pressed',String(kasirUsbScannerEnabled));
-      btn.setAttribute('aria-label',kasirUsbScannerEnabled?'Matikan penerimaan scanner USB':'Aktifkan penerimaan scanner USB');
-      btn.title=kasirUsbScannerEnabled?'Scan Barcode : AKTIF':'Scan Barcode : NON AKTIF';
+      btn.setAttribute('aria-pressed','true');
+      btn.setAttribute('aria-label','Penerimaan scanner USB selalu aktif');
+      btn.title='Scan Barcode : SELALU AKTIF';
     }
     if(input){
       input.readOnly=kasirUsbScannerEnabled;
@@ -13264,10 +13265,14 @@ async function initKasirViews(){
     },true);
   }
 
+  // Aktifkan radar otomatis saat aplikasi Kasir dimuat.
+  setKasirUsbScannerEnabled(true);
+
   document.getElementById('kasir-usb-scan-toggle')?.addEventListener('click',e=>{
     e.preventDefault();
     e.stopPropagation();
-    setKasirUsbScannerEnabled(!kasirUsbScannerEnabled);
+    // Klik radar hanya mempertahankan status aktif, bukan toggle.
+    setKasirUsbScannerEnabled(true);
   });
 
   /* Capture-phase dipakai agar karakter scanner tidak masuk sebagai ketikan manual.
