@@ -1875,7 +1875,7 @@ body.mobile-product-menu .rekapinyu-grid-card .product-admin-actions button {pos
     <div class="products" id="products"></div>
    </main>
    <aside class="order cart-drawer-panel" id="cartDrawer">
-    <div class="orderhead"><h2>Order Details</h2><button class="more" title="More options">···</button></div>
+    <div class="orderhead"><h2>Order Details</h2><span id="cartDrawerTabName" class="cart-drawer-tab-name" aria-live="polite">Transaksi 1</span><button class="more" title="More options">···</button></div>
     <div class="orderselectors"><select aria-label="Order type"><option>Dine In</option><option>Take Away</option><option>Delivery</option></select><select aria-label="Table"><option>Table 21</option><option>Table 01</option><option>Table 02</option><option>Table 03</option><option>Table 04</option></select></div>
     <div class="cart-drawer-body" id="cartDrawerBody">
      <div class="itemshead"><strong>Items</strong><button class="clear" id="clear">▤ &nbsp;Clear All</button></div>
@@ -3090,6 +3090,9 @@ function renderMobileCashierTabs(){
   button.style.setProperty('border-color',colour.border,'important');
   button.style.setProperty('color',colour.text,'important');
  });
+ const selectedTab=getMobileCashierTab(mobileScannerActiveTabId);
+ const tabNameBox=document.getElementById('cartDrawerTabName');
+ if(tabNameBox)tabNameBox.textContent=String(selectedTab?.name||'Transaksi 1');
 }
 function loadMobileCartFromTab(tab){
  cart.clear();cartSources.clear();
@@ -7122,6 +7125,13 @@ body.mobile-cashier-menu .rekapinyu-card-top .productpic .product-placeholder-ic
   #cartDrawer .orderhead h2{
     margin:0!important;font-size:14px!important;line-height:1.2!important;
     font-weight:800!important;color:#17191b!important
+  }
+  #cartDrawer .orderhead .cart-drawer-tab-name{
+    display:inline-flex!important;align-items:center!important;justify-content:center!important;
+    min-width:0!important;max-width:55%!important;margin-left:auto!important;padding:6px 10px!important;
+    border:1px solid #dfe5eb!important;border-radius:9px!important;background:#f5f7fa!important;
+    color:#475569!important;font-size:10px!important;line-height:1.2!important;font-weight:800!important;
+    white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;box-sizing:border-box!important
   }
   #cartDrawer .orderhead .more,
   #cartDrawer .orderselectors{display:none!important}
