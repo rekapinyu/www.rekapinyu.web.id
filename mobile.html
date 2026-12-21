@@ -4233,12 +4233,17 @@ async function chooseProductTargetFolder(){
   try{localStorage.setItem(PHONE_FOLDER_WAS_SELECTED_KEY,'1');}catch(_){}
   targetDirectoryHandle={name:phoneFolderName};
   productDirectoryHandle={name:'Produk Kasir'};
-  productFolderInitialReadComplete=false;productFolderReady=true;mobileScannerCatalogReady=false;lastJsonSignature='';
+  /* Tombol Buat Folder menyiapkan akses foto dari Cache Thumbnail.
+     Isi JSON lama tidak dibaca dari tombol ini. Katalog tetap diperbarui
+     dari Firestore dan hasilnya tetap disimpan ke JSON Produk Kasir. */
+  productFolderInitialReadComplete=true;productFolderReady=true;mobileScannerCatalogReady=false;
+  lastJsonSignature='';
   updateProductFolderButton(targetDirectoryHandle);
-  await refreshProductsFromFolder(true,true);
-  window.__rekapinyuApplyProdukKasirFirestoreToMobile?.(window.__rekapinyuProdukKasirFirestoreData||[]);
-  await queueMobileFirestoreProductsToJson(true);
-  toast(`Folder HP ${phoneFolderName} terhubung. Produk Firestore akan disalin ke subfolder Produk Kasir tanpa foto.`);
+  renderProducts();
+  renderCart();
+  try{await window.__rekapinyuApplyProdukKasirFirestoreToMobile?.(window.__rekapinyuProdukKasirFirestoreData||[])}catch(error){console.warn('Produk Firestore belum berhasil diterapkan di Mobile:',error)}
+  try{await queueMobileFirestoreProductsToJson(true)}catch(error){console.warn('JSON Produk Kasir Mobile belum berhasil diperbarui dari Firestore:',error)}
+  toast(`Folder HP ${phoneFolderName} terhubung. Foto dimuat dari Cache Thumbnail dan data JSON diperbarui dari Firestore.`);
  }catch(error){
   productFolderReady=false;productDirectoryHandle=null;targetDirectoryHandle=null;
   if(phoneFolderWasSelected)productFolderBlockedUntilCreated=true;
