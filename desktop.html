@@ -13649,7 +13649,9 @@ async function initKasirViews(){
     if(e.key==='Enter'){
       e.preventDefault();
       e.stopPropagation();
-      if(kasirHardwareScanBuffer.length>=3){
+      // Abaikan Enter biasa dari keyboard. Hanya barcode dengan panjang wajar
+      // yang boleh memicu penambahan otomatis ke keranjang.
+      if(kasirHardwareScanBuffer.trim().length>=6){
         const code=kasirHardwareScanBuffer.trim();
         kasirHardwareScanBuffer='';
         clearTimeout(kasirHardwareScanTimer);
