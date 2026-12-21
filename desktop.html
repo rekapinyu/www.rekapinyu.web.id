@@ -11996,7 +11996,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
           id:id||String(existing?.id||''),
           name:released?defaultName:String(remote?.name||defaultName),
           status,
-          operatorReserved:cart.length>0?(remote?.operatorReserved===true||status==='siap'):false,
+          operatorReserved:cart.length>0?(remote?.operatorReserved===true):false,
           employeeName:released?'':String(remote?.employeeName||''),
           cart,
           lastSelectedAt:released?0:(Number(remote?.lastSelectedAt)||0)
@@ -12082,8 +12082,10 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     tab.cart=kasirCart;
     if(!applyingRemoteScannerTabs){
       if(tab.cart.length){
-        if(String(tab.status||'kosong')==='kosong')tab.status='siap';
-        tab.operatorReserved=true;
+        if(String(tab.status||'kosong')==='kosong'){
+          tab.status='siap';
+          tab.operatorReserved=true;
+        }
       }else if(String(tab.status||'')!=='proses'){
         tab.status='kosong';
         tab.name='Transaksi '+(kasirTransactionTabs.indexOf(tab)+1);
