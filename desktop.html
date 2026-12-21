@@ -10376,8 +10376,9 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       : (unit==='Ecer'||unit==='Pcs'?legacyUnitStock:0);
     const manualStock=(hasEcer||!(unit==='Ecer'||unit==='Pcs'))?legacyManual:0;
     const realStock=Math.max(0,manualStock+barcodeStock+ecerStock);
-    const photoFileName=String(p?.photoFileName||'').trim();
+    const photoReference=String(p?.photoFileName||p?.photoFile||p?.nama_file_foto||p?.namaFileFoto||p?.fotoFile||p?.imageFile||'').trim();
     const legacyPhoto=String(p?.photo||'').trim();
+    const photoFileName=photoReference||(!/^data:image\//i.test(legacyPhoto)&&!/^(https?:|blob:)/i.test(legacyPhoto)?legacyPhoto:'');
     return {
       ...p,
       id:String(p?.id||uid()),
@@ -12246,7 +12247,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     if(typeof window.__rekapinyuResolveProdukKasirPhoto==='function'){
       list.forEach(group=>{
         const p=group.product;
-        const photoFileName=String(p.photoFileName||group.variants.find(v=>v.photoFileName)?.photoFileName||'');
+        const photoFileName=String(p.photoFileName||p.photoFile||p.nama_file_foto||p.namaFileFoto||p.fotoFile||p.imageFile||group.variants.map(v=>v.photoFileName||v.photoFile||v.nama_file_foto||v.namaFileFoto||v.fotoFile||v.imageFile).find(Boolean)||fileNameForProduct(p.name));
         const node=grid.querySelector(`[data-kasir-local-photo="${CSS.escape(String(p.id))}"]`);
         if(!node)return;
         const cached=window.__rekapinyuGetProdukKasirPhotoUrl?.(photoFileName);
@@ -13642,9 +13643,11 @@ async function initKasirViews(){
     if(e.ctrlKey||e.altKey||e.metaKey)return;
 
     const target=e.target;
+    // Scanner HID hanya boleh diterima saat fokus berada di body atau kolom scanner.
+    // Ketikan/Enter pada kartu produk, tombol, tab, dan kontrol lain tidak boleh
+    // dialihkan menjadi barcode karena dapat menambahkan produk tanpa sengaja.
+    if(target?.id!=='kasir-barcode'&&target!==document.body&&target!==document.documentElement)return;
     if(target?.id!=='kasir-barcode'){
-      if(target?.matches?.('input,textarea,select,[contenteditable="true"]'))return;
-      // Saat mode scanner aktif, fokuskan kembali kolom barcode agar hasil selalu terlihat.
       document.getElementById('kasir-barcode')?.focus({preventScroll:true});
     }
 
@@ -13654,8 +13657,9 @@ async function initKasirViews(){
       // Abaikan Enter biasa dari keyboard. Hanya barcode dengan panjang wajar
       // yang boleh memicu penambahan otomatis ke keranjang.
       const scanDuration=kasirHardwareScanLastKey&&kasirHardwareScanStart?kasirHardwareScanLastKey-kasirHardwareScanStart:Infinity;
-      if(kasirHardwareScanBuffer.trim().length>=6&&kasirHardwareScanIsRapid&&scanDuration<=1200){
-        const code=kasirHardwareScanBuffer.trim();
+      const code=kasirHardwareScanBuffer.trim();
+      const knownBarcode=kasirProducts.some(product=>productBarcodes(product).some(value=>String(value).trim()===code));
+      if(code.length>=8&&/^\d+$/.test(code)&&kasirHardwareScanIsRapid&&scanDuration<=450&&knownBarcode){
         kasirHardwareScanBuffer='';
         clearTimeout(kasirHardwareScanTimer);
         kasirHardwareScanStart=0;
@@ -13686,7 +13690,7 @@ async function initKasirViews(){
       kasirHardwareScanBuffer='';
       kasirHardwareScanStart=now;
       kasirHardwareScanIsRapid=true;
-    }else if(kasirHardwareScanLastKey&&now-kasirHardwareScanLastKey>80){
+    }else if(kasirHardwareScanLastKey&&now-kasirHardwareScanLastKey>45){
       // Ketikan keyboard biasa tidak boleh dianggap sebagai hasil scanner.
       kasirHardwareScanIsRapid=false;
     }
