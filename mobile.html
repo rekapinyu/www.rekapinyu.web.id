@@ -3042,17 +3042,33 @@ function getCartLineKey(productId,source){
  }
  return `${String(productId)}::${source}`;
 }
+function mobileScannerRemotePriceToUi(value){
+ if(value===undefined||value===null||value==='')return 0;
+ const parsed=typeof value==='number'?value:Number(String(value).replace(/[^0-9,.-]/g,'').replace(/\.(?=\d{3}(?:\D|$))/g,'').replace(',','.'));
+ if(!Number.isFinite(parsed)||parsed<=0)return 0;
+ // Data Scanner dari Desktop tersimpan dalam Rupiah penuh, sedangkan indeks MobileApk
+ // memakai satuan UI ribuan. Normalisasi Rupiah penuh ke satuan UI Mobile.
+ return parsed>=1000?parsed/1000:parsed;
+}
+function getCartLineUnitPriceUi(key){
+ const meta=getCartLineMeta(key),saved=Number(meta.priceUi);
+ if(Number.isFinite(saved)&&saved>0)return saved;
+ return Math.max(0,Number(findProductById(meta.productId??key)?.price)||0);
+}
+function getCartLineUnitCostUi(key){
+ const meta=getCartLineMeta(key),saved=Number(meta.costUi);
+ if(Number.isFinite(saved)&&saved>0)return saved;
+ return Math.max(0,Number(findProductById(meta.productId??key)?.cost)||0);
+}
 function mobileScannerCartPayload(){
  return [...cart.entries()].map(([key,qty])=>{
   const meta=getCartLineMeta(key),product=findProductById(meta.productId??key);
   if(!product)return null;
-  return {id:String(product.id),name:String(product.name||''),qty:Math.max(1,Number(qty)||1),price:Number(product.price)||0,cost:Number(product.cost)||0,unit:String(product.unit||'Bungkus'),stockSource:String(meta.source||'manual'),usedBarcodes:(Array.isArray(meta.usedBarcodes)?meta.usedBarcodes:[]).map(v=>String(v||'').trim()).filter(Boolean),barcode:String(meta.usedBarcodes?.[0]||'')};
+  return {id:String(product.id),name:String(product.name||''),qty:Math.max(1,Number(qty)||1),price:Math.round(getCartLineUnitPriceUi(key)*1000),cost:Math.round(getCartLineUnitCostUi(key)*1000),unit:String(product.unit||'Bungkus'),stockSource:String(meta.source||'manual'),usedBarcodes:(Array.isArray(meta.usedBarcodes)?meta.usedBarcodes:[]).map(v=>String(v||'').trim()).filter(Boolean),barcode:String(meta.usedBarcodes?.[0]||'')};
  }).filter(Boolean);
 }
 function mobileScannerStatusOf(tab){
- const status=String(tab?.status||'kosong');
- if(status==='kosong'&&Array.isArray(tab?.cart)&&tab.cart.length)return 'siap';
- return status;
+ return String(tab?.status||'kosong');
 }
 function getMobileCashierTab(tabId){
  return mobileScannerTabsCache.find(tab=>String(tab.id||'')===String(tabId||''))||null;
@@ -3077,25 +3093,33 @@ function loadMobileCartFromTab(tab){
  for(const item of (Array.isArray(tab?.cart)?tab.cart:[])){
   const codes=(Array.isArray(item.usedBarcodes)?item.usedBarcodes:[]).map(v=>String(v||'').trim()).filter(Boolean);
   const code=String(item.barcode||codes[0]||'').trim();
-  const product=findProductById(item.id)||findProductByBarcode(code);
+  const itemName=String(item.name||item.nama||item.productName||'').trim();
+  const itemUnit=String(item.unit||item.satuan||'').trim();
+  const sameNameVariant=products.find(row=>String(row.name||'').trim().toLocaleLowerCase('id')===itemName.toLocaleLowerCase('id')&&(!itemUnit||String(row.unit||'Bungkus')===itemUnit));
+  const product=findProductById(item.id)||findProductByBarcode(code)||sameNameVariant||null;
   const productId=String(product?.id||item.id||'');
-  if(!productId)continue;
+  if(!productId||!product)continue;
   const source=['barcode','ecer','manual'].includes(String(item.stockSource||''))?String(item.stockSource):'barcode';
   const lineKey=`${productId}::${source}`;
   const qty=Math.max(1,Math.floor(Number(item.qty)||1));
   const existing=Math.max(0,Number(cart.get(lineKey))||0);
   const previous=cartSources.get(lineKey)||{productId,source,manual:0,barcode:0,ecer:0,usedBarcodes:[]};
+  const productPrice=Math.max(0,Number(product.price)||0),productCost=Math.max(0,Number(product.cost)||0);
+  const remotePrice=mobileScannerRemotePriceToUi(item.price??item.harga_jual??item.hargaJual??item.sellingPrice);
+  const remoteCost=mobileScannerRemotePriceToUi(item.cost??item.grosir??item.harga_hpp);
+  const priceUi=remotePrice||productPrice,costUi=remoteCost||productCost;
   cart.set(lineKey,existing+qty);
   cartSources.set(lineKey,{
    productId,source,
    manual:source==='manual'?existing+qty:0,
    barcode:source==='barcode'?existing+qty:0,
    ecer:source==='ecer'?existing+qty:0,
+   priceUi:priceUi||previous.priceUi||0,costUi:costUi||previous.costUi||0,
    usedBarcodes:source==='barcode'?[...(previous.usedBarcodes||[]),...(codes.length?codes:Array(qty).fill(code))]:[]
   });
  }
 }
-async function persistMobileScannerTabCart(tabId,payload){
+async function persistMobileScannerTabCart(tabId,payload,expectedUpdatedAt){
  if(!tabId||typeof window.__rekapinyuPatchScannerKasirTabCloud!=='function')return null;
  const tab=getMobileCashierTab(tabId);
  if(!tab||mobileScannerStatusOf(tab)==='proses')return null;
@@ -3107,16 +3131,17 @@ async function persistMobileScannerTabCart(tabId,payload){
   patch.name='Transaksi '+(Math.max(0,mobileScannerTabsCache.findIndex(item=>String(item.id)===String(tabId)))+1);
   patch.employeeName='';patch.lastSelectedAt=0;
  }
- return await window.__rekapinyuPatchScannerKasirTabCloud(tabId,patch);
+ const options={expectedUpdatedAt};
+ return await window.__rekapinyuPatchScannerKasirTabCloud(tabId,patch,options);
 }
 function scheduleMobileScannerTabSync(){
  if(mobileScannerApplyingRemoteTabs||mobileScannerSaleLockId||!mobileScannerActiveTabId||mobileScannerActiveTabStatus==='proses'||typeof window.__rekapinyuPatchScannerKasirTabCloud!=='function')return;
  clearTimeout(mobileScannerTabWriteTimer);
- const id=String(mobileScannerActiveTabId),payload=mobileScannerCartPayload();
+ const id=String(mobileScannerActiveTabId),payload=mobileScannerCartPayload(),expectedUpdatedAt=getMobileCashierTab(id)?.updatedAt;
  mobileScannerTabWriteTimer=setTimeout(async()=>{
   mobileScannerTabWriteTimer=null;
   try{
-   const updated=await persistMobileScannerTabCart(id,payload);
+   const updated=await persistMobileScannerTabCart(id,payload,expectedUpdatedAt);
    if(Array.isArray(updated)){
     mobileScannerTabsCache=updated;
     const active=getMobileCashierTab(mobileScannerActiveTabId);
@@ -3132,7 +3157,8 @@ async function selectMobileCashierTab(tabId){
  if(previousId&&mobileScannerActiveTabStatus!=='proses'){
   clearTimeout(mobileScannerTabWriteTimer);mobileScannerTabWriteTimer=null;
   try{
-   const updated=await persistMobileScannerTabCart(previousId,mobileScannerCartPayload());
+   const previousVersion=getMobileCashierTab(previousId)?.updatedAt;
+   const updated=await persistMobileScannerTabCart(previousId,mobileScannerCartPayload(),previousVersion);
    if(Array.isArray(updated))mobileScannerTabsCache=updated;
   }catch(error){console.warn('Keranjang tab sebelumnya belum tersinkron:',error);toast('Keranjang tab sebelumnya belum tersimpan ke server. Periksa koneksi.');return}
  }
@@ -3149,7 +3175,19 @@ async function selectMobileCashierTab(tabId){
 }
 function applyMobileScannerTabs(rawTabs){
  if(!Array.isArray(rawTabs))return;
- mobileScannerTabsCache=(rawTabs.length?[...rawTabs]:Array.from({length:5},(_,index)=>({id:'kasir-tab-'+(index+1),name:'Transaksi '+(index+1),employeeName:'',status:'kosong',cart:[]}))).sort((a,b)=>{
+ const previousActive=getMobileCashierTab(mobileScannerActiveTabId);
+ const remoteActive=rawTabs.find(tab=>String(tab?.id||'')===String(mobileScannerActiveTabId||''));
+ const remoteActiveReleased=!!remoteActive&&String(remoteActive.status||'kosong')==='kosong';
+ const previousActiveOccupied=mobileScannerActiveTabStatus!=='kosong'||!!(previousActive&&(mobileScannerStatusOf(previousActive)!=='kosong'||(Array.isArray(previousActive.cart)&&previousActive.cart.length)));
+ const activeTabReleased=remoteActiveReleased&&previousActiveOccupied;
+ mobileScannerTabsCache=(rawTabs.length?[...rawTabs]:Array.from({length:5},(_,index)=>({id:'kasir-tab-'+(index+1),name:'Transaksi '+(index+1),employeeName:'',status:'kosong',cart:[]}))).map((tab,index)=>{
+  const status=String(tab?.status||'kosong');
+  if(status==='kosong'){
+   const match=String(tab?.id||'').match(/^kasir-tab-(\d+)$/),number=match?Number(match[1]):index+1;
+   return {...tab,name:'Transaksi '+number,employeeName:'',status:'kosong',cart:[],lastSelectedAt:0};
+  }
+  return {...tab,cart:Array.isArray(tab?.cart)?tab.cart:[]};
+ }).sort((a,b)=>{
   const numberOf=tab=>{const match=String(tab?.id||'').match(/^kasir-tab-(\d+)/);return match?Number(match[1]):9999};
   return numberOf(a)-numberOf(b);
  });
@@ -3160,10 +3198,17 @@ function applyMobileScannerTabs(rawTabs){
  const active=getMobileCashierTab(mobileScannerActiveTabId);
  mobileScannerActiveTabStatus=active?mobileScannerStatusOf(active):'kosong';
  renderMobileCashierTabs();
- // Jangan timpa perubahan lokal yang masih menunggu debounce penulisan ke Firestore.
- if(mobileScannerTabWriteTimer)return;
+ // Status kosong dari Scanner adalah reset resmi. Batalkan penulisan tertunda
+ // agar keranjang lama di perangkat Mobile tidak menghidupkan kembali tab tersebut.
+ if(activeTabReleased){clearTimeout(mobileScannerTabWriteTimer);mobileScannerTabWriteTimer=null;}
+ // Untuk snapshot biasa, pertahankan perubahan lokal yang masih menunggu sinkronisasi.
+ if(mobileScannerTabWriteTimer&&!activeTabReleased)return;
  mobileScannerApplyingRemoteTabs=true;
  try{
+  if(active&&mobileScannerActiveTabStatus==='kosong'){
+   cart.clear();cartSources.clear();discount=0;mobileCashierTabDiscounts.set(String(mobileScannerActiveTabId),0);
+   const promo=document.getElementById('promo');if(promo)promo.value='';
+  }
   loadMobileCartFromTab(active);
   renderCart();
  }finally{mobileScannerApplyingRemoteTabs=false;}
@@ -3340,13 +3385,15 @@ function renderCart(){
   const unitLabel=source==='barcode'?'':source==='ecer'?'ECER / PCS':String(product.unit||product.desc||'MANUAL').toUpperCase();
   const plusButton=source==='barcode'?'':'<button type="button" data-plus="'+escapeHtml(key)+'" aria-label="Tambah '+escapeHtml(product.name)+'">+</button>';
   if(compactDrawer){
-   return `<div class="cartitem cartitem-compact"><div class="cart-item-photo">${photo}</div><div class="cart-item-info"><div class="cart-item-name" title="${escapeHtml(product.name)}">${escapeHtml(product.name)}</div><div class="cart-item-unit">${money(product.price)}</div><div class="cart-item-quantity"><span class="cart-item-quantity-label">Jumlah</span><button type="button" data-minus="${escapeHtml(key)}" aria-label="Kurangi ${escapeHtml(product.name)}">−</button><span class="cart-item-qty-num">${qty}</span>${plusButton}</div></div><div class="cart-item-total">${money(product.price*qty)}</div></div>`;
+   const unitPrice=getCartLineUnitPriceUi(key);
+   return `<div class="cartitem cartitem-compact"><div class="cart-item-photo">${photo}</div><div class="cart-item-info"><div class="cart-item-name" title="${escapeHtml(product.name)}">${escapeHtml(product.name)}</div><div class="cart-item-unit">${money(unitPrice)}</div><div class="cart-item-quantity"><span class="cart-item-quantity-label">Jumlah</span><button type="button" data-minus="${escapeHtml(key)}" aria-label="Kurangi ${escapeHtml(product.name)}">−</button><span class="cart-item-qty-num">${qty}</span>${plusButton}</div></div><div class="cart-item-total">${money(unitPrice*qty)}</div></div>`;
   }
-  return `<div class="cartitem"><div class="carttop"><div class="cartpic">${photo}</div><div><div class="cartname">${escapeHtml(product.name)}</div>${unitLabel?`<div class="cartdesc">${unitLabel}</div>`:''}</div></div><div class="cartbottom"><span class="cartprice">${money(product.price*qty)}</span><div class="qty"><button type="button" data-minus="${escapeHtml(key)}">−</button><span class="qtynum">${qty}</span>${plusButton}</div></div></div>`;
+  const unitPrice=getCartLineUnitPriceUi(key);
+  return `<div class="cartitem"><div class="carttop"><div class="cartpic">${photo}</div><div><div class="cartname">${escapeHtml(product.name)}</div>${unitLabel?`<div class="cartdesc">${unitLabel}</div>`:''}</div></div><div class="cartbottom"><span class="cartprice">${money(unitPrice*qty)}</span><div class="qty"><button type="button" data-minus="${escapeHtml(key)}">−</button><span class="qtynum">${qty}</span>${plusButton}</div></div></div>`;
  }).join(''):'<div class="empty">Keranjang masih kosong.<br>Tambahkan produk untuk memulai.</div>';
  document.querySelectorAll('#cart [data-minus]').forEach(button=>button.onclick=()=>changeQty(button.dataset.minus,-1));
  document.querySelectorAll('#cart [data-plus]').forEach(button=>button.onclick=()=>changeQty(button.dataset.plus,1));
- const subtotal=entries.reduce((sum,[key,qty])=>{const product=findProductById(getCartProductId(key));return sum+(product?Number(product.price||0)*qty:0)},0),tax=0,total=Math.max(0,subtotal-discount);
+ const subtotal=entries.reduce((sum,[key,qty])=>sum+getCartLineUnitPriceUi(key)*qty,0),tax=0,total=Math.max(0,subtotal-discount);
  document.getElementById('subtotal').textContent=money(subtotal);
  document.getElementById('tax').textContent=money(tax);
  document.getElementById('discount').textContent=money(discount);
@@ -3368,7 +3415,7 @@ document.getElementById('clear').onclick=()=>{
  renderCart();updateCartFabCount();
  toast('Keranjang berhasil dikosongkan');
 };
-document.getElementById('apply').onclick=()=>{let code=document.getElementById('promo').value.trim().toUpperCase();let subtotal=[...cart.entries()].reduce((sum,[key,qty])=>sum+(findProductById(getCartProductId(key))?.price||0)*qty,0);discount=0;renderCart();toast('Kode promo tidak tersedia')};
+document.getElementById('apply').onclick=()=>{let code=document.getElementById('promo').value.trim().toUpperCase();let subtotal=[...cart.entries()].reduce((sum,[key,qty])=>sum+getCartLineUnitPriceUi(key)*qty,0);discount=0;renderCart();toast('Kode promo tidak tersedia')};
 
 document.getElementById('place').onclick=()=>completeSale({requirePayment:true,closeDrawer:false});
 
@@ -3884,7 +3931,7 @@ async function writeKasirStockProductsToJson(changedProducts){
 }
 
 function getKasirCartSubtotal(){
- return [...cart.entries()].reduce((sum,[key,qty])=>sum+(Number(findProductById(getCartProductId(key))?.price)||0)*(Number(qty)||0),0);
+ return [...cart.entries()].reduce((sum,[key,qty])=>sum+getCartLineUnitPriceUi(key)*(Number(qty)||0),0);
 }
 function rupiahLabel(value){return 'Rp '+Math.max(0,Math.round(Number(value)||0)).toLocaleString('id-ID');}
 function openKasirPayment(){
@@ -3953,7 +4000,7 @@ function buildKasirReceipt(data){
   if(product)items.push({
    name:String(product.name||'Produk'),
    qty:Number(qty)||0,
-   price:(Number(product.price)||0)*1000
+   price:getCartLineUnitPriceUi(key)*1000
   });
  }
  return formatKasirReceiptText(data,items,storeSettings);
@@ -4144,9 +4191,9 @@ async function completeSale({requirePayment=false,closeDrawer=false,paymentData=
   const now=new Date(),minute=now.getHours()*60+now.getMinutes();
   const shiftKey=(minute>=360&&minute<840)?'shift1':(minute>=840&&minute<1320)?'shift2':(minute<360?'shift1':'shift2');
   const saleItems=[...cart.values()].reduce((sum,qty)=>sum+(Number(qty)||0),0);
-  const saleGross=[...cart.entries()].reduce((sum,[key,qty])=>{const product=findProductById(getCartProductId(key));return sum+(Number(product?.price)||0)*(Number(qty)||0)*1000;},0);
+  const saleGross=[...cart.entries()].reduce((sum,[key,qty])=>sum+getCartLineUnitPriceUi(key)*(Number(qty)||0)*1000,0);
    const saleOmzet=Math.max(0,saleGross-(Number(paymentData?.discount)||0));
-  const saleProfit=[...cart.entries()].reduce((sum,[key,qty])=>{const product=findProductById(getCartProductId(key));return sum+((Number(product?.price)||0)-(Number(product?.cost)||0))*(Number(qty)||0)*1000;},0);
+  const saleProfit=[...cart.entries()].reduce((sum,[key,qty])=>sum+(getCartLineUnitPriceUi(key)-getCartLineUnitCostUi(key))*(Number(qty)||0)*1000,0);
   const saved=Array.isArray(transactionKasirRowsCache)?[...transactionKasirRowsCache]:await loadTransactionKasirRows();
   const dateKey=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
   const formattedDate=now.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
@@ -4753,6 +4800,9 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
         const tabs=Array.isArray(setting.ScannerKasirTabs)?setting.ScannerKasirTabs.map(tab=>({...tab})):[];
         const id=String(tabId||'').trim();
         const index=tabs.findIndex(tab=>String(tab.id||'')===id);
+        if(index>=0&&Object.prototype.hasOwnProperty.call(options,'expectedUpdatedAt')&&JSON.stringify(tabs[index].updatedAt)!==JSON.stringify(options.expectedUpdatedAt)){
+          throw new Error('Tab sudah berubah dari Scanner atau perangkat lain. Keranjang lama tidak ditulis ulang.');
+        }
         if(options.action==='seed'||options.action==='create'){
           if(index<0&&id)tabs.push({...patch,id,cart:Array.isArray(patch.cart)?patch.cart:[],status:patch.status||'kosong'});
         }else if(options.action==='delete'){
@@ -4805,8 +4855,8 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
             barcode:code,
             NamaProduk:name,
             ProductId:String(product.id||product.productId||''),
-            HargaJual:Math.max(0,Number(product.price)||0),
-            HargaHpp:Math.max(0,Number(product.cost??product.grosir)||0),
+            HargaJual:Math.round(Math.max(0,Number(product.price)||0)*1000),
+            HargaHpp:Math.round(Math.max(0,Number(product.cost??product.grosir)||0)*1000),
             JenisStok:unit,
             Stok:Math.max(0,Number(row?.stock)||0),
             StokBarcode:Math.max(0,Number(row?.stock)||0),
