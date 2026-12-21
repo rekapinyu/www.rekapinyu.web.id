@@ -2664,14 +2664,14 @@ async function writeProductsToJson(changedProducts=null){
  lastJsonSignature='';
  persistProductCacheSnapshot();
  if(window.rekapinyuFirebaseReady)await window.rekapinyuFirebaseReady;
- if(typeof window.__rekapinyuSyncProdukKasirCatalogCollections!=='function')throw new Error('Sinkronisasi Firestore ProdukKasir MobileApk belum siap.');
+ if(typeof window.__rekapinyuSyncProdukKasirCatalogCollections!=='function')throw new Error('Sinkronisasi Firestore ProdukKasir belum siap.');
  await window.__rekapinyuSyncProdukKasirCatalogCollections(rowsToWrite,{cleanupStaleBarcode:!incremental});
 }
 async function writeEditedProductToJson(product,previousName=''){
  if(!isProductStorageReady())throw new Error('Akses penyimpanan HP belum aktif.');
  // Gunakan jalur tulis JSON yang sudah dipakai aplikasi, termasuk penguncian
  // proses baca/tulis folder dan pemeriksaan akses Native Folder Access.
- await writeKasirStockProductsToJson([product]);
+ await writeKasirStockProductsToJson([product],{syncFirestore:false});
  // Jika nama produk berubah, bersihkan hanya tiga berkas JSON dengan nama lama.
  const oldName=String(previousName||'').trim();
  if(oldName&&oldName.toLocaleLowerCase('id-ID')!==String(product.name||'').trim().toLocaleLowerCase('id-ID')){
@@ -2684,7 +2684,7 @@ async function writeEditedProductToJson(product,previousName=''){
  lastJsonSignature='';
  persistProductCacheSnapshot();
  if(window.rekapinyuFirebaseReady)await window.rekapinyuFirebaseReady;
- if(typeof window.__rekapinyuSyncProdukKasirCatalogCollections!=='function')throw new Error('Sinkronisasi Firestore ProdukKasir MobileApk belum siap.');
+ if(typeof window.__rekapinyuSyncProdukKasirCatalogCollections!=='function')throw new Error('Sinkronisasi Firestore ProdukKasir belum siap.');
  await window.__rekapinyuSyncProdukKasirCatalogCollections(products);
 }
 
@@ -3079,7 +3079,7 @@ function mobileScannerRemotePriceToUi(value){
  if(value===undefined||value===null||value==='')return 0;
  const parsed=typeof value==='number'?value:Number(String(value).replace(/[^0-9,.-]/g,'').replace(/\.(?=\d{3}(?:\D|$))/g,'').replace(',','.'));
  if(!Number.isFinite(parsed)||parsed<=0)return 0;
- // Data Scanner dari Desktop tersimpan dalam Rupiah penuh, sedangkan indeks MobileApk
+ // Data Scanner dari Desktop tersimpan dalam Rupiah penuh, sedangkan data Mobile
  // memakai satuan UI ribuan. Normalisasi Rupiah penuh ke satuan UI Mobile.
  return parsed>=1000?parsed/1000:parsed;
 }
@@ -4001,7 +4001,7 @@ document.addEventListener('click',event=>{
  chooseProductTargetFolder();
 },true);
 
-async function writeKasirStockProductsToJson(changedProducts){
+async function writeKasirStockProductsToJson(changedProducts,{syncFirestore=true}={}){
  const types=['Manual','Barcode','Ecer'];
  const rows=[...(changedProducts||[])];
  if(!rows.length)return true;
@@ -4032,7 +4032,7 @@ async function writeKasirStockProductsToJson(changedProducts){
   persistProductCacheSnapshot();
  }finally{folderReadBusy=false;}
  renderProducts();renderCart();
- Promise.resolve().then(()=>window.__rekapinyuSyncProdukKasirCatalogCollections?.(products)).catch(error=>console.warn('Sinkronisasi barcode setelah perubahan stok tertunda:',error));
+ if(syncFirestore)Promise.resolve().then(()=>window.__rekapinyuSyncProdukKasirCatalogCollections?.(products)).catch(error=>console.warn('Sinkronisasi stok ProdukKasir setelah perubahan tertunda:',error));
  return true;
 }
 
@@ -4282,7 +4282,7 @@ async function completeSale({requirePayment=false,closeDrawer=false,paymentData=
   const target=findProductById(productId);
   if(target)Object.assign(target,updated);
  });
- try{await writeKasirStockProductsToJson(updates.values());}
+ try{await writeKasirStockProductsToJson(updates.values(),{syncFirestore:false});}
  catch(error){
   products=priorProducts;renderProducts();renderCart();
   console.error('Gagal memperbarui stok JSON setelah transaksi Kasir:',error);
@@ -4934,17 +4934,6 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
       const unit=String(product?.unit||product?.Satuan||product?.satuan||'Bungkus').trim().toLocaleLowerCase('id-ID');
       return name?encodeURIComponent(`${name}::${unit}`).slice(0,900):'';
     };
-    const rekapinyuMobileCatalogMeta=data=>({
-      NamaProduk:String(data?.NamaProduk||data?.name||data?.namaProduk||data?.nama_produk||'').trim(),
-      Satuan:String(data?.Satuan||data?.unit||data?.satuan||data?.JenisStok||'Bungkus').trim()||'Bungkus',
-      Hpp:Math.max(0,Number(data?.Hpp??data?.HargaHpp??data?.hpp??data?.cost??0)||0),
-      HargaJual:Math.max(0,Number(data?.HargaJual??data?.hargaJual??data?.price??0)||0)
-    });
-    const rekapinyuMobileCatalogReadStock=(data,aliases=[])=>{
-      if(data&&Object.prototype.hasOwnProperty.call(data,'Stok')&&data.Stok!==null&&data.Stok!=='')return Math.max(0,Math.floor(Number(data.Stok)||0));
-      const values=aliases.map(key=>data?.[key]).filter(value=>value!==undefined&&value!==null&&value!=='').map(value=>Math.max(0,Math.floor(Number(value)||0)));
-      return values.length?Math.max(...values):0;
-    };
     async function commitMobileCatalogWrites(operations){
       const unique=new Map();
       (Array.isArray(operations)?operations:[]).forEach(item=>{if(item?.ref?.path)unique.set(item.ref.path,item)});
@@ -4965,100 +4954,12 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
         await batch.commit();
       }
     }
-    const mobileCatalogReadyByUid=new Map();
-    async function ensureMobileCatalogReady(owner){
-      const uid=String(owner||'').trim();if(!uid)throw new Error('UID Firebase tidak ditemukan.');
-      if(!mobileCatalogReadyByUid.has(uid)){
-        const task=(async()=>{
-          const parentRef=doc(db,'ProdukKasir',uid);
-          const parentSnap=await getDoc(parentRef);
-          if(parentSnap.exists()&&parentSnap.data()?.ProdukKasirSimpleStockSchemaV1===true)return true;
-          const [manualSnap,ecerSnap,directBarcodeSnap,desktopOldSnap,mobileOldSnap,legacyDesktopSnap,legacyMobileSnap]=await Promise.all([
-            getDocs(collection(db,'ProdukKasir',uid,'StokManual')),
-            getDocs(collection(db,'ProdukKasir',uid,'StokEcer')),
-            getDocs(collection(db,'ProdukKasir',uid,'StokBarcode')),
-            getDocs(collection(db,'ProdukKasir',uid,'StokBarcode','Desktop','Items')),
-            getDocs(collection(db,'ProdukKasir',uid,'StokBarcode','MobileApk','Items')),
-            getDocs(collection(db,'ProdukBarcode',uid,'Desktop')),
-            getDocs(collection(db,'ProdukBarcode',uid,'MobileApk'))
-          ]);
-          // Ambil stok dari schema nested Items versi sebelumnya bila masih ada.
-          const [manualNested,ecerNested]=await Promise.all([
-            Promise.all(manualSnap.docs.map(async item=>({item,snapshot:await getDocs(collection(db,'ProdukKasir',uid,'StokManual',item.id,'Items'))}))),
-            Promise.all(ecerSnap.docs.map(async item=>({item,snapshot:await getDocs(collection(db,'ProdukKasir',uid,'StokEcer',item.id,'Items'))})))
-          ]);
-          const writes=new Map(),deletes=[],manualKeys=new Set(),ecerKeys=new Set(),barcodeByCode=new Map();
-          const stamp=value=>{if(value?.toMillis)return value.toMillis();if(value?.seconds)return value.seconds*1000;const parsed=Date.parse(value||'');return Number.isFinite(parsed)?parsed:0};
-          const setOp=(ref,payload)=>writes.set(ref.path,{ref,payload});
-          const canonical=(data,stock,barcode='')=>({
-            ...rekapinyuMobileCatalogMeta(data),Stok:Math.max(0,Math.floor(Number(stock)||0)),
-            ...(barcode?{Barcode:String(barcode)}:{}),updatedAt:serverTimestamp()
-          });
-          for(const {item,snapshot} of manualNested){
-            const data=item.data()||{},meta=rekapinyuMobileCatalogMeta(data);if(!meta.NamaProduk)continue;
-            const key=rekapinyuMobileCatalogProductKey({name:meta.NamaProduk,unit:meta.Satuan})||item.id;manualKeys.add(key);
-            const nested=snapshot?.docs?.find(child=>child.id==='StokManual')||snapshot?.docs?.[0];
-            const stockSource=nested?(nested.data()||{}):data;
-            setOp(doc(db,'ProdukKasir',uid,'StokManual',key),canonical(data,rekapinyuMobileCatalogReadStock(stockSource,['StokManual','manualStock','stockManual','stokManual','stok_manual','stock_manual'])));
-            if(item.id!==key)deletes.push(item.ref);
-            if(snapshot?.docs?.length)deletes.push(...snapshot.docs.map(child=>child.ref));
-          }
-          for(const {item,snapshot} of ecerNested){
-            const data=item.data()||{},meta=rekapinyuMobileCatalogMeta(data);if(!meta.NamaProduk)continue;
-            const key=rekapinyuMobileCatalogProductKey({name:meta.NamaProduk,unit:meta.Satuan})||item.id;ecerKeys.add(key);
-            const nested=snapshot?.docs?.find(child=>child.id==='StokEcer')||snapshot?.docs?.[0];
-            const stockSource=nested?(nested.data()||{}):data;
-            setOp(doc(db,'ProdukKasir',uid,'StokEcer',key),canonical(data,rekapinyuMobileCatalogReadStock(stockSource,['StokEcer','ecerStock','stockEcer','stokEcer','pcsStock','stok_pcs'])));
-            if(item.id!==key)deletes.push(item.ref);
-            if(snapshot?.docs?.length)deletes.push(...snapshot.docs.map(child=>child.ref));
-          }
-          const registerBarcode=(item,source)=>{
-            const data=item.data()||{},meta=rekapinyuMobileCatalogMeta(data);
-            const barcode=String(data.Barcode||data.barcode||item.id||'').trim();
-            if(!barcode||barcode==='Desktop'||barcode==='MobileApk'||barcode.includes('/')||!meta.NamaProduk)return;
-            const payload=canonical(data,rekapinyuMobileCatalogReadStock(data,['StokBarcode','Stok','stock']),barcode);
-            const existing=barcodeByCode.get(barcode);
-            if(!existing||stamp(data.updatedAt)>=existing.updatedAt)barcodeByCode.set(barcode,{payload,updatedAt:stamp(data.updatedAt),source});
-          };
-          directBarcodeSnap.docs.forEach(item=>{if(item.id!=='Desktop'&&item.id!=='MobileApk')registerBarcode(item,'direct')});
-          desktopOldSnap.docs.forEach(item=>{registerBarcode(item,'ProdukKasir-Desktop');deletes.push(item.ref)});
-          mobileOldSnap.docs.forEach(item=>{registerBarcode(item,'ProdukKasir-MobileApk');deletes.push(item.ref)});
-          for(const item of [...legacyDesktopSnap.docs,...legacyMobileSnap.docs]){
-            const data=item.data()||{},meta=rekapinyuMobileCatalogMeta(data);
-            const barcode=String(data.Barcode||data.barcode||item.id||'').trim();
-            if(!meta.NamaProduk||!barcode||barcode.includes('/'))continue;
-            const key=rekapinyuMobileCatalogProductKey({name:meta.NamaProduk,unit:meta.Satuan});
-            if(!manualKeys.has(key)&&['StokManual','manualStock','stockManual','stokManual','stok_manual','stock_manual'].some(field=>Object.prototype.hasOwnProperty.call(data,field))){
-              setOp(doc(db,'ProdukKasir',uid,'StokManual',key),canonical(data,rekapinyuMobileCatalogReadStock(data,['StokManual','manualStock','stockManual','stokManual','stok_manual','stock_manual'])));manualKeys.add(key);
-            }
-            if(!ecerKeys.has(key)&&['StokEcer','ecerStock','stockEcer','stokEcer','pcsStock'].some(field=>Object.prototype.hasOwnProperty.call(data,field))){
-              setOp(doc(db,'ProdukKasir',uid,'StokEcer',key),canonical(data,rekapinyuMobileCatalogReadStock(data,['StokEcer','ecerStock','stockEcer','stokEcer','pcsStock'])));ecerKeys.add(key);
-            }
-            registerBarcode(item,'ProdukBarcode');deletes.push(item.ref);
-          }
-          for(const [barcode,row] of barcodeByCode)setOp(doc(db,'ProdukKasir',uid,'StokBarcode',barcode),row.payload);
-          await commitMobileCatalogWrites([...writes.values()]);
-          await deleteMobileCatalogDocuments(deletes);
-          await deleteMobileCatalogDocuments([
-            doc(db,'ProdukKasir',uid,'StokBarcode','Desktop'),
-            doc(db,'ProdukKasir',uid,'StokBarcode','MobileApk'),
-            doc(db,'ProdukBarcode',uid)
-          ]);
-          await setDoc(parentRef,{ProdukKasirSimpleStockSchemaV1:true,ProdukKasirSimpleStockSchemaUpdatedAt:serverTimestamp(),updatedAt:serverTimestamp()},{merge:true});
-          return true;
-        })();
-        mobileCatalogReadyByUid.set(uid,task);
-        task.catch(()=>{if(mobileCatalogReadyByUid.get(uid)===task)mobileCatalogReadyByUid.delete(uid)});
-      }
-      try{return await mobileCatalogReadyByUid.get(uid)}
-      catch(error){console.warn('Migrasi schema ProdukKasir lama belum selesai; sinkronisasi schema baru tetap dicoba:',error);return false}
-    }
     window.__rekapinyuDeleteProdukKasirCatalogItem=async function(product){
       const uid=String(auth.currentUser?.uid||'').trim();
       if(!uid)throw new Error('Sesi Firebase belum aktif; katalog produk belum dapat dihapus.');
       const key=rekapinyuMobileCatalogProductKey(product);if(!key)return false;
       const barcodeSnap=await getDocs(collection(db,'ProdukKasir',uid,'StokBarcode'));
-      const obsolete=barcodeSnap.docs.filter(item=>item.id!=='Desktop'&&item.id!=='MobileApk'&&rekapinyuMobileCatalogProductKey(item.data()||{})===key).map(item=>item.ref);
+      const obsolete=barcodeSnap.docs.filter(item=>rekapinyuMobileCatalogProductKey(item.data()||{})===key).map(item=>item.ref);
       await deleteMobileCatalogDocuments([
         doc(db,'ProdukKasir',uid,'StokManual',key),
         doc(db,'ProdukKasir',uid,'StokEcer',key),
@@ -5067,7 +4968,7 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
       return true;
     };
     window.__rekapinyuSyncProdukKasirCatalogCollections=async function(rows,options={}){
-      if(!Array.isArray(rows))throw new Error('Data produk MobileApk tidak valid.');
+      if(!Array.isArray(rows))throw new Error('Data produk Mobile tidak valid.');
       let owner=String(auth.currentUser?.uid||'').trim();
       if(!owner){
         owner=await new Promise((resolve,reject)=>{
@@ -5080,7 +4981,6 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
         });
       }
       if(!owner)throw new Error('UID Firebase tidak ditemukan.');
-      await ensureMobileCatalogReady(owner);
       const parentRef=doc(db,'ProdukKasir',owner);
       await setDoc(parentRef,{updatedAt:serverTimestamp()},{merge:true});
       const writes=[],activeCodesByProduct=new Map();
@@ -5117,7 +5017,6 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
       if(options.cleanupStaleBarcode!==false){
         const barcodeSnap=await getDocs(collection(db,'ProdukKasir',owner,'StokBarcode'));
         const stale=barcodeSnap.docs.filter(item=>{
-          if(item.id==='Desktop'||item.id==='MobileApk')return false;
           const key=rekapinyuMobileCatalogProductKey(item.data()||{});
           return activeCodesByProduct.has(key)&&!activeCodesByProduct.get(key).has(item.id);
         });
@@ -5136,7 +5035,6 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
       const owner=String(uid||'').trim();if(!owner)return;
       if(produkKasirRealtimeUid===owner&&produkKasirRealtimeUnsubs.length)return;
       stopMobileProdukKasirRealtime();produkKasirRealtimeUid=owner;
-      await ensureMobileCatalogReady(owner);
       if(String(auth.currentUser?.uid||'')!==owner)return;
       const state={manual:null,ecer:null,barcode:null};
       let previous=new Map();
@@ -5156,7 +5054,6 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
         state.manual.docs.forEach(item=>{const data=item.data()||{};const row=ensure(data);if(row)row.manualStock=Math.max(0,Number(data.Stok??0)||0)});
         state.ecer.docs.forEach(item=>{const data=item.data()||{};const row=ensure(data);if(row)row.ecerStock=Math.max(0,Number(data.Stok??0)||0)});
         state.barcode.docs.forEach(item=>{
-          if(item.id==='Desktop'||item.id==='MobileApk')return;
           const data=item.data()||{};const row=ensure(data);if(!row)return;
           row.hasBarcodeData=true;
           const code=String(data.Barcode||item.id||'').trim();if(!code)return;
@@ -5229,7 +5126,10 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
       if (!user) stopMobileProdukKasirRealtime();
       lastExternalScannerEventId = '';
       if (user) {
-        startMobileProdukKasirRealtime(user.uid);
+        const produkKasirRealtimeTask = startMobileProdukKasirRealtime(user.uid);
+        if (produkKasirRealtimeTask && typeof produkKasirRealtimeTask.catch === 'function') {
+          produkKasirRealtimeTask.catch(error => console.warn('Listener ProdukKasir Mobile gagal diaktifkan:', error));
+        }
         queueMobilePenggunaPresence(user.uid, true).catch(error => {
           console.warn('Status login gagal ditulis ke koleksi Pengguna:', error);
         });
