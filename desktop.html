@@ -11510,7 +11510,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
         await writer(id,{
           name:String(tab.name||'').trim()||'Transaksi',employeeName:String(tab.employeeName||'').trim(),
           status:['proses','siap'].includes(String(tab.status))?String(tab.status):'kosong',
-          operatorReserved:tab.operatorReserved===true,
+          operatorReserved:false,
           cart:scannerCartToCloud(tab.cart||[]),lastSelectedAt:Number(tab.lastSelectedAt)||0,
           updatedAt:new Date().toISOString()
         },options);
@@ -11579,21 +11579,23 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
         const existing=kasirTransactionTabs.find(local=>String(local.id)===String(remote.id));
         const remoteStatus=String(remote?.status||'');
         const operatorReserved=remote?.operatorReserved===true;
-        const released=remoteStatus==='kosong'&&!operatorReserved;
-        const effectiveRemoteStatus=remoteStatus==='kosong'&&operatorReserved?'siap':remoteStatus;
         const defaultName='Transaksi '+(index+1);
         const remoteCart=Array.isArray(remote?.cart)?remote.cart:[];
+        // Kompatibilitas: hapus reservasi lama yang dibuat saat operator baru memilih tab.
+        const staleOperatorReservation=remoteStatus==='siap'&&operatorReserved&&!remoteCart.length;
+        const released=remoteStatus==='kosong'||staleOperatorReservation;
+        const effectiveRemoteStatus=released?'kosong':remoteStatus;
         const tab={
           ...(existing||{}),...remote,
           id:String(remote.id),
           name:released?defaultName:String(remote.name||defaultName),
           status:['proses','siap'].includes(effectiveRemoteStatus)?effectiveRemoteStatus:'kosong',
-          operatorReserved:operatorReserved,
+          operatorReserved:false,
           employeeName:released?'':String(remote.employeeName||''),
           cart:released?[]:normalizeScannerRemoteCart(remoteCart),
           lastSelectedAt:released?0:(Number(remote.lastSelectedAt)||0)
         };
-        if(released&&(remoteCart.length||String(remote.employeeName||'')||String(remote.name||'')!==defaultName||Number(remote.lastSelectedAt)||0))scannerTabsToResetCloud.push(tab);
+        if(released&&(remoteCart.length||operatorReserved||String(remote.employeeName||'')||String(remote.name||'')!==defaultName||Number(remote.lastSelectedAt)||0))scannerTabsToResetCloud.push(tab);
         return tab;
       }).filter(tab=>tab.id);
       const usedIds=new Set(mergedTabs.map(tab=>String(tab.id)));
@@ -11665,42 +11667,21 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     if(!tab)return;
     tab.cart=kasirCart;
     if(!applyingRemoteScannerTabs){
-      if(String(tab.status||'kosong')==='kosong'&&tab.cart.length){tab.status='siap';tab.operatorReserved=tab.operatorReserved===true;}
-      else if(String(tab.status||'')==='siap'&&!tab.cart.length&&tab.operatorReserved!==true){tab.status='kosong';tab.name='Transaksi '+(kasirTransactionTabs.indexOf(tab)+1);tab.employeeName='';tab.lastSelectedAt=0;tab.operatorReserved=false;}
+      // Tab baru berubah hijau setelah ada produk di keranjang.
+      if(String(tab.status||'kosong')==='kosong'&&tab.cart.length){tab.status='siap';tab.operatorReserved=false;}
+      else if(String(tab.status||'')==='siap'&&!tab.cart.length){tab.status='kosong';tab.name='Transaksi '+(kasirTransactionTabs.indexOf(tab)+1);tab.employeeName='';tab.lastSelectedAt=0;tab.operatorReserved=false;}
       if(!kasirScannerPaymentLockId&&String(tab.status||'')!=='proses')queueScannerTabCloudWrite(tab);
       renderKasirTransactionTabs();
     }
   }
-  function reserveKasirManualTab(tab){
-    if(!tab||String(tab.status||'kosong')!=='kosong'||(Array.isArray(tab.cart)&&tab.cart.length))return false;
-    const index=kasirTransactionTabs.findIndex(item=>String(item.id)===String(tab.id));
-    if(index<0)return false;
-    tab.name='Transaksi '+(index+1);
-    tab.employeeName='';
-    tab.status='siap';
-    tab.operatorReserved=true;
-    tab.lastSelectedAt=Date.now();
-    return true;
-  }
   function switchKasirTransactionTab(id){
-    if(kasirScannerPaymentLockId)return;
-    const requestedId=String(id);
-    const currentTarget=kasirTransactionTabs.find(x=>String(x.id)===requestedId);
-    if(!currentTarget)return;
-    if(requestedId===String(kasirActiveTransactionTabId)){
-      if(reserveKasirManualTab(currentTarget)){
-        renderKasirTransactionTabs();
-        queueScannerTabCloudWrite(currentTarget,{immediate:true});
-      }
-      return;
-    }
+    if(kasirScannerPaymentLockId||String(id)===String(kasirActiveTransactionTabId))return;
     syncKasirActiveTransactionTab();
-    const target=kasirTransactionTabs.find(x=>String(x.id)===requestedId); if(!target)return;
+    const target=kasirTransactionTabs.find(x=>String(x.id)===String(id)); if(!target)return;
     kasirActiveTransactionTabId=target.id; kasirCart=Array.isArray(target.cart)?target.cart:[]; kasirCartSelectedIndex=-1; kasirLastAddedProductId=null;
-    reserveKasirManualTab(target);
     const search=document.getElementById('kasir-search'),barcode=document.getElementById('kasir-barcode'); if(search)search.value=''; if(barcode)barcode.value='';
     closeKasirSuggestions(); renderKasirTransactionTabs(); renderCart(); renderKasirProducts();
-    const selected=kasirTransactionTabs.find(x=>String(x.id)===String(kasirActiveTransactionTabId));if(selected){selected.lastSelectedAt=Date.now();queueScannerTabCloudWrite(selected,{immediate:true})}
+    const selected=kasirTransactionTabs.find(x=>String(x.id)===String(kasirActiveTransactionTabId));if(selected){selected.lastSelectedAt=Date.now();queueScannerTabCloudWrite(selected)}
   }
   function addKasirTransactionTab(){
     if(kasirScannerPaymentLockId||kasirTransactionTabs.length>=5)return;
@@ -12144,12 +12125,13 @@ async function initKasirViews(){
     try{await loadKasirFolderData();}catch(_){ } kasirProducts=kasirProducts.map(p=>({...p,barcodes:productBarcodes(p),barcode:productBarcodes(p)[0]||''}));
     kasirTransactionTabs=kasirTransactionTabs.map((tab,index)=>{
       const status=String(tab.status||'kosong');
-      if(status==='kosong'&&Array.isArray(tab.cart)&&tab.cart.length){
+      const staleOperatorReservation=status==='siap'&&tab.operatorReserved===true&&!(Array.isArray(tab.cart)&&tab.cart.length);
+      if((status==='kosong'&&Array.isArray(tab.cart)&&tab.cart.length)||staleOperatorReservation){
         const cleared={...tab,name:'Transaksi '+(index+1),employeeName:'',status:'kosong',operatorReserved:false,cart:[],lastSelectedAt:0};
         queueScannerTabCloudWrite(cleared,{immediate:true});
         return cleared;
       }
-      return {...tab,cart:normalizeScannerRemoteCart(tab.cart)};
+      return {...tab,operatorReserved:false,cart:normalizeScannerRemoteCart(tab.cart)};
     });
     const active=kasirTransactionTabs.find(x=>x.id===kasirActiveTransactionTabId); kasirCart=active&&Array.isArray(active.cart)?active.cart:[]; kasirCart=kasirCart.map(x=>({...x,stockSource:x.stockSource==='barcode'?'barcode':x.stockSource==='ecer'?'ecer':x.stockSource==='pcs'?'ecer':'manual',cartKey:x.cartKey||`${x.id}::${x.stockSource==='barcode'?'barcode':x.stockSource==='ecer'?'ecer':'manual'}::legacy`})); if(active)active.cart=kasirCart;
     renderKasirTransactionTabs(); renderKasirProducts(); renderCart(); renderTransactions();
