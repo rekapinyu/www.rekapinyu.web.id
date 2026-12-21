@@ -10831,7 +10831,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     }
   }
 
-  /* JSON PRODUK KASIR — satu file JSON untuk setiap produk, disimpan di folder target yang sama dengan foto. */
+  /* JSON PRODUK KASIR — tiga file terpisah per nama produk: Manual, Ecer, Barcode. */
   function produkKasirJsonBaseName(productName){
     let base=String(productName||'').trim()
       .replace(/[<>:"/\\|?*]/g,' ')
@@ -10843,54 +10843,194 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     if(/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i.test(base))base='Produk '+base;
     return base;
   }
-  function produkKasirJsonFileName(productName,unit='Bungkus'){const unitKey=produkKasirJsonBaseName(unit).replace(/\s+/g,'_');return `${produkKasirJsonBaseName(productName)}__${unitKey}.json`}
-  function produkKasirJsonData(product){
+  function produkKasirJsonFileName(productName,stockType){
+    const type=['Manual','Ecer','Barcode'].includes(String(stockType||''))?String(stockType):'Manual';
+    return `${produkKasirJsonBaseName(productName)}_${type}.Json`;
+  }
+  function produkKasirJsonLegacyFileName(productName,unit='Bungkus'){
+    const unitKey=produkKasirJsonBaseName(unit).replace(/\s+/g,'_');
+    return `${produkKasirJsonBaseName(productName)}__${unitKey}.json`;
+  }
+  function produkKasirJsonData(product,stockType){
     const p=product&&typeof product==='object'?product:{};
-    const barcodes=Array.isArray(p.barcodes)?p.barcodes.map(v=>String(v||'').trim()).filter(Boolean):[];
-    const barcodeStock=Math.max(0,Number(p.barcodeStock??barcodes.length)||0);
+    const barcodes=Array.isArray(p.barcodes)?[...new Set(p.barcodes.map(v=>String(v||'').trim()).filter(Boolean))]:[];
+    const barcodeRows=(Array.isArray(p.barcodeStocks)&&p.barcodeStocks.length?p.barcodeStocks:barcodes.map((code,index)=>({code,stock:index===0?Number(p.barcodeStock)||0:0})))
+      .map(row=>({code:String(row?.code||'').trim(),stock:Math.max(0,Number(row?.stock)||0)})).filter(row=>row.code&&barcodes.includes(row.code));
+    const barcodeStock=barcodeRows.reduce((sum,row)=>sum+row.stock,0);
     const manualStock=Math.max(0,Number(p.manualStock)||0);
-    const ecerStock=Math.max(0,Number(p.ecerStock)||0,Number(p.stok_ecer)||0,Number(p.pcsStock)||0,Number(p.stok_pcs)||0);
-    const pcsStock=0;
-    return {
+    const ecerStock=Math.max(0,Number(p.ecerStock??p.stok_ecer??p.pcsStock??p.stok_pcs)||0);
+    const common={
+      id:String(p.id||''),
       nama_produk:String(p.name||'').trim(),
       kategori:String(p.category||'Lainnya').trim(),
       satuan:String(p.unit||'Bungkus').trim(),
       harga_hpp:Number(p.cost??p.grosir)||0,
       harga_jual:Number(p.price)||0,
-      stok_barcode_aktif:barcodeStock,
-      stok_input_manual:manualStock,
-      stok_ecer:ecerStock,
-      ecerStock,
-      stok:barcodeStock+manualStock+ecerStock,
       nama_file_foto:String(p.photoFileName||fileNameForProduct(p.name)).trim(),
-      barcode_aktif:barcodes,
-      barcode_stocks:(Array.isArray(p.barcodeStocks)?p.barcodeStocks:barcodes.map((code,index)=>({code,stock:index===0?barcodeStock:0}))).map(row=>({code:String(row?.code||'').trim(),stock:Math.max(0,Number(row?.stock)||0)})).filter(row=>row.code&&barcodes.includes(row.code))
+      jenis_stok:stockType
     };
+    if(stockType==='Manual')return {...common,stok_input_manual:manualStock,stok:manualStock};
+    if(stockType==='Ecer')return {...common,stok_ecer:ecerStock,ecerStock,stok:ecerStock};
+    return {...common,stok_barcode_aktif:barcodeStock,barcode_aktif:barcodes,barcode_stocks:barcodeRows,stok:barcodeStock};
   }
-  async function writeProdukKasirJson(product){
+  async function writeProdukKasirJson(product,productsList=[]){
     const dir=await window.__rekapinyuGetDataSubdirectory?.('Produk Kasir');
     if(!dir||!product?.name)return false;
-    const fileName=produkKasirJsonFileName(product.name,product.unit||'Bungkus');
-    const handle=await dir.getFileHandle(fileName,{create:true});
-    const writer=await handle.createWritable();
-    try{await writer.write(JSON.stringify(produkKasirJsonData(product),null,2))}finally{await writer.close()}
+    const list=Array.isArray(productsList)&&productsList.length?productsList:[product];
+    const sameName=list.filter(item=>item?.name&&String(item.name).trim().toLocaleLowerCase('id')===String(product.name).trim().toLocaleLowerCase('id'));
+    const variants=sameName.length?sameName:[product];
+    for(const stockType of ['Manual','Ecer','Barcode']){
+      const payload={
+        format:'Rekapinyu Produk Kasir Stock Source',
+        version:1,
+        jenis_stok:stockType,
+        nama_produk:String(product.name||'').trim(),
+        products:variants.map(item=>produkKasirJsonData(item,stockType))
+      };
+      const handle=await dir.getFileHandle(produkKasirJsonFileName(product.name,stockType),{create:true});
+      const writer=await handle.createWritable();
+      try{await writer.write(JSON.stringify(payload,null,2))}finally{await writer.close()}
+    }
+    /* Bersihkan format gabungan lama agar tidak terbaca ganda setelah migrasi. */
+    for(const item of variants){
+      try{const legacy=await dir.getFileHandle(produkKasirJsonLegacyFileName(item.name,item.unit||'Bungkus'),{create:false});await legacy.remove()}catch(_){}
+    }
     return true;
   }
   async function deleteProdukKasirJson(productName,unit='Bungkus'){
     const dir=await window.__rekapinyuGetDataSubdirectory?.('Produk Kasir');
     if(!dir||!productName)return;
-    try{const fh=await dir.getFileHandle(produkKasirJsonFileName(productName,unit),{create:false});await fh.remove()}catch(_){}
+    const stillHasVariant=Array.isArray(products)&&products.some(item=>String(item?.name||'').trim().toLocaleLowerCase('id')===String(productName).trim().toLocaleLowerCase('id'));
+    try{const legacy=await dir.getFileHandle(produkKasirJsonLegacyFileName(productName,unit),{create:false});await legacy.remove()}catch(_){}
+    if(stillHasVariant)return;
+    for(const stockType of ['Manual','Ecer','Barcode']){
+      try{const file=await dir.getFileHandle(produkKasirJsonFileName(productName,stockType),{create:false});await file.remove()}catch(_){}
+    }
+    /* Bersihkan pula seluruh nama file varian lama untuk nama produk ini. */
+    const oldPrefix=produkKasirJsonBaseName(productName)+'__';
+    try{
+      for await(const [entryName,entry] of dir.entries()){
+        if(entry?.kind==='file'&&String(entryName||'').startsWith(oldPrefix)&&/\.json$/i.test(String(entryName))){try{await dir.removeEntry(entryName)}catch(_){}}
+      }
+    }catch(_){}
   }
   async function syncProdukKasirJson(productsList){
     const dir=await window.__rekapinyuGetDataSubdirectory?.('Produk Kasir');
     if(!dir)return false;
     const list=Array.isArray(productsList)?productsList:[];
-    for(const product of list){if(product?.name)await writeProdukKasirJson(product)}
+    const uniqueNames=new Map();
+    for(const product of list){
+      if(!product?.name)continue;
+      const key=String(product.name).trim().toLocaleLowerCase('id');
+      if(!uniqueNames.has(key))uniqueNames.set(key,product);
+    }
+    for(const product of uniqueNames.values())await writeProdukKasirJson(product,list);
     return true;
   }
   window.__rekapinyuSyncProdukKasirJson=syncProdukKasirJson;
   window.__rekapinyuDeleteProdukKasirJson=deleteProdukKasirJson;
   window.__rekapinyuGetTargetDirectory=getPhotoDirectoryQuiet;
+
+  /* Pembaca bersama: menggabungkan tiga file sumber menjadi satu produk per nama+satuan. */
+  window.__rekapinyuReadProdukKasirJsonFolder=async function(rootDir){
+    if(!rootDir)return [];
+    const merged=new Map();
+    const cleanCodes=value=>Array.isArray(value)?[...new Set(value.map(code=>String(code||'').trim()).filter(Boolean))]:[];
+    const detectSource=(raw,fileName)=>{
+      const value=String(raw?.jenis_stok||raw?.stock_source||raw?.source_type||'').trim().toLowerCase();
+      if(value==='manual')return 'Manual';
+      if(value==='ecer')return 'Ecer';
+      if(value==='barcode')return 'Barcode';
+      const match=String(fileName||'').match(/_(Manual|Ecer|Barcode)\.json$/i);
+      return match?match[1][0].toUpperCase()+match[1].slice(1).toLowerCase():'';
+    };
+    function mergeRow(row,sourceType){
+      if(!row||typeof row!=='object')return;
+      const name=String(row.name??row.nama_produk??'').trim();
+      if(!name)return;
+      const unit=String(row.unit??row.satuan??row.nama_satuan??'Bungkus').trim()||'Bungkus';
+      const key=name.toLocaleLowerCase('id')+'::'+unit.toLocaleLowerCase('id');
+      let item=merged.get(key);
+      if(!item){
+        item={id:String(row.id||('folder_'+produkKasirJsonBaseName(name)+'__'+produkKasirJsonBaseName(unit))),name,unit,category:'Lainnya',cost:0,grosir:0,price:0,manualStock:0,ecerStock:0,barcodes:[],barcodeStocks:[],barcodeStock:0,stock:0,photoFileName:'',photo:'',_sources:{manual:false,ecer:false,barcode:false}};
+        merged.set(key,item);
+      }
+      if(row.id)item.id=String(row.id);
+      if(row.category!==undefined||row.kategori!==undefined)item.category=String(row.category??row.kategori??item.category??'Lainnya');
+      if(row.cost!==undefined||row.harga_hpp!==undefined||row.grosir!==undefined){item.cost=Number(row.cost??row.harga_hpp??row.grosir)||0;item.grosir=Number(row.grosir??row.harga_hpp??row.cost)||0;}
+      if(row.price!==undefined||row.harga_jual!==undefined)item.price=Number(row.price??row.harga_jual)||0;
+      if(row.photoFileName!==undefined||row.nama_file_foto!==undefined)item.photoFileName=String(row.photoFileName??row.nama_file_foto??'').trim();
+      const rowSources=String(row.jenis_stok||sourceType||'').trim().toLowerCase();
+      const manualValue=row.manualStock??row.stok_input_manual??row.stockManual??row.Stok;
+      const ecerValue=row.ecerStock??row.stok_ecer??row.pcsStock??row.stok_pcs??row.Stok;
+      if(rowSources==='manual'){
+        if(manualValue!==undefined)item.manualStock=Math.max(0,Number(manualValue)||0);
+        item._sources.manual=true;
+      }else if(rowSources==='ecer'){
+        if(ecerValue!==undefined)item.ecerStock=Math.max(0,Number(ecerValue)||0);
+        item._sources.ecer=true;
+      }else if(rowSources==='barcode'){
+        const codes=cleanCodes(row.barcodes??row.barcode_aktif);
+        const savedRows=Array.isArray(row.barcodeStocks)?row.barcodeStocks:(Array.isArray(row.barcode_stocks)?row.barcode_stocks:[]);
+        const allCodes=[...new Set([...codes,...savedRows.map(entry=>String(entry?.code||'').trim()).filter(Boolean)])];
+        const legacyStock=Math.max(0,Number(row.barcodeStock??row.stok_barcode_aktif??row.Stok??row.stok??allCodes.length)||0);
+        item.barcodes=allCodes;
+        item.barcodeStocks=allCodes.map((code,index)=>{const saved=savedRows.find(entry=>String(entry?.code||'').trim()===code);return {code,stock:Math.max(0,Number(saved?.stock??(savedRows.length?0:(index===0?legacyStock:0)))||0)}});
+        item.barcodeStock=item.barcodeStocks.reduce((sum,entry)=>sum+entry.stock,0);
+        item._sources.barcode=true;
+      }else{
+        if(!item._sources.manual&&manualValue!==undefined)item.manualStock=Math.max(0,Number(manualValue)||0);
+        if(!item._sources.ecer&&ecerValue!==undefined)item.ecerStock=Math.max(0,Number(ecerValue)||0);
+        const hasBarcode=Array.isArray(row.barcodes)||Array.isArray(row.barcode_aktif)||Array.isArray(row.barcodeStocks)||Array.isArray(row.barcode_stocks)||row.barcode!==undefined||row.barcodeStock!==undefined||row.stok_barcode_aktif!==undefined;
+        if(!item._sources.barcode&&hasBarcode){
+          const codes=cleanCodes(row.barcodes??row.barcode_aktif??(row.barcode?[row.barcode]:[]));
+          const savedRows=Array.isArray(row.barcodeStocks)?row.barcodeStocks:(Array.isArray(row.barcode_stocks)?row.barcode_stocks:[]);
+          const allCodes=[...new Set([...codes,...savedRows.map(entry=>String(entry?.code||'').trim()).filter(Boolean)])];
+          const legacyStock=Math.max(0,Number(row.barcodeStock??row.stok_barcode_aktif??allCodes.length)||0);
+          item.barcodes=allCodes;
+          item.barcodeStocks=allCodes.map((code,index)=>{const saved=savedRows.find(entry=>String(entry?.code||'').trim()===code);return {code,stock:Math.max(0,Number(saved?.stock??(savedRows.length?0:(index===0?legacyStock:0)))||0)}});
+          item.barcodeStock=item.barcodeStocks.reduce((sum,entry)=>sum+entry.stock,0);
+        }
+      }
+    }
+    async function walk(currentDir){
+      try{
+        for await(const [entryName,entry] of currentDir.entries()){
+          if(entry?.kind==='directory'){await walk(entry);continue;}
+          if(entry?.kind!=='file'||!/^[^/\\]+\.json$/i.test(String(entryName||''))||/^BackupProduk_[^/\\]*\.json$/i.test(String(entryName||'')))continue;
+          try{
+            const raw=JSON.parse(await (await entry.getFile()).text());
+            let rows=[];
+            if(Array.isArray(raw?.products))rows=raw.products;
+            else if(Array.isArray(raw?.ProdukKasir))rows=raw.ProdukKasir;
+            else if(raw?.nama_produk||raw?.name)rows=[raw];
+            else if(Array.isArray(raw))rows=raw;
+            if(!rows.length)continue;
+            const sourceType=detectSource(raw,entryName);
+            for(const row of rows){
+              if(!row||typeof row!=='object')continue;
+              const looksLikeProduct=Object.prototype.hasOwnProperty.call(row,'nama_produk')||Object.prototype.hasOwnProperty.call(row,'harga_hpp')||Object.prototype.hasOwnProperty.call(row,'harga_jual')||Object.prototype.hasOwnProperty.call(row,'stok_barcode_aktif')||Object.prototype.hasOwnProperty.call(row,'stok_input_manual')||Object.prototype.hasOwnProperty.call(row,'stok_ecer')||Object.prototype.hasOwnProperty.call(row,'barcode_aktif')||Object.prototype.hasOwnProperty.call(row,'photoFileName')||Object.prototype.hasOwnProperty.call(row,'nama_file_foto')||Object.prototype.hasOwnProperty.call(row,'manualStock')||Object.prototype.hasOwnProperty.call(row,'barcodeStock')||Object.prototype.hasOwnProperty.call(row,'barcode_stocks')||Object.prototype.hasOwnProperty.call(row,'barcodeStocks');
+              if(!looksLikeProduct)continue;
+              mergeRow(row,sourceType);
+            }
+          }catch(_){}
+        }
+      }catch(_){}
+    }
+    await walk(rootDir);
+    return [...merged.values()].map(item=>{
+      const result={...item};
+      delete result._sources;
+      result.barcodes=cleanCodes(result.barcodes);
+      result.barcodeStocks=Array.isArray(result.barcodeStocks)?result.barcodeStocks:[];
+      result.barcodeStock=result.barcodeStocks.reduce((sum,row)=>sum+Math.max(0,Number(row?.stock)||0),0);
+      result.barcode=result.barcodes[0]||'';
+      result.manualStock=Math.max(0,Number(result.manualStock)||0);
+      result.ecerStock=Math.max(0,Number(result.ecerStock)||0);
+      result.stock=result.manualStock+result.ecerStock+result.barcodeStock;
+      return result;
+    });
+  };
 
   async function scanMissingPhotos(){
     /* Hanya membaca ulang folder target. Tidak menghapus/mengubah data ProdukKasir. */
@@ -10906,51 +11046,8 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
   async function loadProdukKasirJsonFromFolder(){
     const dir=await window.__rekapinyuGetDataSubdirectory?.('Produk Kasir');
     if(!dir)return [];
-    const loaded=[];
-    async function walk(currentDir){
-      try{
-        for await(const [entryName,entry] of currentDir.entries()){
-          if(entry?.kind==='directory'){
-            await walk(entry);
-            continue;
-          }
-          if(entry?.kind!=="file"||!String(entryName||'').toLowerCase().endsWith(".json"))continue;
-          try{
-            const file=await entry.getFile();
-            const raw=JSON.parse(await file.text());
-            if(!raw||typeof raw!=="object"||!raw.nama_produk)continue;
-            const name=String(raw.nama_produk).trim();
-            const barcodeList=Array.isArray(raw.barcode_aktif)
-              ? [...new Set(raw.barcode_aktif.map(v=>String(v||'').trim()).filter(Boolean))]
-              : [];
-            const legacyBarcodeStock=Math.max(0,Number(raw.stok_barcode_aktif??raw.barcodeStock??barcodeList.length)||0);
-            const storedBarcodeRows=Array.isArray(raw.barcode_stocks)?raw.barcode_stocks:(Array.isArray(raw.barcodeStocks)?raw.barcodeStocks:[]);
-            const barcodeStocks=barcodeList.map((code,index)=>{
-              const saved=storedBarcodeRows.find(row=>String(row?.code||'').trim()===code);
-              return {code,stock:Math.max(0,Number(saved?.stock??(storedBarcodeRows.length?0:(index===0?legacyBarcodeStock:0)))||0)};
-            });
-            const barcodeStock=barcodeStocks.reduce((sum,row)=>sum+row.stock,0);
-            const manualStock=Math.max(0,Number(raw.stok_input_manual)||0);
-            const ecerStock=Math.max(0,Number(raw.ecerStock)||0,Number(raw.stok_ecer)||0,Number(raw.pcsStock)||0,Number(raw.stok_pcs)||0);
-            const pcsStock=0;
-            const product=normalizeProduct({
-              id:`folder_${produkKasirJsonBaseName(name)}__${produkKasirJsonBaseName(raw.satuan||'Bungkus')}`,
-              name,
-              category:String(raw.kategori||"Lainnya"),
-              unit:String(raw.satuan||'Bungkus'),
-              barcodes:barcodeList, barcode:barcodeList[0]||"", barcodeStocks, barcodeStock,
-              cost:Number(raw.harga_hpp)||0, grosir:Number(raw.harga_hpp)||0,
-              price:Number(raw.harga_jual)||0,
-              manualStock, ecerStock:Math.max(ecerStock,pcsStock), stock:barcodeStock+manualStock+Math.max(ecerStock,pcsStock),
-              photoFileName:String(raw.nama_file_foto||fileNameForProduct(name)), photo:""
-            });
-            loaded.push(product);
-          }catch(_){}
-        }
-      }catch(_){}
-    }
-    await walk(dir);
-    return loaded;
+    const loaded=await window.__rekapinyuReadProdukKasirJsonFolder?.(dir)||[];
+    return loaded.map(normalizeProduct);
   }
 
   async function saveProductsCloud(){
@@ -11955,10 +12052,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
   }
 
   async function loadKasirStore(){
-    /* KASIR PRODUCT SOURCE — satu implementasi.
-       Menu Kasir hanya MEMBACA file JSON dari FOLDER YANG DIPILIH
-       melalui Menu Produk Kasir, termasuk seluruh subfoldernya.
-       Tidak membuat folder/file dan tidak memakai sumber data lain untuk daftar produk. */
+    /* KASIR PRODUCT SOURCE — membaca tiga JSON stok dan menggabungkannya kembali per produk+satuan. */
     const dir=await window.__rekapinyuGetProdukKasirSelectedFolder?.();
     if(!dir){
       kasirProducts=[];
@@ -11966,102 +12060,9 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       kasirTransactions=Array.isArray(window.__rekapinyuKasirTransactionsRealtime)?window.__rekapinyuKasirTransactionsRealtime:[];
       return [];
     }
-
-    const loaded=[];
-    async function walk(currentDir){
-      try{
-        for await(const [entryName,entry] of currentDir.entries()){
-          if(entry?.kind==='directory'){
-            await walk(entry);
-            continue;
-          }
-          if(entry?.kind!=='file'||!/^[^/\\]+\.json$/i.test(String(entryName))||/^BackupProduk_[^/\\]*\.json$/i.test(String(entryName)))continue;
-
-          try{
-            const raw=JSON.parse(await (await entry.getFile()).text());
-
-            /* Hanya ambil struktur JSON yang memang berisi data Produk Kasir. */
-            let rows=[];
-            if(Array.isArray(raw?.products))rows=raw.products;
-            else if(Array.isArray(raw?.ProdukKasir))rows=raw.ProdukKasir;
-            else if(raw?.nama_produk)rows=[raw];
-            else if(Array.isArray(raw))rows=raw;
-
-            for(const row of rows){
-              if(!row||typeof row!=='object')continue;
-
-              const name=String(row.name??row.nama_produk??'').trim();
-              if(!name)continue;
-
-              /* File transaksi/laporan yang kebetulan berada di folder
-                 tidak dianggap sebagai data Produk Kasir. */
-              const looksLikeProduct=
-                Object.prototype.hasOwnProperty.call(row,'nama_produk')||
-                Object.prototype.hasOwnProperty.call(row,'harga_hpp')||
-                Object.prototype.hasOwnProperty.call(row,'harga_jual')||
-                Object.prototype.hasOwnProperty.call(row,'stok_barcode_aktif')||
-                Object.prototype.hasOwnProperty.call(row,'stok_input_manual')||
-                Object.prototype.hasOwnProperty.call(row,'barcode_aktif')||
-                Object.prototype.hasOwnProperty.call(row,'photoFileName')||
-                Object.prototype.hasOwnProperty.call(row,'nama_file_foto')||
-                Object.prototype.hasOwnProperty.call(row,'manualStock')||
-                Object.prototype.hasOwnProperty.call(row,'barcodeStock')||
-                Object.prototype.hasOwnProperty.call(row,'barcode_stocks')||
-                Object.prototype.hasOwnProperty.call(row,'barcodeStocks');
-
-              if(!looksLikeProduct)continue;
-
-              const barcodeList=Array.isArray(row.barcodes)
-                ? row.barcodes
-                : (Array.isArray(row.barcode_aktif)?row.barcode_aktif:[]);
-              const cleanBarcodeList=[...new Set(barcodeList.map(v=>String(v||'').trim()).filter(Boolean))];
-              const legacyBarcodeStock=Math.max(0,Number(row.barcodeStock??row.stok_barcode_aktif??cleanBarcodeList.length)||0);
-              const storedBarcodeRows=Array.isArray(row.barcode_stocks)?row.barcode_stocks:(Array.isArray(row.barcodeStocks)?row.barcodeStocks:[]);
-              const barcodeStocks=cleanBarcodeList.map((code,index)=>{
-                const saved=storedBarcodeRows.find(entry=>String(entry?.code||'').trim()===code);
-                return {code,stock:Math.max(0,Number(saved?.stock??(storedBarcodeRows.length?0:(index===0?legacyBarcodeStock:0)))||0)};
-              });
-              const totalBarcodeStock=barcodeStocks.reduce((sum,entry)=>sum+entry.stock,0);
-
-              const normalized={
-                id:String(row.id||('folder_'+name+'__'+String(row.unit??row.satuan??row.nama_satuan??'Bungkus'))),
-                name,
-                unit:String(row.unit??row.satuan??row.nama_satuan??'Bungkus').trim()||'Bungkus',
-                category:String(row.category??row.kategori??'Lainnya'),
-                cost:Number(row.cost??row.harga_hpp??row.grosir)||0,
-                grosir:Number(row.grosir??row.harga_hpp??row.cost)||0,
-                price:Number(row.price??row.harga_jual)||0,
-                barcodes:cleanBarcodeList,
-                barcodeStocks,
-                barcodeStock:totalBarcodeStock,
-                manualStock:Math.max(0,Number(row.manualStock??row.stok_input_manual)||0),
-                ecerStock:Math.max(0,Number(row.ecerStock??row.stok_ecer)||0),
-                
-                stock:Number(row.stock??row.stok)||0,
-                photoFileName:String(row.photoFileName??row.nama_file_foto??'').trim(),
-                photo:String(row.photo||'')
-              };
-
-              normalized.barcodeStocks=barcodeStocks;
-              normalized.barcodeStock=totalBarcodeStock;
-              normalized.stock=normalized.barcodeStock+normalized.manualStock+normalized.ecerStock;
-              normalized.barcode=normalized.barcodes[0]||'';
-              loaded.push(normalized);
-            }
-          }catch(_){
-            /* File JSON yang bukan JSON valid/format Produk Kasir diabaikan. */
-          }
-        }
-      }catch(_){}
-    }
-
-    await walk(dir);
-
+    const loaded=await window.__rekapinyuReadProdukKasirJsonFolder?.(dir)||[];
     const unique=new Map();
     loaded.forEach(item=>{
-      /* Jika JSON yang sama terbaca dari lebih dari satu lokasi,
-         data pertama dipertahankan agar tidak menggandakan kartu produk. */
-      // Produk bernama sama tetapi satuannya berbeda adalah varian yang berbeda.
       const key=String(item.name||item.id).trim().toLowerCase()+'::'+String(item.unit||'Bungkus').trim().toLowerCase();
       if(!unique.has(key))unique.set(key,item);
     });
