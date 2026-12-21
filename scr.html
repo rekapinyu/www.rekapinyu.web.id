@@ -90,7 +90,7 @@ let pendingProduct=null,isSending=false,lastScannedCode='',lastScannedAt=0,histo
 function setConnection(ok,label){$('connection').classList.toggle('ok',!!ok);$('connectionText').textContent=label}
 function setMessage(text,kind='muted'){const el=$('scanMessage');el.textContent=text;el.className=kind;el.style.marginTop='10px';el.style.minHeight='17px';el.style.textAlign='center'}
 function getDeviceId(){try{let value=localStorage.getItem('rekapinyu_scanner_device_id');if(!value){value='scanner-'+Date.now()+'-'+Math.random().toString(36).slice(2,10);localStorage.setItem('rekapinyu_scanner_device_id',value)}return value}catch{return 'scanner-'+Date.now()+'-'+Math.random().toString(36).slice(2,10)}}
-function statusOf(tab){const status=String(tab?.status||'kosong');if(status==='kosong'&&Array.isArray(tab?.cart)&&tab.cart.length)return 'siap';return status}
+function statusOf(tab){const status=String(tab?.status||'kosong');if(status==='kosong'&&(tab?.operatorReserved===true||(Array.isArray(tab?.cart)&&tab.cart.length)))return 'siap';return status}
 function renderTabs(){
  const available=tabs.filter(tab=>statusOf(tab)==='kosong');
  $('availableCount').textContent=available.length+' tersedia';
@@ -160,7 +160,7 @@ async function claimTab(tabId){
    const current=safeTabs(setting.ScannerKasirTabs),index=current.findIndex(tab=>String(tab.id)===id);
    if(index<0)throw new Error('Tab tidak ditemukan. Muat ulang daftar tab.');
    if(statusOf(current[index])!=='kosong'||(Array.isArray(current[index].cart)&&current[index].cart.length))throw new Error('Tab sudah digunakan atau masih memiliki isi keranjang. Pilih tab kosong lainnya.');
-   current[index]={...current[index],name,employeeName:name,status:'proses',deviceId,lastSelectedAt:Date.now(),cart:[],updatedAt:new Date().toISOString()};
+   current[index]={...current[index],name,employeeName:name,status:'proses',operatorReserved:false,deviceId,lastSelectedAt:Date.now(),cart:[],updatedAt:new Date().toISOString()};
    tx.set(kasirRef,{Seting:{...setting,ScannerKasirTabs:current}},{merge:true});return current;
   });
   tabs=updated;activeTabId=id;employeeName=name;pendingProduct=null;renderPending();renderAll();setMessage('Tab berhasil dipilih. Siap memindai produk.','success');
@@ -179,7 +179,7 @@ async function finishCurrentTab(){
    const current=safeTabs(setting.ScannerKasirTabs),index=current.findIndex(tab=>String(tab.id)===id);
    if(index<0)throw new Error('Tab tidak ditemukan.');
    if(String(current[index].deviceId||'')!==deviceId||statusOf(current[index])!=='proses')throw new Error('Tab ini bukan lagi milik sesi scanner ini.');
-   current[index]={...current[index],status:'siap',finishedAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
+   current[index]={...current[index],status:'siap',operatorReserved:false,finishedAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
    tx.set(kasirRef,{Seting:{...setting,ScannerKasirTabs:current}},{merge:true});
   });
   stopScanner();activeTabId='';pendingProduct=null;renderPending();renderAll();setMessage('Proses scan selesai. Tab berubah hijau dan siap dibayar.','success');
@@ -200,7 +200,7 @@ async function exitCurrentTab(){
    if(index<0)throw new Error('Tab tidak ditemukan.');
    const tab=current[index];
    if(String(tab.deviceId||'')!==deviceId||statusOf(tab)!=='proses')throw new Error('Tab ini bukan lagi milik sesi scanner ini.');
-   current[index]={...tab,name:'Transaksi '+(index+1),employeeName:'',status:'kosong',deviceId:'',cart:[],lastSelectedAt:0,updatedAt:new Date().toISOString()};
+   current[index]={...tab,name:'Transaksi '+(index+1),employeeName:'',status:'kosong',operatorReserved:false,deviceId:'',cart:[],lastSelectedAt:0,updatedAt:new Date().toISOString()};
    tx.set(kasirRef,{Seting:{...setting,ScannerKasirTabs:current}},{merge:true});
    return current;
   });
@@ -353,7 +353,7 @@ $('logoutButton').addEventListener('click',async()=>{
     const data=snap.data()||{},setting=data.Seting&&typeof data.Seting==='object'?data.Seting:{},currentTabs=safeTabs(setting.ScannerKasirTabs);
     const index=currentTabs.findIndex(tab=>String(tab.id)===id);
     if(index>=0&&String(currentTabs[index].deviceId||'')===deviceId&&statusOf(currentTabs[index])==='proses'&&!(Array.isArray(currentTabs[index].cart)&&currentTabs[index].cart.length)){
-     currentTabs[index]={...currentTabs[index],name:'Transaksi '+(index+1),employeeName:'',status:'kosong',deviceId:'',cart:[],lastSelectedAt:0,updatedAt:new Date().toISOString()};
+     currentTabs[index]={...currentTabs[index],name:'Transaksi '+(index+1),employeeName:'',status:'kosong',operatorReserved:false,deviceId:'',cart:[],lastSelectedAt:0,updatedAt:new Date().toISOString()};
      tx.set(kasirRef,{Seting:{...setting,ScannerKasirTabs:currentTabs}},{merge:true});
     }
    });
