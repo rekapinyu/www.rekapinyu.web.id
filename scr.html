@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#f4f7fb">
+<meta name="description" content="Rekapinyu Scanner - scanner barcode terintegrasi dengan Tab Kasir Rekapinyu">
+<title>Rekapinyu Scanner</title>
+<style>
+:root{color-scheme:light;--bg:#f4f7fb;--surface:#fff;--ink:#17243a;--muted:#748196;--line:#e5ebf2;--blue:#0879df;--green:#16a34a;--red:#dc2626;--gray:#64748b;--shadow:0 8px 26px rgba(30,55,90,.07)}
+*{box-sizing:border-box}html,body{margin:0;width:100%;min-height:100%;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.62}.hidden{display:none!important}
+.shell{width:min(100%,560px);min-height:100dvh;margin:auto;padding:16px 15px 24px;display:flex;flex-direction:column;gap:14px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:3px 2px 8px}.brand{display:flex;align-items:center;gap:10px;min-width:0}.brandmark{width:42px;height:42px;flex:0 0 42px;border-radius:13px;background:linear-gradient(145deg,#16bd8a,#087b68);color:white;display:grid;place-items:center;box-shadow:0 6px 16px #109b7540}.brandmark svg{width:25px;height:25px}.brand h1{font-size:17px;line-height:1.1;margin:0;font-weight:850;letter-spacing:-.3px}.brand p{font-size:10px;margin:4px 0 0;color:var(--muted)}
+.connection{display:flex;align-items:center;gap:7px;padding:8px 10px;border:1px solid var(--line);border-radius:999px;background:white;color:#546176;font-size:10px;font-weight:750;white-space:nowrap}.connection i{width:8px;height:8px;border-radius:50%;background:#f59e0b}.connection.ok i{background:var(--green)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:17px;box-shadow:var(--shadow);padding:15px}.login{width:100%;max-width:410px;margin:auto}.eyebrow{font-size:10px;font-weight:850;letter-spacing:.09em;color:var(--blue);text-transform:uppercase}.login h2{font-size:21px;margin:7px 0 5px}.muted{font-size:12px;color:var(--muted);line-height:1.5}.field{margin-top:14px}.field label{display:block;margin-bottom:6px;font-size:10px;font-weight:800;letter-spacing:.05em;color:#536176}.field input{width:100%;height:46px;padding:0 12px;border:1px solid #dce4ee;border-radius:10px;outline:none;background:#fbfcfe;color:var(--ink)}.field input:focus{border-color:#8ebaf1;box-shadow:0 0 0 3px #0879df15}
+.btn{height:45px;border:0;border-radius:11px;padding:0 15px;font-size:12px;font-weight:850;display:inline-flex;align-items:center;justify-content:center;gap:8px}.btn-primary{background:linear-gradient(135deg,#12b981,#07946e);color:white;box-shadow:0 6px 14px #0a9b7130}.btn-secondary{background:#f0f4f8;border:1px solid #e1e8ef;color:#45546a}.btn-blue{background:#0879df;color:white}.btn-danger{background:#fff2f2;border:1px solid #f5d5d5;color:#c62828}.btn-block{width:100%;margin-top:16px}.login-message{min-height:18px;text-align:center;margin-top:9px;font-size:11px}.error{color:#dc2626}.success{color:#15803d}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:11px}.section-head strong{font-size:13px;font-weight:850}.section-head small{font-size:10px;color:var(--muted)}.employee-field{margin:0 0 12px}.tabs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.tab-option{min-height:80px;border:1px solid #e1e8ef;border-radius:13px;background:#f9fbfd;color:var(--ink);padding:11px;text-align:left;display:flex;align-items:center;justify-content:space-between;gap:8px}.tab-option:active{transform:scale(.99)}.tab-option strong{display:block;font-size:12px}.tab-option span{display:block;margin-top:4px;font-size:10px;color:var(--muted)}.tab-option .tab-icon{width:34px;height:34px;flex:0 0 34px;border-radius:10px;background:#edf2f7;color:#64748b;display:grid;place-items:center;font-size:17px}.empty-tabs{padding:21px 10px;text-align:center;color:var(--muted);font-size:11px;line-height:1.5}.empty-tabs b{display:block;margin-bottom:4px;color:#34445a;font-size:12px}
+.active-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.active-title{min-width:0}.active-title small{display:block;color:var(--muted);font-size:10px;font-weight:750}.active-title strong{display:block;margin-top:3px;font-size:15px}.pill-process{padding:7px 9px;border-radius:999px;background:#fee2e2;color:#991b1b;font-size:9px;font-weight:850;white-space:nowrap}
+.camera-wrap{position:relative;overflow:hidden;margin-top:12px;border-radius:14px;background:#091321;aspect-ratio:16/10;min-height:190px;max-height:42dvh}.camera-wrap video{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}.camera-help{position:absolute;left:10px;right:10px;bottom:9px;color:white;text-align:center;font-size:10px;text-shadow:0 1px 5px #000}.camera-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}.camera-actions .btn{width:100%}
+.manual-row{display:flex;gap:8px;margin-top:10px}.manual-row input{height:42px;min-width:0;flex:1;padding:0 11px;border:1px solid #dce4ee;border-radius:10px;background:#fff;outline:none}.manual-row button{height:42px;flex:0 0 auto}
+.product-result{margin-top:12px;border:1px solid #dce8f5;border-radius:14px;padding:13px;background:#fbfdff}.product-result-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}.product-result-head strong{font-size:12px}.found{font-size:9px;font-weight:850;color:#13764d;background:#e8f8ef;border-radius:999px;padding:5px 8px}.product-data{display:grid;gap:9px}.data-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-bottom:8px;border-bottom:1px solid #edf1f5}.data-row:last-child{border-bottom:0;padding-bottom:0}.data-row span{font-size:10px;color:var(--muted)}.data-row strong{font-size:12px;text-align:right;overflow-wrap:anywhere;max-width:68%}.stock-source-choice{margin-top:12px;padding-top:11px;border-top:1px solid #edf1f5}.stock-source-choice>span{display:block;margin-bottom:7px;font-size:10px;font-weight:850;color:#536176;letter-spacing:.04em}.stock-source-buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stock-source-btn{min-height:39px;border:1px solid #dce5ef;border-radius:10px;background:#fff;color:#40516a;font-size:11px;font-weight:850}.stock-source-btn.active{border-color:#0879df;background:#eaf4ff;color:#075cae;box-shadow:inset 0 0 0 1px #0879df30}.stock-source-btn:disabled{opacity:.48}.quantity{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:13px;padding-top:12px;border-top:1px solid #edf1f5}.quantity label{font-size:11px;font-weight:800}.stepper{display:flex;align-items:center;gap:15px}.stepper button{width:34px;height:34px;border:1px solid #dce5ef;border-radius:10px;background:white;color:#33445b;font-size:20px;font-weight:500}.stepper output{min-width:22px;text-align:center;font-size:16px;font-weight:900;font-variant-numeric:tabular-nums}.send-btn{width:100%;margin-top:13px;background:#16a34a;color:white}.send-btn.sent{background:#64748b;color:white;box-shadow:none}
+.finish-btn{width:100%;margin-top:12px;background:#0879df;color:white}.note{padding:10px 12px;border-radius:11px;background:#f0f6ff;color:#47627f;font-size:10px;line-height:1.5}.footer{margin-top:auto;padding:6px;text-align:center;font-size:10px;color:#96a1af}
+@media(max-width:360px){.shell{padding-left:11px;padding-right:11px}.tabs-grid{gap:7px}.tab-option{padding:9px}.card{padding:13px}}
+</style>
+</head>
+<body>
+<main class="shell">
+<header>
+ <div class="brand"><div class="brandmark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M7 8v8M10 6v12M13 6v12M16 8v8"/></svg></div><div><h1>Rekapinyu Scanner</h1><p>Terhubung dengan Tab Kasir toko</p></div></div>
+ <div id="connection" class="connection"><i></i><span id="connectionText">Belum login</span></div>
+</header>
+
+<section id="loginPanel" class="card login">
+ <div class="eyebrow">Akun toko Rekapinyu</div>
+ <h2>Hubungkan Scanner</h2>
+ <div class="muted">Masuk menggunakan akun toko yang sama dengan aplikasi Kasir Rekapinyu.</div>
+ <div class="field"><label for="phone">NOMOR HP AKUN TOKO</label><input id="phone" type="tel" inputmode="numeric" autocomplete="username" placeholder="Masukkan nomor HP"></div>
+ <div class="field"><label for="password">KATA SANDI</label><input id="password" type="password" autocomplete="current-password" placeholder="Masukkan kata sandi"></div>
+ <button id="loginButton" class="btn btn-primary btn-block">Hubungkan ke Rekapinyu</button>
+ <div id="loginMessage" class="login-message muted"></div>
+</section>
+
+<section id="appPanel" class="hidden">
+ <section id="tabPicker" class="card">
+  <div class="section-head"><strong>Pilih Tab Kasir Kosong</strong><small id="availableCount">Memuat tab...</small></div>
+  <div class="field employee-field"><label for="employeeName">NAMA KARYAWAN</label><input id="employeeName" type="text" maxlength="60" autocomplete="name" placeholder="Masukkan nama karyawan"></div>
+  <div id="availableTabs" class="tabs-grid"><div class="empty-tabs">Memuat daftar tab kasir...</div></div>
+ </section>
+
+ <section id="activePanel" class="card hidden">
+  <div class="active-head"><div class="active-title"><small>TAB KASIR YANG DIGUNAKAN</small><strong id="activeTabTitle">Tab 1</strong></div><span class="pill-process">SEDANG SCAN</span></div>
+  <div class="camera-wrap"><video id="camera" autoplay muted playsinline></video><div class="camera-help" id="cameraHelp">Aktifkan kamera untuk memindai barcode</div></div>
+  <div class="camera-actions"><button type="button" id="cameraButton" class="btn btn-primary">Aktifkan Kamera</button><button type="button" id="exitTabButton" class="btn btn-secondary">Keluar Tab</button></div>
+  <div class="manual-row"><input id="manualProductName" type="text" inputmode="text" autocomplete="off" placeholder="Input nama produk"><button type="button" id="manualProductButton" class="btn btn-secondary">Cari</button></div>
+  <div id="productResult" class="product-result hidden">
+   <div class="product-result-head"><strong>HASIL PEMINDAIAN</strong><span class="found" id="productFound">PRODUK DITEMUKAN</span></div>
+   <div class="product-data">
+    <div class="data-row"><span>Nama Produk</span><strong id="productName">-</strong></div>
+    <div class="data-row"><span>Kode Barcode</span><strong id="productBarcode">-</strong></div>
+    <div class="data-row"><span>Stok Tersedia</span><strong id="productStock">0</strong></div>
+   </div>
+   <div id="stockSourceChoice" class="stock-source-choice hidden">
+    <span>PILIH JENIS STOK</span>
+    <div class="stock-source-buttons"><button type="button" id="stockManualChoice" class="stock-source-btn">MANUAL</button><button type="button" id="stockEcerChoice" class="stock-source-btn">ECER</button></div>
+   </div>
+   <div class="quantity"><label>Jumlah Pembelian</label><div class="stepper"><button type="button" id="qtyMinus" aria-label="Kurangi jumlah">−</button><output id="quantityValue">1</output><button type="button" id="qtyPlus" aria-label="Tambah jumlah">+</button></div></div>
+   <button type="button" id="sendButton" class="btn send-btn" disabled>KIRIM</button>
+  </div>
+  <div id="scanMessage" class="muted" style="margin-top:10px;min-height:17px;text-align:center">Setiap hasil scan harus dikirim terlebih dahulu.</div>
+  <button type="button" id="finishButton" class="btn finish-btn">SELESAI SCAN</button>
+ </section>
+ <div class="note">Tab merah berarti sedang diproses. Setelah tombol SELESAI SCAN ditekan, tab berubah hijau dan siap dibayar. Tombol Keluar Tab mengosongkan keranjang tab dan mengembalikan warnanya menjadi abu-abu.</div>
+ <button type="button" id="logoutButton" class="btn btn-secondary" style="width:100%">Keluar akun toko</button>
+</section>
+<div class="footer">Rekapinyu · Scanner Barcode Terintegrasi</div>
+</main>
+
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js';
+import {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut,setPersistence,browserLocalPersistence} from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js';
+import {getFirestore,collection,doc,onSnapshot,runTransaction} from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js';
+
+const firebaseConfig={apiKey:'AIzaSyAyzAV68m4BRtwmn0iu2vDplZaJ9r_uQVk',authDomain:'rekapinyu.firebaseapp.com',projectId:'rekapinyu',storageBucket:'rekapinyu.firebasestorage.app',messagingSenderId:'835450919713',appId:'1:835450919713:web:818f9f48c5b05330d67c60',measurementId:'G-4KSJC9ENH8'};
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
+setPersistence(auth,browserLocalPersistence).catch(()=>{});
+const $=id=>document.getElementById(id);
+const phoneOnly=value=>String(value??'').replace(/\D/g,'');
+const authEmail=phone=>phoneOnly(phone)+'@rekapinyu.app';
+const safeTabs=value=>Array.isArray(value)?value.filter(tab=>tab&&typeof tab==='object'&&String(tab.id||'').trim()):[];
+let kasirRef=null,tabs=[],activeTabId='',employeeName='',deviceId='',scannerSessionId='',unsubscribeKasir=null,connectionHeartbeatTimer=null,isClaimingTab=false;
+let produkKasirUnsubscribers=[],produkKasirOwner='',produkKasirSnapshots={manual:null,ecer:null,barcode:null};
+let produkKasirRows=[],produkKasirByBarcode=new Map(),produkKasirReady=false,produkKasirReadyPromise=null,produkKasirReadyResolve=null,produkKasirReadyReject=null,produkKasirLoadError=null;
+let connectionWriteQueue=Promise.resolve();
+let stream=null,scanLoop=false,scannerReader=null,zxingModule=null,cameraFacing='environment';
+let pendingProduct=null,isSending=false,lastScannedCode='',lastScannedAt=0,historyCount=0,scanAudioContext=null;
+
+function setConnection(ok,label){$('connection').classList.toggle('ok',!!ok);$('connectionText').textContent=label}
+function setMessage(text,kind='muted'){const el=$('scanMessage');el.textContent=text;el.className=kind;el.style.marginTop='10px';el.style.minHeight='17px';el.style.textAlign='center'}
+function createScannerId(prefix){const random=window.crypto?.randomUUID?.()||(`${Date.now()}-${Math.random().toString(36).slice(2,12)}`);return prefix+'-'+random}
+function getDeviceId(){try{let value=localStorage.getItem('rekapinyu_scanner_device_id');if(!value){value=createScannerId('scanner-device');localStorage.setItem('rekapinyu_scanner_device_id',value)}return value}catch{return createScannerId('scanner-device')}}
+function getScannerSessionId(){try{let value=sessionStorage.getItem('rekapinyu_scanner_session_id');if(!value){value=createScannerId('scanner-session');sessionStorage.setItem('rekapinyu_scanner_session_id',value)}return value}catch{return createScannerId('scanner-session')}}
+function ownsTab(tab){return !!tab&&!!deviceId&&!!scannerSessionId&&String(tab.deviceId||'')===deviceId&&String(tab.sessionId||'')===scannerSessionId}
+function statusOf(tab){const status=String(tab?.status||'kosong');const hasCart=Array.isArray(tab?.cart)&&tab.cart.length>0;if(status==='siap'&&!hasCart)return 'kosong';if(tab?.operatorReserved===true&&hasCart&&status!=='proses')return 'siap';if(status==='kosong'&&hasCart)return 'siap';return status}
+function renderTabs(){
+ const available=tabs.filter(tab=>statusOf(tab)==='kosong');
+ $('availableCount').textContent=available.length+' tersedia';
+ const box=$('availableTabs');box.innerHTML='';
+ if(!available.length){box.innerHTML='<div class="empty-tabs" style="grid-column:1/-1"><b>Tidak ada tab kosong</b>Tambahkan tab baru melalui aplikasi Kasir Rekapinyu.</div>';return}
+ for(const tab of available){
+  const button=document.createElement('button');button.type='button';button.className='tab-option';
+  const label=document.createElement('div'),strong=document.createElement('strong'),small=document.createElement('span'),icon=document.createElement('div');
+  strong.textContent=String(tab.name||'Tab Kasir');small.textContent='Kosong · siap digunakan';icon.className='tab-icon';icon.textContent='▦';label.append(strong,small);button.append(label,icon);
+  button.addEventListener('click',()=>claimTab(tab.id));box.append(button);
+ }
+}
+function renderActive(){
+ const selected=tabs.find(tab=>String(tab.id)===String(activeTabId)&&statusOf(tab)==='proses');
+ if(!selected){$('activePanel').classList.add('hidden');$('tabPicker').classList.remove('hidden');activeTabId='';return}
+ $('tabPicker').classList.add('hidden');$('activePanel').classList.remove('hidden');
+ $('activeTabTitle').textContent=String(selected.name||employeeName||'Tab Kasir');
+}
+function renderAll(){renderTabs();renderActive()}
+function tabNumber(id){const match=String(id||'').match(/(\d+)$/);return match?match[1]:String(id||'Tab')}
+async function ensureDefaultTab(){
+ if(!kasirRef)return;
+ await runTransaction(db,async tx=>{
+  const snap=await tx.get(kasirRef);const data=snap.exists()?snap.data()||{}:{};
+  const setting=data.Seting&&typeof data.Seting==='object'?data.Seting:{};
+  const current=safeTabs(setting.ScannerKasirTabs);
+  if(!current.length){
+   current.push({id:'kasir-tab-1',name:'Transaksi 1',employeeName:'',status:'kosong',cart:[],lastSelectedAt:0,updatedAt:new Date().toISOString()});
+   tx.set(kasirRef,{Seting:{...setting,ScannerKasirTabs:current}},{merge:true});
+  }
+ });
+}
+async function adoptLegacyScannerSession(){
+ if(!kasirRef||!deviceId||!scannerSessionId)return;
+ await runTransaction(db,async tx=>{
+  const snap=await tx.get(kasirRef);if(!snap.exists())return;
+  const data=snap.data()||{},setting=data.Seting&&typeof data.Seting==='object'?data.Seting:{};
+  const current=safeTabs(setting.ScannerKasirTabs);
+  const index=current.findIndex(tab=>String(tab.deviceId||'')===deviceId&&String(tab.status||'')==='proses'&&!String(tab.sessionId||''));
+  if(index<0)return;
+  current[index]={...current[index],sessionId:scannerSessionId,updatedAt:new Date().toISOString()};
+  tx.set(kasirRef,{Seting:{...setting,ScannerKasirTabs:current}},{merge:true});
+ });
+}
+function installStoreListener(){
+ if(unsubscribeKasir)unsubscribeKasir();
+ unsubscribeKasir=onSnapshot(kasirRef,snapshot=>{
+  const data=snapshot.exists()?snapshot.data()||{}:{};
+  const setting=data.Seting&&typeof data.Seting==='object'?data.Seting:{};
+  tabs=safeTabs(setting.ScannerKasirTabs);
+  if(!activeTabId){
+   const resumed=tabs.find(tab=>statusOf(tab)==='proses'&&ownsTab(tab));
+   if(resumed){activeTabId=String(resumed.id);employeeName=String(resumed.employeeName||resumed.name||'');$('employeeName').value=employeeName;}
+  }
+  if(activeTabId){
+   const current=tabs.find(tab=>String(tab.id)===String(activeTabId));
+   if(!current||statusOf(current)!=='proses'||!ownsTab(current)){
+    stopScanner();activeTabId='';pendingProduct=null;renderPending();
+   }
+  }
+  renderAll();
+  if(pendingProduct&&!pendingProduct.sent)refreshPendingAvailable().catch(()=>{});
+ },error=>{
+  console.error('Listener Tab Kasir gagal:',error);setConnection(false,'Koneksi terputus');setMessage('Koneksi Firestore terputus: '+(error?.message||'periksa jaringan'),'error');
+ });
+}
+async function updateConnection(connected){
+ if(!kasirRef||!deviceId||!scannerSessionId)return;
+ const write=async()=>{
+  await runTransaction(db,async tx=>{
+   const snap=await tx.get(kasirRef);
+   const data=snap.exists()?snap.data()||{}:{};
+   const setting=data.Seting&&typeof data.Seting==='object'?data.Seting:{};
+   const now=Date.now(),maxAge=24*60*60*1000;
+   const current=Array.isArray(setting.ScannerConnections)?setting.ScannerConnections:[];
+   const next=current.filter(item=>item&&typeof item==='object'&&String(item.sessionId||'')!==scannerSessionId&&now-Number(item.lastSeenAt||0)<maxAge);
+   next.push({deviceId,sessionId:scannerSessionId,connected:!!connected,device:'Rekapinyu Scanner Tab Kasir',lastSeenAt:now,updatedAt:new Date(now).toISOString()});
+   const active=next.filter(item=>item.connected===true&&now-Number(item.lastSeenAt||0)<90000);
+   const previous=setting.ScannerConnection&&typeof setting.ScannerConnection==='object'?setting.ScannerConnection:{};
+   tx.set(kasirRef,{Seting:{
+    ...setting,
+    ScannerConnections:next.slice(-50),
+    ScannerConnection:{...previous,connected:active.length>0,activeDevices:active.length,device:'Rekapinyu Scanner Tab Kasir',updatedAt:new Date(now).toISOString()}
+   }},{merge:true});
+  });
+ };
+ connectionWriteQueue=connectionWriteQueue.then(write,write);
+ return connectionWriteQueue;
+}
+function startConnectionHeartbeat(){
+ if(connectionHeartbeatTimer)clearInterval(connectionHeartbeatTimer);
+ connectionHeartbeatTimer=setInterval(()=>updateConnection(true).catch(error=>console.warn('Heartbeat Scanner gagal diperbarui:',error)),30000);
+}
+function stopConnectionHeartbeat(){
+ if(connectionHeartbeatTimer){clearInterval(connectionHeartbeatTimer);connectionHeartbeatTimer=null;}
+}
+async function claimTab(tabId){
+ if(isClaimingTab||activeTabId)return;
+ const name=String($('employeeName').value||'').trim();
+ if(!name){$('employeeName').focus();alert('Masukkan nama karyawan terlebih dahulu.');return}
+ const id=String(tabId||'');
+ isClaimingTab=true;
+ try{
+  const updated=await runTransaction(db,async tx=>{
+   const snap=await tx.get(kasirRef);if(!snap.exists())throw new Error('Data Kasir toko belum tersedia.');
+   const data=snap.data()||{},setting=data.Seting&&typeof data.Seting==='object'?data.Seting:{};
+   const current=safeTabs(setting.ScannerKasirTabs),index=current.findIndex(tab=>String(tab.id)===id);
+   if(index<0)throw new Error('Tab tidak ditemukan. Muat ulang daftar tab.');
+   if(statusOf(current[index])!=='kosong'||(Array.isArray(current[index].cart)&&current[index].cart.length))throw new Error('Tab sudah digunakan atau masih memiliki isi keranjang. Pilih tab kosong lainnya.');
+   current[index]={...current[index],name,employeeName:name,status:'proses',operatorReserved:false,deviceId,sessionId:scannerSessionId,lastSelectedAt:Date.now(),cart:[],updatedAt:new Date().toISOString()};
+   tx.set(kasirRef,{Seting:{...setting,ScannerKasirTabs:current}},{merge:true});return current;
+  });
+  tabs=updated;activeTabId=id;employeeName=name;pendingProduct=null;renderPending();renderAll();setMessage('Tab berhasil dipilih. Siap memindai produk.','success');
+ }catch(error){console.error(error);alert(error?.message||'Tab tidak dapat digunakan.');}
+ finally{isClaimingTab=false;}
+}
+async function finishCurrentTab(){
+ if(!activeTabId)return;
+ if(pendingProduct&&!pendingProduct.sent){alert('Kirim hasil pemindaian yang masih tertunda terlebih dahulu.');return}
+ const active=tabs.find(tab=>String(tab.id)===String(activeTabId));
+ if(!Array.isArray(active?.cart)||!active.cart.length){alert('Belum ada produk yang dikirim ke keranjang tab ini. Scan dan kirim produk terlebih dahulu.');return}
+ const id=activeTabId;
+ try{
+  await runTransaction(db,async tx=>{
+   const snap=await tx.get(kasirRef);if(!snap.exists())throw new Error('Dokumen Kasir tidak ditemukan.');
+   const data=snap.data()||{},setting=data.Seting&&typeof data.Seting==='object'?data.Seting:{};
+   const current=safeTabs(setting.ScannerKasirTabs),index=current.findIndex(tab=>String(tab.id)===id);
+   if(index<0)throw new Error('Tab tidak ditemukan.');
+   if(!ownsTab(current[index])||statusOf(current[index])!=='proses')throw new Error('Tab ini bukan lagi milik sesi scanner ini.');
+   current[index]={...current[index],status:'siap',operatorReserved:false,finishedAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
+   tx.set(kasirRef,{Seting:{...setting,ScannerKasirTabs:current}},{merge:true});
+  });
+  stopScanner();activeTabId='';pendingProduct=null;renderPending();renderAll();setMessage('Proses scan selesai. Tab berubah hijau dan siap dibayar.','success');
+ }catch(error){alert(error?.message||'Status tab belum berhasil diperbarui.');}
+}
+async function exitCurrentTab(){
+ if(!activeTabId)return;
+ const id=String(activeTabId);
+ const button=$('exitTabButton');
+ if(button)button.disabled=true;
+ try{
+  const updated=await runTransaction(db,async tx=>{
+   const snap=await tx.get(kasirRef);
+   if(!snap.exists())throw new Error('Dokumen Kasir tidak ditemukan.');
+   const data=snap.data()||{},setting=data.Seting&&typeof data.Seting==='object'?data.Seting:{};
+   const current=safeTabs(setting.ScannerKasirTabs);
+   const index=current.findIndex(tab=>String(tab.id)===id);
+   if(index<0)throw new Error('Tab tidak ditemukan.');
+   const tab=current[index];
+   if(!ownsTab(tab)||statusOf(tab)!=='proses')throw new Error('Tab ini bukan lagi milik sesi scanner ini.');
+   current[index]={...tab,name:'Transaksi '+(index+1),employeeName:'',status:'kosong',operatorReserved:false,deviceId:'',sessionId:'',cart:[],lastSelectedAt:0,updatedAt:new Date().toISOString()};
+   tx.set(kasirRef,{Seting:{...setting,ScannerKasirTabs:current}},{merge:true});
+   return current;
+  });
+  tabs=updated;
+  stopScanner();
+  activeTabId='';employeeName='';pendingProduct=null;
+  renderPending();renderAll();
+  setMessage('Berhasil keluar dari tab. Tab kembali kosong dan tersedia.','success');
+ }catch(error){
+  console.error('Gagal keluar dari tab:',error);
+  const message=error?.message||'Tab belum berhasil dilepaskan.';
+  setMessage(message,'error');alert(message);
+ }finally{
+  if(button)button.disabled=false;
+ }
+}
+function barcodeReservationCount(currentTabs,code){
+ const normalized=String(code||'').trim().toLowerCase();let count=0;
+ for(const tab of currentTabs){if(statusOf(tab)==='kosong')continue;
+  for(const item of (Array.isArray(tab.cart)?tab.cart:[])){
+   const codes=(Array.isArray(item.usedBarcodes)?item.usedBarcodes:[]).map(v=>String(v||'').trim().toLowerCase()).filter(Boolean);
+   if(codes.length)count+=codes.filter(value=>value===normalized).length;
+   else if(String(item.barcode||'').trim().toLowerCase()===normalized)count+=Math.max(0,Number(item.qty)||0);
+  }
+ }
+ return count;
+}
+function stampValue(value){if(value?.seconds)return Number(value.seconds)*1000;if(typeof value==='number')return value;if(typeof value==='string')return Date.parse(value)||0;return 0}
+function prepareScanAudio(){
+ try{
+  const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+  if(!AudioContextClass)return;
+  if(!scanAudioContext)scanAudioContext=new AudioContextClass();
+  if(scanAudioContext.state==='suspended')scanAudioContext.resume().catch(()=>{});
+ }catch(error){console.warn('Audio Scanner tidak tersedia:',error)}
+}
+function beep(){
+ try{
+  prepareScanAudio();if(!scanAudioContext)return;
+  const now=scanAudioContext.currentTime,oscillator=scanAudioContext.createOscillator(),gain=scanAudioContext.createGain();
+  oscillator.type='sine';oscillator.frequency.setValueAtTime(1850,now);
+  gain.gain.setValueAtTime(0.0001,now);gain.gain.exponentialRampToValueAtTime(0.16,now+0.012);gain.gain.exponentialRampToValueAtTime(0.0001,now+0.12);
+  oscillator.connect(gain);gain.connect(scanAudioContext.destination);oscillator.start(now);oscillator.stop(now+0.13);
+ }catch(error){console.warn('Bunyi scan tidak dapat diputar:',error)}
+}
+function normalizeProductName(value){return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toLowerCase()}
+function catalogProductKey(product){
+ const name=String(product?.name||product?.NamaProduk||product?.nama_produk||'').trim().toLocaleLowerCase('id-ID');
+ const unit=String(product?.unit||product?.Satuan||product?.satuan||'Bungkus').trim().toLocaleLowerCase('id-ID');
+ return name?encodeURIComponent(`${name}::${unit}`).slice(0,900):'';
+}
+function catalogMoney(row,field){
+ const value=Math.max(0,Number(row?.[field]??0)||0);
+ return value/(Number(row?.HargaSkala)===1000?1000:1);
+}
+function stopProdukKasirListener(){
+ produkKasirUnsubscribers.forEach(unsubscribe=>{try{unsubscribe?.()}catch{}});
+ produkKasirUnsubscribers=[];produkKasirOwner='';
+ produkKasirSnapshots={manual:null,ecer:null,barcode:null};
+ produkKasirRows=[];produkKasirByBarcode=new Map();produkKasirReady=false;
+ produkKasirReadyPromise=null;produkKasirReadyResolve=null;produkKasirReadyReject=null;produkKasirLoadError=null;
+}
+function rebuildProdukKasirCatalog(){
+ if(Object.values(produkKasirSnapshots).some(snapshot=>snapshot===null))return;
+ const rows=new Map(),barcodeIndex=new Map();
+ const ensure=(data)=>{
+  const name=String(data?.NamaProduk||data?.name||data?.nama_produk||'').trim();
+  const unit=String(data?.Satuan||data?.unit||data?.satuan||'Bungkus').trim()||'Bungkus';
+  if(!name)return null;
+  const key=catalogProductKey({name,unit});
+  if(!key)return null;
+  let row=rows.get(key);
+  if(!row){
+   row={id:`firestore_${key}`,productKey:key,name,unit,
+    price:catalogMoney(data,'HargaJual'),cost:catalogMoney(data,'Hpp'),
+    category:String(data?.KategoriProduk||data?.Kategori||data?.category||'Lainnya'),
+    manualStock:0,ecerStock:0,barcodeStocks:[],hasManual:false,hasEcer:false,hasBarcode:false};
+   rows.set(key,row);
+  }else{
+   if(data?.HargaJual!==undefined)row.price=catalogMoney(data,'HargaJual');
+   if(data?.Hpp!==undefined)row.cost=catalogMoney(data,'Hpp');
+   if(data?.KategoriProduk||data?.Kategori||data?.category)row.category=String(data.KategoriProduk||data.Kategori||data.category);
+  }
+  return row;
+ };
+ produkKasirSnapshots.manual.docs.forEach(document=>{
+  const data=document.data()||{},row=ensure(data);if(!row)return;
+  row.hasManual=true;row.manualDocId=document.id;row.manualStock=Math.max(0,Math.floor(Number(data.Stok??0)||0));
+ });
+ produkKasirSnapshots.ecer.docs.forEach(document=>{
+  const data=document.data()||{},row=ensure(data);if(!row)return;
+  row.hasEcer=true;row.ecerDocId=document.id;row.ecerStock=Math.max(0,Math.floor(Number(data.Stok??0)||0));
+ });
+ produkKasirSnapshots.barcode.docs.forEach(document=>{
+  const data=document.data()||{},row=ensure(data);if(!row)return;
+  row.hasBarcode=true;
+  const code=String(data.Barcode||document.id||'').trim();if(!code)return;
+  const barcodeRow={code,stock:Math.max(0,Math.floor(Number(data.Stok??0)||0))};
+  row.barcodeStocks.push(barcodeRow);
+  barcodeIndex.set(code,row);
+ });
+ produkKasirRows=[...rows.values()];
+ produkKasirRows.forEach(row=>{
+  row.barcodeStocks.sort((a,b)=>a.code.localeCompare(b.code,'id',{numeric:true}));
+  row.barcodeStock=row.barcodeStocks.reduce((sum,item)=>sum+item.stock,0);
+ });
+ produkKasirByBarcode=barcodeIndex;
+}
+function installProdukKasirListener(uid){
+ const owner=String(uid||'').trim();if(!owner)return Promise.reject(new Error('UID akun toko tidak tersedia.'));
+ if(produkKasirOwner===owner&&produkKasirUnsubscribers.length&&produkKasirReadyPromise)return produkKasirReadyPromise;
+ stopProdukKasirListener();produkKasirOwner=owner;
+ produkKasirReadyPromise=new Promise((resolve,reject)=>{produkKasirReadyResolve=resolve;produkKasirReadyReject=reject});
+ const initial=new Set();
+ const watch=(key)=>produkKasirUnsubscribers.push(onSnapshot(collection(db,'ProdukKasir',owner,key),snapshot=>{
+  produkKasirSnapshots[key==='StokManual'?'manual':key==='StokEcer'?'ecer':'barcode']=snapshot;
+  rebuildProdukKasirCatalog();
+  initial.add(key);
+  if(initial.size===3&&!produkKasirReady){produkKasirReady=true;produkKasirLoadError=null;produkKasirReadyResolve?.(produkKasirRows)}
+  if(pendingProduct&&!pendingProduct.sent)refreshPendingAvailable().catch(error=>console.warn('Stok hasil scan belum diperbarui:',error));
+ },error=>{
+  produkKasirLoadError=error||new Error('Listener katalog ProdukKasir gagal.');
+  if(!produkKasirReady)produkKasirReadyReject?.(produkKasirLoadError);
+  console.error(`Listener ProdukKasir/${key} gagal:`,error);
+  setMessage('Gagal membaca ProdukKasir: '+(error?.message||'Periksa izin Firestore.'),'error');
+ }));
+ watch('StokManual');watch('StokEcer');watch('StokBarcode');
+ return produkKasirReadyPromise;
+}
+async function waitForProdukKasir(){
+ if(produkKasirReady)return produkKasirRows;
+ if(produkKasirLoadError)throw new Error('Listener ProdukKasir gagal: '+(produkKasirLoadError.message||'Periksa izin Firestore.'));
+ if(!produkKasirReadyPromise)throw new Error('Listener ProdukKasir belum aktif. Silakan login ulang.');
+ return await Promise.race([
+  produkKasirReadyPromise,
+  new Promise((_,reject)=>setTimeout(()=>reject(new Error('Data ProdukKasir masih dimuat. Periksa koneksi internet lalu coba lagi.')),15000))
+ ]);
+}
+function getCatalogStock(product,source,barcode=''){
+ if(!product)return 0;
+ if(source==='barcode')return Math.max(0,Math.floor(Number(product.barcodeStocks.find(row=>String(row.code)===String(barcode))?.stock)||0));
+ if(source==='ecer')return Math.max(0,Math.floor(Number(product.ecerStock)||0));
+ return Math.max(0,Math.floor(Number(product.manualStock)||0));
+}
+function stockReservationCount(currentTabs,productId,source,barcode=''){
+ if(source==='barcode')return barcodeReservationCount(currentTabs,barcode);
+ let count=0;
+ for(const tab of currentTabs){
+  if(statusOf(tab)==='kosong')continue;
+  for(const item of (Array.isArray(tab.cart)?tab.cart:[])){
+   if(String(item?.id||'')!==String(productId)||String(item?.stockSource||'manual')!==source)continue;
+   count+=Math.max(0,Number(item.qty)||0);
+  }
+ }
+ return count;
+}
+function sourceLabel(source){return source==='barcode'?'Stok Barcode':source==='ecer'?'Stok Ecer':'Stok Manual'}
+function makePendingCandidate(product,source,barcode=''){
+ const stock=getCatalogStock(product,source,barcode);
+ const reserved=stockReservationCount(tabs,product.id,source,barcode);
+ return {id:product.id,productId:product.id,productKey:product.productKey,name:product.name,unit:product.unit,
+  barcode:source==='barcode'?barcode:'',stock,available:Math.max(0,stock-reserved),price:product.price,cost:product.cost,
+  stockSource:source,stockLabel:sourceLabel(source)};
+}
+function catalogCandidates(product){
+ const options=[];
+ if(product.hasManual)options.push(makePendingCandidate(product,'manual'));
+ if(product.hasEcer)options.push(makePendingCandidate(product,'ecer'));
+ if(product.hasBarcode)product.barcodeStocks.forEach(row=>options.push(makePendingCandidate(product,'barcode',row.code)));
+ return options;
+}
+function readBarcodeProduct(code){
+ if(!produkKasirReady)throw new Error('Data ProdukKasir masih dimuat. Coba lagi sebentar.');
+ const normalized=String(code||'').trim();
+ const product=produkKasirByBarcode.get(normalized);
+ if(!product)throw new Error('Barcode tidak ditemukan pada ProdukKasir/StokBarcode. Pastikan barcode produk sudah tersimpan di Firestore.');
+ const option=makePendingCandidate(product,'barcode',normalized);
+ if(!option.name)throw new Error('Nama produk belum tersedia pada data StokBarcode.');
+ return option;
+}
+async function scanBarcode(value){
+ const code=String(value||'').trim();if(!code||!activeTabId)return;
+ const now=Date.now();if(code===lastScannedCode&&now-lastScannedAt<1100)return;
+ if(pendingProduct&&!pendingProduct.sent){setMessage('Kirim hasil scan sebelumnya terlebih dahulu.','error');return}
+ lastScannedCode=code;lastScannedAt=now;
+ try{
+  await waitForProdukKasir();
+  const info=readBarcodeProduct(code);
+  pendingProduct={...info,qty:1,sent:false,sendId:(window.crypto?.randomUUID?.()||('scan-'+Date.now()+'-'+Math.random().toString(36).slice(2,10)))};
+  renderPending();beep();
+  if(info.available<=0){$('sendButton').disabled=true;setMessage('Stok barcode ini sudah habis atau sedang dipesan di tab lain.','error')}
+  else setMessage('Produk terbaca dari ProdukKasir. Atur jumlah, lalu tekan KIRIM.','success');
+  $('manualProductName').value='';
+ }catch(error){console.warn('Barcode lookup ProdukKasir:',error);setMessage(error?.message||'Produk tidak ditemukan.','error');}
+}
+async function searchProductByName(value){
+ const name=String(value||'').trim();if(!name||!activeTabId)return;
+ if(pendingProduct&&!pendingProduct.sent){setMessage('Kirim hasil pencarian sebelumnya terlebih dahulu.','error');return}
+ const button=$('manualProductButton');if(button)button.disabled=true;
+ setMessage('Mencari nama produk di StokManual dan StokEcer...');
+ try{
+  const products=await waitForProdukKasir();
+  // Pencarian nama hanya menggunakan dua sumber stok ini.
+  // StokBarcode tetap dipantau khusus untuk hasil pemindaian barcode.
+  const nameProducts=products.filter(product=>product.hasManual===true||product.hasEcer===true);
+  const normalized=normalizeProductName(name);
+  const exact=nameProducts.filter(product=>normalizeProductName(product.name)===normalized);
+  const matches=exact.length?exact:nameProducts.filter(product=>normalizeProductName(product.name).includes(normalized));
+  if(!matches.length)throw new Error('Nama produk tidak ditemukan pada StokManual atau StokEcer.');
+  const distinctNames=[...new Set(matches.map(product=>normalizeProductName(product.name)))];
+  if(!exact.length&&distinctNames.length>1)throw new Error('Nama produk cocok dengan beberapa produk. Masukkan nama yang lebih lengkap.');
+  const options=matches.flatMap(product=>catalogCandidates(product).filter(option=>option.stockSource==='manual'||option.stockSource==='ecer'));
+  if(!options.length)throw new Error('Produk tidak memiliki data StokManual atau StokEcer.');
+  const sourcePriority={manual:0,ecer:1};
+  options.sort((a,b)=>b.available-a.available||b.stock-a.stock||(sourcePriority[a.stockSource]-sourcePriority[b.stockSource]));
+  const info=options[0];
+  if(info.available<=0)throw new Error('Stok Manual dan Stok Ecer untuk produk ini sedang habis atau sudah dipesan di tab lain.');
+  const matchedProduct=matches.find(product=>String(product.id)===String(info.productId));
+  const sourceOptions={};
+  if(matchedProduct?.hasManual)sourceOptions.manual=makePendingCandidate(matchedProduct,'manual');
+  if(matchedProduct?.hasEcer)sourceOptions.ecer=makePendingCandidate(matchedProduct,'ecer');
+  pendingProduct={...info,sourceOptions,qty:1,sent:false,sendId:(window.crypto?.randomUUID?.()||('name-'+Date.now()+'-'+Math.random().toString(36).slice(2,10)))};
+  renderPending();$('manualProductName').value='';
+  setMessage('Produk ditemukan. Pilih jenis stok Manual atau Ecer, atur jumlah, lalu tekan KIRIM.','success');
+ }catch(error){console.warn('Pencarian nama ProdukKasir:',error);setMessage(error?.message||'Nama produk tidak ditemukan.','error')}
+ finally{if(button)button.disabled=false}
+}
+async function refreshPendingAvailable(){
+ if(!pendingProduct||pendingProduct.sent)return;
+ if(!produkKasirReady)return;
+ const product=produkKasirRows.find(row=>String(row.id)===String(pendingProduct.productId));
+ if(!product){pendingProduct.stock=0;pendingProduct.available=0;renderPending();return}
+ if(pendingProduct.sourceOptions){
+  const sourceOptions={};
+  if(product.hasManual)sourceOptions.manual=makePendingCandidate(product,'manual');
+  if(product.hasEcer)sourceOptions.ecer=makePendingCandidate(product,'ecer');
+  const selected=sourceOptions[pendingProduct.stockSource]||sourceOptions.manual||sourceOptions.ecer;
+  if(!selected){pendingProduct.stock=0;pendingProduct.available=0;pendingProduct.sourceOptions={};renderPending();return}
+  const qty=Number(pendingProduct.qty)||1,sendId=pendingProduct.sendId,sent=pendingProduct.sent;
+  pendingProduct={...pendingProduct,...selected,sourceOptions,sendId,sent,qty:Math.max(1,Math.min(qty,selected.available||1))};
+  renderPending();return;
+ }
+ const barcode=pendingProduct.stockSource==='barcode'?String(pendingProduct.barcode||''):'';
+ const stock=getCatalogStock(product,pendingProduct.stockSource,barcode);
+ const reserved=stockReservationCount(tabs,product.id,pendingProduct.stockSource,barcode);
+ pendingProduct.stock=stock;pendingProduct.available=Math.max(0,stock-reserved);
+ pendingProduct.price=product.price;pendingProduct.cost=product.cost;pendingProduct.unit=product.unit;
+ pendingProduct.qty=Math.max(1,Math.min(Number(pendingProduct.qty)||1,pendingProduct.available||1));renderPending();
+}
+function renderPending(){
+ const box=$('productResult');
+ if(!pendingProduct){box.classList.add('hidden');return}
+ box.classList.remove('hidden');
+ $('productName').textContent=pendingProduct.name;$('productBarcode').textContent=String(pendingProduct.barcode||'-');
+ $('productStock').textContent=String(Math.max(0,Number(pendingProduct.available)||0))+' '+pendingProduct.unit+' · '+String(pendingProduct.stockLabel||sourceLabel(pendingProduct.stockSource));
+ const choiceBox=$('stockSourceChoice'),manualButton=$('stockManualChoice'),ecerButton=$('stockEcerChoice');
+ const sourceOptions=pendingProduct.sourceOptions;
+ if(sourceOptions&&(sourceOptions.manual||sourceOptions.ecer)){
+  choiceBox.classList.remove('hidden');
+  for(const [source,choiceButton] of [['manual',manualButton],['ecer',ecerButton]]){
+   const option=sourceOptions[source];
+   choiceButton.textContent=source==='manual'?'MANUAL · '+String(option?.available??0):'ECER · '+String(option?.available??0);
+   choiceButton.classList.toggle('active',pendingProduct.stockSource===source);
+   choiceButton.disabled=!option||option.available<=0||pendingProduct.sent||isSending;
+  }
+ }else{choiceBox.classList.add('hidden')}
+ $('quantityValue').textContent=String(pendingProduct.qty);
+ const button=$('sendButton');
+ if(pendingProduct.sent){button.textContent='TERKIRIM ✓';button.classList.add('sent');button.disabled=true}
+ else{button.textContent='KIRIM';button.classList.remove('sent');button.disabled=isSending||pendingProduct.available<=0}
+ $('qtyMinus').disabled=pendingProduct.sent||pendingProduct.qty<=1;
+ $('qtyPlus').disabled=pendingProduct.sent||pendingProduct.qty>=pendingProduct.available;
+}
+function selectPendingStockSource(source){
+ if(!pendingProduct||pendingProduct.sent||isSending)return;
+ const option=pendingProduct.sourceOptions?.[source];
+ if(!option||option.available<=0)return;
+ const sendId=pendingProduct.sendId,sourceOptions=pendingProduct.sourceOptions;
+ const qty=Math.max(1,Math.min(Number(pendingProduct.qty)||1,option.available));
+ pendingProduct={...pendingProduct,...option,sourceOptions,sendId,qty};
+ renderPending();
+ setMessage('Jenis stok dipilih: '+sourceLabel(source)+'.','success');
+}
+async function sendPendingProduct(){
+ if(!pendingProduct||pendingProduct.sent||isSending||!activeTabId)return;
+ const item={...pendingProduct,qty:Math.max(1,Math.floor(Number(pendingProduct.qty)||1))};
+ isSending=true;renderPending();setMessage('Mengirim produk ke Tab Kasir...');
+ try{
+  const updated=await runTransaction(db,async tx=>{
+   const uid=String(auth.currentUser?.uid||'').trim();
+   if(!uid)throw new Error('Sesi akun toko tidak tersedia.');
+   const stockCollection=item.stockSource==='barcode'?'StokBarcode':item.stockSource==='ecer'?'StokEcer':'StokManual';
+   const stockDocumentId=item.stockSource==='barcode'?String(item.barcode||''):String(item.productKey||'');
+   if(!stockDocumentId)throw new Error('ID dokumen stok ProdukKasir tidak tersedia.');
+   const stockRef=doc(db,'ProdukKasir',uid,stockCollection,stockDocumentId);
+   const tabSnapshot=await tx.get(kasirRef);
+   const stockSnapshot=await tx.get(stockRef);
+   if(!tabSnapshot.exists())throw new Error('Dokumen Kasir toko tidak ditemukan.');
+   if(!stockSnapshot.exists())throw new Error('Dokumen '+stockCollection+' produk ini sudah tidak ada di Firestore. Muat ulang hasil pencarian.');
+   const data=tabSnapshot.data()||{},setting=data.Seting&&typeof data.Seting==='object'?data.Seting:{};
+   const current=safeTabs(setting.ScannerKasirTabs),index=current.findIndex(tab=>String(tab.id)===String(activeTabId));
+   if(index<0||statusOf(current[index])!=='proses'||!ownsTab(current[index]))throw new Error('Tab tidak lagi aktif pada scanner ini.');
+   const tab=current[index],recentSendIds=Array.isArray(tab.recentSendIds)?tab.recentSendIds.map(String):[];
+   if(recentSendIds.includes(item.sendId))return current;
+   const latest=stockSnapshot.data()||{};
+   const productName=String(latest.NamaProduk||latest.name||'').trim();
+   if(productName&&normalizeProductName(productName)!==normalizeProductName(item.name))throw new Error('Data produk berubah. Cari ulang nama produk sebelum mengirim.');
+   const availableStock=Math.max(0,Math.floor(Number(latest.Stok??0)||0));
+   const reserved=stockReservationCount(current,item.productId,item.stockSource,item.barcode||'');
+   if(item.qty>Math.max(0,availableStock-reserved))throw new Error('Stok tersedia berubah. Kurangi jumlah pembelian atau periksa tab lain.');
+   const cart=Array.isArray(tab.cart)?tab.cart.map(row=>({...row,usedBarcodes:Array.isArray(row.usedBarcodes)?[...row.usedBarcodes]:[]})):[];
+   const productId=String(item.productId||item.id||'');
+   const source=String(item.stockSource||'manual');
+   const key=row=>String(row.id||'')===productId&&String(row.stockSource||'manual')===source;
+   let target=cart.find(key);
+   const codes=source==='barcode'?Array(item.qty).fill(String(item.barcode||'')):[];
+   const scale=Number(latest.HargaSkala)===1000?1000:1;
+   const price=Math.max(0,Number(latest.HargaJual??0)||0)/scale;
+   const cost=Math.max(0,Number(latest.Hpp??0)||0)/scale;
+   if(target){
+    target.qty=Math.max(0,Number(target.qty)||0)+item.qty;
+    target.stockSource=source;target.stockLabel=sourceLabel(source);
+    if(source==='barcode')target.usedBarcodes.push(...codes);
+   }else{
+    cart.push({id:productId,name:String(latest.NamaProduk||item.name),barcode:String(item.barcode||''),qty:item.qty,
+     price:price||Math.max(0,Number(item.price)||0),cost:cost||Math.max(0,Number(item.cost)||0),
+     unit:String(latest.Satuan||item.unit||'Bungkus'),stockSource:source,stockLabel:sourceLabel(source),usedBarcodes:codes});
+   }
+   current[index]={...tab,cart,recentSendIds:[...recentSendIds,item.sendId].slice(-30),updatedAt:new Date().toISOString()};
+   tx.set(kasirRef,{Seting:{...setting,ScannerKasirTabs:current}},{merge:true});
+   return current;
+  });
+  tabs=updated;
+  pendingProduct.sent=true;renderPending();setMessage('Produk berhasil dikirim ke '+(tabs.find(tab=>String(tab.id)===String(activeTabId))?.name||'Tab Kasir')+'.','success');
+  historyCount++;
+ }catch(error){console.error('Gagal mengirim produk ke tab:',error);setMessage(error?.message||'Produk gagal dikirim. Silakan coba lagi.','error');}
+ finally{isSending=false;renderPending();}
+}
+
+async function getZXing(){if(zxingModule)return zxingModule;zxingModule=await import('https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/+esm');if(!zxingModule.BrowserMultiFormatReader)throw new Error('Mesin pembaca barcode tidak tersedia.');return zxingModule}
+function getFocusCanvas(){const video=$('camera');if(!video||!video.videoWidth||!video.videoHeight)return null;const canvas=document.createElement('canvas');canvas.width=video.videoWidth;canvas.height=video.videoHeight;const context=canvas.getContext('2d',{willReadFrequently:true});if(!context)return null;context.drawImage(video,0,0,canvas.width,canvas.height);return canvas}
+async function startScanner(){
+ if(scanLoop||!activeTabId)return;
+ try{
+  prepareScanAudio();
+  if(!window.isSecureContext)throw new Error('Scanner memerlukan HTTPS.');
+  if(!navigator.mediaDevices?.getUserMedia)throw new Error('Browser tidak mendukung kamera.');
+  stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:cameraFacing},width:{ideal:1280},height:{ideal:720}}});
+  $('camera').srcObject=stream;await $('camera').play();scanLoop=true;$('cameraButton').textContent='Kamera Aktif';$('cameraHelp').textContent='Arahkan barcode ke kamera. Hasil tidak dikirim otomatis.';
+  if('BarcodeDetector'in window){
+   try{const supported=await BarcodeDetector.getSupportedFormats(),formats=['ean_13','ean_8','upc_a','upc_e','code_128','code_39','code_93','itf','codabar'].filter(value=>supported.includes(value));if(formats.length){const detector=new BarcodeDetector({formats});let busy=false;const loop=async()=>{if(!scanLoop)return;if(!busy&&!(pendingProduct&&!pendingProduct.sent)){busy=true;try{const canvas=getFocusCanvas();if(canvas){const found=await detector.detect(canvas);if(found?.[0]?.rawValue)await scanBarcode(found[0].rawValue)}}catch{}finally{busy=false}}if(scanLoop)requestAnimationFrame(loop)};requestAnimationFrame(loop);return}}catch{}
+  }
+  const ZX=await getZXing();scannerReader=new ZX.BrowserMultiFormatReader();let busy=false,last=0;
+  const loop=async()=>{if(!scanLoop)return;if(!busy&&!(pendingProduct&&!pendingProduct.sent)&&performance.now()-last>180){busy=true;last=performance.now();try{const canvas=getFocusCanvas();if(canvas){let result;if(typeof scannerReader.decodeFromCanvas==='function')result=scannerReader.decodeFromCanvas(canvas);else if(typeof scannerReader.decodeFromImageUrl==='function')result=await scannerReader.decodeFromImageUrl(canvas.toDataURL('image/png'));if(result?.getText)await scanBarcode(result.getText())}}catch{}finally{busy=false}}if(scanLoop)requestAnimationFrame(loop)};requestAnimationFrame(loop);
+ }catch(error){stopScanner();setMessage(error?.message||'Kamera tidak dapat dijalankan.','error');$('cameraHelp').textContent='Periksa izin kamera browser.';}
+}
+function stopScanner(){scanLoop=false;try{scannerReader?.reset?.()}catch{}scannerReader=null;if(stream){try{stream.getTracks().forEach(track=>track.stop())}catch{}stream=null}const video=$('camera');if(video)video.srcObject=null;if($('cameraButton'))$('cameraButton').textContent='Aktifkan Kamera'}
+
+$('loginButton').addEventListener('click',async()=>{
+ const button=$('loginButton'),phone=phoneOnly($('phone').value),password=String($('password').value||'');
+ if(!phone||!password){$('loginMessage').textContent='Nomor HP dan kata sandi wajib diisi.';$('loginMessage').className='login-message error';return}
+ button.disabled=true;button.textContent='Menghubungkan...';
+ try{await signInWithEmailAndPassword(auth,authEmail(phone),password);$('loginMessage').textContent='Login berhasil.';$('loginMessage').className='login-message success'}
+ catch(error){const code=String(error?.code||'');$('loginMessage').textContent=code==='auth/unauthorized-domain'?'Domain Scanner belum diizinkan di Firebase Authentication.':code==='auth/network-request-failed'?'Koneksi internet gagal.':code==='auth/invalid-credential'||code==='auth/wrong-password'||code==='auth/user-not-found'?'Nomor HP atau kata sandi salah.':error?.message||'Login gagal.';$('loginMessage').className='login-message error'}
+ finally{button.disabled=false;button.textContent='Hubungkan ke Rekapinyu'}
+});
+$('logoutButton').addEventListener('click',async()=>{
+ if(activeTabId){
+  const current=tabs.find(tab=>String(tab.id)===String(activeTabId));
+  if(ownsTab(current)&&Array.isArray(current?.cart)&&current.cart.length){alert('Selesaikan proses scan dengan tombol SELESAI SCAN sebelum keluar dari akun.');return}
+  const id=activeTabId;
+  try{
+   await runTransaction(db,async tx=>{
+    const snap=await tx.get(kasirRef);if(!snap.exists())throw new Error('Dokumen Kasir tidak ditemukan.');
+    const data=snap.data()||{},setting=data.Seting&&typeof data.Seting==='object'?data.Seting:{},currentTabs=safeTabs(setting.ScannerKasirTabs);
+    const index=currentTabs.findIndex(tab=>String(tab.id)===id);
+    if(index>=0&&ownsTab(currentTabs[index])&&statusOf(currentTabs[index])==='proses'&&!(Array.isArray(currentTabs[index].cart)&&currentTabs[index].cart.length)){
+     currentTabs[index]={...currentTabs[index],name:'Transaksi '+(index+1),employeeName:'',status:'kosong',operatorReserved:false,deviceId:'',sessionId:'',cart:[],lastSelectedAt:0,updatedAt:new Date().toISOString()};
+     tx.set(kasirRef,{Seting:{...setting,ScannerKasirTabs:currentTabs}},{merge:true});
+    }
+   });
+   activeTabId='';employeeName='';pendingProduct=null;renderPending();renderAll();
+  }catch(error){alert(error?.message||'Tab kosong belum berhasil dilepaskan.');return}
+ }
+ stopScanner();stopConnectionHeartbeat();try{await updateConnection(false)}catch(error){console.warn('Status Scanner saat logout belum tersimpan:',error)}if(unsubscribeKasir)unsubscribeKasir();unsubscribeKasir=null;await signOut(auth)
+});
+$('cameraButton').addEventListener('click',()=>scanLoop?stopScanner():startScanner());
+$('exitTabButton').addEventListener('click',exitCurrentTab);
+$('manualProductButton').addEventListener('click',()=>searchProductByName($('manualProductName').value));
+$('manualProductName').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();searchProductByName($('manualProductName').value)}});
+$('stockManualChoice').addEventListener('click',()=>selectPendingStockSource('manual'));
+$('stockEcerChoice').addEventListener('click',()=>selectPendingStockSource('ecer'));
+$('qtyMinus').addEventListener('click',()=>{if(!pendingProduct||pendingProduct.sent)return;pendingProduct.qty=Math.max(1,pendingProduct.qty-1);renderPending()});
+$('qtyPlus').addEventListener('click',()=>{if(!pendingProduct||pendingProduct.sent)return;pendingProduct.qty=Math.min(pendingProduct.available,pendingProduct.qty+1);renderPending()});
+$('sendButton').addEventListener('click',sendPendingProduct);
+$('finishButton').addEventListener('click',finishCurrentTab);
+
+onAuthStateChanged(auth,async user=>{
+ if(!user){
+  stopScanner();stopConnectionHeartbeat();
+  try{await updateConnection(false)}catch(error){console.warn('Status Scanner saat keluar belum tersimpan:',error)}
+  if(unsubscribeKasir)unsubscribeKasir();unsubscribeKasir=null;stopProdukKasirListener();kasirRef=null;tabs=[];activeTabId='';deviceId='';scannerSessionId='';
+  $('appPanel').classList.add('hidden');$('loginPanel').classList.remove('hidden');setConnection(false,'Belum login');return
+ }
+ try{
+  kasirRef=doc(db,'Kasir',user.uid);deviceId=getDeviceId();scannerSessionId=getScannerSessionId();
+  $('loginPanel').classList.add('hidden');$('appPanel').classList.remove('hidden');setConnection(true,'Akun toko terhubung');
+  await updateConnection(true);startConnectionHeartbeat();
+  installProdukKasirListener(user.uid).catch(error=>console.warn('Listener ProdukKasir Scanner gagal:',error));
+  await ensureDefaultTab();await adoptLegacyScannerSession();installStoreListener();
+ }catch(error){console.error(error);setConnection(false,'Gagal terhubung');alert('Scanner berhasil login tetapi gagal membaca Tab Kasir: '+(error?.message||'Periksa akses Firestore.'))}
+});
+window.addEventListener('pagehide',()=>{stopScanner();stopConnectionHeartbeat();updateConnection(false).catch(()=>{})});
+</script>
+</body>
+</html>
