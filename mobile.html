@@ -1985,6 +1985,7 @@ function clearProductCacheSnapshot(){try{localStorage.removeItem(PRODUCT_UI_CACH
 let cart=new Map(),cartSources=new Map(),discount=0,currentMobileMenu='kasir';
 // Gunakan lima tombol Tab Kasir yang memang sudah ada pada UI mobile asli.
 // Keranjang aktif selalu mengikuti tab yang dipilih, bukan tab Scanner terbaru.
+let mobileScannerCatalogReady=false;
 let mobileScannerActiveTabId='kasir-tab-1',mobileScannerActiveTabStatus='kosong',mobileScannerApplyingRemoteTabs=false,mobileScannerTabWriteTimer=null,mobileScannerTabsCache=Array.from({length:5},(_,index)=>({id:'kasir-tab-'+(index+1),name:'Transaksi '+(index+1),employeeName:'',status:'kosong',cart:[]})),mobileScannerSaleLockId='',mobileScannerPendingTabs=null;
 let mobileCashierTabDiscounts=new Map();
 let targetDirectoryHandle=null,productDirectoryHandle=null,productFolderReady=false,lastJsonSignature='',folderReadBusy=false;
@@ -2227,7 +2228,7 @@ function clearMobileProductRuntimeData(){
  // tidak memasukkan ulang elemen <img> lama ke cache setelah folder dihapus.
  try{document.getElementById('products')?.replaceChildren();}catch(_){}
  try{clearProductPhotoRuntimeCache();}catch(_){}
- lastJsonSignature='';productFolderInitialReadComplete=false;
+ lastJsonSignature='';productFolderInitialReadComplete=false;mobileScannerCatalogReady=false;
  window.__rekapinyuProdukKasirData=[];
  try{renderProducts();renderCart();}catch(_){}
 }
@@ -3128,10 +3129,19 @@ window.__rekapinyuApplyProdukKasirFirestoreToMobile=function(rows){
  window.__rekapinyuProdukKasirFirestoreData=rows;
  const signature=mobileFirestoreCatalogSignature(rows);
  const folderBlocked=!!productFolderBlockedUntilCreated;
+ mobileScannerCatalogReady=!productFolderReady||productFolderInitialReadComplete;
  if(folderBlocked){
+  mobileScannerCatalogReady=true;
   if(products.length)clearMobileProductRuntimeData();
   else{clearProductCacheSnapshot();renderProducts();renderCart();}
+  mobileScannerTabsCache=mobileScannerTabsCache.map((tab,index)=>({
+   ...tab,name:'Transaksi '+(index+1),employeeName:'',status:String(tab.status||'')==='proses'?'proses':'kosong',
+   operatorReserved:false,cart:[],lastSelectedAt:0
+  }));
   lastMobileFirestoreCatalogSignature=signature;
+  if(Array.isArray(mobileScannerPendingTabs)&&!mobileScannerSaleLockId){
+   const pending=mobileScannerPendingTabs;mobileScannerPendingTabs=null;applyMobileScannerTabs(pending);
+  }
   return;
  }
  const localProducts=productFolderReady?products.slice():[];
@@ -3179,10 +3189,58 @@ window.__rekapinyuApplyProdukKasirFirestoreToMobile=function(rows){
  const changed=signature!==lastMobileFirestoreCatalogSignature||nextProducts.length!==products.length;
  products=nextProducts;
  window.__rekapinyuProdukKasirData=products;
+ if(mobileScannerCatalogReady){
+ // Hapus referensi tab/keranjang ke produk yang sudah tidak ada di katalog aktif.
+ const staleTabUpdates=[];
+ mobileScannerTabsCache=mobileScannerTabsCache.map((tab,index)=>{
+  const rawCart=Array.isArray(tab?.cart)?tab.cart:[];
+  const validCart=normalizeMobileScannerCartItems(rawCart);
+  const status=String(tab?.status||'kosong');
+  const released=status==='kosong'||(status==='siap'&&!validCart.length)||(rawCart.length&&!validCart.length&&status!=='proses');
+  const cleaned={
+   ...tab,
+   cart:validCart,
+   status:released?'kosong':status,
+   name:released?'Transaksi '+(index+1):String(tab?.name||('Transaksi '+(index+1))),
+   employeeName:released?'':String(tab?.employeeName||''),
+   operatorReserved:validCart.length>0?tab?.operatorReserved===true||status==='siap':false,
+   lastSelectedAt:released?0:(Number(tab?.lastSelectedAt)||0)
+  };
+  const needsCloudCleanup=rawCart.length!==validCart.length||
+   String(status)!==String(cleaned.status)||
+   !!tab?.operatorReserved!==cleaned.operatorReserved||
+   (released&&(String(tab?.name||'')!==cleaned.name||String(tab?.employeeName||'')!==''||Number(tab?.lastSelectedAt)||0));
+  if(needsCloudCleanup)staleTabUpdates.push({...cleaned,updatedAt:tab?.updatedAt});
+  return cleaned;
+ });
+ staleTabUpdates.forEach(tab=>{
+  const writer=window.__rekapinyuPatchScannerKasirTabCloud;
+  if(typeof writer!=='function'||!tab.id)return;
+  writer(tab.id,{
+   name:String(tab.name||'Transaksi'),employeeName:String(tab.employeeName||''),
+   status:String(tab.status||'kosong'),operatorReserved:tab.operatorReserved===true,
+   cart:mobileScannerCartPayloadForTab(tab.cart||[]),
+   lastSelectedAt:Number(tab.lastSelectedAt)||0,updatedAt:new Date().toISOString()
+  },{expectedUpdatedAt:tab.updatedAt}).catch(error=>console.warn('Keranjang tab yang berisi produk terhapus gagal dibersihkan:',error));
+ });
+ }
  lastMobileFirestoreCatalogSignature=signature;
  if(productFolderReady&&isProductStorageReady())persistProductCacheSnapshot();
  else clearProductCacheSnapshot();
  if(changed){renderProducts();renderCart();}
+ // Proses snapshot tab yang menunggu katalog agar item yang sudah dihapus tidak dipulihkan.
+ if(Array.isArray(mobileScannerPendingTabs)&&!mobileScannerSaleLockId){
+  const pending=mobileScannerPendingTabs;mobileScannerPendingTabs=null;applyMobileScannerTabs(pending);
+ }else{
+  const activeTab=getMobileCashierTab(mobileScannerActiveTabId);
+  if(activeTab&&String(activeTab.status||'')==='siap'&&!activeTab.cart.length){
+   activeTab.status='kosong';activeTab.name='Transaksi '+(mobileScannerTabsCache.indexOf(activeTab)+1);
+   activeTab.employeeName='';activeTab.operatorReserved=false;activeTab.lastSelectedAt=0;
+   const writer=window.__rekapinyuPatchScannerKasirTabCloud;
+   if(typeof writer==='function')writer(activeTab.id,{name:activeTab.name,employeeName:'',status:'kosong',operatorReserved:false,cart:[],lastSelectedAt:0,updatedAt:new Date().toISOString()},{expectedUpdatedAt:activeTab.updatedAt}).catch(error=>console.warn('Tab kosong gagal disinkronkan:',error));
+  }
+  renderMobileCashierTabs();
+ }
  // Render kartu dahulu. Baru setelah itu JSON lokal ditulis, dan penulisan ini
  // tidak mengirim balik data ke Firestore karena sumbernya memang listener cloud.
  if(productFolderReady&&isProductStorageReady())queueMobileFirestoreProductsToJson(false);
@@ -3206,6 +3264,21 @@ function findProductByBarcode(value){
  const code=String(value||'').trim().toLowerCase();
  if(!code)return null;
  return products.find(product=>getProductBarcodes(product).some(item=>item.toLowerCase()===code))||null;
+}
+function normalizeMobileScannerCartItems(items){
+ return (Array.isArray(items)?items:[]).map(item=>{
+  const codes=(Array.isArray(item?.usedBarcodes)?item.usedBarcodes:[]).map(value=>String(value||'').trim()).filter(Boolean);
+  const code=String(item?.barcode||codes[0]||'').trim();
+  const name=String(item?.name||item?.nama||item?.productName||'').trim();
+  const unit=String(item?.unit||item?.satuan||'').trim();
+  const sameNameVariant=products.find(product=>
+   String(product.name||'').trim().toLocaleLowerCase('id')===name.toLocaleLowerCase('id')&&
+   (!unit||String(product.unit||'Bungkus')===unit)
+  );
+  const product=findProductById(item?.id)||(code?findProductByBarcode(code):null)||sameNameVariant||null;
+  if(!product)return null;
+  return {...item,id:String(product.id),name:String(product.name||name),unit:String(unit||product.unit||'Bungkus')};
+ }).filter(Boolean);
 }
 function getProductBarcodeRows(product){
  if(!product)return [];
@@ -3260,8 +3333,7 @@ function mobileScannerCartPayload(){
 function mobileScannerStatusOf(tab){
  const status=String(tab?.status||'kosong');
  const hasCart=Array.isArray(tab?.cart)&&tab.cart.length>0;
- // Reservasi manual lokal tidak dianggap kosong saat keranjangnya sedang menunggu sinkronisasi.
- if(status==='siap'&&!hasCart&&tab?.operatorReserved!==true)return 'kosong';
+ if(status==='siap'&&!hasCart)return 'kosong';
  return status;
 }
 function getMobileCashierTab(tabId){
@@ -3388,78 +3460,71 @@ async function selectMobileCashierTab(tabId){
 }
 function applyMobileScannerTabs(rawTabs){
  if(!Array.isArray(rawTabs))return;
- const localTabsBeforeRemote=mobileScannerTabsCache.slice();
- const activeLocalPayload=mobileScannerCartPayload();
- const previousActive=localTabsBeforeRemote.find(tab=>String(tab?.id||'')===String(mobileScannerActiveTabId||''))||null;
- const remoteActive=rawTabs.find(tab=>String(tab?.id||'')===String(mobileScannerActiveTabId||''));
- const remoteActiveStatus=String(remoteActive?.status||'kosong');
- const remoteActiveCart=Array.isArray(remoteActive?.cart)?remoteActive.cart:[];
- const localActiveManualCart=!!previousActive&&previousActive.operatorReserved===true&&(
-  (Array.isArray(previousActive.cart)&&previousActive.cart.length>0)||activeLocalPayload.length>0
- );
- const staleActiveReservation=remoteActiveStatus==='siap'&&!remoteActiveCart.length&&!localActiveManualCart;
- const remoteActiveReleased=!!remoteActive&&(
-  (remoteActiveStatus==='kosong'&&!localActiveManualCart)||staleActiveReservation
- );
- const previousActiveOccupied=mobileScannerActiveTabStatus!=='kosong'||!!(previousActive&&(mobileScannerStatusOf(previousActive)!=='kosong'||(Array.isArray(previousActive.cart)&&previousActive.cart.length)));
- const activeTabReleased=remoteActiveReleased&&previousActiveOccupied;
- const tabsToRestoreCloud=[];
- mobileScannerTabsCache=(rawTabs.length?[...rawTabs]:Array.from({length:5},(_,index)=>({id:'kasir-tab-'+(index+1),name:'Transaksi '+(index+1),employeeName:'',status:'kosong',cart:[]}))).map((tab,index)=>{
-  const id=String(tab?.id||'');
-  const status=String(tab?.status||'kosong');
-  const remoteCart=Array.isArray(tab?.cart)?tab.cart:[];
-  const existingLocal=localTabsBeforeRemote.find(local=>String(local?.id||'')===id)||null;
-  const activePayloadForTab=id===String(mobileScannerActiveTabId||'')?activeLocalPayload:[];
-  const localCart=activePayloadForTab.length?activePayloadForTab:(Array.isArray(existingLocal?.cart)?existingLocal.cart:[]);
-  const preserveLocalOperatorCart=!!existingLocal&&existingLocal.operatorReserved===true&&localCart.length>0&&!remoteCart.length&&['kosong','siap'].includes(status);
-  if(preserveLocalOperatorCart){
-   const preserved={
-    ...tab,...existingLocal,
-    id,
-    name:String(existingLocal.name||tab.name||('Transaksi '+(index+1))),
-    employeeName:String(existingLocal.employeeName||''),
-    status:'siap',operatorReserved:true,cart:localCart,
-    lastSelectedAt:Number(existingLocal.lastSelectedAt)||Number(tab.lastSelectedAt)||0,
-    updatedAt:tab.updatedAt
-   };
-   tabsToRestoreCloud.push({tab:preserved,expectedUpdatedAt:tab.updatedAt});
-   return preserved;
-  }
-  const staleReservation=status==='siap'&&!remoteCart.length;
-  const released=(status==='kosong'&&!remoteCart.length)||staleReservation;
-  if(released){
-   const match=id.match(/^kasir-tab-(\d+)$/),number=match?Number(match[1]):index+1;
-   return {...tab,name:'Transaksi '+number,employeeName:'',status:'kosong',operatorReserved:false,cart:[],lastSelectedAt:0};
-  }
-  return {...tab,operatorReserved:tab?.operatorReserved===true&&remoteCart.length>0,cart:remoteCart};
+ if(!mobileScannerCatalogReady){mobileScannerPendingTabs=rawTabs;return;}
+ if(mobileScannerSaleLockId){mobileScannerPendingTabs=rawTabs;renderMobileCashierTabs();return;}
+ const sourceTabs=rawTabs.length?rawTabs:Array.from({length:5},(_,index)=>({
+  id:'kasir-tab-'+(index+1),name:'Transaksi '+(index+1),employeeName:'',status:'kosong',cart:[]
+ }));
+ const tabsToResetCloud=[];
+ const activeId=String(mobileScannerActiveTabId||'');
+ const activeLocal=getMobileCashierTab(activeId);
+ const activeLocalCart=normalizeMobileScannerCartItems(mobileScannerCartPayload());
+ const hasPendingLocalWrite=!!mobileScannerTabWriteTimer;
+ mobileScannerTabsCache=sourceTabs.slice(0,5).map((tab,index)=>{
+  const id=String(tab?.id||'kasir-tab-'+(index+1));
+  const defaultName='Transaksi '+(index+1);
+  const remoteStatus=String(tab?.status||'kosong');
+  const rawCart=Array.isArray(tab?.cart)?tab.cart:[];
+  const validCart=normalizeMobileScannerCartItems(rawCart);
+  const preservePendingLocal=id===activeId&&hasPendingLocalWrite&&activeLocalCart.length>0&&!validCart.length&&['kosong','siap'].includes(remoteStatus);
+  const cart=preservePendingLocal?activeLocalCart:validCart;
+  const released=!preservePendingLocal&&(
+   remoteStatus==='kosong'||
+   (remoteStatus==='siap'&&!cart.length)||
+   (rawCart.length>0&&!cart.length&&remoteStatus!=='proses')
+  );
+  const status=released?'kosong':(['proses','siap'].includes(remoteStatus)?remoteStatus:(cart.length?'siap':'kosong'));
+  const cleaned={
+   ...tab,id,
+   name:released?defaultName:String(tab?.name||defaultName),
+   employeeName:released?'':String(tab?.employeeName||''),
+   status,
+   operatorReserved:cart.length>0?(tab?.operatorReserved===true||status==='siap'):false,
+   cart,
+   lastSelectedAt:released?0:(Number(tab?.lastSelectedAt)||0)
+  };
+  const changed=rawCart.length!==cart.length||
+   !!tab?.operatorReserved!==cleaned.operatorReserved||
+   String(tab?.status||'kosong')!==cleaned.status||
+   (released&&(String(tab?.name||'')!==cleaned.name||String(tab?.employeeName||'')!==''||Number(tab?.lastSelectedAt)||0));
+  if(rawTabs.length&&changed&&!preservePendingLocal)tabsToResetCloud.push({...cleaned,updatedAt:tab?.updatedAt});
+  return cleaned;
  }).sort((a,b)=>{
   const numberOf=tab=>{const match=String(tab?.id||'').match(/^kasir-tab-(\d+)/);return match?Number(match[1]):9999};
   return numberOf(a)-numberOf(b);
  });
- if(mobileScannerSaleLockId){mobileScannerPendingTabs=rawTabs;renderMobileCashierTabs();return;}
- if(!mobileScannerTabsCache.some(tab=>String(tab.id||'')===String(mobileScannerActiveTabId||''))){
+ if(!mobileScannerTabsCache.length){
+  mobileScannerTabsCache=Array.from({length:5},(_,index)=>({id:'kasir-tab-'+(index+1),name:'Transaksi '+(index+1),employeeName:'',status:'kosong',operatorReserved:false,cart:[],lastSelectedAt:0}));
+ }
+ if(!mobileScannerTabsCache.some(tab=>String(tab.id||'')===activeId)){
   mobileScannerActiveTabId=String(mobileScannerTabsCache[0]?.id||'kasir-tab-1');
  }
  const active=getMobileCashierTab(mobileScannerActiveTabId);
  mobileScannerActiveTabStatus=active?mobileScannerStatusOf(active):'kosong';
+ if(String(active?.id||'')===activeId&&!activeLocalCart.length) {
+  clearTimeout(mobileScannerTabWriteTimer);mobileScannerTabWriteTimer=null;
+ }
  renderMobileCashierTabs();
- // Pemulihan hanya menulis tab manual yang lokalnya masih berisi produk,
- // dengan versi updatedAt dari snapshot agar tidak menimpa klaim Scanner yang lebih baru.
- tabsToRestoreCloud.forEach(({tab,expectedUpdatedAt})=>{
-  // Tab aktif yang sudah memiliki timer sinkronisasi akan dipulihkan oleh timer itu sendiri.
-  if(String(tab.id)===String(mobileScannerActiveTabId)&&mobileScannerTabWriteTimer)return;
+ tabsToResetCloud.forEach(tab=>{
   const writer=window.__rekapinyuPatchScannerKasirTabCloud;
   if(typeof writer!=='function')return;
   writer(tab.id,{
    name:String(tab.name||'Transaksi'),employeeName:String(tab.employeeName||''),
-   status:'siap',operatorReserved:true,cart:tab.cart,
+   status:String(tab.status||'kosong'),operatorReserved:tab.operatorReserved===true,
+   cart:mobileScannerCartPayloadForTab(tab.cart||[]),
    lastSelectedAt:Number(tab.lastSelectedAt)||0,updatedAt:new Date().toISOString()
-  },{expectedUpdatedAt}).catch(error=>console.warn('Keranjang manual tab Mobile dipertahankan; sinkronisasi ulang tertunda:',error));
+  },{expectedUpdatedAt:tab.updatedAt}).catch(error=>console.warn('Tab Kasir yang sudah kosong gagal disinkronkan:',error));
  });
- // Status kosong dari Scanner hanya mengosongkan tab aktif bila tidak ada
- // keranjang manual lokal yang sedang menunggu sinkronisasi.
- if(activeTabReleased){clearTimeout(mobileScannerTabWriteTimer);mobileScannerTabWriteTimer=null;}
- if(mobileScannerTabWriteTimer&&!activeTabReleased)return;
  mobileScannerApplyingRemoteTabs=true;
  try{
   if(active&&mobileScannerActiveTabStatus==='kosong'){
@@ -3469,6 +3534,15 @@ function applyMobileScannerTabs(rawTabs){
   loadMobileCartFromTab(active);
   renderCart();
  }finally{mobileScannerApplyingRemoteTabs=false;}
+}
+function mobileScannerCartPayloadForTab(items){
+ return normalizeMobileScannerCartItems(items).map(item=>({
+  ...item,
+  id:String(item.id),
+  name:String(item.name||''),
+  unit:String(item.unit||'Bungkus'),
+  qty:Math.max(1,Math.floor(Number(item.qty)||1))
+ }));
 }
 // Tab 1–5 sudah ada pada desain mobile. Aktifkan kontrolnya tanpa mengganti markup atau layout.
 document.querySelectorAll('.mobile-cashier-tabs .mobile-cashier-tab').forEach((button,index)=>{
@@ -3626,6 +3700,28 @@ async function hydrateCartProductPhotos(){
  }
 }
 function renderCart(){
+ if(mobileScannerCatalogReady){
+  let removed=false;
+  for(const [key] of [...cart.entries()]){
+   const meta=getCartLineMeta(key);
+   if(!findProductById(meta.productId??key)){
+    cart.delete(key);cartSources.delete(key);removed=true;
+   }
+  }
+  if(removed&&!mobileScannerApplyingRemoteTabs&&!mobileScannerSaleLockId){
+   const active=getMobileCashierTab(mobileScannerActiveTabId);
+   if(active){
+    active.cart=mobileScannerCartPayload();
+    if(!active.cart.length&&String(active.status||'')!=='proses'){
+     active.status='kosong';active.name='Transaksi '+(mobileScannerTabsCache.indexOf(active)+1);
+     active.employeeName='';active.operatorReserved=false;active.lastSelectedAt=0;
+     mobileScannerActiveTabStatus='kosong';
+    }
+   }
+   renderMobileCashierTabs();
+   scheduleMobileScannerTabSync();
+  }
+ }
  const entries=[...cart.entries()];
  const compactDrawer=window.matchMedia('(orientation: landscape) and (max-width: 1100px)').matches||(document.body.classList.contains('mobile-cashier-menu')&&window.matchMedia('(orientation: portrait) and (max-width: 1100px)').matches);
  document.getElementById('cart').innerHTML=entries.length?entries.map(([key,qty])=>{
@@ -4146,7 +4242,7 @@ async function chooseProductTargetFolder(){
   try{localStorage.setItem(PHONE_FOLDER_WAS_SELECTED_KEY,'1');}catch(_){}
   targetDirectoryHandle={name:phoneFolderName};
   productDirectoryHandle={name:'Produk Kasir'};
-  productFolderInitialReadComplete=false;productFolderReady=true;lastJsonSignature='';
+  productFolderInitialReadComplete=false;productFolderReady=true;mobileScannerCatalogReady=false;lastJsonSignature='';
   updateProductFolderButton(targetDirectoryHandle);
   await refreshProductsFromFolder(true,true);
   window.__rekapinyuApplyProdukKasirFirestoreToMobile?.(window.__rekapinyuProdukKasirFirestoreData||[]);
