@@ -5275,8 +5275,10 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
           (product.barcode?[{code:product.barcode,stock:Number(product.barcodeStock??product.stockBarcode)||0}]:[]));
         const meta={
           NamaProduk:name,Satuan:unit,KategoriProduk:String(product.category||product.KategoriProduk||product.Kategori||'Lainnya'),
-          Hpp:Math.round(Math.max(0,Number(product.cost??product.grosir??product.hpp)||0)*1000),
-          HargaJual:Math.round(Math.max(0,Number(product.price??product.hargaJual)||0)*1000),
+          // Samakan format Firestore dengan Desktop: nilai internal Mobile
+          // (ribuan Rupiah) dikonversi kembali ke Rupiah lalu dikali skala 1.000.
+          Hpp:Math.round(Math.max(0,Number(product.cost??product.grosir??product.hpp)||0)*1000000),
+          HargaJual:Math.round(Math.max(0,Number(product.price??product.hargaJual)||0)*1000000),
           HargaSkala:1000
         };
         writes.push({ref:doc(db,'ProdukKasir',owner,'StokManual',key),payload:{...meta,Stok:manualStock,updatedAt:serverTimestamp()}});
@@ -5319,6 +5321,10 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
       const state={manual:null,ecer:null,barcode:null};
       let lastRealtimeSignature='';
       const stamp=value=>{if(value?.toMillis)return value.toMillis();if(value?.seconds)return value.seconds*1000;const n=Date.parse(value||'');return Number.isFinite(n)?n:0};
+      // Nilai internal Mobile memakai satuan ribuan Rupiah. Desktop menyimpan
+      // Hpp/HargaJual sebagai Rupiah x 1.000; data Mobile lama mungkin masih
+      // bernilai Rupiah biasa. Tangani kedua format tanpa mengalikan ulang.
+      const firestoreAmountToMobileUi=value=>{const amount=Math.max(0,Number(value)||0);return amount>=1000000?amount/1000000:amount/1000};
       const build=()=>{
         if(Object.values(state).some(value=>value===null))return;
         const rows=new Map();
@@ -5328,10 +5334,10 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
           if(!name)return null;
           const key=rekapinyuMobileCatalogProductKey({name,unit});
           let row=rows.get(key);
-          if(!row){row={id:String(data?.ProductId||documentId||key),productId:String(data?.ProductId||documentId||key),name,unit,category:String(data?.KategoriProduk||data?.Kategori||data?.category||'Lainnya'),cost:Math.max(0,Number(data?.Hpp??0)||0)/1000,price:Math.max(0,Number(data?.HargaJual??0)||0)/1000,manualStock:0,ecerStock:0,barcodeStocks:[],hasStockData:true,hasBarcodeData:false,_codes:new Map()};rows.set(key,row)}
+          if(!row){row={id:String(data?.ProductId||documentId||key),productId:String(data?.ProductId||documentId||key),name,unit,category:String(data?.KategoriProduk||data?.Kategori||data?.category||'Lainnya'),cost:firestoreAmountToMobileUi(data?.Hpp??0),price:firestoreAmountToMobileUi(data?.HargaJual??0),manualStock:0,ecerStock:0,barcodeStocks:[],hasStockData:true,hasBarcodeData:false,_codes:new Map()};rows.set(key,row)}
           else{
-            if(data?.Hpp!==undefined)row.cost=Math.max(0,Number(data.Hpp)||0)/1000;
-            if(data?.HargaJual!==undefined)row.price=Math.max(0,Number(data.HargaJual)||0)/1000;
+            if(data?.Hpp!==undefined)row.cost=firestoreAmountToMobileUi(data.Hpp);
+            if(data?.HargaJual!==undefined)row.price=firestoreAmountToMobileUi(data.HargaJual);
             if(data?.KategoriProduk||data?.Kategori||data?.category)row.category=String(data.KategoriProduk||data.Kategori||data.category);
           }
           return row;
