@@ -8480,6 +8480,9 @@ window.__rekapinyuPatchScannerKasirTabCloud=async function(tabId,patch={},option
     const tabs=Array.isArray(setting.ScannerKasirTabs)?setting.ScannerKasirTabs.map(tab=>({...tab})) : [];
     const id=String(tabId||'').trim();
     let index=tabs.findIndex(tab=>String(tab.id||'')===id);
+    if(index>=0&&Object.prototype.hasOwnProperty.call(options,'expectedUpdatedAt')&&JSON.stringify(tabs[index].updatedAt)!==JSON.stringify(options.expectedUpdatedAt)){
+      throw new Error('Tab sudah berubah dari Scanner atau perangkat lain. Keranjang lokal tidak menimpa perubahan terbaru.');
+    }
     if(options.action==='seed'||options.action==='create'){
       if(index<0&&id){tabs.push({...patch,id,cart:Array.isArray(patch.cart)?patch.cart:[],status:patch.status||'kosong'});}
       else if(index>=0&&options.action==='seed'){}
@@ -11568,6 +11571,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       return;
     }
     const scannerTabsToSeed=[];
+    const scannerTabsToRestoreCloud=[];
     applyingRemoteScannerTabs=true;
     try{
       const currentId=String(kasirActiveTransactionTabId||'');
@@ -11581,7 +11585,26 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
         const operatorReserved=remote?.operatorReserved===true;
         const defaultName='Transaksi '+(index+1);
         const remoteCart=Array.isArray(remote?.cart)?remote.cart:[];
-        // Tab berstatus siap tanpa isi keranjang dikembalikan ke keadaan kosong.
+        const localCart=Array.isArray(existing?.cart)?existing.cart:[];
+        // Jika tab manual lokal sudah berisi produk, jangan biarkan snapshot
+        // pelepasan tab Scanner lain mengosongkan tab ini saat penulisan masih tertunda.
+        const preserveLocalOperatorCart=!!existing&&existing.operatorReserved===true&&localCart.length>0&&!remoteCart.length&&['kosong','siap'].includes(remoteStatus);
+        if(preserveLocalOperatorCart){
+          const tab={
+            ...remote,...existing,
+            id:String(remote.id),
+            name:String(existing.name||remote.name||defaultName),
+            status:'siap',operatorReserved:true,
+            employeeName:String(existing.employeeName||''),
+            cart:localCart,
+            lastSelectedAt:Number(existing.lastSelectedAt)||Number(remote.lastSelectedAt)||0,
+            updatedAt:remote.updatedAt
+          };
+          scannerTabsToRestoreCloud.push({tab,expectedUpdatedAt:remote.updatedAt});
+          return tab;
+        }
+        // Tab siap tanpa keranjang hanya dianggap selesai/kosong bila tidak ada
+        // keranjang manual lokal yang sedang menunggu sinkronisasi.
         const staleReadyWithoutCart=remoteStatus==='siap'&&!remoteCart.length;
         const released=remoteStatus==='kosong'||staleReadyWithoutCart;
         const effectiveRemoteStatus=released?'kosong':remoteStatus;
@@ -11620,6 +11643,15 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       renderKasirTransactionTabs();renderCart();
     }finally{applyingRemoteScannerTabs=false;}
     scannerTabsToResetCloud.forEach(tab=>queueScannerTabCloudWrite(tab,{immediate:true}));
+    scannerTabsToRestoreCloud.forEach(({tab,expectedUpdatedAt})=>{
+      const writer=window.__rekapinyuPatchScannerKasirTabCloud;
+      if(typeof writer!=='function')return;
+      writer(tab.id,{
+        name:String(tab.name||'Transaksi'),employeeName:String(tab.employeeName||''),
+        status:'siap',operatorReserved:true,cart:scannerCartToCloud(tab.cart||[]),
+        lastSelectedAt:Number(tab.lastSelectedAt)||0,updatedAt:new Date().toISOString()
+      },{expectedUpdatedAt}).catch(error=>console.warn('Keranjang manual tab Kasir dipertahankan; sinkronisasi ulang tertunda:',error));
+    });
     scannerTabsToSeed.forEach(tab=>queueScannerTabCloudWrite(tab,{action:'seed'}));
   }
   document.addEventListener('rekapinyu:scanner-tabs-updated',event=>applyRemoteScannerKasirTabs(event?.detail?.tabs));
