@@ -8268,7 +8268,7 @@ function updateUserAvatarUI() {
 <script type="module" id="rekapinyu-firebase-final-schema">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js";
 import { getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,updateProfile,setPersistence,browserLocalPersistence } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
-import { getFirestore,collection,query,where,limit,getDocs,doc,getDoc,setDoc,deleteDoc,deleteField,onSnapshot,serverTimestamp,orderBy,startAfter,runTransaction,writeBatch } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
+import { getFirestore,collection,query,where,limit,getDocs,doc,getDoc,setDoc,deleteDoc,onSnapshot,serverTimestamp,orderBy,startAfter,runTransaction,writeBatch } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { getStorage,ref,uploadBytes,getDownloadURL } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-storage.js";
 
@@ -8447,7 +8447,7 @@ window.__rekapinyuSyncProdukKasirCatalogCollections=async function(rows,knownOwn
     const baseline=baselineByKey.get(key)||null;
     const baselineManual=baseline?Math.max(0,Math.floor(Number(baseline.manualStock)||0)):null;
     const baselineEcer=baseline?Math.max(0,Math.floor(Number(baseline.ecerStock)||0)):null;
-    const meta={NamaProduk:name,Satuan:unit,KategoriProduk:String(product.category||product.KategoriProduk||product.Kategori||'Lainnya'),Hpp:Math.round(Math.max(0,Number(product.cost??product.grosir??product.hpp)||0)*1000),HargaJual:Math.round(Math.max(0,Number(product.price??product.hargaJual)||0)*1000),HargaSkala:1000,photo:deleteField(),photoFile:deleteField(),photoFileName:deleteField(),nama_file_foto:deleteField(),namaFileFoto:deleteField(),fotoFile:deleteField(),imageFile:deleteField(),updatedAt:serverTimestamp()};
+    const meta={NamaProduk:name,Satuan:unit,KategoriProduk:String(product.category||product.KategoriProduk||product.Kategori||'Lainnya'),Hpp:Math.round(Math.max(0,Number(product.cost??product.grosir??product.hpp)||0)*1000),HargaJual:Math.round(Math.max(0,Number(product.price??product.hargaJual)||0)*1000),HargaSkala:1000,updatedAt:serverTimestamp()};
     const manualPayload={...meta};
     if(!baseline||manualStock!==baselineManual)manualPayload.Stok=manualStock;
     writes.push({ref:doc(db,'ProdukKasir',owner,'StokManual',key),payload:manualPayload});
@@ -12251,7 +12251,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     if(typeof window.__rekapinyuResolveProdukKasirPhoto==='function'){
       list.forEach(group=>{
         const p=group.product;
-        const photoFileName=String(p.photoFileName||p.photoFile||p.nama_file_foto||p.namaFileFoto||p.fotoFile||p.imageFile||group.variants.map(v=>v.photoFileName||v.photoFile||v.nama_file_foto||v.namaFileFoto||v.fotoFile||v.imageFile).find(Boolean)||fileNameForProduct(p.name));
+        const photoFileName=String(p.photoFileName||p.photoFile||p.nama_file_foto||p.namaFileFoto||p.fotoFile||p.imageFile||group.variants.map(v=>v.photoFileName||v.photoFile||v.nama_file_foto||v.namaFileFoto||v.fotoFile||v.imageFile).find(Boolean)||'');
         const node=grid.querySelector(`[data-kasir-local-photo="${CSS.escape(String(p.id))}"]`);
         if(!node)return;
         const cached=window.__rekapinyuGetProdukKasirPhotoUrl?.(photoFileName);
