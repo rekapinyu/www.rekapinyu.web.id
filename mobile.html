@@ -1692,6 +1692,19 @@ body.mobile-product-menu .rekapinyu-grid-card .product-admin-actions button {pos
 }
 </style>
 
+<style id="mobile-karyawan-shift-tab-ui">
+.mobile-settings-employee-tabs{display:flex;gap:8px;margin:0 0 14px;padding:5px;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:13px}
+.mobile-settings-employee-tabs button{flex:1;min-height:40px;border:0;border-radius:9px;background:transparent;color:#64748b;font-size:12px;font-weight:850}
+.mobile-settings-employee-tabs button.is-active{background:#fff;color:#0f766e;box-shadow:0 2px 8px #0f172a12}
+.mobile-settings-employee-panel{display:none}.mobile-settings-employee-panel.is-active{display:block}
+.mobile-employee-list-label{display:block;margin:13px 0 7px;color:#475569;font-size:11px;font-weight:700}
+.mobile-employee-list{max-height:220px;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:7px;margin:0 0 12px;padding-right:2px}
+.mobile-employee-row{min-height:40px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;color:#1e293b;font-size:12px;font-weight:700}
+.mobile-employee-row button{width:28px;height:28px;flex:0 0 28px;border:0;border-radius:8px;background:#fee2e2;color:#b91c1c;font-size:18px;font-weight:800;line-height:1}
+.mobile-employee-empty{padding:16px 8px;text-align:center;color:#94a3b8;font-size:11px}
+.mobile-employee-save{width:100%;min-height:42px;border:0;border-radius:11px;background:#0f766e;color:#fff;font-size:12px;font-weight:850}
+.mobile-employee-save:disabled{opacity:.55}
+</style>
 </head>
 <body>
 <div class="stage">
@@ -1794,16 +1807,32 @@ body.mobile-product-menu .rekapinyu-grid-card .product-admin-actions button {pos
   </section>
 
   <section class="settings-card" aria-labelledby="settingsEmployeeTitle">
-    <div class="settings-card-heading"><span class="material-symbols-rounded">groups</span><div><h3 id="settingsEmployeeTitle">Pengaturan Karyawan & Jam Shift</h3><p>Atur dua karyawan dan jam kerja masing-masing shift.</p></div></div>
-    <div class="settings-shift-block">
-      <h4>Karyawan Shift 1</h4>
-      <label>Nama Karyawan<input id="settingsEmployee1" type="text" maxlength="50" placeholder="Nama karyawan shift 1"></label>
-      <div class="settings-time-grid"><label>Jam Mulai<input id="settingsShift1Start" type="time" value="06:00"></label><label>Jam Selesai<input id="settingsShift1End" type="time" value="14:00"></label></div>
+    <div class="settings-card-heading"><span class="material-symbols-rounded">groups</span><div><h3 id="settingsEmployeeTitle">Pengaturan SHIFT & TAB Karyawan</h3><p>Kelola jadwal shift dan daftar nama karyawan toko.</p></div></div>
+    <div class="mobile-settings-employee-tabs" role="tablist" aria-label="Pengaturan SHIFT dan TAB">
+      <button type="button" class="is-active" data-mobile-settings-tab="shift">SHIFT</button>
+      <button type="button" data-mobile-settings-tab="tab">TAB</button>
     </div>
-    <div class="settings-shift-block">
-      <h4>Karyawan Shift 2</h4>
-      <label>Nama Karyawan<input id="settingsEmployee2" type="text" maxlength="50" placeholder="Nama karyawan shift 2"></label>
-      <div class="settings-time-grid"><label>Jam Mulai<input id="settingsShift2Start" type="time" value="14:00"></label><label>Jam Selesai<input id="settingsShift2End" type="time" value="22:00"></label></div>
+    <div class="mobile-settings-employee-panel is-active" data-mobile-settings-content="shift">
+      <div class="settings-shift-block">
+        <h4>Karyawan Shift 1</h4>
+        <label>Nama Karyawan<input id="settingsEmployee1" type="text" list="mobileShiftEmployeeOptions" maxlength="50" placeholder="Nama karyawan shift 1"></label>
+        <div class="settings-time-grid"><label>Jam Mulai<input id="settingsShift1Start" type="time" value="06:00"></label><label>Jam Selesai<input id="settingsShift1End" type="time" value="14:00"></label></div>
+      </div>
+      <div class="settings-shift-block">
+        <h4>Karyawan Shift 2</h4>
+        <label>Nama Karyawan<input id="settingsEmployee2" type="text" list="mobileShiftEmployeeOptions" maxlength="50" placeholder="Nama karyawan shift 2"></label>
+        <div class="settings-time-grid"><label>Jam Mulai<input id="settingsShift2Start" type="time" value="14:00"></label><label>Jam Selesai<input id="settingsShift2End" type="time" value="22:00"></label></div>
+      </div>
+      <datalist id="mobileShiftEmployeeOptions"></datalist>
+    </div>
+    <div class="mobile-settings-employee-panel" data-mobile-settings-content="tab">
+      <div class="settings-shift-block">
+        <h4>Pengaturan Tambah Karyawan</h4>
+        <label>Nama<input id="mobileEmployeeName" type="text" maxlength="100" autocomplete="off" placeholder="Masukkan nama karyawan"></label>
+        <label class="mobile-employee-list-label">Daftar Nama Karyawan</label>
+        <div id="mobileEmployeeList" class="mobile-employee-list"><div class="mobile-employee-empty">Memuat daftar karyawan...</div></div>
+        <button type="button" id="mobileEmployeeSaveButton" class="mobile-employee-save">Simpan</button>
+      </div>
     </div>
   </section>
 
@@ -7947,5 +7976,35 @@ body.mobile-cashier-menu .rekapinyu-card-top .productpic .product-placeholder-ic
 }
 </style>
 
+<script type="module" id="mobile-karyawan-shift-firestore-controller">
+import {getApps,getApp,initializeApp} from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js';
+import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
+import {getFirestore,doc,collection,onSnapshot,setDoc,deleteDoc,writeBatch,serverTimestamp,getDoc} from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
+const firebaseConfig={apiKey:'AIzaSyAyzAV68m4BRtwmn0iu2vDplZaJ9r_uQVk',authDomain:'rekapinyu.firebaseapp.com',databaseURL:'https://rekapinyu-default-rtdb.asia-southeast1.firebasedatabase.app',projectId:'rekapinyu',storageBucket:'rekapinyu.firebasestorage.app',messagingSenderId:'835450919713',appId:'1:835450919713:web:818f9f48c5b05330d67c60',measurementId:'G-4KSJC9ENH8'};
+const app=getApps().length?getApp():initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app),$=id=>document.getElementById(id);
+let ownerUid='',unsubTab=null,unsubShiftNames=null,unsubShiftConfig=null,tabRows=[],shiftRows=[];
+const cleanName=v=>String(v||'').trim().replace(/\s+/g,' '),norm=v=>cleanName(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('id-ID'),keyFor=v=>'emp_'+encodeURIComponent(norm(v)).replace(/%/g,'_').slice(0,180);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function renderList(){const box=$('mobileEmployeeList');if(!box)return;box.innerHTML=tabRows.length?tabRows.map(row=>`<div class="mobile-employee-row"><span>${esc(row.name)}</span><button type="button" data-mobile-remove-employee="${esc(row.id)}" aria-label="Hapus ${esc(row.name)}">×</button></div>`).join(''):'<div class="mobile-employee-empty">Belum ada nama karyawan.</div>'}
+function renderShiftNames(){const list=$('mobileShiftEmployeeOptions');if(list)list.innerHTML=shiftRows.map(row=>`<option value="${esc(row.name)}"></option>`).join('')}
+function applyShiftConfig(data){if(!data)return;const a=data.SHIFT1||data.shift1||{},b=data.SHIFT2||data.shift2||{};const vals={settingsEmployee1:a.NamaKaryawan??a.employee??'',settingsShift1Start:a.JamMulai??a.start??'06:00',settingsShift1End:a.JamSelesai??a.end??'14:00',settingsEmployee2:b.NamaKaryawan??b.employee??'',settingsShift2Start:b.JamMulai??b.start??'14:00',settingsShift2End:b.JamSelesai??b.end??'22:00'};Object.entries(vals).forEach(([id,v])=>{const el=$(id);if(el)el.value=String(v||'')});try{window.saveRekapinyuKasirSettings?.()}catch{}}
+function listenOwner(uid){[unsubTab,unsubShiftNames,unsubShiftConfig].forEach(fn=>{try{fn?.()}catch{}});ownerUid=uid;
+ unsubTab=onSnapshot(collection(db,'Karyawan',uid,'TAB'),snap=>{tabRows=snap.docs.map(x=>({id:x.id,name:cleanName(x.data()?.NamaKaryawan??x.data()?.namaKaryawan)})).filter(x=>x.name).sort((a,b)=>a.name.localeCompare(b.name,'id'));renderList()},err=>console.error('Listener Karyawan/TAB Mobile gagal:',err));
+ unsubShiftNames=onSnapshot(collection(db,'Karyawan',uid,'SHIFT'),snap=>{shiftRows=snap.docs.map(x=>({id:x.id,name:cleanName(x.data()?.NamaKaryawan??x.data()?.namaKaryawan)})).filter(x=>x.name).sort((a,b)=>a.name.localeCompare(b.name,'id'));renderShiftNames()},err=>console.error('Listener Karyawan/SHIFT Mobile gagal:',err));
+ unsubShiftConfig=onSnapshot(doc(db,'SHIFT',uid),snap=>{if(snap.exists())applyShiftConfig(snap.data()||{})},err=>console.error('Listener SHIFT Mobile gagal:',err));
+ // Pertahankan nama/jadwal dari penyimpanan lokal lama dengan memindahkannya ke Firestore satu kali.
+ setTimeout(async()=>{try{if(ownerUid!==uid)return;const legacy=window.getRekapinyuKasirSettings?.()||{};const oldNames=[legacy.employee1,legacy.employee2].map(cleanName).filter(Boolean);if(!tabRows.length&&oldNames.length){const batch=writeBatch(db);batch.set(doc(db,'Karyawan',uid),{uid,updatedAt:serverTimestamp()},{merge:true});for(const name of [...new Set(oldNames)]){const id=keyFor(name),payload={NamaKaryawan:name,createdAt:serverTimestamp(),updatedAt:serverTimestamp()};batch.set(doc(db,'Karyawan',uid,'TAB',id),payload,{merge:true});batch.set(doc(db,'Karyawan',uid,'SHIFT',id),payload,{merge:true})}await batch.commit()}const ref=doc(db,'SHIFT',uid),snap=await getDoc(ref);if(!snap.exists()&&(legacy.employee1||legacy.shift1Start||legacy.shift1End||legacy.employee2||legacy.shift2Start||legacy.shift2End))await setDoc(ref,{SHIFT1:{NamaKaryawan:cleanName(legacy.employee1),JamMulai:legacy.shift1Start||'06:00',JamSelesai:legacy.shift1End||'14:00'},SHIFT2:{NamaKaryawan:cleanName(legacy.employee2),JamMulai:legacy.shift2Start||'14:00',JamSelesai:legacy.shift2End||'22:00'},ownerUid:uid,updatedAt:serverTimestamp()},{merge:true})}catch(error){console.warn('Migrasi lokal karyawan/SHIFT ke Firestore belum berhasil:',error)}},2200);
+}
+async function addEmployee(){if(!ownerUid)throw new Error('Akun Firebase belum siap.');const input=$('mobileEmployeeName'),name=cleanName(input?.value);if(!name){input?.focus();return}if(tabRows.some(x=>norm(x.name)===norm(name)))throw new Error('Nama karyawan sudah terdaftar.');const id=keyFor(name),batch=writeBatch(db);batch.set(doc(db,'Karyawan',ownerUid),{uid:ownerUid,updatedAt:serverTimestamp()},{merge:true});const payload={NamaKaryawan:name,createdAt:serverTimestamp(),updatedAt:serverTimestamp()};batch.set(doc(db,'Karyawan',ownerUid,'TAB',id),payload,{merge:true});batch.set(doc(db,'Karyawan',ownerUid,'SHIFT',id),payload,{merge:true});await batch.commit();if(input)input.value=''}
+async function removeEmployee(id){if(!ownerUid||!id)return;const row=tabRows.find(item=>item.id===id),removedName=norm(row?.name||''),shiftRef=doc(db,'SHIFT',ownerUid),shiftSnap=await getDoc(shiftRef),shiftData=shiftSnap.exists()?shiftSnap.data()||{}:{};const batch=writeBatch(db);batch.delete(doc(db,'Karyawan',ownerUid,'TAB',id));batch.delete(doc(db,'Karyawan',ownerUid,'SHIFT',id));if(removedName){const a=shiftData.SHIFT1||{},b=shiftData.SHIFT2||{};let changed=false;const next={...shiftData};if(norm(a.NamaKaryawan??a.employee??'')===removedName){next.SHIFT1={...a,NamaKaryawan:''};changed=true}if(norm(b.NamaKaryawan??b.employee??'')===removedName){next.SHIFT2={...b,NamaKaryawan:''};changed=true}if(changed){next.updatedAt=serverTimestamp();batch.set(shiftRef,next,{merge:true})}}await batch.commit()}
+async function saveShift(){if(!ownerUid)throw new Error('Akun Firebase belum siap.');const payload={SHIFT1:{NamaKaryawan:cleanName($('settingsEmployee1')?.value),JamMulai:$('settingsShift1Start')?.value||'06:00',JamSelesai:$('settingsShift1End')?.value||'14:00'},SHIFT2:{NamaKaryawan:cleanName($('settingsEmployee2')?.value),JamMulai:$('settingsShift2Start')?.value||'14:00',JamSelesai:$('settingsShift2End')?.value||'22:00'},ownerUid,updatedAt:serverTimestamp()};await setDoc(doc(db,'SHIFT',ownerUid),payload,{merge:true})}
+document.addEventListener('click',async event=>{
+ const tab=event.target.closest('[data-mobile-settings-tab]');if(tab){const key=tab.dataset.mobileSettingsTab;document.querySelectorAll('[data-mobile-settings-tab]').forEach(x=>x.classList.toggle('is-active',x===tab));document.querySelectorAll('[data-mobile-settings-content]').forEach(x=>x.classList.toggle('is-active',x.dataset.mobileSettingsContent===key));if(key==='tab')renderList();return}
+ if(event.target.closest('#mobileEmployeeSaveButton')){const button=$('mobileEmployeeSaveButton');if(button)button.disabled=true;try{await addEmployee();const f=$('settingsSaveFeedback');if(f)f.textContent='Nama karyawan berhasil disimpan ke Firestore dan tersinkron ke Desktop serta Scanner.'}catch(error){const f=$('settingsSaveFeedback');if(f)f.textContent=error.message||'Nama karyawan gagal disimpan.'}finally{if(button)button.disabled=false}return}
+ const remove=event.target.closest('[data-mobile-remove-employee]');if(remove){try{await removeEmployee(remove.dataset.mobileRemoveEmployee)}catch(error){const f=$('settingsSaveFeedback');if(f)f.textContent=error.message||'Nama karyawan gagal dihapus.'}return}
+ if(event.target.closest('#settingsSaveButton')){try{await saveShift()}catch(error){const f=$('settingsSaveFeedback');if(f)f.textContent='Gagal menyimpan SHIFT ke Firestore: '+(error.message||error)}}
+});
+onAuthStateChanged(auth,user=>{if(user?.uid)listenOwner(user.uid);else{[unsubTab,unsubShiftNames,unsubShiftConfig].forEach(fn=>{try{fn?.()}catch{}});unsubTab=unsubShiftNames=unsubShiftConfig=null;ownerUid='';tabRows=[];shiftRows=[];renderList();renderShiftNames()}});
+</script>
 </body>
 </html>
