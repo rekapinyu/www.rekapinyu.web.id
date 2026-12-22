@@ -18,6 +18,16 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .active-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.active-title{min-width:0}.active-title small{display:block;color:var(--muted);font-size:10px;font-weight:750}.active-title strong{display:block;margin-top:3px;font-size:15px}.pill-process{padding:7px 9px;border-radius:999px;background:#fee2e2;color:#991b1b;font-size:9px;font-weight:850;white-space:nowrap}
 .camera-wrap{position:relative;overflow:hidden;margin-top:12px;border-radius:14px;background:#091321;aspect-ratio:16/10;min-height:190px;max-height:42dvh}.camera-wrap video{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}.camera-help{position:absolute;left:10px;right:10px;bottom:9px;color:white;text-align:center;font-size:10px;text-shadow:0 1px 5px #000}.camera-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}.camera-actions .btn{width:100%}
 .manual-row{display:flex;gap:8px;margin-top:10px}.manual-row input{height:42px;min-width:0;flex:1;padding:0 11px;border:1px solid #dce4ee;border-radius:10px;background:#fff;outline:none}.manual-row button{height:42px;flex:0 0 auto}
+.name-suggestions{margin-top:7px;padding:5px;border:1px solid #dce6f1;border-radius:12px;background:#fff;max-height:174px;overflow-y:auto;overscroll-behavior:contain;box-shadow:0 5px 14px rgba(30,55,90,.06)}
+.suggestion-item{min-height:43px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 7px;border-bottom:1px solid #eef2f6}
+.suggestion-item:last-child{border-bottom:0}
+.suggestion-select{min-width:0;flex:1;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;padding:0;border:0;background:transparent;color:var(--ink);text-align:left}
+.suggestion-select strong{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:850}
+.suggestion-select small{font-size:9px;color:var(--muted);font-weight:650}
+.suggestion-stepper{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.suggestion-stepper button{width:26px;height:26px;border:1px solid #dce5ef;border-radius:8px;background:#f8fafc;color:#33445b;font-size:16px;line-height:1;font-weight:800;display:grid;place-items:center;padding:0}
+.suggestion-stepper output{min-width:15px;text-align:center;font-size:10px;font-weight:850;font-variant-numeric:tabular-nums}
+.suggestion-stepper button:disabled{opacity:.4}
 .product-result{margin-top:12px;border:1px solid #dce8f5;border-radius:14px;padding:13px;background:#fbfdff}.product-result-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}.product-result-head strong{font-size:12px}.found{font-size:9px;font-weight:850;color:#13764d;background:#e8f8ef;border-radius:999px;padding:5px 8px}.product-data{display:grid;gap:9px}.data-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-bottom:8px;border-bottom:1px solid #edf1f5}.data-row:last-child{border-bottom:0;padding-bottom:0}.data-row span{font-size:10px;color:var(--muted)}.data-row strong{font-size:12px;text-align:right;overflow-wrap:anywhere;max-width:68%}.stock-source-choice{margin-top:12px;padding-top:11px;border-top:1px solid #edf1f5}.stock-source-choice>span{display:block;margin-bottom:7px;font-size:10px;font-weight:850;color:#536176;letter-spacing:.04em}.stock-source-buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stock-source-btn{min-height:39px;border:1px solid #dce5ef;border-radius:10px;background:#fff;color:#40516a;font-size:11px;font-weight:850}.stock-source-btn.active{border-color:#0879df;background:#eaf4ff;color:#075cae;box-shadow:inset 0 0 0 1px #0879df30}.stock-source-btn:disabled{opacity:.48}.quantity{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:13px;padding-top:12px;border-top:1px solid #edf1f5}.quantity label{font-size:11px;font-weight:800}.stepper{display:flex;align-items:center;gap:15px}.stepper button{width:34px;height:34px;border:1px solid #dce5ef;border-radius:10px;background:white;color:#33445b;font-size:20px;font-weight:500}.stepper output{min-width:22px;text-align:center;font-size:16px;font-weight:900;font-variant-numeric:tabular-nums}.send-btn{width:100%;margin-top:13px;background:#16a34a;color:white}.send-btn.sent{background:#64748b;color:white;box-shadow:none}
 .finish-btn{width:100%;margin-top:12px;background:#0879df;color:white}.note{padding:10px 12px;border-radius:11px;background:#f0f6ff;color:#47627f;font-size:10px;line-height:1.5}.footer{margin-top:auto;padding:6px;text-align:center;font-size:10px;color:#96a1af}
 @media(max-width:360px){.shell{padding-left:11px;padding-right:11px}.tabs-grid{gap:7px}.tab-option{padding:9px}.card{padding:13px}}
@@ -53,6 +63,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
   <div class="camera-wrap"><video id="camera" autoplay muted playsinline></video><div class="camera-help" id="cameraHelp">Aktifkan kamera untuk memindai barcode</div></div>
   <div class="camera-actions"><button type="button" id="cameraButton" class="btn btn-primary">Aktifkan Kamera</button><button type="button" id="exitTabButton" class="btn btn-secondary">Keluar Tab</button></div>
   <div class="manual-row"><input id="manualProductName" type="text" inputmode="text" autocomplete="off" placeholder="Input nama produk"><button type="button" id="manualProductButton" class="btn btn-secondary">Cari</button></div>
+  <div id="nameSuggestions" class="name-suggestions hidden" role="listbox" aria-label="Pilihan varian produk"></div>
   <div id="productResult" class="product-result hidden">
    <div class="product-result-head"><strong>HASIL PEMINDAIAN</strong><span class="found" id="productFound">PRODUK DITEMUKAN</span></div>
    <div class="product-data">
@@ -94,6 +105,7 @@ let produkKasirRows=[],produkKasirByBarcode=new Map(),produkKasirReady=false,pro
 let connectionWriteQueue=Promise.resolve();
 let stream=null,scanLoop=false,scannerReader=null,zxingModule=null,cameraFacing='environment';
 let pendingProduct=null,isSending=false,lastScannedCode='',lastScannedAt=0,historyCount=0,scanAudioContext=null;
+let nameSuggestionQuantities=new Map(),nameSuggestionRenderToken=0;
 
 function setConnection(ok,label){$('connection').classList.toggle('ok',!!ok);$('connectionText').textContent=label}
 function setMessage(text,kind='muted'){const el=$('scanMessage');el.textContent=text;el.className=kind;el.style.marginTop='10px';el.style.minHeight='17px';el.style.textAlign='center'}
@@ -421,6 +433,7 @@ function installProdukKasirListener(uid){
   initial.add(key);
   if(initial.size===3&&!produkKasirReady){produkKasirReady=true;produkKasirLoadError=null;produkKasirReadyResolve?.(produkKasirRows)}
   if(pendingProduct&&!pendingProduct.sent)refreshPendingAvailable().catch(error=>console.warn('Stok hasil scan belum diperbarui:',error));
+  if(produkKasirReady&&$('manualProductName')?.value)renderNameSuggestions($('manualProductName').value).catch(error=>console.warn('Suggest nama produk belum diperbarui:',error));
  },error=>{
   produkKasirLoadError=error||new Error('Listener katalog ProdukKasir gagal.');
   if(!produkKasirReady)produkKasirReadyReject?.(produkKasirLoadError);
@@ -472,6 +485,72 @@ function catalogCandidates(product){
  if(product.hasBarcode)product.barcodeStocks.forEach(row=>options.push(makePendingCandidate(product,'barcode',row.code)));
  return options;
 }
+function hideNameSuggestions(){
+ const box=$('nameSuggestions');if(!box)return;
+ nameSuggestionRenderToken++;box.classList.add('hidden');box.innerHTML='';
+}
+function selectNameSuggestion(product){
+ if(!product||!activeTabId)return;
+ if(pendingProduct&&!pendingProduct.sent){setMessage('Kirim hasil pencarian sebelumnya terlebih dahulu.','error');return}
+ const options=catalogCandidates(product).filter(option=>option.stockSource==='manual'||option.stockSource==='ecer');
+ if(!options.length){setMessage('Produk tidak memiliki data Stok Manual atau Stok Ecer.','error');return}
+ const sourcePriority={manual:0,ecer:1};
+ options.sort((a,b)=>b.available-a.available||b.stock-a.stock||(sourcePriority[a.stockSource]-sourcePriority[b.stockSource]));
+ const info=options[0];
+ if(info.available<=0){setMessage('Stok Manual dan Stok Ecer untuk produk ini sedang habis atau sudah dipesan di tab lain.','error');return}
+ const sourceOptions={};
+ if(product.hasManual)sourceOptions.manual=makePendingCandidate(product,'manual');
+ if(product.hasEcer)sourceOptions.ecer=makePendingCandidate(product,'ecer');
+ const rememberedQty=Math.max(1,Number(nameSuggestionQuantities.get(String(product.id))||1));
+ pendingProduct={...info,sourceOptions,qty:Math.min(rememberedQty,info.available),sent:false,sendId:(window.crypto?.randomUUID?.()||('name-'+Date.now()+'-'+Math.random().toString(36).slice(2,10)))};
+ $('manualProductName').value='';hideNameSuggestions();renderPending();
+ setMessage('Produk ditemukan. Pilih jenis stok Manual atau Ecer, atur jumlah, lalu tekan KIRIM.','success');
+}
+async function renderNameSuggestions(value){
+ const box=$('nameSuggestions');if(!box)return;
+ const query=normalizeProductName(value);const token=++nameSuggestionRenderToken;
+ if(!query||!activeTabId||(pendingProduct&&!pendingProduct.sent)){box.classList.add('hidden');box.innerHTML='';return}
+ if(!produkKasirReady){box.classList.add('hidden');box.innerHTML='';return}
+ const matches=produkKasirRows.filter(product=>
+  (product.hasManual===true||product.hasEcer===true)&&normalizeProductName(product.name).includes(query)
+ );
+ if(token!==nameSuggestionRenderToken||normalizeProductName($('manualProductName').value)!==query)return;
+ const distinctNames=[...new Set(matches.map(product=>normalizeProductName(product.name)))];
+ if(matches.length<2||distinctNames.length<2){box.classList.add('hidden');box.innerHTML='';return}
+ matches.sort((a,b)=>a.name.localeCompare(b.name,'id',{sensitivity:'base'})||String(a.unit).localeCompare(String(b.unit),'id'));
+ const exactNameCounts=new Map();matches.forEach(product=>{const key=normalizeProductName(product.name);exactNameCounts.set(key,(exactNameCounts.get(key)||0)+1)});
+ box.innerHTML='';
+ matches.forEach(product=>{
+  const options=catalogCandidates(product).filter(option=>option.stockSource==='manual'||option.stockSource==='ecer');
+  const available=options.reduce((sum,option)=>sum+Math.max(0,Number(option.available)||0),0);
+  const row=document.createElement('div');row.className='suggestion-item';
+  const choose=document.createElement('button');choose.type='button';choose.className='suggestion-select';choose.disabled=available<=0;
+  const name=document.createElement('strong');name.textContent=String(product.name||'Produk')+(exactNameCounts.get(normalizeProductName(product.name))>1?' · '+String(product.unit||''):'');
+  const stock=document.createElement('small');stock.textContent='Stok '+String(available)+' '+String(product.unit||'');
+  choose.append(name,stock);choose.addEventListener('click',()=>selectNameSuggestion(product));
+  const stepper=document.createElement('div');stepper.className='suggestion-stepper';
+  const minus=document.createElement('button');minus.type='button';minus.textContent='−';minus.setAttribute('aria-label','Kurangi jumlah '+product.name);
+  const maxQty=Math.max(1,available);
+  const initialQty=Math.max(1,Math.min(maxQty,Number(nameSuggestionQuantities.get(String(product.id))||1)));
+  nameSuggestionQuantities.set(String(product.id),initialQty);
+  const output=document.createElement('output');output.textContent=String(initialQty);
+  const plus=document.createElement('button');plus.type='button';plus.textContent='+';plus.setAttribute('aria-label','Tambah jumlah '+product.name);
+  const updateQty=delta=>{
+   const current=Math.max(1,Number(nameSuggestionQuantities.get(String(product.id))||1));
+   const next=Math.max(1,Math.min(maxQty,current+delta));
+   if(delta<0&&current===1)return;
+   nameSuggestionQuantities.set(String(product.id),next);output.textContent=String(next);
+   if(pendingProduct&&!pendingProduct.sent&&String(pendingProduct.productId)===String(product.id)){
+    pendingProduct.qty=Math.max(1,Math.min(next,Number(pendingProduct.available)||1));renderPending();
+   }
+   minus.disabled=next<=1;plus.disabled=next>=maxQty||available<=0;
+  };
+  minus.disabled=available<=0||Number(output.textContent)<=1;plus.disabled=available<=0||Number(output.textContent)>=maxQty;
+  minus.addEventListener('click',updateQty.bind(null,-1));plus.addEventListener('click',updateQty.bind(null,1));
+  stepper.append(minus,output,plus);row.append(choose,stepper);box.append(row);
+ });
+ box.classList.remove('hidden');
+}
 function readBarcodeProduct(code){
  if(!produkKasirReady)throw new Error('Data ProdukKasir masih dimuat. Coba lagi sebentar.');
  const normalized=String(code||'').trim();
@@ -493,7 +572,7 @@ async function scanBarcode(value){
   renderPending();beep();
   if(info.available<=0){$('sendButton').disabled=true;setMessage('Stok barcode ini sudah habis atau sedang dipesan di tab lain.','error')}
   else setMessage('Produk terbaca dari ProdukKasir. Atur jumlah, lalu tekan KIRIM.','success');
-  $('manualProductName').value='';
+  $('manualProductName').value='';hideNameSuggestions();
  }catch(error){console.warn('Barcode lookup ProdukKasir:',error);setMessage(error?.message||'Produk tidak ditemukan.','error');}
 }
 async function searchProductByName(value){
@@ -508,10 +587,15 @@ async function searchProductByName(value){
   const nameProducts=products.filter(product=>product.hasManual===true||product.hasEcer===true);
   const normalized=normalizeProductName(name);
   const exact=nameProducts.filter(product=>normalizeProductName(product.name)===normalized);
-  const matches=exact.length?exact:nameProducts.filter(product=>normalizeProductName(product.name).includes(normalized));
-  if(!matches.length)throw new Error('Nama produk tidak ditemukan pada StokManual atau StokEcer.');
-  const distinctNames=[...new Set(matches.map(product=>normalizeProductName(product.name)))];
-  if(!exact.length&&distinctNames.length>1)throw new Error('Nama produk cocok dengan beberapa produk. Masukkan nama yang lebih lengkap.');
+  const relatedMatches=nameProducts.filter(product=>normalizeProductName(product.name).includes(normalized));
+  if(!relatedMatches.length)throw new Error('Nama produk tidak ditemukan pada StokManual atau StokEcer.');
+  const relatedNames=[...new Set(relatedMatches.map(product=>normalizeProductName(product.name)))];
+  if(relatedNames.length>1){
+   await renderNameSuggestions(name);
+   setMessage('Ada beberapa varian produk. Pilih nama produk yang sesuai pada kotak suggest.','success');
+   return;
+  }
+  const matches=exact.length?exact:relatedMatches;
   const options=matches.flatMap(product=>catalogCandidates(product).filter(option=>option.stockSource==='manual'||option.stockSource==='ecer'));
   if(!options.length)throw new Error('Produk tidak memiliki data StokManual atau StokEcer.');
   const sourcePriority={manual:0,ecer:1};
@@ -523,7 +607,7 @@ async function searchProductByName(value){
   if(matchedProduct?.hasManual)sourceOptions.manual=makePendingCandidate(matchedProduct,'manual');
   if(matchedProduct?.hasEcer)sourceOptions.ecer=makePendingCandidate(matchedProduct,'ecer');
   pendingProduct={...info,sourceOptions,qty:1,sent:false,sendId:(window.crypto?.randomUUID?.()||('name-'+Date.now()+'-'+Math.random().toString(36).slice(2,10)))};
-  renderPending();$('manualProductName').value='';
+  renderPending();$('manualProductName').value='';hideNameSuggestions();
   setMessage('Produk ditemukan. Pilih jenis stok Manual atau Ecer, atur jumlah, lalu tekan KIRIM.','success');
  }catch(error){console.warn('Pencarian nama ProdukKasir:',error);setMessage(error?.message||'Nama produk tidak ditemukan.','error')}
  finally{if(button)button.disabled=false}
@@ -690,6 +774,7 @@ $('logoutButton').addEventListener('click',async()=>{
 $('cameraButton').addEventListener('click',()=>scanLoop?stopScanner():startScanner());
 $('exitTabButton').addEventListener('click',exitCurrentTab);
 $('manualProductButton').addEventListener('click',()=>searchProductByName($('manualProductName').value));
+$('manualProductName').addEventListener('input',()=>renderNameSuggestions($('manualProductName').value).catch(error=>console.warn('Suggest nama produk gagal:',error)));
 $('manualProductName').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();searchProductByName($('manualProductName').value)}});
 $('stockManualChoice').addEventListener('click',()=>selectPendingStockSource('manual'));
 $('stockEcerChoice').addEventListener('click',()=>selectPendingStockSource('ecer'));
