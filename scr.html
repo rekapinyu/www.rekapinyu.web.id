@@ -798,7 +798,7 @@ async function resumeTab(tabId){
  const id=String(tabId||'');isClaimingTab=true;
  try{
   const updated=await runTransaction(db,async tx=>{
-   const snap=await tx.get(kasirRef);if(!snap.exists())throw new Error('Data Kasir toko belum tersedia.');
+   const snap=await tx.get(kasirRef);if(!snap.exists())throw new Error('Data TabKasir toko belum tersedia.');
    const data=snap.data()||{},setting=data.Seting&&typeof data.Seting==='object'?data.Seting:{};
    const current=safeTabs(setting.ScannerKasirTabs),index=current.findIndex(tab=>String(tab.id)===id);
    if(index<0)throw new Error('Tab aktif tidak ditemukan. Muat ulang daftar tab.');
@@ -820,7 +820,7 @@ async function claimTab(tabId){
  isClaimingTab=true;
  try{
   const updated=await runTransaction(db,async tx=>{
-   const snap=await tx.get(kasirRef);if(!snap.exists())throw new Error('Data Kasir toko belum tersedia.');
+   const snap=await tx.get(kasirRef);if(!snap.exists())throw new Error('Data TabKasir toko belum tersedia.');
    const data=snap.data()||{},setting=data.Seting&&typeof data.Seting==='object'?data.Seting:{};
    const current=safeTabs(setting.ScannerKasirTabs),index=current.findIndex(tab=>String(tab.id)===id);
    if(index<0)throw new Error('Tab tidak ditemukan. Muat ulang daftar tab.');
@@ -840,7 +840,7 @@ async function finishCurrentTab(){
  const id=activeTabId;
  try{
   await runTransaction(db,async tx=>{
-   const snap=await tx.get(kasirRef);if(!snap.exists())throw new Error('Dokumen Kasir tidak ditemukan.');
+   const snap=await tx.get(kasirRef);if(!snap.exists())throw new Error('Dokumen TabKasir tidak ditemukan.');
    const data=snap.data()||{},setting=data.Seting&&typeof data.Seting==='object'?data.Seting:{};
    const current=safeTabs(setting.ScannerKasirTabs),index=current.findIndex(tab=>String(tab.id)===id);
    if(index<0)throw new Error('Tab tidak ditemukan.');
@@ -859,7 +859,7 @@ async function exitCurrentTab(){
  try{
   const updated=await runTransaction(db,async tx=>{
    const snap=await tx.get(kasirRef);
-   if(!snap.exists())throw new Error('Dokumen Kasir tidak ditemukan.');
+   if(!snap.exists())throw new Error('Dokumen TabKasir tidak ditemukan.');
    const data=snap.data()||{},setting=data.Seting&&typeof data.Seting==='object'?data.Seting:{};
    const current=safeTabs(setting.ScannerKasirTabs);
    const index=current.findIndex(tab=>String(tab.id)===id);
@@ -1236,7 +1236,7 @@ async function sendPendingProduct(){
    const stockRef=doc(db,'ProdukKasir',uid,stockCollection,stockDocumentId);
    const tabSnapshot=await tx.get(kasirRef);
    const stockSnapshot=await tx.get(stockRef);
-   if(!tabSnapshot.exists())throw new Error('Dokumen Kasir toko tidak ditemukan.');
+   if(!tabSnapshot.exists())throw new Error('Dokumen TabKasir toko tidak ditemukan.');
    if(!stockSnapshot.exists())throw new Error('Dokumen '+stockCollection+' produk ini sudah tidak ada di Firestore. Muat ulang hasil pencarian.');
    const data=tabSnapshot.data()||{},setting=data.Seting&&typeof data.Seting==='object'?data.Seting:{};
    const current=safeTabs(setting.ScannerKasirTabs),index=current.findIndex(tab=>String(tab.id)===String(activeTabId));
@@ -1325,7 +1325,7 @@ $('logoutButton').addEventListener('click',async()=>{
   const id=activeTabId;
   try{
    await runTransaction(db,async tx=>{
-    const snap=await tx.get(kasirRef);if(!snap.exists())throw new Error('Dokumen Kasir tidak ditemukan.');
+    const snap=await tx.get(kasirRef);if(!snap.exists())throw new Error('Dokumen TabKasir tidak ditemukan.');
     const data=snap.data()||{},setting=data.Seting&&typeof data.Seting==='object'?data.Seting:{},currentTabs=safeTabs(setting.ScannerKasirTabs);
     const index=currentTabs.findIndex(tab=>String(tab.id)===id);
     if(index>=0&&ownsTab(currentTabs[index])&&statusOf(currentTabs[index])==='proses'&&!(Array.isArray(currentTabs[index].cart)&&currentTabs[index].cart.length)){
@@ -1369,7 +1369,7 @@ onAuthStateChanged(auth,async user=>{
   $('appPanel').classList.add('hidden');$('loginPanel').classList.remove('hidden');setConnection(false,'Belum login');return
  }
  try{
-  kasirRef=doc(db,'Kasir',user.uid);deviceId=getDeviceId();scannerSessionId=getScannerSessionId();installEmployeeListener(user.uid);
+  kasirRef=doc(db,'TabKasir',user.uid);deviceId=getDeviceId();scannerSessionId=getScannerSessionId();installEmployeeListener(user.uid);
   $('loginPanel').classList.add('hidden');$('appPanel').classList.remove('hidden');setConnection(true,'Akun toko terhubung');
   await updateConnection(true);startConnectionHeartbeat();
   installProdukKasirListener(user.uid).catch(error=>console.warn('Listener ProdukKasir Scanner gagal:',error));
