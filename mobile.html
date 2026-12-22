@@ -4605,7 +4605,9 @@ async function completeSale({requirePayment=false,closeDrawer=false,paymentData=
   const saved=Array.isArray(transactionKasirRowsCache)?[...transactionKasirRowsCache]:await loadTransactionKasirRows();
   const dateKey=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
   const formattedDate=now.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-  saved.push({id:Date.now(),timestamp:now.toISOString(),dateKey,date:formattedDate,shift:shiftKey,cashier:String(paymentData?.cashier||'KASIR'),customer:String(paymentData?.customer||''),omzet:Math.round(saleOmzet),gross:Math.round(saleGross),discount:Math.round(Number(paymentData?.discount)||0),cashReceived:Math.round(Number(paymentData?.received)||0),change:Math.round(Number(paymentData?.change)||0),items:saleItems,profit:Math.round(saleProfit)});
+  const saleRecord={id:Date.now(),timestamp:now.toISOString(),dateKey,date:formattedDate,shift:shiftKey,cashier:String(paymentData?.cashier||'KASIR'),customer:String(paymentData?.customer||''),omzet:Math.round(saleOmzet),gross:Math.round(saleGross),discount:Math.round(Number(paymentData?.discount)||0),cashReceived:Math.round(Number(paymentData?.received)||0),change:Math.round(Number(paymentData?.change)||0),items:saleItems,profit:Math.round(saleProfit)};
+  saved.push(saleRecord);
+  try{await window.__rekapinyuSaveTransactionFirestore?.(saleRecord)}catch(cloudError){console.error('Ringkasan transaksi tersimpan lokal tetapi gagal disimpan ke TransaksiKasir Firestore:',cloudError);toast('Transaksi tersimpan, sinkronisasi Firestore tertunda. Periksa koneksi.');}
   const limited=saved.slice(-2000);
   await writeTransactionKasirRows(limited,now);
   renderHomeTodayStats();
@@ -5207,11 +5209,11 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
     const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getFirestore(app);
-    /* Scanner Kasir menggunakan dokumen Kasir/{uid} dan map Seting yang telah ada. */
+    /* Tab scanner dipisahkan pada collection TabKasir. */
     window.__rekapinyuPatchScannerKasirTabCloud=async function(tabId,patch={},options={}){
       const uid=String(auth.currentUser?.uid||'').trim();
       if(!uid)throw new Error('Sesi toko belum terhubung.');
-      const ref=doc(db,'Kasir',uid);
+      const ref=doc(db,'TabKasir',uid);
       return await runTransaction(db,async transaction=>{
         const snapshot=await transaction.get(ref);
         if(!snapshot.exists())throw new Error('Dokumen Kasir toko belum tersedia.');
@@ -5535,6 +5537,54 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
       return signOut(auth);
     };
     window.rekapinyuFirebaseAuth = auth;
+    let mobileSetingUnsubscribe=null;
+    window.__rekapinyuSaveSetingCloud=async function(settings){
+      const uid=String(auth.currentUser?.uid||'').trim();
+      if(!uid)throw new Error('UID akun tidak tersedia untuk menyimpan Seting.');
+      const data=settings&&typeof settings==='object'?settings:{};
+      await setDoc(doc(db,'Seting',uid),{
+        storeName:String(data.storeName||''),storePhone:String(data.storePhone||''),
+        storeAddress:String(data.storeAddress||''),receiptFooter:String(data.receiptFooter||''),
+        SettingStruk:{name:String(data.storeName||''),phone:String(data.storePhone||''),address:String(data.storeAddress||''),footer:String(data.receiptFooter||'')},
+        updatedAt:serverTimestamp()
+      },{merge:true});
+      return true;
+    };
+    window.__rekapinyuStartSetingListener=function(uid){
+      if(mobileSetingUnsubscribe)mobileSetingUnsubscribe();
+      if(!uid)return;
+      mobileSetingUnsubscribe=onSnapshot(doc(db,'Seting',uid),snapshot=>{
+        if(!snapshot.exists())return;
+        const cloud=snapshot.data()||{};
+        const current=window.getRekapinyuKasirSettings?.()||{};
+        const receipt=cloud.SettingStruk&&typeof cloud.SettingStruk==='object'?cloud.SettingStruk:(cloud.Seting?.SettingStruk&&typeof cloud.Seting.SettingStruk==='object'?cloud.Seting.SettingStruk:{});
+        const next={...current,storeName:String(cloud.storeName??receipt.name??current.storeName??''),storePhone:String(cloud.storePhone??receipt.phone??current.storePhone??''),storeAddress:String(cloud.storeAddress??receipt.address??current.storeAddress??''),receiptFooter:String(cloud.receiptFooter??receipt.footer??current.receiptFooter??'')};
+        try{localStorage.setItem('rekapinyu_kasir_settings_v1',JSON.stringify(next));localStorage.setItem('rekapinyu_kasir_settings_backup_v1',JSON.stringify(next));}catch{}
+        ['settingsStoreName','settingsStorePhone','settingsStoreAddress','settingsReceiptFooter'].forEach((id,index)=>{const el=document.getElementById(id);const key=['storeName','storePhone','storeAddress','receiptFooter'][index];if(el&&document.activeElement!==el)el.value=next[key];});
+        try{window.updateSettingsReceiptPreview?.()}catch{}
+      },error=>console.warn('Listener Seting Mobile gagal:',error));
+    };
+    let mobileTransaksiKasirUnsubscribe=null;
+    window.__rekapinyuSaveTransactionFirestore=async function(transaction){
+      const uid=String(auth.currentUser?.uid||'').trim();
+      if(!uid||!transaction||typeof transaction!=='object')throw new Error('Data transaksi atau UID akun tidak tersedia.');
+      const id=String(transaction.id||transaction.IDTransaksi||'').trim();
+      if(!id)throw new Error('ID transaksi tidak tersedia.');
+      await setDoc(doc(db,'TransaksiKasir',uid,'Transaksi',id),{...transaction,uid,updatedAt:serverTimestamp()},{merge:true});
+      return true;
+    };
+    window.__rekapinyuStartTransaksiKasirListener=function(uid){
+      if(mobileTransaksiKasirUnsubscribe)mobileTransaksiKasirUnsubscribe();
+      if(!uid)return;
+      mobileTransaksiKasirUnsubscribe=onSnapshot(collection(db,'TransaksiKasir',uid,'Transaksi'),snapshot=>{
+        const rows=snapshot.docs.map(item=>({id:item.id,...(item.data()||{})})).sort((a,b)=>String(a.timestamp||'').localeCompare(String(b.timestamp||'')));
+        window.__rekapinyuTransaksiKasirFirestoreRows=rows;
+        transactionKasirRowsCache=rows;
+        try{localStorage.setItem('rekapinyu_transaksi_kasir_ringkasan_v1',JSON.stringify(rows))}catch{}
+        try{renderHomeTodayStats()}catch{}
+        try{document.dispatchEvent(new CustomEvent('rekapinyu-transaksi-kasir-firestore-updated',{detail:{rows,uid}}))}catch{}
+      },error=>console.warn('Listener TransaksiKasir Mobile gagal:',error));
+    };
     // If Firebase restores an existing signed-in session or a user signs in again on this page,
     // try reconnecting to the already-authorized printer without prompting for a new device.
     onAuthStateChanged(auth, user => {
@@ -5546,11 +5596,13 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
         if (produkKasirRealtimeTask && typeof produkKasirRealtimeTask.catch === 'function') {
           produkKasirRealtimeTask.catch(error => console.warn('Listener ProdukKasir Mobile gagal diaktifkan:', error));
         }
+        window.__rekapinyuStartTransaksiKasirListener(user.uid);
+        window.__rekapinyuStartSetingListener(user.uid);
         queueMobilePenggunaPresence(user.uid, true).catch(error => {
           console.warn('Status login gagal ditulis ke koleksi Pengguna:', error);
         });
-        const kasirRef = doc(db, 'Kasir', user.uid);
-        // Ensure the scanner app has an existing Kasir/{uid} document to update.
+        const kasirRef = doc(db, 'TabKasir', user.uid);
+        // Ensure the scanner app has an existing TabKasir/{uid} document to update.
         setDoc(kasirRef, { Seting: { ScannerReceiver: { enabled: true, device: 'Rekapinyu Kasir Desktop/Mobile', updatedAt: serverTimestamp() } } }, { merge: true })
           .catch(error => console.warn('Penerima scanner tidak dapat disiapkan:', error));
         // Pastikan lima tab yang memang sudah tersedia di UI Mobile memiliki ID cloud yang sama.
@@ -7216,6 +7268,7 @@ body.home-role-auth-open {overflow:hidden!important}
     const serialized=JSON.stringify(data);
     localStorage.setItem(STORAGE_KEY,serialized);
     localStorage.setItem(BACKUP_KEY,serialized);
+    Promise.resolve(window.__rekapinyuSaveSetingCloud?.(data)).catch(error=>console.warn('Seting lokal tersimpan, sinkronisasi Firestore tertunda:',error));
     return data;
   }
   function loadSettings(){
