@@ -9554,7 +9554,7 @@ function realtime(uid){
 async function consumeLandingLogin(){try{await authReadyPromise;const hash=window.location.hash||"",m=hash.match(/^#rekapinyu_login=([^&]+)$/);if(!m)return false;const raw=m[1].replace(/-/g,"+").replace(/_/g,"/"),padded=raw+"=".repeat((4-raw.length%4)%4);const bin=atob(padded);const bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);const data=JSON.parse(new TextDecoder().decode(bytes));history.replaceState(null,document.title,window.location.pathname+window.location.search);if(!data?.phone||!data?.password)throw new Error("Data login dari Landing Page tidak lengkap.");const landingPhone=strictRekapinyuPhone(data.phone);if(!landingPhone)throw new Error("Nomor HP login tidak valid. Gunakan 12–13 digit dan wajib diawali 08.");const c=await signInWithEmailAndPassword(auth,emailOf(landingPhone),data.password);try{localStorage.removeItem("rekapinyu_profile_mode_state")}catch{};window.__rekapinyuResetProfileMode?.();refs.pengguna=refs.kasir=refs.rekap=refs.aktifitas=null;refCache.clear();const pr=await getPenggunaRef(c.user.uid,data.phone),s=await getDoc(pr),d=s.exists()?s.data()||{}:{};localSession({uid:c.user.uid,name:d.NamaPengguna||c.user.displayName||"",phone:phoneOf(d.NomorHp||data.phone),email:c.user.email,password:String(d.Pasword||data.password),role:d.role||"Pengguna"});await setPenggunaPresence(c.user.uid,true);window.__rekapinyuLandingHandoffActive=true;await hydrate(c.user.uid);return true}catch(e){log("landing login gagal",e);window.__rekapinyuLandingHandoffActive=false;try{history.replaceState(null,document.title,window.location.pathname+window.location.search)}catch{}notify("Login Gagal","Sesi dari Landing Page tidak dapat diproses. Silakan login kembali melalui aplikasi.","fa-solid fa-circle-xmark text-rose-600");return false}}
 const landingHandoffPromise=consumeLandingLogin();
 
-window.RekapinyuFirebase={app,auth,db,storage,ready:false,uid:null,refs, schema:COLLECTION, firestoreApi:{collection,query,where,limit,getDocs,doc,getDoc,setDoc,onSnapshot,serverTimestamp,orderBy,startAfter,getKasirRef:async()=>getKasirRef(cloudUid(),currentPhone())},storageApi:{ref,uploadBytes,getDownloadURL}};
+window.RekapinyuFirebase={app,auth,db,storage,ready:false,uid:null,refs, schema:COLLECTION, firestoreApi:{collection,query,where,limit,getDocs,doc,getDoc,setDoc,deleteDoc,onSnapshot,serverTimestamp,orderBy,startAfter,getKasirRef:async()=>getKasirRef(cloudUid(),currentPhone())},storageApi:{ref,uploadBytes,getDownloadURL}};
 
 onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPromise;window.RekapinyuFirebase.ready=true;window.RekapinyuFirebase.uid=u?.uid||null;if(!u){firestoreDataHydrated=false;currentSessionUser=null;try{nativeRemove.call(localStorage,"finance_active_session")}catch{}window.location.replace("https://www.rekapinyu.web.id/login");return}try{if(!currentSessionUser){const p=phoneOf(u.email?.split("@")[0]||"");const pr=await getPenggunaRef(u.uid,p),s=await getDoc(pr),d=s.exists()?s.data()||{}:{};localSession({uid:u.uid,name:d.NamaPengguna||u.displayName||"",phone:phoneOf(d.NomorHp||p),email:u.email,password:d.Pasword||"",role:d.role||"Pengguna"})}try{await setPenggunaPresence(u.uid,true)}catch(presenceError){log("status sesi Firebase gagal ditulis ke koleksi Pengguna",presenceError)}firestoreDataHydrated=false;await hydrate(u.uid);try{await window.__rekapinyuLoadLocalRekap?.()}catch{}realtime(u.uid);renderDashboardSession();try{redraw()}catch{}}catch(e){console.error("Firebase schema final:",e);log("sinkronisasi sesi Auth/Firestore gagal; sesi login tetap dipertahankan",e);renderDashboardSession()}});
 
@@ -16816,30 +16816,94 @@ async function initKasirViews(){
 })();
 </script>
 
-<script id="rekapinyu-settings-employee-tabs">
-(function(){
-  const $=id=>document.getElementById(id);
-  function root(){return window.__rekapinyuSettingData||{};}
-  function names(){const v=root().SettingKaryawan;return Array.isArray(v)?v.map(x=>String(x||'').trim()).filter(Boolean):[];}
-  function esc(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-  function render(){const box=$('settings-employee-list');if(!box)return;const list=names();box.innerHTML=list.length?list.map((n,i)=>`<div class="settings-employee-row"><span>${esc(n)}</span><button type="button" class="settings-employee-remove" data-remove-employee="${i}">×</button></div>`).join(''):'<div class="settings-employee-empty">Belum ada nama karyawan.</div>';}
-  function save(list){const data=root();data.SettingKaryawan=list;window.__rekapinyuSettingData=data;try{window.__rekapinyuSaveSettingCloud?.();}catch(e){console.warn('Simpan daftar karyawan gagal',e);}}
-  document.addEventListener('click',e=>{
-    const t=e.target.closest('[data-settings-shift-tab]');
-    if(t){const key=t.dataset.settingsShiftTab;document.querySelectorAll('[data-settings-shift-tab]').forEach(x=>x.classList.toggle('is-active',x===t));document.querySelectorAll('[data-settings-shift-content]').forEach(x=>x.classList.toggle('is-active',x.dataset.settingsShiftContent===key));if(key==='tab')render();return;}
-    if(e.target.closest('#settings-employee-save')){
-      if(window.__rekapinyuActiveProfileMode==='Karyawan'){window.notify?.('Akses Ditolak','Pengaturan karyawan hanya dapat diubah Admin.');return;}
-      const input=$('settings-employee-name'),name=String(input?.value||'').trim();if(!name){input?.focus();return;}
-      const list=names();if(list.some(x=>x.toLocaleLowerCase('id')===name.toLocaleLowerCase('id'))){window.notify?.('Nama Sudah Ada','Nama karyawan sudah terdaftar.');return;}
-      list.push(name);save(list);if(input)input.value='';render();window.notify?.('Berhasil Disimpan','Nama karyawan berhasil disimpan.');return;
-    }
-    const rm=e.target.closest('[data-remove-employee]');
-    if(rm&&window.__rekapinyuActiveProfileMode!=='Karyawan'){const list=names(),i=Number(rm.dataset.removeEmployee);if(Number.isInteger(i)&&i>=0&&i<list.length){list.splice(i,1);save(list);render();}}
-  });
-  document.addEventListener('DOMContentLoaded',render,{once:true});
-  window.addEventListener('rekapinyu:setting-data-updated',render);
-  setTimeout(render,0);setTimeout(render,1200);
-})();
+
+<script type="module" id="rekapinyu-karyawan-shift-firestore-controller">
+import {getApps,getApp,initializeApp} from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js';
+import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js';
+import {getFirestore,doc,collection,onSnapshot,setDoc,deleteDoc,writeBatch,serverTimestamp,getDoc} from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js';
+const firebaseConfig={apiKey:'AIzaSyAyzAV68m4BRtwmn0iu2vDplZaJ9r_uQVk',authDomain:'rekapinyu.firebaseapp.com',projectId:'rekapinyu',storageBucket:'rekapinyu.firebasestorage.app',messagingSenderId:'835450919713',appId:'1:835450919713:web:818f9f48c5b05330d67c60',measurementId:'G-4KSJC9ENH8'};
+const app=getApps().length?getApp():initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app),$=id=>document.getElementById(id);
+let ownerUid='',unsubTab=null,unsubShiftNames=null,unsubShiftConfig=null,tabRows=[],shiftRows=[];
+const cleanName=v=>String(v||'').trim().replace(/\s+/g,' ');
+const norm=v=>cleanName(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('id-ID');
+const keyFor=v=>'emp_'+encodeURIComponent(norm(v)).replace(/%/g,'_').slice(0,180);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function updateLegacyNames(){
+ const root=window.__rekapinyuSettingData||{};if(tabRows.length||!Array.isArray(root.SettingKaryawan))root.SettingKaryawan=tabRows.map(x=>x.name);window.__rekapinyuSettingData=root;
+ try{window.dispatchEvent(new CustomEvent('rekapinyu:setting-data-updated'))}catch{}
+}
+function renderEmployeeList(){
+ const box=$('settings-employee-list');if(!box)return;
+ box.innerHTML=tabRows.length?tabRows.map(row=>`<div class="settings-employee-row"><span>${esc(row.name)}</span><button type="button" class="settings-employee-remove" data-remove-employee="${esc(row.id)}" aria-label="Hapus ${esc(row.name)}">×</button></div>`).join(''):'<div class="settings-employee-empty">Belum ada nama karyawan.</div>';
+}
+function refreshShiftDatalist(){
+ let list=$('settingsShiftEmployeeOptions');if(!list){list=document.createElement('datalist');list.id='settingsShiftEmployeeOptions';document.body.append(list)}
+ list.innerHTML=shiftRows.map(row=>`<option value="${esc(row.name)}"></option>`).join('');
+ ['shift-1-employee','shift-2-employee'].forEach(id=>{const el=$(id);if(el)el.setAttribute('list','settingsShiftEmployeeOptions')});
+}
+function applyShiftConfig(data){
+ if(!data)return;
+ const s1=data.SHIFT1||data.shift1||{},s2=data.SHIFT2||data.shift2||{};
+ const values={
+  'shift-1-employee':s1.NamaKaryawan??s1.employee??'', 'shift-1-start':s1.JamMulai??s1.start??'06:00', 'shift-1-end':s1.JamSelesai??s1.end??'14:00',
+  'shift-2-employee':s2.NamaKaryawan??s2.employee??'', 'shift-2-start':s2.JamMulai??s2.start??'14:00', 'shift-2-end':s2.JamSelesai??s2.end??'22:00'
+ };
+ Object.entries(values).forEach(([id,value])=>{const el=$(id);if(el)el.value=String(value||'')});
+ const root=window.__rekapinyuSettingData||{};root.SettingShift={shift1:{employee:String(values['shift-1-employee']),start:String(values['shift-1-start']),end:String(values['shift-1-end'])},shift2:{employee:String(values['shift-2-employee']),start:String(values['shift-2-start']),end:String(values['shift-2-end'])}};window.__rekapinyuSettingData=root;
+ window.__rekapinyuRefreshKasirShiftNames?.();
+}
+function listenOwner(uid){
+ [unsubTab,unsubShiftNames,unsubShiftConfig].forEach(fn=>{try{fn?.()}catch{}});unsubTab=unsubShiftNames=unsubShiftConfig=null;ownerUid=uid;
+ const tabRef=collection(db,'Karyawan',uid,'TAB');
+ unsubTab=onSnapshot(tabRef,snap=>{tabRows=snap.docs.map(item=>({id:item.id,name:cleanName(item.data()?.NamaKaryawan??item.data()?.namaKaryawan)})).filter(x=>x.name).sort((a,b)=>a.name.localeCompare(b.name,'id'));renderEmployeeList();updateLegacyNames()},err=>console.error('Listener Karyawan/TAB gagal:',err));
+ const shiftNamesRef=collection(db,'Karyawan',uid,'SHIFT');
+ unsubShiftNames=onSnapshot(shiftNamesRef,snap=>{shiftRows=snap.docs.map(item=>({id:item.id,name:cleanName(item.data()?.NamaKaryawan??item.data()?.namaKaryawan)})).filter(x=>x.name).sort((a,b)=>a.name.localeCompare(b.name,'id'));refreshShiftDatalist()},err=>console.error('Listener Karyawan/SHIFT gagal:',err));
+ unsubShiftConfig=onSnapshot(doc(db,'SHIFT',uid),snap=>{if(snap.exists())applyShiftConfig(snap.data()||{})},err=>console.error('Listener SHIFT gagal:',err));
+ // Migrasi satu kali data lama SettingKaryawan/SettingShift bila koleksi baru belum berisi data.
+ setTimeout(async()=>{try{
+  if(ownerUid!==uid)return;
+  const legacyRoot=window.__rekapinyuSettingData||{};
+  const oldNames=Array.isArray(legacyRoot.SettingKaryawan)?legacyRoot.SettingKaryawan.map(cleanName).filter(Boolean):[];
+  if(!tabRows.length&&oldNames.length){const batch=writeBatch(db);batch.set(doc(db,'Karyawan',uid),{uid,updatedAt:serverTimestamp()},{merge:true});for(const name of [...new Set(oldNames.map(x=>x))]){const id=keyFor(name),payload={NamaKaryawan:name,createdAt:serverTimestamp(),updatedAt:serverTimestamp()};batch.set(doc(db,'Karyawan',uid,'TAB',id),payload,{merge:true});batch.set(doc(db,'Karyawan',uid,'SHIFT',id),payload,{merge:true})}await batch.commit()}
+  const shiftRef=doc(db,'SHIFT',uid),shiftSnap=await getDoc(shiftRef);
+  if(!shiftSnap.exists()){const legacy=legacyRoot.SettingShift||{};const a=legacy.shift1||{},b=legacy.shift2||{};if(a.employee||a.start||a.end||b.employee||b.start||b.end)await setDoc(shiftRef,{SHIFT1:{NamaKaryawan:cleanName(a.employee),JamMulai:a.start||'06:00',JamSelesai:a.end||'14:00'},SHIFT2:{NamaKaryawan:cleanName(b.employee),JamMulai:b.start||'14:00',JamSelesai:b.end||'22:00'},ownerUid:uid,updatedAt:serverTimestamp()},{merge:true})}
+ }catch(error){console.warn('Migrasi data karyawan/SHIFT lama belum berhasil:',error)}},2200);
+}
+async function addEmployee(){
+ if(window.__rekapinyuActiveProfileMode==='Karyawan'){window.notify?.('Akses Ditolak','Pengaturan karyawan hanya dapat diubah Admin.');return}
+ if(!ownerUid)throw new Error('Akun Firebase belum siap. Login kembali lalu coba lagi.');
+ const input=$('settings-employee-name'),name=cleanName(input?.value);if(!name){input?.focus();return}
+ if(tabRows.some(x=>norm(x.name)===norm(name)))throw new Error('Nama karyawan sudah terdaftar.');
+ const id=keyFor(name),parent=doc(db,'Karyawan',ownerUid),tabRef=doc(db,'Karyawan',ownerUid,'TAB',id),shiftRef=doc(db,'Karyawan',ownerUid,'SHIFT',id),batch=writeBatch(db);
+ batch.set(parent,{uid:ownerUid,updatedAt:serverTimestamp()},{merge:true});
+ const payload={NamaKaryawan:name,updatedAt:serverTimestamp(),createdAt:serverTimestamp()};batch.set(tabRef,payload,{merge:true});batch.set(shiftRef,payload,{merge:true});await batch.commit();if(input)input.value='';
+}
+async function removeEmployee(id){
+ if(window.__rekapinyuActiveProfileMode==='Karyawan')return;
+ if(!ownerUid||!id)return;
+ const row=tabRows.find(item=>item.id===id),removedName=norm(row?.name||'');
+ const shiftRef=doc(db,'SHIFT',ownerUid),shiftSnap=await getDoc(shiftRef),shiftData=shiftSnap.exists()?shiftSnap.data()||{}:{};
+ const batch=writeBatch(db);batch.delete(doc(db,'Karyawan',ownerUid,'TAB',id));batch.delete(doc(db,'Karyawan',ownerUid,'SHIFT',id));
+ if(removedName){const a=shiftData.SHIFT1||{},b=shiftData.SHIFT2||{};let changed=false;const next={...shiftData};if(norm(a.NamaKaryawan??a.employee??'')===removedName){next.SHIFT1={...a,NamaKaryawan:''};changed=true}if(norm(b.NamaKaryawan??b.employee??'')===removedName){next.SHIFT2={...b,NamaKaryawan:''};changed=true}if(changed){next.updatedAt=serverTimestamp();batch.set(shiftRef,next,{merge:true})}}
+ await batch.commit();
+}
+async function saveShiftConfig(){
+ if(window.__rekapinyuActiveProfileMode==='Karyawan')throw new Error('Pengaturan SHIFT hanya dapat diubah Admin.');
+ if(!ownerUid)throw new Error('Akun Firebase belum siap.');
+ const payload={
+  SHIFT1:{NamaKaryawan:cleanName($('shift-1-employee')?.value),JamMulai:$('shift-1-start')?.value||'06:00',JamSelesai:$('shift-1-end')?.value||'14:00'},
+  SHIFT2:{NamaKaryawan:cleanName($('shift-2-employee')?.value),JamMulai:$('shift-2-start')?.value||'14:00',JamSelesai:$('shift-2-end')?.value||'22:00'},
+  updatedAt:serverTimestamp(),ownerUid
+ };
+ await setDoc(doc(db,'SHIFT',ownerUid),payload,{merge:true});
+}
+document.addEventListener('click',async event=>{
+ const tab=event.target.closest('[data-settings-shift-tab]');if(tab){const key=tab.dataset.settingsShiftTab;document.querySelectorAll('[data-settings-shift-tab]').forEach(x=>x.classList.toggle('is-active',x===tab));document.querySelectorAll('[data-settings-shift-content]').forEach(x=>x.classList.toggle('is-active',x.dataset.settingsShiftContent===key));if(key==='tab')renderEmployeeList();return}
+ if(event.target.closest('#settings-employee-save')){const button=$('settings-employee-save');if(button)button.disabled=true;try{await addEmployee();window.notify?.('Berhasil Disimpan','Nama karyawan tersimpan ke Firestore dan tersinkron ke Scanner serta Mobile.')}catch(error){window.notify?.('Gagal Menyimpan',error.message||'Nama karyawan gagal disimpan.')}finally{if(button)button.disabled=false}return}
+ const remove=event.target.closest('[data-remove-employee]');if(remove){try{await removeEmployee(remove.dataset.removeEmployee)}catch(error){window.notify?.('Gagal Menghapus',error.message||'Nama karyawan gagal dihapus.')}return}
+ if(event.target.closest('#settings-shift-save')){try{await saveShiftConfig()}catch(error){window.notify?.('Gagal Menyimpan SHIFT',error.message||'Pengaturan SHIFT gagal disimpan.')}}
+});
+onAuthStateChanged(auth,user=>{if(user?.uid)listenOwner(user.uid);else{[unsubTab,unsubShiftNames,unsubShiftConfig].forEach(fn=>{try{fn?.()}catch{}});unsubTab=unsubShiftNames=unsubShiftConfig=null;ownerUid='';tabRows=[];shiftRows=[];renderEmployeeList();refreshShiftDatalist()}});
 </script>
 </body>
 </html>
