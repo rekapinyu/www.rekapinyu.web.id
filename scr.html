@@ -379,6 +379,56 @@ header{
   .suggestion-stepper button{width:25px;height:25px}
 }
 
+
+
+/* ===== Identitas karyawan dan status tab seperti referensi: area tampilan saja ===== */
+@media(max-width:560px){
+ #activePanel .active-head{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.45fr);
+  align-items:center;
+  gap:8px;
+  min-height:70px;
+  padding:13px 5px!important;
+  border-top:0!important;
+  border-bottom:1px solid #e5e7eb!important;
+  background:#fff;
+ }
+ #activePanel .active-title{display:contents!important}
+ #activePanel #activeEmployeeLabel,
+ #activePanel #activeTabTitle,
+ #activePanel .pill-process{
+  display:flex!important;
+  align-items:center;
+  justify-content:center;
+  min-width:0;
+  min-height:37px;
+  margin:0!important;
+  padding:0 8px!important;
+  border:0!important;
+  border-radius:22px!important;
+  background:#fbe9e9!important;
+  color:#c92335!important;
+  font-size:clamp(9px,2.7vw,11px)!important;
+  line-height:1.15!important;
+  font-weight:850!important;
+  text-align:center!important;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  box-shadow:none!important;
+ }
+ #activePanel #activeEmployeeLabel{text-transform:none!important}
+ #activePanel #activeTabTitle,
+ #activePanel .pill-process{text-transform:uppercase!important}
+}
+@media(max-width:360px){
+ #activePanel .active-head{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.35fr);gap:5px;padding-left:2px!important;padding-right:2px!important}
+ #activePanel #activeEmployeeLabel,
+ #activePanel #activeTabTitle,
+ #activePanel .pill-process{font-size:8px!important;padding:0 5px!important;min-height:34px}
+}
+
 </style>
 </head>
 <body>
@@ -509,7 +559,8 @@ function renderActive(){
  const selected=tabs.find(tab=>String(tab.id)===String(activeTabId)&&statusOf(tab)==='proses');
  if(!selected){$('activePanel').classList.add('hidden');$('tabPicker').classList.remove('hidden');activeTabId='';return}
  $('tabPicker').classList.add('hidden');$('activePanel').classList.remove('hidden');
- $('activeTabTitle').textContent=String(selected.name||'Tab Kasir');$('activeEmployeeLabel').textContent='Karyawan : '+String(selected.employeeName||employeeName||'-');
+ $('activeTabTitle').textContent='AKTIF DI TAB '+tabNumber(selected.id);$('activeEmployeeLabel').textContent=String(selected.employeeName||employeeName||'-');
+ $('activePanel').querySelector('.pill-process').textContent='PROSES SCAN PRODUK';
 }
 function renderAll(){renderTabs();renderActive()}
 function tabNumber(id){const match=String(id||'').match(/(\d+)$/);return match?match[1]:String(id||'Tab')}
