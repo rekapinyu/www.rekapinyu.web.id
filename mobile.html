@@ -2796,7 +2796,7 @@ function renderCategories(){}
 function productPhotoFileReference(product){
  const value=String(product?.photo||'').trim();
  const reference=product?.photoFile||product?.photoFileName||product?.nama_file_foto||product?.namaFileFoto||product?.fotoFile||product?.imageFile||(!/^data:image\//i.test(value)&&!/^(https?:|blob:)/i.test(value)?value:'');
- return normalizeProductPhotoFile(reference);
+ return normalizeProductPhotoFile(reference)||normalizeProductPhotoFile(productPhotoFileName(product));
 }
 function productPhotoInlineSource(product){
  const value=String(product?.photo||'').trim();
