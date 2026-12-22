@@ -10869,7 +10869,8 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     const id=String(product?.id||'');
     const automatic=folderPhotoMatches.get(id);
     if(automatic)return automatic;
-    return String(product?.photoFileName||'').trim();
+    const explicit=String(product?.photoFileName||product?.photoFile||product?.nama_file_foto||product?.namaFileFoto||product?.fotoFile||product?.imageFile||'').trim();
+    return explicit||fileNameForProduct(product?.name);
   }
 
   async function localPhotoUrl(fileName){
@@ -12218,6 +12219,12 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
   function openKasirUnknownBarcodePopup(code){window.__rekapinyuKasirUnknownBarcodePending={code:String(code||''),productId:''};if(typeof showModal==='function')showModal('Barcode Belum Diinput','Barcode ini belum terdaftar. Silakan input barcode produk terlebih dahulu atau lakukan transaksi manual.','fa-solid fa-barcode text-emerald-600')}
   function confirmKasirUnknownBarcode(){if(!window.__rekapinyuKasirUnknownBarcodePending)return;window.__rekapinyuKasirUnknownBarcodePending=null;}
   function productSearchText(p){return `${p.name||''} ${p.category||''} ${productBarcodes(p).join(' ')}`.toLowerCase()}
+  function kasirPhotoFileName(item){
+    const explicit=String(item?.photoFileName||item?.photoFile||item?.nama_file_foto||item?.namaFileFoto||item?.fotoFile||item?.imageFile||'').trim();
+    if(explicit)return explicit;
+    const name=String(item?.name||'').trim().replace(/[<>:"/\\|?*]/g,' ').replace(/[\u0000-\u001F]/g,' ').replace(/\s+/g,' ').replace(/[. ]+$/g,'').trim();
+    return name?`${name}.jpg`:'';
+  }
   function renderKasirProducts(){
     const grid=document.getElementById('kasir-product-grid');if(!grid)return;
     const search=(document.getElementById('kasir-search')?.value||'').trim().toLowerCase();
@@ -12251,7 +12258,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     if(typeof window.__rekapinyuResolveProdukKasirPhoto==='function'){
       list.forEach(group=>{
         const p=group.product;
-        const photoFileName=String(p.photoFileName||p.photoFile||p.nama_file_foto||p.namaFileFoto||p.fotoFile||p.imageFile||group.variants.map(v=>v.photoFileName||v.photoFile||v.nama_file_foto||v.namaFileFoto||v.fotoFile||v.imageFile).find(Boolean)||'');
+        const photoFileName=kasirPhotoFileName(p)||kasirPhotoFileName(group.variants.find(v=>v.photoFileName||v.photoFile||v.nama_file_foto||v.namaFileFoto||v.fotoFile||v.imageFile)||group.variants[0]);
         const node=grid.querySelector(`[data-kasir-local-photo="${CSS.escape(String(p.id))}"]`);
         if(!node)return;
         const cached=window.__rekapinyuGetProdukKasirPhotoUrl?.(photoFileName);
@@ -12318,13 +12325,15 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     if(typeof window.__rekapinyuResolveProdukKasirPhoto==='function'){
       kasirCart.forEach(x=>{
         const node=list.querySelector(`[data-kasir-cart-photo="${CSS.escape(String(x.id))}"]`);if(!node)return;
-        const cached=window.__rekapinyuGetProdukKasirPhotoUrl?.(x.photoFileName);
+        const photoProduct=kasirProducts.find(p=>String(p.id)===String(x.id))||kasirProducts.find(p=>String(p.name||'').trim().toLowerCase()===String(x.name||'').trim().toLowerCase())||x;
+        const photoFileName=kasirPhotoFileName(x)||kasirPhotoFileName(photoProduct);
+        const cached=window.__rekapinyuGetProdukKasirPhotoUrl?.(photoFileName);
         if(cached){
           node.innerHTML='';
           const img=document.createElement('img');img.className='kasir-cart-thumb';img.src=cached;img.alt='';node.replaceWith(img);
           return;
         }
-        window.__rekapinyuResolveProdukKasirPhoto(x.photoFileName).then(url=>{
+        window.__rekapinyuResolveProdukKasirPhoto(photoFileName).then(url=>{
           if(!url)return;
           const current=list.querySelector(`[data-kasir-cart-photo="${CSS.escape(String(x.id))}"]`);
           if(!current)return;
@@ -13170,7 +13179,9 @@ async function initKasirViews(){
     kasirCart.forEach((x,i)=>{
       const target=itemList.querySelector(`[data-kasir-payment-photo="${i}"]`);
       if(!target)return;
-      const cached=window.__rekapinyuGetProdukKasirPhotoUrl?.(x.photoFileName);
+      const photoProduct=kasirProducts.find(p=>String(p.id)===String(x.id))||kasirProducts.find(p=>String(p.name||'').trim().toLowerCase()===String(x.name||'').trim().toLowerCase())||x;
+        const photoFileName=kasirPhotoFileName(x)||kasirPhotoFileName(photoProduct);
+        const cached=window.__rekapinyuGetProdukKasirPhotoUrl?.(photoFileName);
       const apply=url=>{
         if(!url)return;
         const current=itemList.querySelector(`[data-kasir-payment-photo="${i}"]`);
@@ -13182,7 +13193,7 @@ async function initKasirViews(){
         current.appendChild(img);
       };
       if(cached)apply(cached);
-      else window.__rekapinyuResolveProdukKasirPhoto(x.photoFileName).then(apply).catch(()=>{});
+      else window.__rekapinyuResolveProdukKasirPhoto(photoFileName).then(apply).catch(()=>{});
     });
   }
 
