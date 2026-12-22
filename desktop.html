@@ -12236,6 +12236,13 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     Promise.resolve(window.__rekapinyuSaveKasirTransactionsCloud?.(kasirTransactions)).catch(e=>console.warn('Rekapinyu: TransaksiKasir gagal disimpan.',e));
   }
   window.__rekapinyuSetKasirTransactionsRealtime=function(value){kasirTransactions=Array.isArray(value)?value:[];window.__rekapinyuKasirTransactionsRealtime=kasirTransactions;try{renderTransactions()}catch{}}
+  document.addEventListener('rekapinyu-transaksi-kasir-firestore-updated',event=>{
+    const rows=Array.isArray(event?.detail?.rows)?event.detail.rows:[];
+    kasirTransactions=rows;
+    window.__rekapinyuKasirTransactionsRealtime=rows;
+    try{renderTransactions()}catch(error){console.warn('Render Transaksi Kasir Firestore gagal:',error);}
+    try{window.__rekapinyuRenderPenjualan?.()}catch(error){console.warn('Render Penjualan Firestore gagal:',error);}
+  });
   function rupiah(n){return 'Rp '+(Number(n)||0).toLocaleString('id-ID')}
   function esc(v){return String(v??'').replace(/[&<>'\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','\"':'&quot;'}[c]))}
 
@@ -12587,11 +12594,17 @@ async function initKasirViews(){
   }
   function kasirTransactionTimestamp(tx){const id=Number(tx?.id);if(Number.isFinite(id)&&id>0)return id;const parsed=Date.parse(String(tx?.date||''));return Number.isFinite(parsed)?parsed:Date.now();}
   async function loadKasirTransactionsFromFolder(){
-    const dir=await window.__rekapinyuGetDataSubdirectory?.('Transaksi Kasir'); if(!dir)return [];
-    const all=[]; async function walk(cur){for await(const [name,entry] of cur.entries()){if(entry?.kind==='directory'){await walk(entry);continue;}if(entry?.kind!=='file'||!/^Kasir_.*\.json$/i.test(String(name)))continue;try{const raw=JSON.parse(await (await entry.getFile()).text());if(Array.isArray(raw?.TransaksiKasir))all.push(...raw.TransaksiKasir);}catch(_){}}}
-    await walk(dir); const seen=new Set(); return all.filter(t=>{const k=String(t?.id||'')||JSON.stringify(t);if(seen.has(k))return false;seen.add(k);return true}).sort((a,b)=>Number(b?.id||0)-Number(a?.id||0));
+    // Nama fungsi dipertahankan untuk kompatibilitas internal; tidak membaca folder lokal.
+    return Array.isArray(window.__rekapinyuTransaksiKasirFirestoreRows)
+      ?window.__rekapinyuTransaksiKasirFirestoreRows:[];
   }
-  async function loadKasirFolderData(){const tx=await loadKasirTransactionsFromFolder();kasirTransactions=tx;window.__rekapinyuKasirTransactionsRealtime=kasirTransactions;try{renderTransactions()}catch(_){ }return tx;}
+  async function loadKasirFolderData(){
+    const tx=await loadKasirTransactionsFromFolder();
+    kasirTransactions=tx;
+    window.__rekapinyuKasirTransactionsRealtime=kasirTransactions;
+    try{renderTransactions()}catch(_){}
+    return tx;
+  }
   window.__rekapinyuLoadKasirFolder=loadKasirFolderData;
   async function saveKasirHarianJson(transactionToGuarantee=null){
     const dir=await window.__rekapinyuGetDataSubdirectory?.('Transaksi Kasir'); if(!dir)return false;
@@ -16727,28 +16740,8 @@ async function initKasirViews(){
     catch(_){throw new Error('Subfolder Transaksi Kasir tidak ditemukan di folder yang dipilih di Menu Produk Kasir.');}
   }
   async function loadTransactions(){
-    const dir=await getTransactionDirectory(),files=[];
-    async function walk(folder,path=''){
-      for await(const [name,entry] of folder.entries()){
-        if(entry.kind==='directory')await walk(entry,path?path+'/'+name:name);
-        else if(entry.kind==='file'&&/\.json$/i.test(name))files.push({name,path:path?path+'/'+name:name,handle:entry});
-      }
-    }
-    await walk(dir);
-    const byId=new Map(),anonymous=[];
-    for(const entry of files){
-      try{
-        const file=await entry.handle.getFile();
-        const raw=JSON.parse(await file.text());
-        const rows=extractTransactions(raw);
-        rows.forEach(tx=>{
-          const id=String(tx.id??tx.transactionId??'').trim();
-          const key=id?'id:'+id:'file:'+entry.path+':'+anonymous.length;
-          if(id)byId.set(key,tx);else anonymous.push(tx);
-        });
-      }catch(error){console.warn('Penjualan: file JSON dilewati karena tidak valid.',entry.path,error);}
-    }
-    return [...byId.values(),...anonymous];
+    return Array.isArray(window.__rekapinyuTransaksiKasirFirestoreRows)
+      ?window.__rekapinyuTransaksiKasirFirestoreRows:[];
   }
   function inPeriod(d,now){
     if(!d)return false;
@@ -16850,10 +16843,10 @@ async function initKasirViews(){
       renderList('pv-best',[...all].sort((a,b)=>b.revenue-a.revenue||b.qty-a.qty||stableNameOrder(a,b)),'revenue');
       renderList('pv-fast',[...all].sort((a,b)=>b.orders-a.orders||b.qty-a.qty||b.revenue-a.revenue||stableNameOrder(a,b)),'frequency');
       renderList('pv-quantity',[...all].sort((a,b)=>b.qty-a.qty||b.revenue-a.revenue||b.orders-a.orders||stableNameOrder(a,b)),'qty');
-      if(note)note.textContent=`${filtered.length} transaksi ditemukan • Sumber: JSON subfolder Transaksi Kasir.`;
+      if(note)note.textContent=`${filtered.length} transaksi ditemukan • Sumber: Firestore TransaksiKasir.`;
     }catch(err){
       ['pv-best','pv-fast','pv-quantity'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML=`<p class="pv-empty">${esc(err?.message||'Data transaksi belum dapat dibaca.')}</p>`;});
-      if(note)note.textContent='Menunggu folder Transaksi Kasir dari Menu Produk Kasir.';
+      if(note)note.textContent='Menunggu data dari Firestore TransaksiKasir.';
     }finally{refreshing=false;}
   }
   function startAutoRefresh(){
