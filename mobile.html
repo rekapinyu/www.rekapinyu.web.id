@@ -2537,21 +2537,15 @@ function hydrateProductPhotosFromFolder(rows,fs=getPhoneFS()){
 }
 async function removeUnusedProductPhotoFiles(fs=getPhoneFS()){
  if(!fs||!fs.hasAccess())return;
- const used=new Set(products.map(product=>normalizeProductPhotoFile(product.photoFile||product.photoFileName||product.nama_file_foto||(!/^data:image\//i.test(String(product.photo||''))?product.photo:'')||productPhotoFileName(product))).filter(Boolean));
- const entries=fs.list('Produk Kasir')||[];
+ const used=new Set(products.map(product=>normalizeProductPhotoFile(product.photoFile||product.photoFileName||product.nama_file_foto||(!/^data:image\\//i.test(String(product.photo||''))?product.photo:'')||productPhotoFileName(product))).filter(Boolean).map(name=>name.toLowerCase()));
+ // Mobile hanya mengelola foto di Cache Thumbnail. Tidak membaca, memindahkan,
+ // atau menghapus foto dari subfolder Produk Kasir milik desktop.
+ const entries=fs.list(PRODUCT_PHOTO_CACHE_DIR)||[];
  for(const entry of entries){
-  if(entry.isDirectory||! /\.jpe?g$/i.test(entry.name)||!used.has(entry.name))continue;
-  try{
-   let cached=await getProductPhotoCacheBlob(entry.name,fs);
-   if(!cached){
-    const legacyBlob=readProductPhotoFileBlob(`Produk Kasir/${entry.name}`,fs);
-    if(legacyBlob){
-     await putProductPhotoCacheBlob(entry.name,legacyBlob,fs);
-     cached=await getProductPhotoCacheBlob(entry.name,fs);
-    }
-   }
-   if(cached)fs.delete(`Produk Kasir/${entry.name}`);
-  }catch(error){console.warn('Migrasi foto Cache Thumbnail gagal; sumber lama dipertahankan:',entry.name,error);}
+  const name=String(entry?.name||'');
+  if(entry.isDirectory||! /\\.jpe?g$/i.test(name)||used.has(name.toLowerCase()))continue;
+  try{fs.delete(productPhotoCachePath(name));}
+  catch(error){console.warn('Foto Cache Thumbnail yang tidak terpakai gagal dibersihkan:',name,error);}
  }
 }
 async function refreshProductsFromFolder(force=false,showError=false){
@@ -5166,7 +5160,7 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
 <script type="module">
   import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js';
   import { getAuth, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
-  import { getFirestore, collection, getDocs, getDoc, doc, onSnapshot, setDoc, deleteDoc, serverTimestamp, runTransaction, writeBatch } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
+  import { getFirestore, collection, getDocs, getDoc, doc, onSnapshot, setDoc, deleteDoc, deleteField, serverTimestamp, runTransaction, writeBatch } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
   import { getAnalytics, isSupported as analyticsIsSupported } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-analytics.js';
 
   const firebaseConfig = {
@@ -5295,7 +5289,10 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
           // Nilai internal Mobile memakai ribuan Rupiah; simpan dalam format Firestore bersama.
           Hpp:Math.round(Math.max(0,Number(product.cost??product.grosir??product.hpp)||0)*1000000),
           HargaJual:Math.round(Math.max(0,Number(product.price??product.hargaJual)||0)*1000000),
-          HargaSkala:1000,updatedAt:serverTimestamp()
+          HargaSkala:1000,
+          // Nama/path foto hanya disimpan sebagai file lokal di Cache Thumbnail, bukan di Firestore.
+          photo:deleteField(),photoFile:deleteField(),photoFileName:deleteField(),nama_file_foto:deleteField(),namaFileFoto:deleteField(),fotoFile:deleteField(),imageFile:deleteField(),
+          updatedAt:serverTimestamp()
         };
         const manualPayload={...meta};
         if(!baseline||manualStock!==baselineManual)manualPayload.Stok=manualStock;
