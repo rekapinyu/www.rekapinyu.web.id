@@ -1997,6 +1997,22 @@ main:has(#view-kasir:not(.hidden)) #view-kasir .kasir-shell{flex:1 1 auto!import
 #kasir-product-grid .kasir-product-data-box.profit{display:none!important}
 </style>
 
+
+<style id="rekapinyu-tab-delete-and-settings-subtabs">
+#kasir-transaction-tabs .kasir-transaction-tab{position:relative;padding-right:30px}
+#kasir-transaction-tabs .kasir-tab-delete{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:21px;height:21px;border:0;border-radius:50%;background:rgba(15,23,42,.13);color:inherit;font-size:14px;line-height:1;font-weight:900;display:grid;place-items:center;padding:0}
+#kasir-transaction-tabs .kasir-tab-delete:hover{background:#dc2626;color:#fff}
+#view-settings .settings-shift-tabbar{display:flex;gap:8px;margin:0 0 14px;padding:5px;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:13px}
+#view-settings .settings-shift-tab{flex:1;min-height:42px;border:0;border-radius:9px;background:transparent;color:#64748b;font-weight:850;font-size:13px}
+#view-settings .settings-shift-tab.is-active{background:#fff;color:#0f766e;box-shadow:0 2px 8px #0f172a12}
+#view-settings .settings-shift-subpanel{display:none}
+#view-settings .settings-shift-subpanel.is-active{display:block}
+#view-settings .settings-employee-card{padding:16px;border:1px solid #e2e8f0;border-radius:14px;background:#fff}
+#view-settings .settings-employee-list{max-height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:7px;margin:12px 0}
+#view-settings .settings-employee-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;font-size:13px;font-weight:700}
+#view-settings .settings-employee-remove{width:28px;height:28px;border:0;border-radius:8px;background:#fee2e2;color:#b91c1c;font-weight:900}
+#view-settings .settings-employee-empty{padding:18px;text-align:center;color:#94a3b8;font-size:12px}
+</style>
 </head>
 <body class="bg-slate-100 text-slate-800 flex h-screen overflow-hidden">
 <div aria-hidden="true" id="kasir-payment-popup">
@@ -2676,6 +2692,11 @@ bind();
 </div>
 <div class="app-settings-panel" data-settings-content="shift">
 <div class="printer-settings-card shift-settings-card">
+  <div class="settings-shift-tabbar" role="tablist" aria-label="Pengaturan Shift dan Tab">
+    <button type="button" class="settings-shift-tab is-active" data-settings-shift-tab="shift">SHIFT</button>
+    <button type="button" class="settings-shift-tab" data-settings-shift-tab="tab">TAB</button>
+  </div>
+  <div class="settings-shift-subpanel is-active" data-settings-shift-content="shift">
   <div class="receipt-settings-heading"><div><h3>Pengaturan Shift Karyawan</h3><p>Atur jam mulai, jam selesai, dan nama karyawan yang bertugas pada setiap shift Kasir.</p></div><i aria-hidden="true" class="fa-solid fa-clock"></i></div>
   <div class="printer-settings-body">
     <div class="shift-settings-grid">
@@ -2699,6 +2720,15 @@ bind();
       </section>
     </div>
     <button type="button" class="receipt-settings-save" id="settings-shift-save"><i class="fa-solid fa-floppy-disk"></i><span>Simpan Pengaturan Shift</span></button>
+  </div>
+  </div>
+  <div class="settings-shift-subpanel" data-settings-shift-content="tab">
+    <div class="receipt-settings-heading"><div><h3>Pengaturan Tambah Karyawan</h3><p>Tambahkan nama karyawan dan simpan agar tetap tersedia setelah keluar atau membuka kembali aplikasi.</p></div><i aria-hidden="true" class="fa-solid fa-users"></i></div>
+    <div class="settings-employee-card">
+      <div class="receipt-settings-field"><label for="settings-employee-name">Nama</label><input id="settings-employee-name" type="text" maxlength="100" autocomplete="off" placeholder="Masukkan nama karyawan"/></div>
+      <div class="receipt-settings-field" style="margin-top:12px"><label>Daftar Nama Karyawan</label><div id="settings-employee-list" class="settings-employee-list"><div class="settings-employee-empty">Belum ada nama karyawan.</div></div></div>
+      <button type="button" class="receipt-settings-save" id="settings-employee-save"><i class="fa-solid fa-floppy-disk"></i><span>Simpan</span></button>
+    </div>
   </div>
 </div>
 </div>
@@ -12048,7 +12078,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       const hasCart=Array.isArray(tab.cart)&&tab.cart.length>0;
       const colour=status==='proses'||operatorCart?{bg:'#fee2e2',border:'#ef4444',text:'#991b1b'}:status==='siap'&&hasCart?{bg:'#dcfce7',border:'#16a34a',text:'#166534'}:{bg:'#e5e7eb',border:'#9ca3af',text:'#374151'};
       const style=`background:${colour.bg};border-color:${colour.border};color:${colour.text};`;
-      return `<button type="button" class="kasir-transaction-tab${tab.id===kasirActiveTransactionTabId?' is-active':''}" style="${style}" data-kasir-transaction-tab="${esc(tab.id)}"><span>${esc(tab.name)}</span></button>`;
+      return `<button type="button" class="kasir-transaction-tab${tab.id===kasirActiveTransactionTabId?' is-active':''}" style="${style}" data-kasir-transaction-tab="${esc(tab.id)}"><span>${esc(tab.name)}</span>${tab.id===kasirActiveTransactionTabId?`<span class="kasir-tab-delete" role="button" tabindex="0" aria-label="Hapus transaksi" data-kasir-tab-clear="${esc(tab.id)}">×</span>`:''}</button>`;
     }).join('');
   }
   function removeKasirTransactionTab(id){
@@ -13944,6 +13974,18 @@ async function initKasirViews(){
   // Tab transaksi: setiap tab menyimpan keranjangnya sendiri.
   document.addEventListener('click',e=>{
     if(e.target.closest('#kasir-product-grid [data-kasir-unit-select]')){e.stopPropagation();return;}
+    const clearTab=e.target.closest('#kasir-transaction-tabs [data-kasir-tab-clear]');
+    if(clearTab){
+      e.preventDefault();e.stopPropagation();
+      const id=String(clearTab.dataset.kasirTabClear||'');
+      const target=kasirTransactionTabs.find(item=>String(item.id)===id);
+      if(!target||id!==String(kasirActiveTransactionTabId)||kasirScannerPaymentLockId)return;
+      target.cart=[];target.status='kosong';target.operatorReserved=false;target.employeeName='';
+      target.name='Transaksi '+(kasirTransactionTabs.indexOf(target)+1);target.lastSelectedAt=0;
+      kasirCart=[];kasirCartSelectedIndex=-1;kasirLastAddedProductId=null;
+      try{queueScannerTabCloudWrite(target,{immediate:true});}catch(error){console.warn('Tab transaksi gagal dikosongkan:',error);}
+      renderKasirTransactionTabs();renderCart();renderKasirProducts();return;
+    }
     const tab=e.target.closest('#kasir-transaction-tabs [data-kasir-transaction-tab]');
     if(tab){e.preventDefault();switchKasirTransactionTab(tab.dataset.kasirTransactionTab);return}
 
@@ -16771,6 +16813,32 @@ async function initKasirViews(){
   window.addEventListener('focus',()=>{if(!document.getElementById(rootId)?.classList.contains('hidden'))render();});
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!document.getElementById(rootId)?.classList.contains('hidden'))render();});
   startAutoRefresh();
+})();
+</script>
+
+<script id="rekapinyu-settings-employee-tabs">
+(function(){
+  const $=id=>document.getElementById(id);
+  function root(){return window.__rekapinyuSettingData||{};}
+  function names(){const v=root().SettingKaryawan;return Array.isArray(v)?v.map(x=>String(x||'').trim()).filter(Boolean):[];}
+  function esc(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+  function render(){const box=$('settings-employee-list');if(!box)return;const list=names();box.innerHTML=list.length?list.map((n,i)=>`<div class="settings-employee-row"><span>${esc(n)}</span><button type="button" class="settings-employee-remove" data-remove-employee="${i}">×</button></div>`).join(''):'<div class="settings-employee-empty">Belum ada nama karyawan.</div>';}
+  function save(list){const data=root();data.SettingKaryawan=list;window.__rekapinyuSettingData=data;try{window.__rekapinyuSaveSettingCloud?.();}catch(e){console.warn('Simpan daftar karyawan gagal',e);}}
+  document.addEventListener('click',e=>{
+    const t=e.target.closest('[data-settings-shift-tab]');
+    if(t){const key=t.dataset.settingsShiftTab;document.querySelectorAll('[data-settings-shift-tab]').forEach(x=>x.classList.toggle('is-active',x===t));document.querySelectorAll('[data-settings-shift-content]').forEach(x=>x.classList.toggle('is-active',x.dataset.settingsShiftContent===key));if(key==='tab')render();return;}
+    if(e.target.closest('#settings-employee-save')){
+      if(window.__rekapinyuActiveProfileMode==='Karyawan'){window.notify?.('Akses Ditolak','Pengaturan karyawan hanya dapat diubah Admin.');return;}
+      const input=$('settings-employee-name'),name=String(input?.value||'').trim();if(!name){input?.focus();return;}
+      const list=names();if(list.some(x=>x.toLocaleLowerCase('id')===name.toLocaleLowerCase('id'))){window.notify?.('Nama Sudah Ada','Nama karyawan sudah terdaftar.');return;}
+      list.push(name);save(list);if(input)input.value='';render();window.notify?.('Berhasil Disimpan','Nama karyawan berhasil disimpan.');return;
+    }
+    const rm=e.target.closest('[data-remove-employee]');
+    if(rm&&window.__rekapinyuActiveProfileMode!=='Karyawan'){const list=names(),i=Number(rm.dataset.removeEmployee);if(Number.isInteger(i)&&i>=0&&i<list.length){list.splice(i,1);save(list);render();}}
+  });
+  document.addEventListener('DOMContentLoaded',render,{once:true});
+  window.addEventListener('rekapinyu:setting-data-updated',render);
+  setTimeout(render,0);setTimeout(render,1200);
 })();
 </script>
 </body>
