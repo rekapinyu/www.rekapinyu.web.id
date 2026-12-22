@@ -4695,22 +4695,13 @@ function readTransactionKasirRows(){
  }catch(_){transactionKasirRowsCache=[];return transactionKasirRowsCache;}
 }
 async function loadTransactionKasirRows(){
- if(transactionKasirReadPromise)return transactionKasirReadPromise;
- transactionKasirReadPromise=(async()=>{
-  let rows=[];
-  if(phoneStorageMode&&phoneFolderConnected()){
-   rows=unwrapTransactionRows(phoneReadJson('Transaksi Kasir/Transaksi.json',[]));
-  }
-  if(!rows.length){try{rows=unwrapTransactionRows(JSON.parse(localStorage.getItem(TRANSAKSI_KASIR_STORAGE_KEY)||'[]'));}catch(_){}}
-  const unique=new Map();
-  rows.forEach((row,index)=>unique.set(String(row.id??row.timestamp??`${row.dateKey||''}-${index}`),row));
-  transactionKasirRowsCache=[...unique.values()].sort((a,b)=>String(a.timestamp||'').localeCompare(String(b.timestamp||'')));
-  // Simpan salinan cache kecil agar statistik bisa digambar tanpa membaca SAF.
-  try{localStorage.setItem(TRANSAKSI_KASIR_STORAGE_KEY,JSON.stringify(transactionKasirRowsCache));}catch(error){console.warn('Cache transaksi lokal tidak dapat diperbarui:',error);}
-  renderHomeTodayStats();
-  return transactionKasirRowsCache;
- })().finally(()=>{transactionKasirReadPromise=null;});
- return transactionKasirReadPromise;
+ // Sumber menu Transaksi Kasir hanya cache listener Firestore:
+ // TransaksiKasir/{UID}/Transaksi/{ID}. Tidak membaca SAF/subfolder JSON.
+ if(Array.isArray(window.__rekapinyuTransaksiKasirFirestoreRows)){
+  transactionKasirRowsCache=window.__rekapinyuTransaksiKasirFirestoreRows;
+ }
+ if(!Array.isArray(transactionKasirRowsCache))transactionKasirRowsCache=[];
+ return transactionKasirRowsCache;
 }
 async function writeTransactionKasirRows(rows,now){
  const payload={schemaVersion:1,updatedAt:now.toISOString(),transactions:rows};
@@ -4766,9 +4757,16 @@ function setupTransactionKasirFilters(rows){
  year.innerHTML='<option value="">Semua</option>'+years.map(value=>`<option value="${value}">${value}</option>`).join('');
  if(years.includes(selectedYear))year.value=selectedYear;
 }
+document.addEventListener('rekapinyu-transaksi-kasir-firestore-updated',event=>{
+ const rows=Array.isArray(event?.detail?.rows)?event.detail.rows:[];
+ transactionKasirRowsCache=rows;
+ try{localStorage.setItem(TRANSAKSI_KASIR_STORAGE_KEY,JSON.stringify(rows));}catch(_){}
+ try{renderHomeTodayStats();}catch(_){}
+ try{renderTransactionKasir(true);}catch(error){console.warn('Render Transaksi Kasir dari Firestore gagal:',error);}
+});
 function renderTransactionKasir(skipFolderRefresh=false){
  const list=document.getElementById('transactionKasirList');if(!list)return;
- if(!skipFolderRefresh)loadTransactionKasirRows().then(()=>renderTransactionKasir(true)).catch(error=>console.warn('Gagal memuat subfolder Transaksi Kasir:',error));
+ if(!skipFolderRefresh)loadTransactionKasirRows().then(()=>renderTransactionKasir(true)).catch(error=>console.warn('Gagal membaca transaksi dari Firestore:',error));
  const rows=readTransactionKasirRows();
  setupTransactionKasirFilters(rows);
  const today=new Date(),todayKey=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
