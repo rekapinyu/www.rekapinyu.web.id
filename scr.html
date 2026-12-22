@@ -429,6 +429,80 @@ header{
  #activePanel .pill-process{font-size:8px!important;padding:0 5px!important;min-height:34px}
 }
 
+
+/* ===== Pertukaran posisi tombol: tata letak dan warna saja ===== */
+.send-btn{background:#dc2626!important;color:#fff!important}
+.send-btn.sent{background:#64748b!important;color:#fff!important}
+.finish-btn{background:#16a34a!important;color:#fff!important}
+@media(max-width:560px){
+  #appPanel{padding-bottom:116px!important}
+  #logoutButton{
+    position:static!important;
+    display:block!important;
+    transform:none!important;
+    width:94%!important;
+    max-width:none!important;
+    height:46px!important;
+    min-height:46px!important;
+    margin:12px 3% 8px!important;
+    border:0!important;
+    border-radius:12px!important;
+    background:#0879df!important;
+    color:#fff!important;
+    font-size:14px!important;
+    font-weight:900!important;
+    box-shadow:0 2px 10px rgba(25,45,75,.12)!important;
+    order:5!important;
+  }
+  .action-dock{
+    position:fixed!important;
+    left:0!important;
+    right:0!important;
+    bottom:0!important;
+    z-index:9998!important;
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    gap:10px!important;
+    width:100%!important;
+    margin:0!important;
+    padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px))!important;
+    background:#fff!important;
+    border-top:1px solid #e5ebf2!important;
+    box-shadow:0 -3px 14px rgba(25,45,75,.08)!important;
+    order:9!important;
+  }
+  .action-dock .btn{
+    width:100%!important;
+    min-width:0!important;
+    height:52px!important;
+    min-height:52px!important;
+    margin:0!important;
+    padding:6px 8px!important;
+    border:0!important;
+    border-radius:12px!important;
+    font-size:clamp(10px,3vw,13px)!important;
+    line-height:1.15!important;
+    font-weight:900!important;
+    white-space:normal!important;
+  }
+  .action-dock .send-btn{background:#dc2626!important}
+  .action-dock .send-btn.sent{background:#64748b!important}
+  .action-dock .finish-btn{background:#16a34a!important}
+  body:has(#logoutButton)::after{display:none!important}
+  body:has(#logoutButton){padding-bottom:0!important}
+}
+@media(min-width:561px){
+  .action-dock{
+    display:flex;
+    gap:12px;
+    width:100%;
+    margin-top:12px;
+    order:9;
+  }
+  .action-dock .btn{flex:1;width:50%;margin:0}
+  #logoutButton{background:#0879df;color:#fff}
+}
+
 </style>
 </head>
 <body>
@@ -475,13 +549,14 @@ header{
     <div class="stock-source-buttons"><button type="button" id="stockManualChoice" class="stock-source-btn">MANUAL</button><button type="button" id="stockEcerChoice" class="stock-source-btn">ECER</button></div>
    </div>
    <div class="quantity"><label>Jumlah Pembelian</label><div class="stepper"><button type="button" id="qtyMinus" aria-label="Kurangi jumlah">−</button><output id="quantityValue">1</output><button type="button" id="qtyPlus" aria-label="Tambah jumlah">+</button></div></div>
-   <button type="button" id="sendButton" class="btn send-btn" disabled>KIRIM KE KERANJANG</button>
   </div>
+  <button type="button" id="logoutButton" class="btn btn-secondary" style="width:100%">LOGOUT</button>
   <div id="scanMessage" class="muted" style="margin-top:10px;min-height:17px;text-align:center">Setiap hasil scan harus dikirim terlebih dahulu.</div>
-  <button type="button" id="finishButton" class="btn finish-btn">PROSES SELESAI</button>
- </section>
- <div class="note">Tab merah berarti sedang diproses. Setelah tombol SELESAI SCAN ditekan, tab berubah hijau dan siap dibayar. Tombol Keluar Tab mengosongkan keranjang tab dan mengembalikan warnanya menjadi abu-abu.</div>
- <button type="button" id="logoutButton" class="btn btn-secondary" style="width:100%">LOGOUT</button>
+  <div class="note">Tab merah berarti sedang diproses. Setelah tombol SELESAI SCAN ditekan, tab berubah hijau dan siap dibayar. Tombol Keluar Tab mengosongkan keranjang tab dan mengembalikan warnanya menjadi abu-abu.</div>
+  <div id="actionDock" class="action-dock">
+   <button type="button" id="sendButton" class="btn send-btn" disabled>KIRIM KE KERANJANG</button>
+   <button type="button" id="finishButton" class="btn finish-btn">PROSES SELESAI</button>
+  </div>
 </section>
 <div class="footer">Rekapinyu · Scanner Barcode Terintegrasi</div>
 </main>
