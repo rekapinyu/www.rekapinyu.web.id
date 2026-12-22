@@ -504,33 +504,52 @@ header{
 }
 
 
-/* ===== Header action icons: logout + store status ===== */
-.header-actions{display:flex;align-items:center;gap:10px;margin-left:auto}
-header .connection.store-icon-btn{
-  position:relative!important;
-  width:48px!important;height:48px!important;min-width:48px!important;
-  padding:0!important;margin:0!important;border:0!important;border-radius:50%!important;
-  background:#16a34a!important;color:#fff!important;
-  display:flex!important;align-items:center!important;justify-content:center!important;
-  box-shadow:0 2px 9px rgba(22,163,74,.22)!important;
+/* Perbaikan khusus: dua tombol header wajib lingkaran sempurna */
+header .header-actions{
+ display:flex!important;flex-direction:row!important;align-items:center!important;
+ justify-content:center!important;gap:9px!important;margin-left:auto!important;
+ flex:0 0 auto!important;
 }
-header .connection.store-icon-btn i{display:none!important}
-header .connection.store-icon-btn svg{width:23px;height:23px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-header .connection.store-icon-btn #connectionText{display:none!important}
-.header-icon-btn{
-  width:48px!important;height:48px!important;min-width:48px!important;
-  padding:0!important;margin:0!important;border:0!important;border-radius:50%!important;
-  display:flex!important;align-items:center!important;justify-content:center!important;
-  background:#dc2626!important;color:#fff!important;
-  box-shadow:0 2px 9px rgba(220,38,38,.22)!important;cursor:pointer;
+header .header-circle,
+header button.header-circle,
+header div.header-circle{
+ box-sizing:border-box!important;
+ display:flex!important;flex-direction:row!important;
+ align-items:center!important;justify-content:center!important;
+ width:46px!important;height:46px!important;min-width:46px!important;min-height:46px!important;
+ max-width:46px!important;max-height:46px!important;
+ flex:0 0 46px!important;
+ padding:0!important;margin:0!important;
+ border:0!important;border-radius:50%!important;
+ aspect-ratio:1/1!important;overflow:hidden!important;
+ position:relative!important;transform:none!important;
 }
-.header-icon-btn svg{width:23px;height:23px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+header button.logout-circle{
+ background:#dc2626!important;color:#fff!important;cursor:pointer!important;
+ box-shadow:0 2px 8px rgba(220,38,38,.22)!important;
+}
+header div.store-circle{
+ background:#16a34a!important;color:#fff!important;
+ box-shadow:0 2px 8px rgba(22,163,74,.22)!important;
+}
+header .header-circle svg{
+ display:block!important;width:22px!important;height:22px!important;
+ min-width:22px!important;max-width:22px!important;
+ stroke:#fff!important;fill:none!important;stroke-width:2!important;
+ stroke-linecap:round!important;stroke-linejoin:round!important;
+ flex:none!important;
+}
+header .header-circle #connectionText{display:none!important}
+header .store-circle i{display:none!important}
 @media(max-width:560px){
- header{width:100%!important;box-sizing:border-box!important}
- .header-actions{gap:8px}
- header .connection.store-icon-btn,.header-icon-btn{width:42px!important;height:42px!important;min-width:42px!important}
- header .connection.store-icon-btn svg,.header-icon-btn svg{width:21px;height:21px}
- #appPanel{padding-bottom:116px!important}
+ header .header-actions{gap:8px!important}
+ header .header-circle,
+ header button.header-circle,
+ header div.header-circle{
+  width:42px!important;height:42px!important;min-width:42px!important;min-height:42px!important;
+  max-width:42px!important;max-height:42px!important;flex-basis:42px!important;
+ }
+ header .header-circle svg{width:20px!important;height:20px!important;min-width:20px!important}
 }
 
 </style>
@@ -540,10 +559,10 @@ header .connection.store-icon-btn #connectionText{display:none!important}
 <header>
  <div class="brand"><img class="brand-logo" src="https://github.com/rekapinyu/www.rekapinyu.web.id/blob/main/Galery/LogoLogin.png?raw=true" alt="REKAPINYU"></div>
  <div class="header-actions">
-  <button type="button" id="logoutButton" class="header-icon-btn logout-icon-btn" aria-label="Logout" title="Logout">
+  <button type="button" id="logoutButton" class="header-circle logout-circle" aria-label="Logout" title="Logout">
    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>
   </button>
-  <div id="connection" class="connection store-icon-btn" role="status" aria-label="Status akun toko" title="Status akun toko">
+  <div id="connection" class="connection header-circle store-circle" role="status" aria-label="Akun toko terhubung" title="Akun toko terhubung">
    <i></i>
    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l1.5-6h15L21 10M4 10v10h16V10M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0M9 20v-6h6v6"/></svg>
    <span id="connectionText">Belum login</span>
@@ -589,7 +608,7 @@ header .connection.store-icon-btn #connectionText{display:none!important}
    </div>
    <div class="quantity"><label>Jumlah Pembelian</label><div class="stepper"><button type="button" id="qtyMinus" aria-label="Kurangi jumlah">−</button><output id="quantityValue">1</output><button type="button" id="qtyPlus" aria-label="Tambah jumlah">+</button></div></div>
   </div>
-
+ 
   <div id="scanMessage" class="muted" style="margin-top:10px;min-height:17px;text-align:center">Setiap hasil scan harus dikirim terlebih dahulu.</div>
   <div class="note">Tab merah berarti sedang diproses. Setelah tombol SELESAI SCAN ditekan, tab berubah hijau dan siap dibayar. Tombol Keluar Tab mengosongkan keranjang tab dan mengembalikan warnanya menjadi abu-abu.</div>
   <div id="actionDock" class="action-dock">
