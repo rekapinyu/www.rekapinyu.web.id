@@ -678,7 +678,7 @@ function renderEmployeeDropdown(selectedName=''){
 }
 function installEmployeeListener(uid){
  if(unsubscribeEmployees){unsubscribeEmployees();unsubscribeEmployees=null;}
- unsubscribeEmployees=onSnapshot(collection(db,'Kasir',uid,'LaporanKasir','Data','Karyawan','TAB'),snapshot=>{
+ unsubscribeEmployees=onSnapshot(collection(db,'Kasir',uid,'Karyawan'),snapshot=>{
   employeesTab=snapshot.docs.map(item=>String(item.data()?.NamaKaryawan||item.data()?.namaKaryawan||'').trim()).filter(Boolean).sort((a,b)=>a.localeCompare(b,'id'));
   renderEmployeeDropdown(employeeName);
  },error=>{console.error('Listener Karyawan/TAB gagal:',error);setMessage('Gagal membaca daftar karyawan: '+(error?.message||'periksa izin Firestore'),'error')});
@@ -981,7 +981,7 @@ function installProdukKasirListener(uid){
  stopProdukKasirListener();produkKasirOwner=owner;
  produkKasirReadyPromise=new Promise((resolve,reject)=>{produkKasirReadyResolve=resolve;produkKasirReadyReject=reject});
  const initial=new Set();
- const watch=(key)=>produkKasirUnsubscribers.push(onSnapshot(collection(db,'ProdukKasir',owner,key),snapshot=>{
+ const watch=(key)=>produkKasirUnsubscribers.push(onSnapshot(collection(db,'Kasir',owner,'ProdukKasir',key),snapshot=>{
   produkKasirSnapshots[key==='StokManual'?'manual':key==='StokEcer'?'ecer':'barcode']=snapshot;
   rebuildProdukKasirCatalog();
   initial.add(key);
@@ -1233,7 +1233,7 @@ async function sendPendingProduct(){
    const stockCollection=item.stockSource==='barcode'?'StokBarcode':item.stockSource==='ecer'?'StokEcer':'StokManual';
    const stockDocumentId=item.stockSource==='barcode'?String(item.barcode||''):String(item.productKey||'');
    if(!stockDocumentId)throw new Error('ID dokumen stok ProdukKasir tidak tersedia.');
-   const stockRef=doc(db,'ProdukKasir',uid,stockCollection,stockDocumentId);
+   const stockRef=doc(db,'Kasir',uid,'ProdukKasir',stockCollection,stockDocumentId);
    const tabSnapshot=await tx.get(kasirRef);
    const stockSnapshot=await tx.get(stockRef);
    if(!tabSnapshot.exists())throw new Error('Dokumen TabKasir toko tidak ditemukan.');
@@ -1369,7 +1369,7 @@ onAuthStateChanged(auth,async user=>{
   $('appPanel').classList.add('hidden');$('loginPanel').classList.remove('hidden');setConnection(false,'Belum login');return
  }
  try{
-  kasirRef=doc(db,'Kasir',user.uid,'LaporanKasir','Data','TabKasir','Data');deviceId=getDeviceId();scannerSessionId=getScannerSessionId();installEmployeeListener(user.uid);
+  kasirRef=doc(db,'Kasir',user.uid,'TabKasir','Data');deviceId=getDeviceId();scannerSessionId=getScannerSessionId();installEmployeeListener(user.uid);
   $('loginPanel').classList.add('hidden');$('appPanel').classList.remove('hidden');setConnection(true,'Akun toko terhubung');
   await updateConnection(true);startConnectionHeartbeat();
   installProdukKasirListener(user.uid).catch(error=>console.warn('Listener ProdukKasir Scanner gagal:',error));
