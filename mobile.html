@@ -1902,30 +1902,57 @@ body.mobile-product-menu .rekapinyu-grid-card .product-admin-actions button {pos
 <path d="M17 14v20M22 14v20M27 14v20M32 14v20"/>
 </svg></button></div>
     <div class="product-manager-toolbar" aria-label="Form Produk Kasir">
+      <button id="createProductFolderBtn" class="pm-folder" type="button">Buat Folder</button>
       <input id="newProductName" class="pm-name" type="text" placeholder="Nama Produk" aria-label="Nama Produk" autocomplete="off">
       <label class="pm-photo" for="newProductPhoto" aria-label="Foto produk">
         <span id="newProductPhotoLabel">Pilih File Foto</span>
         <input id="newProductPhoto" type="file" accept="image/*" aria-label="Pilih foto produk">
       </label>
-      <input id="newProductHpp" class="pm-hpp" type="number" min="0" step="100" placeholder="Hpp" aria-label="HPP">
-      <input id="newProductPrice" class="pm-price" type="number" min="0" step="100" placeholder="Harga Jual" aria-label="Harga Jual">
+      <select id="newProductCategory" class="pm-category" aria-label="Kategori Produk">
+        <option value="">Kategori</option><option>Sembako</option><option>Rokok</option><option>Bumbu Dapur</option><option>Obat Obatan</option><option>Listrik</option><option>Sampo</option><option>Es Krim</option><option>Jajanan</option><option>Minuman</option><option>Sayuran</option><option>Galon</option><option>Pembalut &amp; Popok</option><option>Mie Instan</option><option>ATK</option><option>Pulsa &amp; Token</option>
+      </select>
       <select id="newProductUnit" class="pm-unit" aria-label="Satuan">
         <option value="">Satuan</option><option>Bungkus</option><option>Renceng</option><option>Strip</option><option>Bendit</option><option>Pack</option><option>Pcs</option><option>Kaleng</option><option>Slop</option><option>Galon</option><option>Kg</option><option>Ons</option><option>Perempat</option><option>Box</option><option>Ecer</option><option>Setengah</option>
       </select>
-      <details class="pm-stock-dropdown" id="newProductStockDropdown">
-        <summary aria-label="Buka input Stok Manual dan Stok Ecer"><span>Stok Manual &amp; Ecer</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
-        <div class="pm-stock-dropdown-menu">
-          <label class="pm-stock-dropdown-field"><span>Stok Manual</span><input id="newProductStockManual" class="pm-stock-manual" type="number" min="0" step="1" placeholder="Stok Manual" aria-label="Stok Manual"></label>
-          <label class="pm-stock-dropdown-field"><span>Stok Ecer</span><input id="newProductStockEcer" class="pm-stock-ecer" type="number" min="0" step="1" placeholder="Stok Ecer" aria-label="Stok Ecer"></label>
-        </div>
-      </details>
+      <div class="pm-stock-tabs" id="newProductStockTabs" role="tablist" aria-label="Jenis stok produk">
+        <button type="button" class="pm-stock-tab is-active" data-stock-tab="barcode" role="tab" aria-selected="true">Barcode</button>
+        <button type="button" class="pm-stock-tab" data-stock-tab="manual" role="tab" aria-selected="false">Manual</button>
+        <button type="button" class="pm-stock-tab" data-stock-tab="ecer" role="tab" aria-selected="false">Ecer</button>
+      </div>
+      <div class="pm-stock-panels" id="newProductStockPanels">
+        <section class="pm-stock-panel is-active" data-stock-panel="barcode" role="tabpanel">
+          <section class="pm-barcode-panel" id="newProductBarcodePanel" aria-label="Stok Barcode Aktif">
+            <header><strong>Stok Barcode Aktif</strong><button type="button" id="addProductBarcodeRow">+ Tambah Barcode</button></header>
+            <div class="pm-stock-prices">
+              <input id="newProductHpp" class="pm-hpp" type="text" inputmode="numeric" placeholder="Hpp" aria-label="HPP Barcode">
+              <input id="newProductPrice" class="pm-price" type="text" inputmode="numeric" placeholder="Harga Jual" aria-label="Harga Jual Barcode">
+            </div>
+            <div class="pm-barcode-rows" id="newProductBarcodeRows"></div>
+          </section>
+        </section>
+        <section class="pm-stock-panel" data-stock-panel="manual" role="tabpanel" hidden>
+          <div class="pm-stock-type-card">
+            <header><strong>STOK MANUAL</strong></header>
+            <div class="pm-stock-prices">
+              <input id="newProductHppManual" type="text" inputmode="numeric" placeholder="Hpp" aria-label="HPP Manual">
+              <input id="newProductPriceManual" type="text" inputmode="numeric" placeholder="Harga Jual" aria-label="Harga Jual Manual">
+            </div>
+            <div class="pm-stock-single-row"><strong>MANUAL</strong><span>Stok</span><input id="newProductStockManual" class="pm-stock-manual" type="number" min="0" step="1" value="0" placeholder="0" aria-label="Stok Manual"><button type="button" data-stock-clear="newProductStockManual" aria-label="Kosongkan stok manual">×</button></div>
+          </div>
+        </section>
+        <section class="pm-stock-panel" data-stock-panel="ecer" role="tabpanel" hidden>
+          <div class="pm-stock-type-card">
+            <header><strong>STOK ECER</strong></header>
+            <div class="pm-stock-prices">
+              <input id="newProductHppEcer" type="text" inputmode="numeric" placeholder="Hpp" aria-label="HPP Ecer">
+              <input id="newProductPriceEcer" type="text" inputmode="numeric" placeholder="Harga Jual" aria-label="Harga Jual Ecer">
+            </div>
+            <div class="pm-stock-single-row"><strong>ECER</strong><span>Stok</span><input id="newProductStockEcer" class="pm-stock-ecer" type="number" min="0" step="1" value="0" placeholder="0" aria-label="Stok Ecer"><button type="button" data-stock-clear="newProductStockEcer" aria-label="Kosongkan stok ecer">×</button></div>
+          </div>
+        </section>
+      </div>
       <input id="newProductBarcode" class="pm-barcode" type="text" placeholder="Barcode" aria-label="Barcode" autocomplete="off" hidden>
-      <section class="pm-barcode-panel" id="newProductBarcodePanel" aria-label="Stok Barcode Aktif">
-        <header><strong>Stok Barcode Aktif</strong><button type="button" id="addProductBarcodeRow">+ Tambah Barcode</button></header>
-        <div class="pm-barcode-rows" id="newProductBarcodeRows"></div>
-      </section>
       <button id="saveProductBtn" class="pm-save" type="button">Simpan</button>
-      <button id="createProductFolderBtn" class="pm-folder" type="button">Buat Folder</button>
     </div>
     <div class="mainhead"><h1>Produk Kasir</h1><div class="searchrow"><input class="search" id="search" placeholder="⌕  Cari produk..." aria-label="Search products"></div></div>
     <div class="desktop-barcode-toolbar" id="desktopBarcodeToolbar" aria-label="Pemindai barcode desktop">
@@ -2006,20 +2033,37 @@ body.mobile-product-menu .rekapinyu-grid-card .product-admin-actions button {pos
       <input id="editProductPhotoInput" type="file" accept="image/*" aria-label="Pilih file foto produk">
      </div>
     </label>
-    <label class="product-edit-field">HPP (Rp)<input id="editProductHpp" type="number" min="0" step="100" required placeholder="HPP"></label>
-    <label class="product-edit-field">Harga Jual (Rp)<input id="editProductPrice" type="number" min="0" step="100" required placeholder="Harga Jual"></label>
+    <label class="product-edit-field">Kategori
+     <select id="editProductCategory" aria-label="Kategori Produk">
+      <option value="">Kategori</option><option>Sembako</option><option>Rokok</option><option>Bumbu Dapur</option><option>Obat Obatan</option><option>Listrik</option><option>Sampo</option><option>Es Krim</option><option>Jajanan</option><option>Minuman</option><option>Sayuran</option><option>Galon</option><option>Pembalut &amp; Popok</option><option>Mie Instan</option><option>ATK</option><option>Pulsa &amp; Token</option>
+     </select>
+    </label>
     <label class="product-edit-field">Satuan
      <select id="editProductUnit" aria-label="Satuan">
       <option value="">Satuan</option><option>Bungkus</option><option>Renceng</option><option>Strip</option><option>Bendit</option><option>Pack</option><option>Pcs</option><option>Kaleng</option><option>Slop</option><option>Galon</option><option>Kg</option><option>Ons</option><option>Perempat</option><option>Box</option><option>Ecer</option><option>Setengah</option>
      </select>
     </label>
-    <label class="product-edit-field">Stok Manual<input id="editProductStockManual" type="number" min="0" step="1" required placeholder="Stok Manual"></label>
-    <label class="product-edit-field">Stok Ecer<input id="editProductStockEcer" type="number" min="0" step="1" required placeholder="Stok Ecer"></label>
    </div>
-   <section class="product-edit-barcode-panel" aria-label="Stok Barcode Aktif">
-    <header><strong>Stok Barcode Aktif</strong><button type="button" id="addEditProductBarcodeRow">+ Tambah Barcode</button></header>
-    <div class="product-edit-barcode-rows" id="editProductBarcodeRows"></div>
-   </section>
+   <div class="product-edit-stock-tabs" id="editProductStockTabs" role="tablist" aria-label="Jenis stok produk">
+    <button type="button" class="product-edit-stock-tab is-active" data-stock-tab="barcode" role="tab" aria-selected="true">Barcode</button>
+    <button type="button" class="product-edit-stock-tab" data-stock-tab="manual" role="tab" aria-selected="false">Manual</button>
+    <button type="button" class="product-edit-stock-tab" data-stock-tab="ecer" role="tab" aria-selected="false">Ecer</button>
+   </div>
+   <div class="product-edit-stock-panels" id="editProductStockPanels">
+    <section class="product-edit-stock-panel is-active" data-stock-panel="barcode" role="tabpanel">
+     <section class="product-edit-barcode-panel" aria-label="Stok Barcode Aktif">
+      <header><strong>Stok Barcode Aktif</strong><button type="button" id="addEditProductBarcodeRow">+ Tambah Barcode</button></header>
+      <div class="product-edit-stock-prices"><input id="editProductHpp" type="text" inputmode="numeric" placeholder="Hpp" aria-label="HPP Barcode"><input id="editProductPrice" type="text" inputmode="numeric" placeholder="Harga Jual" aria-label="Harga Jual Barcode"></div>
+      <div class="product-edit-barcode-rows" id="editProductBarcodeRows"></div>
+     </section>
+    </section>
+    <section class="product-edit-stock-panel" data-stock-panel="manual" role="tabpanel" hidden>
+     <div class="product-edit-stock-type-card"><header><strong>STOK MANUAL</strong></header><div class="product-edit-stock-prices"><input id="editProductHppManual" type="text" inputmode="numeric" placeholder="Hpp" aria-label="HPP Manual"><input id="editProductPriceManual" type="text" inputmode="numeric" placeholder="Harga Jual" aria-label="Harga Jual Manual"></div><div class="product-edit-stock-single-row"><strong>MANUAL</strong><span>Stok</span><input id="editProductStockManual" type="number" min="0" step="1" required placeholder="0" aria-label="Stok Manual"><button type="button" data-stock-clear="editProductStockManual" aria-label="Kosongkan stok manual">×</button></div></div>
+    </section>
+    <section class="product-edit-stock-panel" data-stock-panel="ecer" role="tabpanel" hidden>
+     <div class="product-edit-stock-type-card"><header><strong>STOK ECER</strong></header><div class="product-edit-stock-prices"><input id="editProductHppEcer" type="text" inputmode="numeric" placeholder="Hpp" aria-label="HPP Ecer"><input id="editProductPriceEcer" type="text" inputmode="numeric" placeholder="Harga Jual" aria-label="Harga Jual Ecer"></div><div class="product-edit-stock-single-row"><strong>ECER</strong><span>Stok</span><input id="editProductStockEcer" type="number" min="0" step="1" required placeholder="0" aria-label="Stok Ecer"><button type="button" data-stock-clear="editProductStockEcer" aria-label="Kosongkan stok ecer">×</button></div></div>
+    </section>
+   </div>
   </form>
   <div class="product-edit-actions"><button type="button" class="product-edit-cancel" id="productEditCancel">Batalkan</button><button type="submit" form="productEditForm" class="product-edit-save" id="productEditSave">Simpan Perubahan</button></div>
  </section>
@@ -2135,7 +2179,8 @@ function formatRupiahInputValue(value){
 }
 function bindRupiahNominalInputs(){
  const selectors=[
-  '#newProductHpp','#newProductPrice','#editProductHpp','#editProductPrice',
+  '#newProductHpp','#newProductPrice','#newProductHppManual','#newProductPriceManual','#newProductHppEcer','#newProductPriceEcer',
+  '#editProductHpp','#editProductPrice','#editProductHppManual','#editProductPriceManual','#editProductHppEcer','#editProductPriceEcer',
   '#kasirCashReceived','#kasirPaymentDiscount',
   'input[data-nominal]','input.nominal-input','input.currency-input'
  ].join(',');
@@ -2663,6 +2708,13 @@ function productTypeJsonFileName(product,type){
 }
 function productDataForStockType(product,type){
  const data=canonicalProductData(product);
+ const suffix=type==='Manual'?'Manual':type==='Ecer'?'Ecer':'Barcode';
+ const typedCost=Number(product?.['cost'+suffix]);
+ const typedPrice=Number(product?.['price'+suffix]);
+ const costInternal=Number.isFinite(typedCost)?typedCost:(Number(product?.cost)||0);
+ const priceInternal=Number.isFinite(typedPrice)?typedPrice:(Number(product?.price)||0);
+ data.cost=Math.round(costInternal*1000);data.hpp=data.cost;data.costInternal=costInternal;
+ data.price=Math.round(priceInternal*1000);data.hargaJual=data.price;data.priceInternal=priceInternal;
  data.typeStok=type;
  if(type==='Manual'){
   data.stockBarcode=0;data.stokBarcode=0;data.barcodeStock=0;data.barcodeStocks=[];data.barcodes=[];data.barcode='';
@@ -2685,10 +2737,16 @@ function mergeTypedProduct(merged,raw,fileName,sequence){
  // or consistent. Prefer an explicit ID; otherwise merge by normalized name.
  const explicitId=firstValue(raw,['id','idProduk','id_produk','productId','kodeProduk','kode_produk','sku']);
  const key=explicitId!==undefined?`id:${String(explicitId).trim()}`:`name:${String(product.name).trim().toLocaleLowerCase('id-ID')}`;
- if(!merged.has(key)){merged.set(key,product);return;}
+ if(!merged.has(key)){
+  if(type==='manual'){product.costManual=product.cost;product.priceManual=product.price;}
+  else if(type==='barcode'){product.costBarcode=product.cost;product.priceBarcode=product.price;}
+  else if(type==='ecer'){product.costEcer=product.cost;product.priceEcer=product.price;}
+  merged.set(key,product);return;
+ }
  const current=merged.get(key);
  if(type==='manual'){
   current.stockManual=product.stockManual;current.manualStock=product.stockManual;current.stokManual=product.stockManual;
+  current.costManual=product.cost;current.priceManual=product.price;
   if(!current.category||current.category==='Lainnya')current.category=product.category;
   if(!current.unit)current.unit=product.unit;
   if(!current.photo&&product.photo)current.photo=product.photo;
@@ -2696,12 +2754,14 @@ function mergeTypedProduct(merged,raw,fileName,sequence){
  }else if(type==='barcode'){
   current.barcode=product.barcode;current.barcodes=product.barcodes;current.barcodeStocks=product.barcodeStocks;
   current.stockBarcode=product.stockBarcode;current.barcodeStock=product.stockBarcode;
+  current.costBarcode=product.cost;current.priceBarcode=product.price;
   if(!current.category||current.category==='Lainnya')current.category=product.category;
   if(!current.unit)current.unit=product.unit;
   if(!current.photo&&product.photo)current.photo=product.photo;
   if(!current.photoFile&&product.photoFile)current.photoFile=product.photoFile;
  }else if(type==='ecer'){
   current.stockEcer=product.stockEcer;current.ecerStock=product.stockEcer;current.pcsStock=product.stockEcer;
+  current.costEcer=product.cost;current.priceEcer=product.price;
   if(!current.category||current.category==='Lainnya')current.category=product.category;
   if(!current.unit)current.unit=product.unit;
   if(!current.photo&&product.photo)current.photo=product.photo;
@@ -2709,6 +2769,9 @@ function mergeTypedProduct(merged,raw,fileName,sequence){
  }else{
   Object.assign(current,product);
  }
+ const primaryType=current.stockManual>0?'Manual':current.stockEcer>0?'Ecer':'Barcode';
+ if(current['cost'+primaryType]!==undefined)current.cost=current['cost'+primaryType];
+ if(current['price'+primaryType]!==undefined)current.price=current['price'+primaryType];
 }
 async function writeProductsToJson(changedProducts=null,options={}){
  const types=['Manual','Barcode','Ecer'];
@@ -3116,6 +3179,9 @@ function mobileFirestoreCatalogSignature(rows){
  return JSON.stringify((Array.isArray(rows)?rows:[]).map(row=>({
   id:String(row?.id||''),name:String(row?.name||''),unit:String(row?.unit||'Bungkus'),
   cost:Number(row?.cost??0),price:Number(row?.price??0),
+  costManual:Number(row?.costManual??0),priceManual:Number(row?.priceManual??0),
+  costEcer:Number(row?.costEcer??0),priceEcer:Number(row?.priceEcer??0),
+  costBarcode:Number(row?.costBarcode??0),priceBarcode:Number(row?.priceBarcode??0),
   manualStock:Number(row?.manualStock??0),ecerStock:Number(row?.ecerStock??0),
   barcodeStocks:(Array.isArray(row?.barcodeStocks)?row.barcodeStocks:[]).map(item=>[String(item?.code||''),Number(item?.stock??0)])
  })).sort((a,b)=>(a.name+'::'+a.unit).localeCompare(b.name+'::'+b.unit,'id')));
@@ -3171,7 +3237,10 @@ window.__rekapinyuApplyProdukKasirFirestoreToMobile=function(rows){
    firestoreProductKey:String(cloud?.productKey||encodeURIComponent(productKey)),
    name,category:String(cloud.category||'Lainnya'),
    desc:String(existing?.desc||unit||'1 pcs'),unit,
-   cost:hpp,price:hargaJual,
+   costManual:Number(cloud.costManual??existing?.costManual??hpp)||0,priceManual:Number(cloud.priceManual??existing?.priceManual??hargaJual)||0,
+   costEcer:Number(cloud.costEcer??existing?.costEcer??hpp)||0,priceEcer:Number(cloud.priceEcer??existing?.priceEcer??hargaJual)||0,
+   costBarcode:Number(cloud.costBarcode??existing?.costBarcode??hpp)||0,priceBarcode:Number(cloud.priceBarcode??existing?.priceBarcode??hargaJual)||0,
+   cost:Number(cloud.costManual??cloud.costEcer??cloud.costBarcode??hpp)||0,price:Number(cloud.priceManual??cloud.priceEcer??cloud.priceBarcode??hargaJual)||0,
    manualStock,stockManual:manualStock,stokManual:manualStock,
    ecerStock,stockEcer:ecerStock,pcsStock:ecerStock,stokEcer:ecerStock,
    barcodeStocks,barcodes:barcodeStocks.map(row=>row.code),barcode:barcodeStocks[0]?.code||'',
@@ -3324,12 +3393,16 @@ function mobileScannerRemotePriceToUi(value){
 function getCartLineUnitPriceUi(key){
  const meta=getCartLineMeta(key),saved=Number(meta.priceUi);
  if(Number.isFinite(saved)&&saved>0)return saved;
- return Math.max(0,Number(findProductById(meta.productId??key)?.price)||0);
+ const product=findProductById(meta.productId??key);if(!product)return 0;
+ const source=String(meta.source||'manual'),typed=source==='barcode'?product.priceBarcode:source==='ecer'?product.priceEcer:product.priceManual;
+ return Math.max(0,Number(typed!==undefined&&typed!==null?typed:product.price)||0);
 }
 function getCartLineUnitCostUi(key){
  const meta=getCartLineMeta(key),saved=Number(meta.costUi);
  if(Number.isFinite(saved)&&saved>0)return saved;
- return Math.max(0,Number(findProductById(meta.productId??key)?.cost)||0);
+ const product=findProductById(meta.productId??key);if(!product)return 0;
+ const source=String(meta.source||'manual'),typed=source==='barcode'?product.costBarcode:source==='ecer'?product.costEcer:product.costManual;
+ return Math.max(0,Number(typed!==undefined&&typed!==null?typed:product.cost)||0);
 }
 function mobileScannerCartPayload(){
  return [...cart.entries()].map(([key,qty])=>{
@@ -4018,87 +4091,76 @@ document.getElementById('newProductPhoto').addEventListener('change', event => {
 async function saveManagedProduct(){
  const saveButton=document.getElementById('saveProductBtn');
  if(saveButton?.disabled)return;
- // Ubah status tombol pada awal klik, sebelum pemeriksaan dan proses penyimpanan.
  if(saveButton){saveButton.disabled=true;saveButton.textContent='Menyimpan...';}
  await yieldToUi();
  const resetSaveButton=()=>{if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan';}};
  let saved=false;
  if(!isProductStorageReady()){
-  toast('Pilih atau sambungkan folder penyimpanan terlebih dahulu.');
-  resetSaveButton();
-  return;
+  toast('Pilih atau sambungkan folder penyimpanan terlebih dahulu.');resetSaveButton();return;
  }
  const name=document.getElementById('newProductName').value.trim();
- const category='Umum';
- const hppRaw=document.getElementById('newProductHpp').value.trim();
- const priceRaw=document.getElementById('newProductPrice').value.trim();
+ const category=String(document.getElementById('newProductCategory')?.value||'Umum').trim()||'Umum';
+ const unit=document.getElementById('newProductUnit').value;
+ const readPrice=(id)=>{const raw=String(document.getElementById(id)?.value||'').trim();if(!raw)return null;const amount=Number(raw.replace(/[^0-9]/g,''));return Number.isFinite(amount)&&amount>=0?amount/1000:NaN;};
  const barcodeRows=[...document.querySelectorAll('#newProductBarcodeRows .pm-barcode-row')]
-  .map(row=>({code:row.querySelector('.pm-barcode-code').value.trim(),stock:Math.max(0,Math.floor(Number(row.querySelector('.pm-barcode-qty').value)||0))}))
-  .filter(row=>row.code);
+  .map(row=>({code:row.querySelector('.pm-barcode-code').value.trim(),stock:Math.max(0,Math.floor(Number(row.querySelector('.pm-barcode-qty').value)||0))})).filter(row=>row.code);
  const barcode=barcodeRows[0]?.code||'';
- const hpp=Number(hppRaw.replace(/[^0-9]/g,''));
- const price=Number(priceRaw.replace(/[^0-9]/g,''));
- if(!name){toast('Masukkan nama produk');document.getElementById('newProductName').focus();resetSaveButton();return;}
- if(!hppRaw||!Number.isFinite(hpp)||hpp<0){toast('Masukkan HPP yang valid');document.getElementById('newProductHpp').focus();resetSaveButton();return;}
- if(!priceRaw||!Number.isFinite(price)||price<=0){toast('Masukkan harga jual yang valid');document.getElementById('newProductPrice').focus();resetSaveButton();return;}
  const stockManual=Math.max(0,Math.floor(Number(document.getElementById('newProductStockManual').value)||0));
  const stockEcer=Math.max(0,Math.floor(Number(document.getElementById('newProductStockEcer').value)||0));
- const unit=document.getElementById('newProductUnit').value;
  const normalizedName=value=>String(value||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('id-ID');
  const normalizedUnit=value=>String(value||'Bungkus').trim().toLocaleLowerCase('id-ID');
  const same=products.find(p=>normalizedName(p.name)===normalizedName(name)&&normalizedUnit(p.unit||p.satuan)===normalizedUnit(unit));
- const id=same?.id??(products.reduce((max,p)=>Math.max(max,Number(p.id)||0),0)+1);
  const existingBarcodeRows=same?getProductBarcodeRows(same):[];
  const barcodeStockMap=new Map(existingBarcodeRows.map(row=>[String(row.code||'').trim(),Math.max(0,Number(row.stock)||0)]));
- barcodeRows.forEach(row=>{
-  const code=String(row.code||'').trim();
-  if(code&&!barcodeStockMap.has(code))barcodeStockMap.set(code,Math.max(0,Number(row.stock)||0));
- });
+ for(const row of barcodeRows){const code=String(row.code||'').trim();if(code&&!barcodeStockMap.has(code))barcodeStockMap.set(code,Math.max(0,Number(row.stock)||0));}
  const combinedBarcodeRows=[...barcodeStockMap.entries()].filter(([code])=>!!code).map(([code,stock])=>({code,stock}));
  const totalBarcode=combinedBarcodeRows.reduce((sum,row)=>sum+row.stock,0);
  const oldManual=Math.max(0,Number(same?.stockManual??same?.manualStock??same?.stokManual??0)||0);
  const oldEcer=Math.max(0,Number(same?.stockEcer??same?.ecerStock??same?.stokEcer??same?.pcsStock??0)||0);
- const product={...(same||{}),id,name:same?.name||name,category,desc:same?.desc||'1 pcs',unit,price:price/1000,cost:hpp/1000,
+ const sourceConfigs=[
+  {type:'Manual',stock:oldManual+stockManual,hppId:'newProductHppManual',priceId:'newProductPriceManual',fallbackCost:same?.costManual??same?.cost,fallbackPrice:same?.priceManual??same?.price},
+  {type:'Ecer',stock:oldEcer+stockEcer,hppId:'newProductHppEcer',priceId:'newProductPriceEcer',fallbackCost:same?.costEcer??same?.cost,fallbackPrice:same?.priceEcer??same?.price},
+  {type:'Barcode',stock:totalBarcode,hppId:'newProductHpp',priceId:'newProductPrice',fallbackCost:same?.costBarcode??same?.cost,fallbackPrice:same?.priceBarcode??same?.price}
+ ];
+ const typedPrices={};
+ for(const config of sourceConfigs){
+  const typedCost=readPrice(config.hppId),typedPrice=readPrice(config.priceId);
+  const cost=typedCost===null?(Number.isFinite(Number(config.fallbackCost))?Number(config.fallbackCost):null):typedCost;
+  const price=typedPrice===null?(Number.isFinite(Number(config.fallbackPrice))?Number(config.fallbackPrice):null):typedPrice;
+  if(config.stock>0&&(cost===null||price===null||!Number.isFinite(cost)||!Number.isFinite(price)||price<=0)){
+   const targetId=cost===null||!Number.isFinite(cost)?config.hppId:config.priceId;
+   toast(`Lengkapi HPP dan Harga Jual Stok ${config.type}`);document.getElementById(targetId)?.focus();resetSaveButton();return;
+  }
+  typedPrices['cost'+config.type]=Math.max(0,Number(cost)||0);
+  typedPrices['price'+config.type]=Math.max(0,Number(price)||0);
+ }
+ if(!name){toast('Masukkan nama produk');document.getElementById('newProductName').focus();resetSaveButton();return;}
+ if(oldManual+stockManual+oldEcer+stockEcer+totalBarcode<=0){toast('Masukkan minimal satu stok Manual, Ecer, atau Barcode');resetSaveButton();return;}
+ const id=same?.id??(products.reduce((max,p)=>Math.max(max,Number(p.id)||0),0)+1);
+ const primaryType=(oldManual+stockManual)>0?'Manual':(oldEcer+stockEcer)>0?'Ecer':'Barcode';
+ const product={...(same||{}),...typedPrices,id,name:same?.name||name,category,desc:same?.desc||'1 pcs',unit,
+  price:typedPrices['price'+primaryType],cost:typedPrices['cost'+primaryType],
   barcode:combinedBarcodeRows[0]?.code||'',barcodes:combinedBarcodeRows.map(row=>row.code),barcodeStocks:combinedBarcodeRows,barcodeStock:totalBarcode,stockBarcode:totalBarcode,
   stockManual:oldManual+stockManual,manualStock:oldManual+stockManual,stockEcer:oldEcer+stockEcer,ecerStock:oldEcer+stockEcer,pcsStock:oldEcer+stockEcer,
   stock:oldManual+stockManual+oldEcer+stockEcer+totalBarcode,
   photo:selectedProductPhoto||same?.photo||'',photoFile:same?.photoFile||same?.photoFileName||'',photoDataDirty:selectedProductPhoto?true:!!same?.photoDataDirty,icon:same?.icon||'📦'};
  const previousProducts=products.slice();
- if(same){
-  const sameIndex=products.findIndex(p=>String(p.id)===String(same.id));
-  if(sameIndex>=0)products[sameIndex]=product;
- }else{
-  products.push(product);
- }
+ if(same){const sameIndex=products.findIndex(p=>String(p.id)===String(same.id));if(sameIndex>=0)products[sameIndex]=product;}else products.push(product);
  try{
-  // Pastikan folder tujuan benar-benar subfolder Produk Kasir sebelum menulis file.
-  if(!phoneStorageMode||!phoneFolderConnected()||!ensurePhoneDataFolders()){
-   throw new Error('Subfolder Produk Kasir pada penyimpanan HP belum dapat diakses.');
-  }
-  await writeProductsToJson([product]);
-  renderProducts();renderCart();
-  const fields=['newProductName','newProductHpp','newProductPrice','newProductBarcode','newProductStockManual','newProductStockEcer','newProductUnit','newProductPhoto'];
+  if(!phoneStorageMode||!phoneFolderConnected()||!ensurePhoneDataFolders())throw new Error('Subfolder Produk Kasir pada penyimpanan HP belum dapat diakses.');
+  await writeProductsToJson([product]);renderProducts();renderCart();
+  const fields=['newProductName','newProductHpp','newProductPrice','newProductHppManual','newProductPriceManual','newProductHppEcer','newProductPriceEcer','newProductBarcode','newProductStockManual','newProductStockEcer','newProductUnit','newProductCategory','newProductPhoto'];
   fields.forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
-  document.getElementById('newProductBarcodeRows').replaceChildren();
-  addNewProductBarcodeRow();
-  selectedProductPhoto='';
-  document.getElementById('newProductPhotoLabel').textContent='Foto';
-  toast(`Produk ${name} berhasil disimpan ke JSON dan Firestore ProdukKasir.`);
-  saved=true;
-  if(saveButton)saveButton.textContent='Tersimpan';
-  document.dispatchEvent(new CustomEvent('rekapinyu-product-saved'));
-  return true;
+  document.getElementById('newProductBarcodeRows').replaceChildren();addNewProductBarcodeRow();
+  selectedProductPhoto='';document.getElementById('newProductPhotoLabel').textContent='Pilih File Foto';
+  document.querySelector('#newProductStockTabs [data-stock-tab="barcode"]')?.click();
+  toast(`Produk ${name} berhasil disimpan ke JSON dan Firestore ProdukKasir.`);saved=true;if(saveButton)saveButton.textContent='Tersimpan';
+  document.dispatchEvent(new CustomEvent('rekapinyu-product-saved'));return true;
  }catch(error){
-  products=previousProducts;
-  try{await refreshProductsFromFolder(true,false);}catch(_){}
-  renderProducts();
+  products=previousProducts;try{await refreshProductsFromFolder(true,false);}catch(_){}renderProducts();
   console.error('Gagal menyimpan produk ke JSON/Firestore ProdukKasir:',error);
-  const message=String(error?.message||'Periksa koneksi internet dan Firestore Rules.');
-  toast(`Produk gagal disinkronkan ke Firestore: ${message}`);
-  return false;
- }finally{
-  if(saveButton){saveButton.disabled=false;if(!saved)saveButton.textContent='Simpan';}
- }
+  toast(`Produk gagal disinkronkan ke Firestore: ${String(error?.message||'Periksa koneksi internet dan Firestore Rules.')}`);return false;
+ }finally{if(saveButton){saveButton.disabled=false;if(!saved)saveButton.textContent='Simpan';}}
 }
 function addNewProductBarcodeRow(code='',stock=0){
  const wrap=document.getElementById('newProductBarcodeRows');if(!wrap)return;
@@ -4139,8 +4201,14 @@ function populateProductEditVariant(product){
  if(!product)return;
  editingProductId=product.id;editedPhotoDataUrl=null;
  document.getElementById('editProductName').value=product.name||'';
- document.getElementById('editProductHpp').value=String(Math.round(Number(product.cost??product.price*.8)*1000));
- document.getElementById('editProductPrice').value=String(Math.round(Number(product.price||0)*1000));
+ const editCategory=document.getElementById('editProductCategory');if(editCategory)editCategory.value=product.category||'';
+ const setEditPrice=(id,value)=>{const el=document.getElementById(id);if(el)el.value=String(Math.round(Math.max(0,Number(value)||0)*1000));};
+ setEditPrice('editProductHpp',product.costBarcode??product.cost??product.price*.8);
+ setEditPrice('editProductPrice',product.priceBarcode??product.price);
+ setEditPrice('editProductHppManual',product.costManual??product.cost??product.price*.8);
+ setEditPrice('editProductPriceManual',product.priceManual??product.price);
+ setEditPrice('editProductHppEcer',product.costEcer??product.cost??product.price*.8);
+ setEditPrice('editProductPriceEcer',product.priceEcer??product.price);
  document.getElementById('editProductStockManual').value=String(Math.max(0,Math.floor(Number(product.stockManual??product.manualStock)||0)));
  document.getElementById('editProductStockEcer').value=String(Math.max(0,Math.floor(productEditEcerStockValue(product))));
  const editBarcodeRows=document.getElementById('editProductBarcodeRows');
@@ -4153,6 +4221,7 @@ function populateProductEditVariant(product){
  const editInlinePhoto=productPhotoInlineSource(product);
  setProductEditPhotoPreview(editInlinePhoto,product.icon);
  if(!editInlinePhoto)loadProductEditPhotoFromCache(product).catch(error=>console.warn('Foto pratinjau edit produk gagal dimuat:',error));
+ document.querySelector('#editProductStockTabs [data-stock-tab="barcode"]')?.click();
 }
 function openProductEdit(id){
  if(!productFolderReady||!productDirectoryHandle){toast('Pilih Folder Target terlebih dahulu');return;}
@@ -4226,7 +4295,7 @@ document.getElementById('productEditForm').addEventListener('submit',async event
  if(!productFolderReady||!productDirectoryHandle){toast('Subfolder Produk Kasir belum aktif');if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;}
  const product=findProductById(editingProductId);if(!product){toast('Produk tidak ditemukan');closeProductEdit();if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;}
  const name=document.getElementById('editProductName').value.trim();
- const category='Umum';
+ const category=String(document.getElementById('editProductCategory')?.value||product.category||'Umum').trim()||'Umum';
  const unit=String(product.unit||product.satuan||'Bungkus');
  const editBarcodeRows=[...document.querySelectorAll('#editProductBarcodeRows .product-edit-barcode-row')]
   .map(row=>({code:row.querySelector('.edit-barcode-code').value.trim(),stock:Math.max(0,Math.floor(Number(row.querySelector('.edit-barcode-qty').value)||0))}))
@@ -4237,20 +4306,31 @@ document.getElementById('productEditForm').addEventListener('submit',async event
   if(seenEditBarcodes.has(key)){toast('Kode barcode tidak boleh sama dalam satu produk');document.querySelector('#editProductBarcodeRows .edit-barcode-code')?.focus();if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;}
   seenEditBarcodes.add(key);
  }
- const hppRaw=document.getElementById('editProductHpp').value.trim();
- const priceRaw=document.getElementById('editProductPrice').value.trim();
- const stockManualRaw=document.getElementById('editProductStockManual').value;
- const stockEcerRaw=document.getElementById('editProductStockEcer').value;
- const hpp=Number(hppRaw.replace(/[^0-9]/g,'')),price=Number(priceRaw.replace(/[^0-9]/g,'')),stockManual=Number(stockManualRaw),stockEcer=Number(stockEcerRaw);
+ const readEditPrice=(id)=>{const raw=String(document.getElementById(id)?.value||'').trim();if(!raw)return null;const amount=Number(raw.replace(/[^0-9]/g,''));return Number.isFinite(amount)&&amount>=0?amount/1000:NaN;};
+ const stockManual=Number(document.getElementById('editProductStockManual').value),stockEcer=Number(document.getElementById('editProductStockEcer').value);
  if(!name){toast('Nama produk wajib diisi');document.getElementById('editProductName').focus();if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;}
- if(hppRaw===''||!Number.isFinite(hpp)||hpp<0){toast('HPP tidak valid');document.getElementById('editProductHpp').focus();if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;}
- if(priceRaw===''||!Number.isFinite(price)||price<=0){toast('Harga jual tidak valid');document.getElementById('editProductPrice').focus();if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;}
  if(!Number.isInteger(stockManual)||stockManual<0||!Number.isInteger(stockEcer)||stockEcer<0){toast('Stok harus berupa bilangan bulat nol atau lebih');if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;}
- const before={...product,barcodes:[...(product.barcodes||[])],barcodeStocks:(product.barcodeStocks||[]).map(row=>({...row}))};
  const nextRows=editBarcodeRows.map(row=>({code:row.code,stock:row.stock}));
  const nextBarcodes=nextRows.map(row=>row.code);
  const nextBarcodeTotal=nextRows.reduce((sum,row)=>sum+row.stock,0);
- Object.assign(product,{name,category,unit,barcode:nextBarcodes[0]||'',barcodes:nextBarcodes,barcodeStocks:nextRows,barcodeStock:nextBarcodeTotal,cost:hpp/1000,price:price/1000,stockManual,manualStock:stockManual,stockEcer,ecerStock:stockEcer,pcsStock:stockEcer,stockBarcode:nextBarcodeTotal,photo:editedPhotoDataUrl!==null?editedPhotoDataUrl:(product.photo||''),photoFile:product.photoFile||'',photoDataDirty:editedPhotoDataUrl!==null?true:!!product.photoDataDirty});
+ const sourceConfigs=[
+  {type:'Manual',stock:stockManual,hppId:'editProductHppManual',priceId:'editProductPriceManual',fallbackCost:product.costManual??product.cost,fallbackPrice:product.priceManual??product.price},
+  {type:'Ecer',stock:stockEcer,hppId:'editProductHppEcer',priceId:'editProductPriceEcer',fallbackCost:product.costEcer??product.cost,fallbackPrice:product.priceEcer??product.price},
+  {type:'Barcode',stock:nextBarcodeTotal,hppId:'editProductHpp',priceId:'editProductPrice',fallbackCost:product.costBarcode??product.cost,fallbackPrice:product.priceBarcode??product.price}
+ ];
+ const typedPrices={};
+ for(const config of sourceConfigs){
+  const typedCost=readEditPrice(config.hppId),typedPrice=readEditPrice(config.priceId);
+  const cost=typedCost===null?(Number.isFinite(Number(config.fallbackCost))?Number(config.fallbackCost):null):typedCost;
+  const price=typedPrice===null?(Number.isFinite(Number(config.fallbackPrice))?Number(config.fallbackPrice):null):typedPrice;
+  if(config.stock>0&&(cost===null||price===null||!Number.isFinite(cost)||!Number.isFinite(price)||price<=0)){
+   toast(`Lengkapi HPP dan Harga Jual Stok ${config.type}`);document.getElementById(cost===null||!Number.isFinite(cost)?config.hppId:config.priceId)?.focus();if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;
+  }
+  typedPrices['cost'+config.type]=Math.max(0,Number(cost)||0);typedPrices['price'+config.type]=Math.max(0,Number(price)||0);
+ }
+ const before={...product,barcodes:[...(product.barcodes||[])],barcodeStocks:(product.barcodeStocks||[]).map(row=>({...row}))};
+ const primaryType=stockManual>0?'Manual':stockEcer>0?'Ecer':'Barcode';
+ Object.assign(product,{...typedPrices,name,category,unit,barcode:nextBarcodes[0]||'',barcodes:nextBarcodes,barcodeStocks:nextRows,barcodeStock:nextBarcodeTotal,cost:typedPrices['cost'+primaryType],price:typedPrices['price'+primaryType],stockManual,manualStock:stockManual,stockEcer,ecerStock:stockEcer,pcsStock:stockEcer,stockBarcode:nextBarcodeTotal,photo:editedPhotoDataUrl!==null?editedPhotoDataUrl:(product.photo||''),photoFile:product.photoFile||'',photoDataDirty:editedPhotoDataUrl!==null?true:!!product.photoDataDirty});
  try{await writeEditedProductToJson(product,before.name);}
  catch(error){Object.assign(product,before);renderProducts();renderCart();toast('Edit gagal disimpan ke JSON atau Firestore ProdukKasir. Periksa koneksi dan izin folder target.');if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;}
  if(String(before.name||'').trim().toLocaleLowerCase('id-ID')!==String(product.name||'').trim().toLocaleLowerCase('id-ID')||String(before.unit||'Bungkus')!==String(product.unit||'Bungkus')){
@@ -5405,20 +5485,28 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
         const baseline=baselineByKey.get(key)||null;
         const baselineManual=baseline?Math.max(0,Math.floor(Number(baseline.manualStock)||0)):null;
         const baselineEcer=baseline?Math.max(0,Math.floor(Number(baseline.ecerStock)||0)):null;
-        const meta={
+        const baseMeta={
           NamaProduk:name,Satuan:unit,KategoriProduk:String(product.category||product.KategoriProduk||product.Kategori||'Lainnya'),
-          // Nilai internal Mobile memakai ribuan Rupiah; simpan dalam format Firestore bersama.
-          Hpp:Math.round(Math.max(0,Number(product.cost??product.grosir??product.hpp)||0)*1000000),
-          HargaJual:Math.round(Math.max(0,Number(product.price??product.hargaJual)||0)*1000000),
+          HppManual:Math.round(Math.max(0,Number(product.costManual??product.cost)||0)*1000000),
+          HargaJualManual:Math.round(Math.max(0,Number(product.priceManual??product.price)||0)*1000000),
+          HppEcer:Math.round(Math.max(0,Number(product.costEcer??product.cost)||0)*1000000),
+          HargaJualEcer:Math.round(Math.max(0,Number(product.priceEcer??product.price)||0)*1000000),
+          HppBarcode:Math.round(Math.max(0,Number(product.costBarcode??product.cost)||0)*1000000),
+          HargaJualBarcode:Math.round(Math.max(0,Number(product.priceBarcode??product.price)||0)*1000000),
           HargaSkala:1000,
-          // Nama/path foto hanya disimpan sebagai file lokal di Cache Thumbnail, bukan di Firestore.
           photo:deleteField(),photoFile:deleteField(),photoFileName:deleteField(),nama_file_foto:deleteField(),namaFileFoto:deleteField(),fotoFile:deleteField(),imageFile:deleteField(),
           updatedAt:serverTimestamp()
         };
-        const manualPayload={...meta};
+        const metaFor=source=>{
+          const suffix=source==='manual'?'Manual':source==='ecer'?'Ecer':'Barcode';
+          const cost=Number(product['cost'+suffix]??product.cost??product.grosir??product.hpp)||0;
+          const price=Number(product['price'+suffix]??product.price??product.hargaJual)||0;
+          return {...baseMeta,Hpp:Math.round(Math.max(0,cost)*1000000),HargaJual:Math.round(Math.max(0,price)*1000000)};
+        };
+        const manualPayload={...metaFor('manual')};
         if(!baseline||manualStock!==baselineManual)manualPayload.Stok=manualStock;
         writes.push({ref:doc(db,'Kasir',owner,'ProdukKasir',owner,'StokManual',key),payload:manualPayload});
-        const ecerPayload={...meta};
+        const ecerPayload={...metaFor('ecer')};
         if(!baseline||ecerStock!==baselineEcer)ecerPayload.Stok=ecerStock;
         writes.push({ref:doc(db,'Kasir',owner,'ProdukKasir',owner,'StokEcer',key),payload:ecerPayload});
 
@@ -5429,7 +5517,7 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
           if(code.includes('/'))throw new Error(`Barcode ${code} tidak valid karena mengandung karakter /.`);
           activeCodes.add(code);
           const stock=Math.max(0,Math.floor(Number(row?.stock??row?.Stok)||0));
-          const payload={...meta,Barcode:code};
+          const payload={...metaFor('barcode'),Barcode:code};
           if(!baseline||!baselineBarcode.has(code)||stock!==baselineBarcode.get(code))payload.Stok=stock;
           writes.push({ref:doc(db,'Kasir',owner,'ProdukKasir',owner,'StokBarcode',code),payload});
         }
@@ -5552,17 +5640,14 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
           const key=rekapinyuMobileCatalogProductKey({name,unit});
           let row=rows.get(key);
           if(!row){row={id:String(data?.ProductId||documentId||key),productId:String(data?.ProductId||documentId||key),name,unit,category:String(data?.KategoriProduk||data?.Kategori||data?.category||'Lainnya'),cost:firestoreAmountToMobileUi(data?.Hpp??0),price:firestoreAmountToMobileUi(data?.HargaJual??0),manualStock:0,ecerStock:0,barcodeStocks:[],hasStockData:true,hasBarcodeData:false,_codes:new Map()};rows.set(key,row)}
-          else{
-            if(data?.Hpp!==undefined)row.cost=firestoreAmountToMobileUi(data.Hpp);
-            if(data?.HargaJual!==undefined)row.price=firestoreAmountToMobileUi(data.HargaJual);
-            if(data?.KategoriProduk||data?.Kategori||data?.category)row.category=String(data.KategoriProduk||data.Kategori||data.category);
-          }
+          else if(data?.KategoriProduk||data?.Kategori||data?.category)row.category=String(data.KategoriProduk||data.Kategori||data.category);
           return row;
         };
-        state.manual.docs.forEach(item=>{const data=item.data()||{};const row=ensure(data,item.id);if(row)row.manualStock=Math.max(0,Number(data.Stok??0)||0)});
-        state.ecer.docs.forEach(item=>{const data=item.data()||{};const row=ensure(data,item.id);if(row)row.ecerStock=Math.max(0,Number(data.Stok??0)||0)});
+        state.manual.docs.forEach(item=>{const data=item.data()||{};const row=ensure(data,item.id);if(row){row.manualStock=Math.max(0,Number(data.Stok??0)||0);row.costManual=firestoreAmountToMobileUi(data.HppManual??data.Hpp??0);row.priceManual=firestoreAmountToMobileUi(data.HargaJualManual??data.HargaJual??0)}});
+        state.ecer.docs.forEach(item=>{const data=item.data()||{};const row=ensure(data,item.id);if(row){row.ecerStock=Math.max(0,Number(data.Stok??0)||0);row.costEcer=firestoreAmountToMobileUi(data.HppEcer??data.Hpp??0);row.priceEcer=firestoreAmountToMobileUi(data.HargaJualEcer??data.HargaJual??0)}});
         state.barcode.docs.forEach(item=>{
           const data=item.data()||{};const row=ensure(data,item.id);if(!row)return;
+          row.costBarcode=firestoreAmountToMobileUi(data.HppBarcode??data.Hpp??0);row.priceBarcode=firestoreAmountToMobileUi(data.HargaJualBarcode??data.HargaJual??0);
           row.hasBarcodeData=true;
           const code=String(data.Barcode||item.id||'').trim();if(!code)return;
           const updated=stamp(data.updatedAt),old=row._codes.get(code);
@@ -5573,10 +5658,12 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
           row.barcodeStocks=[...row._codes.values()].map(({code,stock})=>({code,stock}));
           row.barcodeStock=row.barcodeStocks.reduce((sum,item)=>sum+item.stock,0);
           row.barcodeStocks.sort((a,b)=>a.code.localeCompare(b.code,'id',{numeric:true}));
+          const primary=row.manualStock>0?'Manual':row.ecerStock>0?'Ecer':'Barcode';
+          row.cost=Number(row['cost'+primary]??row.cost)||0;row.price=Number(row['price'+primary]??row.price)||0;
           delete row._codes;result.push(row);
         }
         result.sort((a,b)=>(a.name+'::'+a.unit).localeCompare(b.name+'::'+b.unit,'id'));
-        const signature=JSON.stringify(result.map(row=>[row.id,row.name,row.unit,row.cost,row.price,row.manualStock,row.ecerStock,row.barcodeStocks]));
+        const signature=JSON.stringify(result.map(row=>[row.id,row.name,row.unit,row.cost,row.price,row.costManual,row.priceManual,row.costEcer,row.priceEcer,row.costBarcode,row.priceBarcode,row.manualStock,row.ecerStock,row.barcodeStocks]));
         if(signature===lastRealtimeSignature)return;
         lastRealtimeSignature=signature;
         window.__rekapinyuProdukKasirFirestoreData=result;
@@ -8243,6 +8330,32 @@ document.addEventListener('click',async event=>{
 });
 onAuthStateChanged(auth,user=>{if(user?.uid)listenOwner(user.uid);else{[unsubTab,unsubShiftNames,unsubShiftConfig,unsubRekapHistory].forEach(fn=>{try{fn?.()}catch{}});unsubTab=unsubShiftNames=unsubShiftConfig=unsubRekapHistory=null;ownerUid='';tabRows=[];shiftRows=[];window.__rekapinyuMobileHistoryRows=[];window.__rekapinyuMobileHistoryLoaded=false;renderList();renderShiftNames();try{window.__rekapinyuRenderMobileHistory?.()}catch{}}});
 </script>
+
+<script id="mobile-product-stock-tab-controller">
+(function(){
+ function bind(rootId,panelRootId){
+  const root=document.getElementById(rootId),panelRoot=document.getElementById(panelRootId);
+  if(!root||!panelRoot||root.dataset.stockTabsBound==='1')return;
+  root.dataset.stockTabsBound='1';
+  const buttons=[...root.querySelectorAll('[data-stock-tab]')];
+  const panels=[...panelRoot.querySelectorAll('[data-stock-panel]')];
+  function activate(type){
+   buttons.forEach(button=>{const active=button.dataset.stockTab===type;button.classList.toggle('is-active',active);button.setAttribute('aria-selected',active?'true':'false');});
+   panels.forEach(panel=>{const active=panel.dataset.stockPanel===type;panel.hidden=!active;panel.classList.toggle('is-active',active);});
+  }
+  root.addEventListener('click',event=>{const button=event.target.closest('[data-stock-tab]');if(button&&root.contains(button))activate(button.dataset.stockTab);});
+  root.stockTabActivate=activate;activate('barcode');
+ }
+ bind('newProductStockTabs','newProductStockPanels');bind('editProductStockTabs','editProductStockPanels');
+ document.addEventListener('click',event=>{
+  const clear=event.target.closest('[data-stock-clear]');if(!clear)return;
+  const input=document.getElementById(clear.dataset.stockClear);if(input){input.value='0';input.dispatchEvent(new Event('input',{bubbles:true}));}
+ });
+ const editForm=document.getElementById('productEditForm');
+ if(editForm){editForm.addEventListener('focusin',event=>{if(event.target.matches('input')){} });}
+})();
+</script>
+
 </body>
 </html>
 
@@ -8287,5 +8400,70 @@ onAuthStateChanged(auth,user=>{if(user?.uid)listenOwner(user.uid);else{[unsubTab
  body.mobile-product-menu #productAddSheetMount .product-manager-toolbar .pm-stock-dropdown>summary{height:46px!important;min-height:46px!important;font-size:11px!important}
  body.mobile-product-menu #productAddSheetMount .product-manager-toolbar .pm-stock-dropdown-menu{right:0!important;left:auto!important;width:min(330px,calc(100vw - 34px))!important}
  body.mobile-product-menu #productAddSheetMount .product-manager-toolbar .pm-stock-dropdown-field>input{height:42px!important;min-height:42px!important;font-size:13px!important}
+}
+</style>
+
+
+<style id="mobile-product-stock-tabs-reference-layout">
+/* Form stok Tambah Produk: pola tab Barcode/Manual/Ecer sesuai referensi pengguna. */
+body.mobile-product-menu #productAddSheetMount .product-manager-toolbar{
+ display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+ grid-template-rows:42px 46px 48px 46px 42px minmax(150px,1fr) 46px!important;
+ gap:9px!important;overflow-y:auto!important;overflow-x:hidden!important;align-content:stretch!important;
+ padding:0!important;box-sizing:border-box!important;
+}
+body.mobile-product-menu #productAddSheetMount .product-manager-toolbar #createProductFolderBtn{grid-column:1/-1!important;grid-row:1!important}
+body.mobile-product-menu #productAddSheetMount .product-manager-toolbar #newProductName{grid-column:1/-1!important;grid-row:2!important}
+body.mobile-product-menu #productAddSheetMount .product-manager-toolbar .pm-photo{grid-column:1/-1!important;grid-row:3!important}
+body.mobile-product-menu #productAddSheetMount .product-manager-toolbar #newProductCategory{grid-column:1!important;grid-row:4!important}
+body.mobile-product-menu #productAddSheetMount .product-manager-toolbar #newProductUnit{grid-column:2!important;grid-row:4!important}
+body.mobile-product-menu #productAddSheetMount .product-manager-toolbar .pm-stock-tabs{grid-column:1/-1!important;grid-row:5!important}
+body.mobile-product-menu #productAddSheetMount .product-manager-toolbar .pm-stock-panels{grid-column:1/-1!important;grid-row:6!important;min-height:150px!important;height:auto!important}
+body.mobile-product-menu #productAddSheetMount .product-manager-toolbar #saveProductBtn{grid-column:1/-1!important;grid-row:7!important}
+body.mobile-product-menu #productAddSheetMount .product-manager-toolbar #newProductBarcode{display:none!important}
+.pm-stock-tabs,.product-edit-stock-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;min-height:42px;border:1px solid #dfe5ec;border-radius:12px;overflow:hidden;background:#f8fafc}
+.pm-stock-tab,.product-edit-stock-tab{display:flex;align-items:center;justify-content:center;min-width:0;min-height:42px;padding:0 8px;border:0;border-right:1px solid #dfe5ec;border-radius:0;background:transparent;color:#6b7280;font-size:12px;font-weight:750;cursor:pointer}
+.pm-stock-tab:last-child,.product-edit-stock-tab:last-child{border-right:0}
+.pm-stock-tab.is-active,.product-edit-stock-tab.is-active{background:#eaf4ff;color:#24558f;box-shadow:inset 0 -2px 0 #2860e8}
+.pm-stock-panels,.product-edit-stock-panels{width:100%;min-width:0;min-height:0}
+.pm-stock-panel,.product-edit-stock-panel{width:100%;min-width:0}
+.pm-stock-panel[hidden],.product-edit-stock-panel[hidden]{display:none!important}
+.pm-stock-panel.is-active,.product-edit-stock-panel.is-active{display:block!important}
+.pm-barcode-panel,.pm-stock-type-card,.product-edit-barcode-panel,.product-edit-stock-type-card{display:flex;flex-direction:column;gap:0;min-width:0;border:1px solid #e1e7ee;border-radius:13px;background:#fff;box-shadow:0 1px 3px rgba(15,23,42,.04);overflow:hidden}
+.pm-barcode-panel>header,.pm-stock-type-card>header,.product-edit-barcode-panel>header,.product-edit-stock-type-card>header{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;padding:0 10px;border-bottom:1px solid #edf0f4;color:#687386}
+.pm-barcode-panel>header strong,.pm-stock-type-card>header strong,.product-edit-barcode-panel>header strong,.product-edit-stock-type-card>header strong{font-size:12px;font-weight:800;letter-spacing:.2px}
+.pm-barcode-panel>header button,.product-edit-barcode-panel>header button{width:auto!important;min-height:30px!important;height:30px!important;padding:0 10px!important;border:1px solid #dbeafe!important;border-radius:7px!important;background:#eff6ff!important;color:#159447!important;font-size:10px!important;font-weight:750!important}
+.pm-stock-prices,.product-edit-stock-prices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:10px 10px 7px}
+.pm-stock-prices input,.product-edit-stock-prices input{width:100%!important;min-width:0!important;height:42px!important;min-height:42px!important;padding:0 11px!important;box-sizing:border-box!important;border:1px solid #dfe5ec!important;border-radius:10px!important;background:#f8fafc!important;color:#172033!important;font-size:13px!important;font-weight:550!important}
+.pm-barcode-rows,.product-edit-barcode-rows{display:flex;flex-direction:column;gap:7px;min-width:0;max-height:190px;overflow:auto;padding:7px 10px 10px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.pm-barcode-row,.product-edit-barcode-row{display:flex;align-items:center;gap:7px;min-width:0;min-height:48px;padding:4px 7px;border:1px dashed #cbd5e1;border-radius:10px;background:#f8fafc;box-sizing:border-box}
+.pm-barcode-row .pm-barcode-code,.product-edit-barcode-row .edit-barcode-code{flex:1 1 auto;width:0;min-width:0;height:38px!important;min-height:38px!important;padding:0 8px!important;border:1px solid #dfe5ec!important;border-radius:9px!important;background:#fff!important;color:#667085!important;font-size:12px!important}
+.pm-barcode-row .pm-barcode-stock-label,.product-edit-barcode-row .edit-barcode-stock-label{flex:0 0 auto;font-size:10px;font-weight:700;color:#7b8492}
+.pm-barcode-row .pm-barcode-qty,.product-edit-barcode-row .edit-barcode-qty{flex:0 0 76px;width:76px;min-width:76px;height:38px!important;min-height:38px!important;padding:0 7px!important;border:1px solid #cbd5e1!important;border-radius:8px!important;background:#fff!important;color:#172033!important;text-align:center!important;font-size:14px!important;font-weight:750!important}
+.pm-barcode-row .pm-barcode-remove,.product-edit-barcode-row .edit-barcode-remove{flex:0 0 28px;width:28px!important;min-width:28px!important;height:30px!important;min-height:30px!important;padding:0!important;border:1px solid #fee2e2!important;border-radius:7px!important;background:#fff!important;color:#dc2626!important;font-size:18px!important}
+.pm-stock-single-row,.product-edit-stock-single-row{display:flex;align-items:center;gap:8px;min-width:0;min-height:76px;margin:5px 10px 10px;padding:7px;border:1px dashed #cbd5e1;border-radius:10px;background:#f8fafc;box-sizing:border-box}
+.pm-stock-single-row>strong,.product-edit-stock-single-row>strong{display:flex;align-items:center;justify-content:center;flex:1 1 auto;min-width:0;min-height:56px;padding:4px;border:1px solid #dce4ed;border-radius:9px;background:#fff;color:#687386;font-size:12px;font-weight:800;letter-spacing:.2px}
+.pm-stock-single-row>span,.product-edit-stock-single-row>span{flex:0 0 auto;color:#7b8492;font-size:10px;font-weight:700}
+.pm-stock-single-row>input,.product-edit-stock-single-row>input{flex:0 0 92px;width:92px;min-width:92px;height:56px!important;min-height:56px!important;padding:0 8px!important;border:1px solid #dfe5ec!important;border-radius:10px!important;background:#fff!important;color:#172033!important;text-align:center!important;font-size:15px!important;font-weight:750!important}
+.pm-stock-single-row>button,.product-edit-stock-single-row>button{flex:0 0 34px;width:34px!important;min-width:34px!important;height:34px!important;min-height:34px!important;padding:0!important;border:1px solid #fee2e2!important;border-radius:8px!important;background:#fff!important;color:#dc2626!important;font-size:19px!important;font-weight:700!important}
+/* Edit Produk uses the same three tab panels as Tambah Produk. */
+#productEditModal .product-edit-dialog{max-height:92dvh!important;overflow:hidden!important;display:flex!important;flex-direction:column!important}
+#productEditModal .product-edit-form{display:flex!important;flex-direction:column!important;gap:10px!important;min-height:0!important;overflow-y:auto!important;overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch!important}
+#productEditModal .product-edit-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
+#productEditModal .product-edit-field.full{grid-column:1/-1!important}
+#productEditModal .product-edit-stock-tabs{flex:0 0 auto}
+#productEditModal .product-edit-stock-prices input{box-sizing:border-box!important}
+#productEditModal .product-edit-actions{flex:0 0 auto!important}
+@media screen and (orientation:portrait) and (max-width:1100px){
+ body.mobile-product-menu #productAddSheetMount .product-manager-toolbar{grid-template-rows:42px 46px 48px 46px 42px minmax(150px,1fr) 46px!important}
+ body.mobile-product-menu #productAddSheetMount .product-manager-toolbar .pm-stock-tabs{min-height:42px!important}
+ body.mobile-product-menu #productAddSheetMount .product-manager-toolbar .pm-stock-tab{height:42px!important;min-height:42px!important}
+ body.mobile-product-menu #productAddSheetMount .product-manager-toolbar .pm-stock-panels{min-height:150px!important;height:auto!important}
+ body.mobile-product-menu #productAddSheetMount .product-manager-toolbar .pm-stock-panel{height:auto!important;min-height:0!important}
+ body.mobile-product-menu #productAddSheetMount .product-manager-toolbar .pm-stock-panel[hidden]{display:none!important}
+ body.mobile-product-menu #productAddSheetMount .product-manager-toolbar .pm-stock-prices input{height:42px!important;min-height:42px!important}
+ body.mobile-product-menu #productAddSheetMount .product-manager-toolbar .pm-stock-single-row>input{flex-basis:84px;width:84px;min-width:84px}
+ #productEditModal .product-edit-dialog{width:calc(100vw - 18px)!important;max-height:92dvh!important;padding:14px!important}
+ #productEditModal .product-edit-stock-tab{height:42px!important}
 }
 </style>
