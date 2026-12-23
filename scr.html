@@ -637,6 +637,47 @@ header #logoutButton.header-circle svg,header #connection.store-circle svg{
   #activePanel .action-dock .send-btn:after{content:"KIRIM KE KERANJANG";font-size:clamp(10px,3vw,13px)!important}
 }
 
+
+/* ===== Skala mobile lebih proporsional; logika scanner tidak diubah ===== */
+@media(max-width:560px){
+  #activePanel .camera-wrap{
+    height:clamp(145px,25dvh,190px)!important;min-height:145px!important;
+    max-height:190px!important;aspect-ratio:auto!important;
+  }
+  #cameraButton{
+    width:62px!important;height:62px!important;min-width:62px!important;min-height:62px!important;
+    border-width:3px!important;display:flex!important;align-items:center!important;justify-content:center!important;
+  }
+  #cameraButton svg{display:block!important;width:29px!important;height:29px!important;flex:0 0 29px!important}
+  #cameraButton .camera-button-label{display:none!important}
+  #activePanel .camera-help{bottom:11px!important;font-size:clamp(10px,2.8vw,12px)!important}
+  #activePanel .camera-actions{gap:7px!important;margin:9px 4% 10px!important}
+  #activePanel .camera-actions .btn{
+    height:clamp(40px,10vw,48px)!important;min-height:40px!important;padding:4px 2px!important;
+    border-radius:10px!important;font-size:clamp(9px,2.7vw,11px)!important;line-height:1.1!important;
+  }
+  #activePanel .search-suggest-wrap{margin:0 4% 10px!important;width:92%!important}
+  #activePanel .manual-row{height:54px!important;border-radius:14px!important}
+  #activePanel .manual-row input{padding:0 13px!important;font-size:16px!important}
+  #activePanel .manual-row button{width:76px!important;font-size:11px!important;gap:5px!important}
+  #activePanel .manual-row button svg{width:16px!important;height:16px!important}
+  #activePanel .name-suggestions{top:calc(100% + 5px)!important;padding:4px 6px!important;max-height:165px!important;border-radius:13px!important}
+  #activePanel .suggestion-item{min-height:46px!important;padding:5px 7px!important;column-gap:7px!important}
+  #activePanel .suggestion-select strong{font-size:12px!important}
+  #activePanel .suggestion-select small{font-size:10px!important}
+  #activePanel .suggestion-stepper{gap:5px!important}
+  #activePanel .suggestion-stepper button{width:27px!important;height:27px!important;font-size:15px!important;border-radius:7px!important}
+  #activePanel .suggestion-stepper output{font-size:10px!important;min-width:13px!important}
+  #activePanel .product-result{margin:0 3% 8px!important;padding:10px!important}
+  #activePanel .action-dock{gap:7px!important;padding-left:3%!important;padding-right:3%!important}
+  #activePanel .action-dock .send-btn,#activePanel .action-dock .finish-btn{min-height:48px!important;height:48px!important;border-radius:12px!important}
+}
+@media(max-width:360px){
+  #activePanel .camera-actions{gap:5px!important;margin-left:3%!important;margin-right:3%!important}
+  #activePanel .camera-actions .btn{font-size:9px!important;border-radius:9px!important}
+  #activePanel .manual-row button{width:68px!important}
+}
+
 </style>
 </head>
 <body>
@@ -675,7 +716,7 @@ header #logoutButton.header-circle svg,header #connection.store-circle svg{
 
  <section id="activePanel" class="card hidden">
   <div class="active-head"><div class="active-title"><small id="activeEmployeeLabel">Karyawan : </small><strong id="activeTabTitle">Tab 1</strong></div><span class="pill-process">SEDANG SCAN</span></div>
-  <div class="camera-wrap"><video id="camera" autoplay muted playsinline></video><button type="button" id="cameraButton" aria-label="Aktifkan kamera"></button><div class="camera-help" id="cameraHelp">Aktifkan kamera untuk memindai barcode</div></div>
+  <div class="camera-wrap"><video id="camera" autoplay muted playsinline></video><button type="button" id="cameraButton" aria-label="Aktifkan kamera"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h-4l-2 3H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/></svg><span class="camera-button-label">Aktifkan Kamera</span></button><div class="camera-help" id="cameraHelp">Aktifkan kamera untuk memindai barcode</div></div>
   <div class="camera-actions"><button type="button" id="scanInputButton" class="btn btn-primary">SCAN / INPUT</button><button type="button" id="historyButton" class="btn btn-primary">HISTORY</button><button type="button" id="exitTabButton" class="btn btn-secondary">TUTUP TAB</button></div>
   <section id="historyPanel" class="hidden"><div class="history-title">HISTORY SCAN</div><div id="historyEntries"></div></section>
   <div class="search-suggest-wrap">
@@ -1367,7 +1408,7 @@ async function startScanner(){
   if(!window.isSecureContext)throw new Error('Scanner memerlukan HTTPS.');
   if(!navigator.mediaDevices?.getUserMedia)throw new Error('Browser tidak mendukung kamera.');
   stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:cameraFacing},width:{ideal:1280},height:{ideal:720}}});
-  $('camera').srcObject=stream;await $('camera').play();scanLoop=true;$('cameraButton').textContent='Kamera Aktif';$('cameraHelp').textContent='Arahkan barcode ke kamera. Hasil tidak dikirim otomatis.';
+  $('camera').srcObject=stream;await $('camera').play();scanLoop=true;$('cameraButton').querySelector('.camera-button-label').textContent='Kamera Aktif';$('cameraHelp').textContent='Arahkan barcode ke kamera. Hasil tidak dikirim otomatis.';
   if('BarcodeDetector'in window){
    try{const supported=await BarcodeDetector.getSupportedFormats(),formats=['ean_13','ean_8','upc_a','upc_e','code_128','code_39','code_93','itf','codabar'].filter(value=>supported.includes(value));if(formats.length){const detector=new BarcodeDetector({formats});let busy=false;const loop=async()=>{if(!scanLoop)return;if(!busy&&!(pendingProduct&&!pendingProduct.sent)){busy=true;try{const canvas=getFocusCanvas();if(canvas){const found=await detector.detect(canvas);if(found?.[0]?.rawValue)await scanBarcode(found[0].rawValue)}}catch{}finally{busy=false}}if(scanLoop)requestAnimationFrame(loop)};requestAnimationFrame(loop);return}}catch{}
   }
@@ -1375,7 +1416,7 @@ async function startScanner(){
   const loop=async()=>{if(!scanLoop)return;if(!busy&&!(pendingProduct&&!pendingProduct.sent)&&performance.now()-last>180){busy=true;last=performance.now();try{const canvas=getFocusCanvas();if(canvas){let result;if(typeof scannerReader.decodeFromCanvas==='function')result=scannerReader.decodeFromCanvas(canvas);else if(typeof scannerReader.decodeFromImageUrl==='function')result=await scannerReader.decodeFromImageUrl(canvas.toDataURL('image/png'));if(result?.getText)await scanBarcode(result.getText())}}catch{}finally{busy=false}}if(scanLoop)requestAnimationFrame(loop)};requestAnimationFrame(loop);
  }catch(error){stopScanner();setMessage(error?.message||'Kamera tidak dapat dijalankan.','error');$('cameraHelp').textContent='Periksa izin kamera browser.';}
 }
-function stopScanner(){scanLoop=false;try{scannerReader?.reset?.()}catch{}scannerReader=null;if(stream){try{stream.getTracks().forEach(track=>track.stop())}catch{}stream=null}const video=$('camera');if(video)video.srcObject=null;if($('cameraButton'))$('cameraButton').textContent='Aktifkan Kamera'}
+function stopScanner(){scanLoop=false;try{scannerReader?.reset?.()}catch{}scannerReader=null;if(stream){try{stream.getTracks().forEach(track=>track.stop())}catch{}stream=null}const video=$('camera');if(video)video.srcObject=null;if($('cameraButton'))$('cameraButton').querySelector('.camera-button-label').textContent='Aktifkan Kamera'}
 
 $('loginButton').addEventListener('click',async()=>{
  const button=$('loginButton'),phone=phoneOnly($('phone').value),password=String($('password').value||'');
