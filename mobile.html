@@ -1912,8 +1912,13 @@ body.mobile-product-menu .rekapinyu-grid-card .product-admin-actions button {pos
       <select id="newProductUnit" class="pm-unit" aria-label="Satuan">
         <option value="">Satuan</option><option>Bungkus</option><option>Renceng</option><option>Strip</option><option>Bendit</option><option>Pack</option><option>Pcs</option><option>Kaleng</option><option>Slop</option><option>Galon</option><option>Kg</option><option>Ons</option><option>Perempat</option><option>Box</option><option>Ecer</option><option>Setengah</option>
       </select>
-      <input id="newProductStockManual" class="pm-stock-manual" type="number" min="0" step="1" placeholder="Stok Manual" aria-label="Stok Manual">
-      <input id="newProductStockEcer" class="pm-stock-ecer" type="number" min="0" step="1" placeholder="Stok Ecer" aria-label="Stok Ecer">
+      <details class="pm-stock-dropdown" id="newProductStockDropdown">
+        <summary aria-label="Buka input Stok Manual dan Stok Ecer"><span>Stok Manual &amp; Ecer</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+        <div class="pm-stock-dropdown-menu">
+          <label class="pm-stock-dropdown-field"><span>Stok Manual</span><input id="newProductStockManual" class="pm-stock-manual" type="number" min="0" step="1" placeholder="Stok Manual" aria-label="Stok Manual"></label>
+          <label class="pm-stock-dropdown-field"><span>Stok Ecer</span><input id="newProductStockEcer" class="pm-stock-ecer" type="number" min="0" step="1" placeholder="Stok Ecer" aria-label="Stok Ecer"></label>
+        </div>
+      </details>
       <input id="newProductBarcode" class="pm-barcode" type="text" placeholder="Barcode" aria-label="Barcode" autocomplete="off" hidden>
       <section class="pm-barcode-panel" id="newProductBarcodePanel" aria-label="Stok Barcode Aktif">
         <header><strong>Stok Barcode Aktif</strong><button type="button" id="addProductBarcodeRow">+ Tambah Barcode</button></header>
@@ -8240,3 +8245,47 @@ onAuthStateChanged(auth,user=>{if(user?.uid)listenOwner(user.uid);else{[unsubTab
 </script>
 </body>
 </html>
+
+<style id="mobile-product-stock-manual-ecer-dropdown-only">
+/* Satu dropdown stok pada form Tambah Produk. Input asli dipertahankan agar proses simpan tetap sama. */
+.product-manager-toolbar .pm-stock-dropdown{
+  position:relative!important;display:block!important;min-width:0!important;box-sizing:border-box!important;
+  z-index:20!important;align-self:stretch!important;
+}
+.product-manager-toolbar .pm-stock-dropdown[open]{z-index:1200!important}
+.product-manager-toolbar .pm-stock-dropdown>summary{
+  display:flex!important;align-items:center!important;justify-content:space-between!important;gap:6px!important;
+  width:100%!important;height:100%!important;min-height:40px!important;box-sizing:border-box!important;
+  padding:0 10px!important;border:1px solid #dbe3ee!important;border-radius:11px!important;
+  background:#f8fafc!important;color:#687386!important;font-size:11px!important;font-weight:700!important;
+  line-height:1.2!important;cursor:pointer!important;list-style:none!important;white-space:nowrap!important;
+}
+.product-manager-toolbar .pm-stock-dropdown>summary::-webkit-details-marker{display:none!important}
+.product-manager-toolbar .pm-stock-dropdown>summary span{overflow:hidden!important;text-overflow:ellipsis!important}
+.product-manager-toolbar .pm-stock-dropdown>summary i{flex:0 0 auto!important;color:#94a3b8!important;font-size:10px!important;transition:transform .15s ease!important}
+.product-manager-toolbar .pm-stock-dropdown[open]>summary i{transform:rotate(180deg)!important}
+.product-manager-toolbar .pm-stock-dropdown-menu{
+  position:absolute!important;right:0!important;top:calc(100% + 6px)!important;z-index:1300!important;
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important;
+  width:min(330px,calc(100vw - 34px))!important;padding:11px!important;box-sizing:border-box!important;
+  border:1px solid #dbe3ee!important;border-radius:12px!important;background:#fff!important;
+  box-shadow:0 12px 30px rgba(15,23,42,.2)!important;
+}
+.product-manager-toolbar .pm-stock-dropdown-field{display:block!important;min-width:0!important;margin:0!important;color:#64748b!important;font-size:10px!important;font-weight:750!important}
+.product-manager-toolbar .pm-stock-dropdown-field>span{display:block!important;margin:0 0 6px!important;line-height:1.2!important}
+.product-manager-toolbar .pm-stock-dropdown-field>input{
+  display:block!important;width:100%!important;height:40px!important;min-height:40px!important;box-sizing:border-box!important;
+  margin:0!important;padding:0 8px!important;border:1px solid #dbe3ee!important;border-radius:9px!important;
+  background:#f8fafc!important;color:#172033!important;text-align:center!important;font-size:12px!important;font-weight:650!important;
+}
+.product-manager-toolbar .pm-stock-dropdown-field>input:focus{outline:none!important;border-color:#7da7f8!important;background:#fff!important;box-shadow:0 0 0 3px rgba(37,99,235,.10)!important}
+@media screen and (orientation:portrait) and (max-width:1100px){
+ body.mobile-product-menu #productAddSheetMount{overflow:visible!important}
+ body.mobile-product-menu #productAddSheetMount .product-manager-toolbar{overflow:visible!important}
+ body.mobile-product-menu #productAddSheetMount .product-manager-toolbar #newProductUnit{grid-column:1/3!important;grid-row:5!important}
+ body.mobile-product-menu #productAddSheetMount .product-manager-toolbar .pm-stock-dropdown{grid-column:3/7!important;grid-row:5!important;min-height:46px!important}
+ body.mobile-product-menu #productAddSheetMount .product-manager-toolbar .pm-stock-dropdown>summary{height:46px!important;min-height:46px!important;font-size:11px!important}
+ body.mobile-product-menu #productAddSheetMount .product-manager-toolbar .pm-stock-dropdown-menu{right:0!important;left:auto!important;width:min(330px,calc(100vw - 34px))!important}
+ body.mobile-product-menu #productAddSheetMount .product-manager-toolbar .pm-stock-dropdown-field>input{height:42px!important;min-height:42px!important;font-size:13px!important}
+}
+</style>
