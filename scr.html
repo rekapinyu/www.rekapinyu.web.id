@@ -1175,17 +1175,28 @@ function hideNameSuggestions(){
  const box=$('nameSuggestions');if(!box)return;
  nameSuggestionRenderToken++;box.classList.add('hidden');box.innerHTML='';
 }
+function getNameSourceOptionsByName(name){
+ const key=normalizeProductName(name),sourceProducts={};
+ for(const product of produkKasirRows){
+  if(normalizeProductName(product.name)!==key)continue;
+  for(const source of ['manual','ecer']){
+   const flag=source==='manual'?'hasManual':'hasEcer';
+   if(!product[flag])continue;
+   const candidate=makePendingCandidate(product,source);
+   const previous=sourceProducts[source];
+   const previousCandidate=previous?makePendingCandidate(previous,source):null;
+   if(!previous||candidate.available>(previousCandidate?.available??-1))sourceProducts[source]=product;
+  }
+ }
+ const sourceOptions={};
+ for(const source of ['manual','ecer'])if(sourceProducts[source])sourceOptions[source]=makePendingCandidate(sourceProducts[source],source);
+ return sourceOptions;
+}
 function selectNameSuggestion(product,selectedSource){
  if(!product||!activeTabId)return;
  const replacing=!!(pendingProduct&&!pendingProduct.sent);
  // Suggestion rows may combine separate Firestore documents with the same name.
- const sourceProducts=product.__sourceProducts||{manual:product,ecer:product};
- const sourceOptions={};
- for(const source of ['manual','ecer']){
-  const sourceProduct=sourceProducts[source];
-  if(sourceProduct&&(source==='manual'?sourceProduct.hasManual:sourceProduct.hasEcer))
-   sourceOptions[source]=makePendingCandidate(sourceProduct,source);
- }
+ const sourceOptions=getNameSourceOptionsByName(product.name);
  const options=Object.values(sourceOptions);
  if(!options.length){setMessage('Produk tidak memiliki data Stok Manual atau Stok Ecer.','error');return}
  const sourcePriority={manual:0,ecer:1};
@@ -1282,8 +1293,6 @@ async function searchProductByName(value){
  setMessage('Mencari nama produk di StokManual dan StokEcer...');
  try{
   const products=await waitForProdukKasir();
-  // Pencarian nama hanya menggunakan dua sumber stok ini.
-  // StokBarcode tetap dipantau khusus untuk hasil pemindaian barcode.
   const nameProducts=products.filter(product=>product.hasManual===true||product.hasEcer===true);
   const normalized=normalizeProductName(name);
   const exact=nameProducts.filter(product=>normalizeProductName(product.name)===normalized);
@@ -1291,21 +1300,18 @@ async function searchProductByName(value){
   if(!relatedMatches.length)throw new Error('Nama produk tidak ditemukan pada StokManual atau StokEcer.');
   const relatedNames=[...new Set(relatedMatches.map(product=>normalizeProductName(product.name)))];
   if(relatedNames.length>1){
-   await renderNameSuggestions(name);
-   setMessage('Ada beberapa varian produk. Pilih nama produk yang sesuai pada kotak suggest.','success');
+   renderNameSuggestions(name);
+   setMessage('Ada beberapa nama produk. Pilih produk yang sesuai pada kotak suggest.','success');
    return;
   }
-  const matches=exact.length?exact:relatedMatches;
-  const options=matches.flatMap(product=>catalogCandidates(product).filter(option=>option.stockSource==='manual'||option.stockSource==='ecer'));
+  const matchedName=(exact[0]||relatedMatches[0]).name;
+  const sourceOptions=getNameSourceOptionsByName(matchedName);
+  const options=Object.values(sourceOptions);
   if(!options.length)throw new Error('Produk tidak memiliki data StokManual atau StokEcer.');
-  const sourcePriority={manual:0,ecer:1};
-  options.sort((a,b)=>b.available-a.available||b.stock-a.stock||(sourcePriority[a.stockSource]-sourcePriority[b.stockSource]));
+  const priority={manual:0,ecer:1};
+  options.sort((a,b)=>b.available-a.available||b.stock-a.stock||priority[a.stockSource]-priority[b.stockSource]);
   const info=options[0];
   if(info.available<=0)throw new Error('Stok Manual dan Stok Ecer untuk produk ini sedang habis atau sudah dipesan di tab lain.');
-  const matchedProduct=matches.find(product=>String(product.id)===String(info.productId));
-  const sourceOptions={};
-  if(matchedProduct?.hasManual)sourceOptions.manual=makePendingCandidate(matchedProduct,'manual');
-  if(matchedProduct?.hasEcer)sourceOptions.ecer=makePendingCandidate(matchedProduct,'ecer');
   pendingProduct={...info,sourceOptions,qty:1,sent:false,sendId:(window.crypto?.randomUUID?.()||('name-'+Date.now()+'-'+Math.random().toString(36).slice(2,10)))};
   renderPending();$('manualProductName').value='';hideNameSuggestions();
   setMessage(replacing?'Hasil produk sebelumnya diganti. Pilih jenis stok, atur jumlah, lalu tekan KIRIM.':'Produk ditemukan. Pilih jenis stok Manual atau Ecer, atur jumlah, lalu tekan KIRIM.','success');
@@ -1316,11 +1322,10 @@ async function refreshPendingAvailable(){
  if(!pendingProduct||pendingProduct.sent)return;
  if(!produkKasirReady)return;
  const product=produkKasirRows.find(row=>String(row.id)===String(pendingProduct.productId));
+ const groupedSources=getNameSourceOptionsByName(pendingProduct.name);
  if(!product){pendingProduct.stock=0;pendingProduct.available=0;renderPending();return}
  if(pendingProduct.sourceOptions){
-  const sourceOptions={};
-  if(product.hasManual)sourceOptions.manual=makePendingCandidate(product,'manual');
-  if(product.hasEcer)sourceOptions.ecer=makePendingCandidate(product,'ecer');
+  const sourceOptions=groupedSources;
   const selected=sourceOptions[pendingProduct.stockSource]||sourceOptions.manual||sourceOptions.ecer;
   if(!selected){pendingProduct.stock=0;pendingProduct.available=0;pendingProduct.sourceOptions={};renderPending();return}
   const qty=Number(pendingProduct.qty)||1,sendId=pendingProduct.sendId,sent=pendingProduct.sent;
