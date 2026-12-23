@@ -4088,7 +4088,7 @@ main > .max-w-4xl:has(#view-komunitas:not(.hidden)){
     if(!normalized||!ready())return '';
     const a=api(),database=db();
     const identityQuery=a.query(
-      a.collection(database,'KomunitasIdentitas'),
+      a.collectionGroup(database,'KomunitasIdentitas'),
       a.where('NomorHp','==',normalized)
     );
     const snap=await a.getDocs(identityQuery);
@@ -4107,7 +4107,7 @@ main > .max-w-4xl:has(#view-komunitas:not(.hidden)){
     if(!uid||!normalized||!ready())return false;
     const a=api(),database=db();
     await a.setDoc(
-      a.doc(database,'KomunitasIdentitas',uid),
+      a.doc(database,'Komunitas',uid,'KomunitasIdentitas',uid),
       {UID:uid,NomorHp:normalized},
       {merge:true}
     );
@@ -4467,7 +4467,7 @@ main > .max-w-4xl:has(#view-komunitas:not(.hidden)){
       // Jangan membuat permintaan pada UID lama/non-kanonis. Pastikan akun target
       // benar-benar terdaftar pada direktori Komunitas agar listener penerima cocok.
       communityFriendStage='memastikan identitas akun tujuan';
-      const targetIdentitySnap=await a.getDoc(a.doc(database,'KomunitasIdentitas',targetId));
+      const targetIdentitySnap=await a.getDoc(a.doc(database,'Komunitas',targetId,'KomunitasIdentitas',targetId));
       const targetIdentityData=targetIdentitySnap?.exists?.()?targetIdentitySnap.data()||{}:{};
       if(!targetIdentitySnap?.exists?.()||String(targetIdentityData.UID||targetIdentitySnap.id||'')!==targetId){
         alert('Akun tujuan belum terdaftar pada direktori Komunitas. Minta akun tersebut membuka menu Komunitas pada aplikasi versi terbaru, lalu coba Tambah Teman lagi.');return;
@@ -8127,7 +8127,7 @@ function updateUserAvatarUI() {
 <script type="module" id="rekapinyu-firebase-final-schema">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js";
 import { getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,updateProfile,setPersistence,browserLocalPersistence } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
-import { getFirestore,collection,query,where,limit,getDocs,doc,getDoc,setDoc,deleteDoc,onSnapshot,serverTimestamp,orderBy,startAfter,runTransaction,writeBatch } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
+import { getFirestore,collection,collectionGroup,query,where,limit,getDocs,doc,getDoc,setDoc,deleteDoc,deleteField,onSnapshot,serverTimestamp,orderBy,startAfter,runTransaction,writeBatch } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { getStorage,ref,uploadBytes,getDownloadURL } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-storage.js";
 
@@ -8228,15 +8228,14 @@ let userUnsub=null;
 const log=(...a)=>console.warn("Rekapinyu Firebase:",...a);
 
 /* ================================================================
-   SCHEMA FIRESTORE BARU — 4 COLLECTION
-   Pengguna  -> NamaPengguna, NomorHp, Pasword, role
-   Rekap     -> NamaToko, NomorHp, InputData, Pengeluaran, Kasbon
-   Seting    -> NamaToko, NomorHp, TotalOmsetKasir, TotalProfitKasir, konfigurasi
-   Aktifitas -> Aktifitas, NamaToko, NomorHp
+   SCHEMA FIRESTORE
+   Pengguna, Kasir/{UID}, Rekap/{UID}, Aktifitas/{UID}, Seting/{UID}, Komunitas
+   Kasir/{UID}/LaporanKasir/{TotalOmsetKasir|TotalProfitKasir}
+   Kasir/{UID}.invoiceCounter
    ================================================================ */
 const PENGGUNA_EMPTY={NamaPengguna:"",NomorHp:"",Pasword:"",role:"Pengguna",isOnline:false,statusAktif:"tidak aktif",lastLoginAt:null,lastLogoutAt:null};
 const REKAP_EMPTY={NamaToko:"",NomorHp:"",InputData:[],Pengeluaran:[],Kasbon:[]};
-const KASIR_EMPTY={NamaToko:"",NomorHp:"",TotalOmsetKasir:0,TotalProfitKasir:0,Seting:{}};
+const KASIR_EMPTY={NamaToko:"",NomorHp:"",invoiceCounter:0};
 const AKTIFITAS_EMPTY={Aktifitas:[],NamaToko:"",NomorHp:""};
 const SETTING_DEFAULTS={SettingStruk:{},SettingPrinter:{paperWidth:"32",copyCount:1},SettingKasir:{confirmCancel:true,focusSearch:true},SettingShift:{shift1:{employee:"",start:"06:00",end:"14:00"},shift2:{employee:"",start:"14:00",end:"22:00"}},invoiceCounter:0};
 
@@ -8251,11 +8250,10 @@ window.__rekapinyuProdukKasirFirestoreData=[];
 window.__rekapinyuProdukKasirFirestoreReady=false;
 window.__rekapinyuProdukKasirPhotoMetadata=[];
 
-/* KATALOG PRODUK KASIR — SKEMA SEDERHANA BERSAMA DESKTOP + MOBILE.
-   Path:
-   ProdukKasir/{uid}/StokManual/{productId}
-   ProdukKasir/{uid}/StokEcer/{productId}
-   ProdukKasir/{uid}/StokBarcode/{barcode}
+/* KATALOG PRODUK KASIR — PATH FIRESTORE BERSAMA DESKTOP + MOBILE.
+   Kasir/{uid}/ProdukKasir/{uid}/StokManual/{productId}
+   Kasir/{uid}/ProdukKasir/{uid}/StokEcer/{productId}
+   Kasir/{uid}/ProdukKasir/{uid}/StokBarcode/{barcode}
    Setiap dokumen menyimpan NamaProduk, Satuan, Hpp, HargaJual, Stok;
    dokumen barcode juga menyimpan Barcode. Foto tetap hanya di JSON lokal. */
 function rekapinyuCatalogProductKey(product){
@@ -8289,6 +8287,7 @@ window.__rekapinyuSyncProdukKasirCatalogCollections=async function(rows,knownOwn
   if(!owner)throw new Error('Sesi Firebase belum aktif; katalog ProdukKasir belum dapat disimpan.');
   if(window.__rekapinyuProdukKasirFirestoreReady!==true)throw new Error('Snapshot stok Firestore belum siap. Tunggu sinkronisasi produk selesai lalu simpan kembali.');
   const parentRef=doc(db,'Kasir',owner);
+  await setDoc(doc(db,'Kasir',owner,'ProdukKasir',owner),{uid:owner,updatedAt:serverTimestamp()},{merge:true});
   const baselineByKey=new Map((Array.isArray(window.__rekapinyuProdukKasirFirestoreData)?window.__rekapinyuProdukKasirFirestoreData:[]).map(item=>[rekapinyuCatalogProductKey(item),item]));
   const writes=[],removedBarcodeRefs=[];
   for(const product of rows){
@@ -8308,10 +8307,10 @@ window.__rekapinyuSyncProdukKasirCatalogCollections=async function(rows,knownOwn
     const meta={NamaProduk:name,Satuan:unit,KategoriProduk:String(product.category||product.KategoriProduk||product.Kategori||'Lainnya'),Hpp:Math.round(Math.max(0,Number(product.cost??product.grosir??product.hpp)||0)*1000),HargaJual:Math.round(Math.max(0,Number(product.price??product.hargaJual)||0)*1000),HargaSkala:1000,updatedAt:serverTimestamp()};
     const manualPayload={...meta};
     if(!baseline||manualStock!==baselineManual)manualPayload.Stok=manualStock;
-    writes.push({ref:doc(db,'Kasir',owner,'ProdukKasir','StokManual',key),payload:manualPayload});
+    writes.push({ref:doc(db,'Kasir',owner,'ProdukKasir',owner,'StokManual',key),payload:manualPayload});
     const ecerPayload={...meta};
     if(!baseline||ecerStock!==baselineEcer)ecerPayload.Stok=ecerStock;
-    writes.push({ref:doc(db,'Kasir',owner,'ProdukKasir','StokEcer',key),payload:ecerPayload});
+    writes.push({ref:doc(db,'Kasir',owner,'ProdukKasir',owner,'StokEcer',key),payload:ecerPayload});
 
     const baselineBarcode=new Map((Array.isArray(baseline?.barcodeStocks)?baseline.barcodeStocks:[]).map(row=>[String(row?.code||'').trim(),Math.max(0,Math.floor(Number(row?.stock)||0))]).filter(([code])=>code));
     const activeCodes=new Set();
@@ -8322,9 +8321,9 @@ window.__rekapinyuSyncProdukKasirCatalogCollections=async function(rows,knownOwn
       const stock=Math.max(0,Math.floor(Number(row?.stock??row?.Stok)||0));
       const payload={...meta,Barcode:code};
       if(!baseline||!baselineBarcode.has(code)||stock!==baselineBarcode.get(code))payload.Stok=stock;
-      writes.push({ref:doc(db,'Kasir',owner,'ProdukKasir','StokBarcode',code),payload});
+      writes.push({ref:doc(db,'Kasir',owner,'ProdukKasir',owner,'StokBarcode',code),payload});
     }
-    for(const [code] of baselineBarcode){if(!activeCodes.has(code))removedBarcodeRefs.push(doc(db,'Kasir',owner,'ProdukKasir','StokBarcode',code));}
+    for(const [code] of baselineBarcode){if(!activeCodes.has(code))removedBarcodeRefs.push(doc(db,'Kasir',owner,'ProdukKasir',owner,'StokBarcode',code));}
   }
   await rekapinyuCommitCatalogOperations(writes);
   if(removedBarcodeRefs.length)await rekapinyuDeleteCatalogReferences(removedBarcodeRefs);
@@ -8335,11 +8334,11 @@ window.__rekapinyuDeleteProdukKasirCatalogItem=async function(product){
   if(!owner)throw new Error('Sesi Firebase belum aktif; data katalog belum dapat dihapus.');
   const key=rekapinyuCatalogProductKey(product);
   if(!key)return false;
-  const barcodeSnap=await getDocs(collection(db,'Kasir',owner,'ProdukKasir','StokBarcode'));
+  const barcodeSnap=await getDocs(collection(db,'Kasir',owner,'ProdukKasir',owner,'StokBarcode'));
   const obsolete=barcodeSnap.docs.filter(item=>rekapinyuCatalogProductKey(item.data()||{})===key).map(item=>item.ref);
   await rekapinyuDeleteCatalogReferences([
-    doc(db,'Kasir',owner,'ProdukKasir','StokManual',key),
-    doc(db,'Kasir',owner,'ProdukKasir','StokEcer',key),
+    doc(db,'Kasir',owner,'ProdukKasir',owner,'StokManual',key),
+    doc(db,'Kasir',owner,'ProdukKasir',owner,'StokEcer',key),
     ...obsolete
   ]);
   return true;
@@ -8374,9 +8373,9 @@ window.__rekapinyuCommitProdukKasirStockChanges=async function(changes){
   return await runTransaction(db,async transaction=>{
     const reads=[];
     for(const item of groups){
-      reads.push({ref:doc(db,'Kasir',owner,'ProdukKasir','StokManual',item.key),kind:'manual',item});
-      reads.push({ref:doc(db,'Kasir',owner,'ProdukKasir','StokEcer',item.key),kind:'ecer',item});
-      for(const code of item.knownBarcodeCodes)reads.push({ref:doc(db,'Kasir',owner,'ProdukKasir','StokBarcode',code),kind:'barcode',item,code});
+      reads.push({ref:doc(db,'Kasir',owner,'ProdukKasir',owner,'StokManual',item.key),kind:'manual',item});
+      reads.push({ref:doc(db,'Kasir',owner,'ProdukKasir',owner,'StokEcer',item.key),kind:'ecer',item});
+      for(const code of item.knownBarcodeCodes)reads.push({ref:doc(db,'Kasir',owner,'ProdukKasir',owner,'StokBarcode',code),kind:'barcode',item,code});
     }
     const snapshots=await Promise.all(reads.map(entry=>transaction.get(entry.ref)));
     const snapshotByPath=new Map(reads.map((entry,index)=>[entry.ref.path,snapshots[index]]));
@@ -8385,7 +8384,7 @@ window.__rekapinyuCommitProdukKasirStockChanges=async function(changes){
     const writes=[];
     for(const item of groups){
       const result=resultByKey.get(item.key);
-      const manualRef=doc(db,'Kasir',owner,'ProdukKasir','StokManual',item.key);
+      const manualRef=doc(db,'Kasir',owner,'ProdukKasir',owner,'StokManual',item.key);
       const manualSnap=snapshotByPath.get(manualRef.path);
       if(!manualSnap?.exists()&&item.manualQty)throw new Error(`Dokumen stok Manual ${item.name} tidak ditemukan di Firestore.`);
       const manualCurrent=manualSnap?.exists()?Math.max(0,Math.floor(Number(manualSnap.data()?.Stok)||0)):0;
@@ -8393,7 +8392,7 @@ window.__rekapinyuCommitProdukKasirStockChanges=async function(changes){
       result.manualStock=manualCurrent-item.manualQty;
       if(item.manualQty)writes.push(()=>transaction.update(manualRef,{Stok:result.manualStock,updatedAt:serverTimestamp()}));
 
-      const ecerRef=doc(db,'Kasir',owner,'ProdukKasir','StokEcer',item.key);
+      const ecerRef=doc(db,'Kasir',owner,'ProdukKasir',owner,'StokEcer',item.key);
       const ecerSnap=snapshotByPath.get(ecerRef.path);
       if(!ecerSnap?.exists()&&item.ecerQty)throw new Error(`Dokumen stok Ecer ${item.name} tidak ditemukan di Firestore.`);
       const ecerCurrent=ecerSnap?.exists()?Math.max(0,Math.floor(Number(ecerSnap.data()?.Stok)||0)):0;
@@ -8402,7 +8401,7 @@ window.__rekapinyuCommitProdukKasirStockChanges=async function(changes){
       if(item.ecerQty)writes.push(()=>transaction.update(ecerRef,{Stok:result.ecerStock,updatedAt:serverTimestamp()}));
 
       for(const code of item.knownBarcodeCodes){
-        const ref=doc(db,'Kasir',owner,'ProdukKasir','StokBarcode',code),snap=snapshotByPath.get(ref.path);
+        const ref=doc(db,'Kasir',owner,'ProdukKasir',owner,'StokBarcode',code),snap=snapshotByPath.get(ref.path);
         const usedQty=item.barcodeCounts.get(code)||0;
         if(!snap?.exists()){
           if(usedQty)throw new Error(`Barcode ${code} tidak ditemukan lagi di Firestore.`);
@@ -8479,9 +8478,9 @@ window.__rekapinyuStartProdukKasirRealtime=async function(uid){
     document.dispatchEvent(new CustomEvent('rekapinyu-produk-kasir-firestore-updated',{detail:{products:result,uid:owner}}));
   };
   const watch=(key,path)=>rekapinyuProdukKasirRealtimeUnsubs.push(onSnapshot(collection(db,...path),snapshot=>{state[key]=snapshot;build()},error=>console.warn(`Listener ProdukKasir ${key} gagal:`,error)));
-  watch('manual',['Kasir',owner,'ProdukKasir','StokManual']);
-  watch('ecer',['Kasir',owner,'ProdukKasir','StokEcer']);
-  watch('barcode',['Kasir',owner,'ProdukKasir','StokBarcode']);
+  watch('manual',['Kasir',owner,'ProdukKasir',owner,'StokManual']);
+  watch('ecer',['Kasir',owner,'ProdukKasir',owner,'StokEcer']);
+  watch('barcode',['Kasir',owner,'ProdukKasir',owner,'StokBarcode']);
 };
 
 window.__rekapinyuSettingData=JSON.parse(JSON.stringify(SETTING_DEFAULTS));
@@ -8517,7 +8516,8 @@ async function setPenggunaPresence(uid,isOnline){
   return presence;
 }
 function getKasirRef(uid,p){if(refs.kasir?.id===uid)return refs.kasir;refs.kasir=directRef(COLLECTION.KASIR,uid);return refs.kasir;}
-function getTabKasirRef(uid){return doc(db,'Kasir',uid,'TabKasir','Data');}
+function getSettingRef(uid,p){return doc(db,'Seting',uid);}
+function getTabKasirRef(uid){return doc(db,'Kasir',uid,'TabKasir',uid);}
 /* Tab scanner dipisahkan dari pengaturan toko agar collection Seting hanya menyimpan konfigurasi. */
 window.__rekapinyuPatchScannerKasirTabCloud=async function(tabId,patch={},options={}){
   const uid=String(auth.currentUser?.uid||cloudUid()||'').trim();
@@ -8547,14 +8547,15 @@ window.__rekapinyuPatchScannerKasirTabCloud=async function(tabId,patch={},option
     return tabs;
   });
 };
-function getTransaksiKasirRef(uid){return collection(db,'Kasir',uid,'TransaksiKasir');}
+function getTransaksiKasirRef(uid){return collection(db,'Kasir',uid,'TransaksiKasir',uid,'Transaksi');}
 let transaksiKasirRealtimeUnsub=null;
 window.__rekapinyuSaveTransactionFirestore=async function(transaction){
   const uid=String(auth.currentUser?.uid||cloudUid()||'').trim();
   if(!uid||!transaction||typeof transaction!=='object')throw new Error('Data transaksi atau UID akun tidak tersedia.');
   const id=String(transaction.id||transaction.IDTransaksi||'').trim();
   if(!id)throw new Error('ID transaksi tidak tersedia.');
-  await setDoc(doc(db,'Kasir',uid,'TransaksiKasir',id),{...transaction,uid,updatedAt:serverTimestamp()},{merge:true});
+  await setDoc(doc(db,'Kasir',uid,'TransaksiKasir',uid),{uid},{merge:true});
+  await setDoc(doc(db,'Kasir',uid,'TransaksiKasir',uid,'Transaksi',id),{...transaction,uid,updatedAt:serverTimestamp()},{merge:true});
   return true;
 };
 window.__rekapinyuStartTransaksiKasirListener=function(uid){
@@ -8806,15 +8807,7 @@ function exactRekapDoc(payload={}){
 }
 function exactKasirDoc(payload={}){
   const source=payload&&typeof payload==='object'?payload:{};
-  const setting=normalizeSetting(source.Seting??source??window.__rekapinyuSettingData??SETTING_DEFAULTS);
-  return {
-    ...setting,
-    NamaToko:String(source.NamaToko??currentSessionUser?.shopName??setting.NamaToko??"").trim(),
-    NomorHp:phoneOf(source.NomorHp??currentSessionUser?.phone??setting.NomorHp??""),
-    TotalOmsetKasir:Number(source.TotalOmsetKasir)||0,
-    TotalProfitKasir:Number(source.TotalProfitKasir)||0,
-    Seting:setting
-  };
+  return {NamaToko:String(source.NamaToko??currentSessionUser?.shopName??'').trim(),NomorHp:phoneOf(source.NomorHp??currentSessionUser?.phone??''),invoiceCounter:Number(source.invoiceCounter)||0};
 }
 function exactAktifitasDoc(payload={}){
   const source=payload&&typeof payload==='object'?payload:{};
@@ -8861,9 +8854,13 @@ async function writeBaseSchema(uid,p,name,initialPackage={}){
   const pClean=phoneOf(p),shopName=String(name||"").trim(),nameClean=String(name||currentSessionUser?.name||auth.currentUser?.displayName||"").trim();
   const [pr,kr,rr,ar]=[getPenggunaRef(uid,pClean),getKasirRef(uid,pClean),getRekapRef(uid,pClean),getAktifitasRef(uid,pClean)];
   const setting=normalizeSetting(SETTING_DEFAULTS);
+  const {invoiceCounter,...settingFields}=setting;
   await Promise.all([
     setDoc(pr,{NamaPengguna:nameClean,NomorHp:pClean,Pasword:String(currentSessionUser?.password||""),role:String(currentSessionUser?.role||"Pengguna"),isOnline:false,statusAktif:"tidak aktif",lastLoginAt:null,lastLogoutAt:serverTimestamp(),...(initialPackage&&typeof initialPackage==="object"?initialPackage:{})},{merge:true}),
-    setDoc(kr,{NamaToko:shopName,NomorHp:pClean,TotalOmsetKasir:0,TotalProfitKasir:0,Seting:setting}),
+    setDoc(kr,{NamaToko:shopName,NomorHp:pClean,invoiceCounter:Number(invoiceCounter)||0},{merge:true}),
+    setDoc(getSettingRef(uid,pClean),settingFields,{merge:true}),
+    setDoc(doc(db,'Kasir',uid,'LaporanKasir','TotalOmsetKasir'),{TotalOmsetKasir:0},{merge:true}),
+    setDoc(doc(db,'Kasir',uid,'LaporanKasir','TotalProfitKasir'),{TotalProfitKasir:0},{merge:true}),
     setDoc(rr,{NamaToko:shopName,NomorHp:pClean,InputData:[],Pengeluaran:[],Kasbon:[]}),
     setDoc(ar,{Aktifitas:[],NamaToko:shopName,NomorHp:pClean})
   ]);
@@ -8911,26 +8908,31 @@ async function saveActivityCloud(){
 async function saveSettingCloud(nextSetting){
   if(!firestoreDataHydrated)return false;
   const uid=cloudUid(),p=currentPhone();if(!uid||!p)return false;
-  const r=getKasirRef(uid,p);
   const setting=normalizeSetting(nextSetting??window.__rekapinyuSettingData);
   window.__rekapinyuSettingData=setting;
-  const docData={...setting,NamaToko:currentSessionUser?.shopName,NomorHp:p,Seting:setting};
-  /* Jangan menyentuh TotalOmsetKasir/TotalProfitKasir dari menu Setting.
-     Kedua field hanya diperbarui oleh hasil Menu Laporan Kasir. */
-  return enqueue(()=>setDoc(r,docData,{merge:true}));
+  const {invoiceCounter,...settingFields}=setting;
+  const settingDoc={...settingFields,NamaToko:currentSessionUser?.shopName,NomorHp:p};
+  return enqueue(async()=>{
+    await setDoc(getSettingRef(uid,p),settingDoc,{merge:true});
+    await setDoc(getKasirRef(uid,p),{invoiceCounter:Number(invoiceCounter)||0},{merge:true});
+    return true;
+  });
 }
 async function saveKasirTotalsCloud(totalValue=null,profitValue=null){
   if(!firestoreDataHydrated)return false;
   const uid=cloudUid(),p=currentPhone();if(!uid||!p)return false;
-  const r=getKasirRef(uid,p);
-  /* Hanya Menu Laporan Kasir yang boleh mengirim hasil perhitungannya ke Firestore.
-     Firestore tidak menghitung dan tidak membaca file JSON transaksi Kasir. */
+  /* Nilai laporan ditempatkan pada dokumen khusus di subcollection LaporanKasir. */
   const total=Number(totalValue??window.__rekapinyuKasirTotalOmset)||0;
   const profit=Number(profitValue??window.__rekapinyuKasirTotalProfit)||0;
   window.__rekapinyuKasirTotalOmset=total;
   window.__rekapinyuKasirTotalProfit=profit;
-  const docData=exactKasirDoc({NamaToko:currentSessionUser?.shopName,NomorHp:p,TotalOmsetKasir:total,TotalProfitKasir:profit,Seting:window.__rekapinyuSettingData});
-  return enqueue(()=>setDoc(r,docData));
+  const totalRef=doc(db,'Kasir',uid,'LaporanKasir','TotalOmsetKasir');
+  const profitRef=doc(db,'Kasir',uid,'LaporanKasir','TotalProfitKasir');
+  return enqueue(async()=>{
+    await Promise.all([setDoc(totalRef,{TotalOmsetKasir:total,updatedAt:serverTimestamp()},{merge:true}),setDoc(profitRef,{TotalProfitKasir:profit,updatedAt:serverTimestamp()},{merge:true})]);
+    window.__rekapinyuFirestoreKasirTotals={TotalOmsetKasir:total,TotalProfitKasir:profit};
+    return true;
+  });
 }
 async function saveAllFirestoreData(){
   const jobs=[];
@@ -8943,65 +8945,173 @@ window.__rekapinyuSaveCloudData=saveAllFirestoreData;
 window.__markDataPending=()=>{};window.__requestDataCloudSync=()=>saveAllFirestoreData();
 
 async function enforceExactFirestoreSchema(uid,p,docs){
-  const pr=getPenggunaRef(uid,p),kr=getKasirRef(uid,p),rr=getRekapRef(uid,p),ar=getAktifitasRef(uid,p);
+  const pr=getPenggunaRef(uid,p),kr=getKasirRef(uid,p),ar=getAktifitasRef(uid,p);
   const pu=docs?.pengguna||{},kd=docs?.kasir||{},rd=docs?.rekap||{},ad=docs?.aktifitas||{};
   const cleanPengguna={
-    NamaPengguna:String(pu.NamaPengguna||currentSessionUser?.name||auth.currentUser?.displayName||"").trim(),
+    NamaPengguna:String(pu.NamaPengguna||currentSessionUser?.name||auth.currentUser?.displayName||'').trim(),
     NomorHp:phoneOf(pu.NomorHp||p),
-    Pasword:String(pu.Pasword||currentSessionUser?.password||""),
-    role:String(pu.role||currentSessionUser?.role||"Pengguna")
+    Pasword:String(pu.Pasword||currentSessionUser?.password||''),
+    role:String(pu.role||currentSessionUser?.role||'Pengguna')
   };
   const cleanKasir=exactKasirDoc({
-    NamaToko:String(kd.NamaToko||rd.NamaToko||currentSessionUser?.shopName||"").trim(),
+    NamaToko:String(kd.NamaToko||rd.NamaToko||currentSessionUser?.shopName||'').trim(),
     NomorHp:phoneOf(kd.NomorHp||p),
-    TotalOmsetKasir:Number(kd.TotalOmsetKasir)||0,
-    TotalProfitKasir:Number(kd.TotalProfitKasir)||0,
-    Seting:normalizeSetting(kd.Seting)
-  });
-  const cleanRekap=exactRekapDoc({
-    NamaToko:String(rd.NamaToko||kd.NamaToko||currentSessionUser?.shopName||"").trim(),
-    NomorHp:phoneOf(rd.NomorHp||p),
-    InputData:Array.isArray(rd.InputData)?rd.InputData:[],
-    Pengeluaran:Array.isArray(rd.Pengeluaran)?rd.Pengeluaran:[],
-    Kasbon:Array.isArray(rd.Kasbon)?rd.Kasbon:[]
+    invoiceCounter:Number(kd.invoiceCounter)||0
   });
   const cleanAktifitas=exactAktifitasDoc({
     Aktifitas:Array.isArray(ad.Aktifitas)?ad.Aktifitas:[],
-    NamaToko:String(ad.NamaToko||cleanKasir.NamaToko||cleanRekap.NamaToko||currentSessionUser?.shopName||"").trim(),
+    NamaToko:String(ad.NamaToko||cleanKasir.NamaToko||rd.NamaToko||currentSessionUser?.shopName||'').trim(),
     NomorHp:phoneOf(ad.NomorHp||p)
   });
-  await Promise.all([setDoc(pr,cleanPengguna,{merge:true}),setDoc(kr,cleanKasir),setDoc(rr,cleanRekap),setDoc(ar,cleanAktifitas)]);
-  return {pengguna:cleanPengguna,kasir:cleanKasir,rekap:cleanRekap,aktifitas:cleanAktifitas};
+  // Rekap sengaja tidak ditulis ulang: seluruh dokumen dan subkoleksinya dipertahankan apa adanya.
+  await Promise.all([
+    setDoc(pr,cleanPengguna,{merge:true}),
+    setDoc(kr,cleanKasir,{merge:true}),
+    setDoc(ar,cleanAktifitas,{merge:true})
+  ]);
+  return {pengguna:cleanPengguna,kasir:cleanKasir,rekap:rd,aktifitas:cleanAktifitas};
 }
 
 async function migrateLegacyKasirCollections(uid){
-  const legacyRef=doc(db,'Kasir',uid),legacySnap=await getDoc(legacyRef);
-  if(!legacySnap.exists())return;
-  const legacy=legacySnap.data()||{};
-  const settingRef=doc(db,'Seting',uid),tabRef=doc(db,'Kasir',uid,'TabKasir','Data');
-  const [settingSnap,tabSnap]=await Promise.all([getDoc(settingRef),getDoc(tabRef)]);
-  const oldSetting=legacy.Seting&&typeof legacy.Seting==='object'?legacy.Seting:{};
-  if(!settingSnap.exists()){
-    const migratedSetting={...oldSetting,NamaToko:String(legacy.NamaToko||''),NomorHp:phoneOf(legacy.NomorHp||'')};
-    delete migratedSetting.ScannerKasirTabs;delete migratedSetting.ScannerConnections;delete migratedSetting.ScannerConnection;delete migratedSetting.ScannerLastScan;delete migratedSetting.ScannerMobileLastScan;
-    await setDoc(settingRef,migratedSetting,{merge:true});
+  const owner=String(uid||'').trim();
+  if(!owner)throw new Error('UID toko tidak tersedia untuk migrasi koleksi.');
+
+  function migrationValueContains(source,target){
+    if(source===target)return true;
+    if(source&&typeof source.isEqual==='function'){try{return source.isEqual(target)}catch{}}
+    if(source instanceof Date && target instanceof Date)return source.getTime()===target.getTime();
+    if(Array.isArray(source))return Array.isArray(target)&&source.length===target.length&&source.every((value,index)=>migrationValueContains(value,target[index]));
+    if(source&&typeof source==='object')return !!target&&typeof target==='object'&&!Array.isArray(target)&&Object.keys(source).every(key=>Object.prototype.hasOwnProperty.call(target,key)&&migrationValueContains(source[key],target[key]));
+    return false;
   }
-  if(!tabSnap.exists()){
-    const scannerFields={};
-    ['ScannerKasirTabs','ScannerConnections','ScannerConnection','ScannerLastScan','ScannerLastProcessedId','ScannerLastProcessedAt','ScannerMobileLastScan','ScannerMobileLastProcessedId','ScannerMobileLastProcessedAt','ScannerReceiver'].forEach(key=>{if(oldSetting[key]!==undefined)scannerFields[key]=oldSetting[key]});
-    await setDoc(tabRef,{Seting:scannerFields,migratedFromLegacyKasir:true,updatedAt:serverTimestamp()},{merge:true});
+
+  async function migrateOwnerCollections(migrationOwner){
+    const kasirRef=doc(db,'Kasir',migrationOwner);
+    async function moveDocTree(sourcePath,targetPath,childCollections=[]){
+      const sourceRef=doc(db,...sourcePath),targetRef=doc(db,...targetPath),sourceSnap=await getDoc(sourceRef);
+      let hasSourceContent=sourceSnap.exists();
+      if(sourceSnap.exists())await setDoc(targetRef,sourceSnap.data(),{merge:true});
+      for(const childName of childCollections){
+        const sourceRows=await getDocs(collection(db,...sourcePath,childName));
+        if(sourceRows.docs.length)hasSourceContent=true;
+        for(let offset=0;offset<sourceRows.docs.length;offset+=400){
+          const batch=writeBatch(db);
+          sourceRows.docs.slice(offset,offset+400).forEach(row=>batch.set(doc(db,...targetPath,childName,row.id),row.data(),{merge:true}));
+          await batch.commit();
+        }
+        const targetRows=await getDocs(collection(db,...targetPath,childName));
+        const targetById=new Map(targetRows.docs.map(row=>[row.id,row]));
+        for(const sourceRow of sourceRows.docs){
+          const targetRow=targetById.get(sourceRow.id);
+          if(!targetRow||!migrationValueContains(sourceRow.data(),targetRow.data()))
+            throw new Error(`Verifikasi isi ${sourcePath.join('/')}/${childName}/${sourceRow.id} gagal; sumber tidak dihapus.`);
+        }
+        for(let offset=0;offset<sourceRows.docs.length;offset+=400){
+          const batch=writeBatch(db);
+          sourceRows.docs.slice(offset,offset+400).forEach(row=>batch.delete(row.ref));
+          await batch.commit();
+        }
+      }
+      if(!sourceSnap.exists()&&hasSourceContent)await setDoc(targetRef,{uid:migrationOwner},{merge:true});
+      if(hasSourceContent){
+        const targetSnap=await getDoc(targetRef);
+        if(!targetSnap.exists()||(sourceSnap.exists()&&!migrationValueContains(sourceSnap.data(),targetSnap.data())))
+          throw new Error(`Verifikasi isi dokumen ${sourcePath.join('/')} gagal; sumber tidak dihapus.`);
+        if(sourceSnap.exists())await deleteDoc(sourceRef);
+      }
+    }
+
+    await moveDocTree(['ProdukKasir',migrationOwner],['Kasir',migrationOwner,'ProdukKasir',migrationOwner],['StokManual','StokEcer','StokBarcode']);
+    await moveDocTree(['TransaksiKasir',migrationOwner],['Kasir',migrationOwner,'TransaksiKasir',migrationOwner],['Transaksi']);
+    await moveDocTree(['TabKasir',migrationOwner],['Kasir',migrationOwner,'TabKasir',migrationOwner]);
+    await moveDocTree(['Karyawan',migrationOwner],['Kasir',migrationOwner,'Karyawan',migrationOwner],['TAB','SHIFT']);
+    await moveDocTree(['SHIFT',migrationOwner],['Kasir',migrationOwner,'SHIFT',migrationOwner]);
+
+    const settingRef=doc(db,'Seting',migrationOwner),settingSnap=await getDoc(settingRef);
+    const kasirData=(await getDoc(kasirRef)).data()||{},old=settingSnap.exists()?settingSnap.data()||{}:{};
+    const totalValues={};
+    for(const key of ['TotalOmsetKasir','TotalProfitKasir']){
+      if(Object.prototype.hasOwnProperty.call(old,key))totalValues[key]=old[key];
+      else if(Object.prototype.hasOwnProperty.call(kasirData,key))totalValues[key]=kasirData[key];
+    }
+    for(const [key,value] of Object.entries(totalValues)){
+      const reportRef=doc(db,'Kasir',migrationOwner,'LaporanKasir',key);
+      await setDoc(reportRef,{[key]:value},{merge:true});
+      const verify=await getDoc(reportRef);
+      if(!verify.exists()||!migrationValueContains({[key]:value},verify.data()||{}))
+        throw new Error(`Verifikasi pemindahan ${key} untuk UID ${migrationOwner} gagal; sumber dipertahankan.`);
+    }
+    const hasCounter=Object.prototype.hasOwnProperty.call(old,'invoiceCounter')||Object.prototype.hasOwnProperty.call(kasirData,'invoiceCounter');
+    if(hasCounter){
+      const counter=Object.prototype.hasOwnProperty.call(old,'invoiceCounter')?old.invoiceCounter:kasirData.invoiceCounter;
+      await setDoc(kasirRef,{invoiceCounter:counter},{merge:true});
+      const verify=(await getDoc(kasirRef)).data()||{};
+      if(!migrationValueContains({invoiceCounter:counter},verify))throw new Error(`Verifikasi invoiceCounter untuk UID ${migrationOwner} gagal; sumber dipertahankan.`);
+    }
+    if(settingSnap.exists()){
+      const removals={};
+      for(const key of ['TotalOmsetKasir','TotalProfitKasir','invoiceCounter'])if(Object.prototype.hasOwnProperty.call(old,key))removals[key]=deleteField();
+      if(Object.keys(removals).length)await setDoc(settingRef,removals,{merge:true});
+    }
+    const parentRemovals={};
+    for(const key of ['TotalOmsetKasir','TotalProfitKasir'])if(Object.prototype.hasOwnProperty.call(kasirData,key))parentRemovals[key]=deleteField();
+    if(Object.keys(parentRemovals).length)await setDoc(kasirRef,parentRemovals,{merge:true});
   }
+
+  // UID aktif selalu dimigrasikan. Superadmin dapat memproses semua UID lama sekaligus.
+  let isSuperAdmin=false;
+  try{
+    const profile=await getDoc(doc(db,'Pengguna',owner));
+    const role=String(profile.data()?.role||'');
+    isSuperAdmin=role==='superadmin'||role==='Superadmin';
+  }catch{}
+  if(!isSuperAdmin){try{const admin=await getDoc(doc(db,'rekapinyu_superadmins',owner));isSuperAdmin=admin.exists()}catch{}}
+  const ownerIds=new Set([owner]);
+  if(isSuperAdmin){
+    for(const collectionName of ['Pengguna','ProdukKasir','TransaksiKasir','TabKasir','Karyawan','SHIFT','Seting']){
+      const rows=await getDocs(collection(db,collectionName));
+      rows.docs.forEach(row=>ownerIds.add(row.id));
+    }
+  }
+  const migrationErrors=[];
+  for(const migrationOwner of ownerIds){
+    try{await migrateOwnerCollections(migrationOwner)}
+    catch(error){migrationErrors.push(`${migrationOwner}: ${error?.message||error}`)}
+  }
+
+  // Direktori identitas komunitas adalah satu-satunya migrasi lintas UID untuk pengguna login.
+  const legacyIdentityRows=await getDocs(collection(db,'KomunitasIdentitas'));
+  for(const row of legacyIdentityRows.docs){
+    const identityData=row.data()||{},identityUid=String(identityData.UID||row.id).trim();
+    if(!identityUid||identityUid!==row.id){migrationErrors.push(`UID KomunitasIdentitas ${row.id} tidak cocok`);continue;}
+    const identityTarget=doc(db,'Komunitas',identityUid,'KomunitasIdentitas',identityUid);
+    let targetSnap=await getDoc(identityTarget);
+    if(!targetSnap.exists())await setDoc(identityTarget,identityData);
+    else if(!migrationValueContains(identityData,targetSnap.data()||{})){
+      if(identityUid===owner)await setDoc(identityTarget,identityData);
+      else{migrationErrors.push(`KomunitasIdentitas ${identityUid} sudah memiliki tujuan berbeda`);continue;}
+    }
+    targetSnap=await getDoc(identityTarget);
+    if(!targetSnap.exists()||!migrationValueContains(identityData,targetSnap.data()||{})){
+      migrationErrors.push(`Verifikasi KomunitasIdentitas ${identityUid} gagal`);continue;
+    }
+    await deleteDoc(row.ref);
+  }
+  if(migrationErrors.length)throw new Error('Sebagian pemindahan belum selesai: '+migrationErrors.join(' | '));
+  return {skipped:false,uid:owner,migratedOwners:[...ownerIds]};
 }
 async function hydrate(uid){
   const p=currentPhone();
-  try{await migrateLegacyKasirCollections(uid)}catch(error){log('migrasi non-destruktif Kasir ke Seting/TabKasir tertunda',error)}
-  const [pr,kr,rr,ar]=await Promise.all([getPenggunaRef(uid,p),getKasirRef(uid,p),getRekapRef(uid,p),getAktifitasRef(uid,p)]);
-  const [ps,ks,rs,as]=await Promise.all([getDoc(pr),getDoc(kr),getDoc(rr),getDoc(ar)]);
+  try{await migrateLegacyKasirCollections(uid)}catch(error){log('pemindahan koleksi Firestore ke schema Kasir gagal; sumber lama dipertahankan bila verifikasi belum selesai',error)}
+  const [pr,kr,rr,ar,sr]=[getPenggunaRef(uid,p),getKasirRef(uid,p),getRekapRef(uid,p),getAktifitasRef(uid,p),getSettingRef(uid,p)];
+  const [ps,ks,rs,as,ss,os,fs]=await Promise.all([getDoc(pr),getDoc(kr),getDoc(rr),getDoc(ar),getDoc(sr),getDoc(doc(db,'Kasir',uid,'LaporanKasir','TotalOmsetKasir')),getDoc(doc(db,'Kasir',uid,'LaporanKasir','TotalProfitKasir'))]);
   const docs={
     pengguna:ps.exists()?ps.data()||{}:{},
     kasir:ks.exists()?ks.data()||{}:{},
     rekap:rs.exists()?rs.data()||{}:{},
-    aktifitas:as.exists()?as.data()||{}:{}
+    aktifitas:as.exists()?as.data()||{}:{},
+    setting:ss.exists()?ss.data()||{}:{},
+    kasirTotals:{TotalOmsetKasir:os.exists()?Number(os.data()?.TotalOmsetKasir)||0:0,TotalProfitKasir:fs.exists()?Number(fs.data()?.TotalProfitKasir)||0:0}
   };
   let pu=docs.pengguna;const kd=docs.kasir,rd=docs.rekap,ad=docs.aktifitas;
   /* Jika pendaftaran sudah membuat akun Auth tetapi metadata trial belum tersimpan,
@@ -9016,7 +9126,8 @@ async function hydrate(uid){
     window.__rekapinyuActivityData=arrayFromField(ad,"Aktifitas",[]);
     /* TotalOmsetKasir/TotalProfitKasir tidak menjadi sumber aplikasi.
        Nilai keduanya dihitung dari Menu Laporan Kasir lalu dikirim ke Firestore. */
-    window.__rekapinyuSettingData=normalizeSetting({...((kd.Seting&&typeof kd.Seting==='object')?kd.Seting:{}),...kd});
+    window.__rekapinyuSettingData=normalizeSetting({...docs.setting,invoiceCounter:Number(kd.invoiceCounter??docs.setting.invoiceCounter)||0});
+    window.__rekapinyuFirestoreKasirTotals=docs.kasirTotals;
     window.__rekapinyuFirestoreRekap=exactRekapDoc(rd);
     window.__rekapinyuLocalRekapData=exactRekapDoc(rd);
     window.__rekapinyuSetActivityData?.(window.__rekapinyuActivityData);
@@ -9028,7 +9139,7 @@ async function hydrate(uid){
     const clean=await enforceExactFirestoreSchema(uid,p,docs);
     window.__rekapinyuFirestoreRekap=clean.rekap;
     window.__rekapinyuLocalRekapData=clean.rekap;
-    window.__rekapinyuSettingData=clean.kasir.Seting;
+    window.__rekapinyuSettingData=normalizeSetting({...docs.setting,invoiceCounter:Number(clean.kasir.invoiceCounter)||0});
   }catch(e){log("normalisasi schema Firestore baru gagal",e)}
 
   firestoreDataHydrated=true;
@@ -9258,6 +9369,7 @@ function realtime(uid){
   const p=currentPhone();
   const pr=getPenggunaRef(uid,p);
   const kr=getKasirRef(uid,p);
+  const sr=getSettingRef(uid,p);
   const rr=getRekapRef(uid,p);
   const ar=getAktifitasRef(uid,p);
   const commonAfter=()=>{
@@ -9357,8 +9469,8 @@ function realtime(uid){
   }));
 
   /* =============================================================
-     REALTIME LISTENER — SETING
-     Schema: NamaToko, NomorHp, TotalOmsetKasir, TotalProfitKasir, Seting
+     REALTIME LISTENER — KASIR
+     Schema: NamaToko, NomorHp, invoiceCounter
      ============================================================= */
   collectionUnsubs.push(onSnapshot(kr,s=>{
     if(!s.exists()){log("listener Seting: dokumen tidak ditemukan",uid);return;}
@@ -9368,24 +9480,13 @@ function realtime(uid){
     try{
       if(currentSessionUser&&hasField(d,"NamaToko")&&String(d.NamaToko).trim())currentSessionUser.shopName=String(d.NamaToko).trim();
       if(hasField(d,"NomorHp")&&currentSessionUser)currentSessionUser.phone=phoneOf(d.NomorHp||currentSessionUser.phone);
-      /* MOBILE SAJA: simpan dua field Firestore yang dipakai dock Laporan Kasir.
-         Tidak mengubah sumber data atau tampilan desktop. */
-      window.__rekapinyuFirestoreKasirTotals={
-        TotalOmsetKasir:Number(d.TotalOmsetKasir)||0,
-        TotalProfitKasir:Number(d.TotalProfitKasir)||0
-      };
-      if(window.matchMedia?.('(max-width:767px)').matches)document.dispatchEvent(new CustomEvent('rekapinyu-mobile-home-firestore-updated'));
-      if(window.matchMedia('(max-width:767px)').matches){
-        try{window.__rekapinyuRenderMobileLaporanKasir?.()}catch{}
-      }
-      /* TotalOmsetKasir/TotalProfitKasir tidak menimpa hasil lokal Menu Laporan Kasir.
-         Firestore hanya menerima hasil perhitungan dari Menu Laporan Kasir. */
-      if(hasField(d,"Seting")||s.exists())window.__rekapinyuSettingData=normalizeSetting({...((d.Seting&&typeof d.Seting==='object')?d.Seting:{}),...d});
+      /* invoiceCounter menjadi satu-satunya field penghitung pada dokumen induk Kasir. */
+      if(hasField(d,'invoiceCounter'))window.__rekapinyuSettingData=normalizeSetting({...window.__rekapinyuSettingData,invoiceCounter:Number(d.invoiceCounter)||0});
 
       /* SCANNER HP HOSTING — menerima format Seting (utama) dan field root
          dari versi scanner hosting sebelumnya. Alur stok/keranjang tetap memakai
          addScannedKasirBarcode yang sudah ada. */
-      const setting=normalizeSetting(d.Seting);
+      const setting=normalizeSetting(window.__rekapinyuSettingData);
       const nestedConn=setting.ScannerConnection&&typeof setting.ScannerConnection==="object"?setting.ScannerConnection:{};
       const rootConn=d.ScannerConnection&&typeof d.ScannerConnection==="object"?d.ScannerConnection:{};
       const conn=Object.keys(nestedConn).length?nestedConn:rootConn;
@@ -9423,6 +9524,27 @@ function realtime(uid){
     commonAfter();
   },e=>log("realtime Seting gagal",e)));
 
+  const totalOmsetRef=doc(db,'Kasir',uid,'LaporanKasir','TotalOmsetKasir');
+  const totalProfitRef=doc(db,'Kasir',uid,'LaporanKasir','TotalProfitKasir');
+  collectionUnsubs.push(onSnapshot(totalOmsetRef,s=>{
+    const d=s.exists()?s.data()||{}:{};
+    window.__rekapinyuFirestoreKasirTotals={...(window.__rekapinyuFirestoreKasirTotals||{}),TotalOmsetKasir:Number(d.TotalOmsetKasir)||0};
+    if(window.matchMedia?.('(max-width:767px)').matches){document.dispatchEvent(new CustomEvent('rekapinyu-mobile-home-firestore-updated'));try{window.__rekapinyuRenderMobileLaporanKasir?.()}catch{}}
+  },e=>log('realtime TotalOmsetKasir gagal',e)));
+  collectionUnsubs.push(onSnapshot(totalProfitRef,s=>{
+    const d=s.exists()?s.data()||{}:{};
+    window.__rekapinyuFirestoreKasirTotals={...(window.__rekapinyuFirestoreKasirTotals||{}),TotalProfitKasir:Number(d.TotalProfitKasir)||0};
+    if(window.matchMedia?.('(max-width:767px)').matches){document.dispatchEvent(new CustomEvent('rekapinyu-mobile-home-firestore-updated'));try{window.__rekapinyuRenderMobileLaporanKasir?.()}catch{}}
+  },e=>log('realtime TotalProfitKasir gagal',e)));
+
+  collectionUnsubs.push(onSnapshot(sr,s=>{
+    if(!s.exists())return;
+    const d=s.data()||{};
+    const counter=Number(window.__rekapinyuSettingData?.invoiceCounter)||0;
+    window.__rekapinyuSettingData=normalizeSetting({...d,invoiceCounter:counter});
+    try{window.__rekapinyuReloadSettingsUI?.()}catch{}
+  },e=>log('realtime Seting gagal',e)));
+
   /* =============================================================
      REALTIME LISTENER — AKTIFITAS
      Schema: Aktifitas, NamaToko, NomorHp
@@ -9444,7 +9566,7 @@ function realtime(uid){
 async function consumeLandingLogin(){try{await authReadyPromise;const hash=window.location.hash||"",m=hash.match(/^#rekapinyu_login=([^&]+)$/);if(!m)return false;const raw=m[1].replace(/-/g,"+").replace(/_/g,"/"),padded=raw+"=".repeat((4-raw.length%4)%4);const bin=atob(padded);const bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);const data=JSON.parse(new TextDecoder().decode(bytes));history.replaceState(null,document.title,window.location.pathname+window.location.search);if(!data?.phone||!data?.password)throw new Error("Data login dari Landing Page tidak lengkap.");const landingPhone=strictRekapinyuPhone(data.phone);if(!landingPhone)throw new Error("Nomor HP login tidak valid. Gunakan 12–13 digit dan wajib diawali 08.");const c=await signInWithEmailAndPassword(auth,emailOf(landingPhone),data.password);try{localStorage.removeItem("rekapinyu_profile_mode_state")}catch{};window.__rekapinyuResetProfileMode?.();refs.pengguna=refs.kasir=refs.rekap=refs.aktifitas=null;refCache.clear();const pr=await getPenggunaRef(c.user.uid,data.phone),s=await getDoc(pr),d=s.exists()?s.data()||{}:{};localSession({uid:c.user.uid,name:d.NamaPengguna||c.user.displayName||"",phone:phoneOf(d.NomorHp||data.phone),email:c.user.email,password:String(d.Pasword||data.password),role:d.role||"Pengguna"});await setPenggunaPresence(c.user.uid,true);window.__rekapinyuLandingHandoffActive=true;await hydrate(c.user.uid);return true}catch(e){log("landing login gagal",e);window.__rekapinyuLandingHandoffActive=false;try{history.replaceState(null,document.title,window.location.pathname+window.location.search)}catch{}notify("Login Gagal","Sesi dari Landing Page tidak dapat diproses. Silakan login kembali melalui aplikasi.","fa-solid fa-circle-xmark text-rose-600");return false}}
 const landingHandoffPromise=consumeLandingLogin();
 
-window.RekapinyuFirebase={app,auth,db,storage,ready:false,uid:null,refs, schema:COLLECTION, firestoreApi:{collection,query,where,limit,getDocs,doc,getDoc,setDoc,deleteDoc,onSnapshot,serverTimestamp,orderBy,startAfter,getKasirRef:async()=>getKasirRef(cloudUid(),currentPhone())},storageApi:{ref,uploadBytes,getDownloadURL}};
+window.RekapinyuFirebase={app,auth,db,storage,ready:false,uid:null,refs, schema:COLLECTION, firestoreApi:{collection,collectionGroup,query,where,limit,getDocs,doc,getDoc,setDoc,deleteDoc,deleteField,onSnapshot,serverTimestamp,orderBy,startAfter,getKasirRef:async()=>getKasirRef(cloudUid(),currentPhone())},storageApi:{ref,uploadBytes,getDownloadURL}};
 
 onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPromise;window.RekapinyuFirebase.ready=true;window.RekapinyuFirebase.uid=u?.uid||null;if(!u){firestoreDataHydrated=false;currentSessionUser=null;try{nativeRemove.call(localStorage,"finance_active_session")}catch{}window.location.replace("https://www.rekapinyu.web.id/login");return}try{if(!currentSessionUser){const p=phoneOf(u.email?.split("@")[0]||"");const pr=await getPenggunaRef(u.uid,p),s=await getDoc(pr),d=s.exists()?s.data()||{}:{};localSession({uid:u.uid,name:d.NamaPengguna||u.displayName||"",phone:phoneOf(d.NomorHp||p),email:u.email,password:d.Pasword||"",role:d.role||"Pengguna"})}try{await setPenggunaPresence(u.uid,true)}catch(presenceError){log("status sesi Firebase gagal ditulis ke koleksi Pengguna",presenceError)}firestoreDataHydrated=false;await hydrate(u.uid);try{await window.__rekapinyuLoadLocalRekap?.()}catch{}realtime(u.uid);renderDashboardSession();try{redraw()}catch{}}catch(e){console.error("Firebase schema final:",e);log("sinkronisasi sesi Auth/Firestore gagal; sesi login tetap dipertahankan",e);renderDashboardSession()}});
 
@@ -16475,18 +16597,18 @@ function applyShiftConfig(data){
 }
 function listenOwner(uid){
  [unsubTab,unsubShiftNames,unsubShiftConfig].forEach(fn=>{try{fn?.()}catch{}});unsubTab=unsubShiftNames=unsubShiftConfig=null;ownerUid=uid;
- const tabRef=collection(db,'Kasir',uid,'Karyawan');
+ const tabRef=collection(db,'Kasir',uid,'Karyawan',uid,'TAB');
  unsubTab=onSnapshot(tabRef,snap=>{tabRows=snap.docs.map(item=>({id:item.id,name:cleanName(item.data()?.NamaKaryawan??item.data()?.namaKaryawan)})).filter(x=>x.name).sort((a,b)=>a.name.localeCompare(b.name,'id'));renderEmployeeList();updateLegacyNames()},err=>console.error('Listener Karyawan/TAB gagal:',err));
- const shiftNamesRef=collection(db,'Kasir',uid,'Karyawan');
+ const shiftNamesRef=collection(db,'Kasir',uid,'Karyawan',uid,'SHIFT');
  unsubShiftNames=onSnapshot(shiftNamesRef,snap=>{shiftRows=snap.docs.map(item=>({id:item.id,name:cleanName(item.data()?.NamaKaryawan??item.data()?.namaKaryawan)})).filter(x=>x.name).sort((a,b)=>a.name.localeCompare(b.name,'id'));refreshShiftDatalist()},err=>console.error('Listener Karyawan/SHIFT gagal:',err));
- unsubShiftConfig=onSnapshot(doc(db,'Kasir',uid,'SHIFT','Config'),snap=>{if(snap.exists())applyShiftConfig(snap.data()||{})},err=>console.error('Listener SHIFT gagal:',err));
+ unsubShiftConfig=onSnapshot(doc(db,'Kasir',uid,'SHIFT',uid),snap=>{if(snap.exists())applyShiftConfig(snap.data()||{})},err=>console.error('Listener SHIFT gagal:',err));
  // Migrasi satu kali data lama SettingKaryawan/SettingShift bila koleksi baru belum berisi data.
  setTimeout(async()=>{try{
   if(ownerUid!==uid)return;
   const legacyRoot=window.__rekapinyuSettingData||{};
   const oldNames=Array.isArray(legacyRoot.SettingKaryawan)?legacyRoot.SettingKaryawan.map(cleanName).filter(Boolean):[];
-  if(!tabRows.length&&oldNames.length){const batch=writeBatch(db);for(const name of [...new Set(oldNames.map(x=>x))]){const id=keyFor(name),payload={NamaKaryawan:name,createdAt:serverTimestamp(),updatedAt:serverTimestamp()};batch.set(doc(db,'Kasir',uid,'Karyawan',id),payload,{merge:true})}await batch.commit()}
-  const shiftRef=doc(db,'Kasir',uid,'SHIFT','Config'),shiftSnap=await getDoc(shiftRef);
+  if(!tabRows.length&&oldNames.length){const batch=writeBatch(db);batch.set(doc(db,'Kasir',uid,'Karyawan',uid),{uid,updatedAt:serverTimestamp()},{merge:true});for(const name of [...new Set(oldNames.map(x=>x))]){const id=keyFor(name),payload={NamaKaryawan:name,createdAt:serverTimestamp(),updatedAt:serverTimestamp()};batch.set(doc(db,'Kasir',uid,'Karyawan',uid,'TAB',id),payload,{merge:true});batch.set(doc(db,'Kasir',uid,'Karyawan',uid,'SHIFT',id),payload,{merge:true})}await batch.commit()}
+  const shiftRef=doc(db,'Kasir',uid,'SHIFT',uid),shiftSnap=await getDoc(shiftRef);
   if(!shiftSnap.exists()){const legacy=legacyRoot.SettingShift||{};const a=legacy.shift1||{},b=legacy.shift2||{};if(a.employee||a.start||a.end||b.employee||b.start||b.end)await setDoc(shiftRef,{SHIFT1:{NamaKaryawan:cleanName(a.employee),JamMulai:a.start||'06:00',JamSelesai:a.end||'14:00'},SHIFT2:{NamaKaryawan:cleanName(b.employee),JamMulai:b.start||'14:00',JamSelesai:b.end||'22:00'},ownerUid:uid,updatedAt:serverTimestamp()},{merge:true})}
  }catch(error){console.warn('Migrasi data karyawan/SHIFT lama belum berhasil:',error)}},2200);
 }
@@ -16495,15 +16617,15 @@ async function addEmployee(){
  if(!ownerUid)throw new Error('Akun Firebase belum siap. Login kembali lalu coba lagi.');
  const input=$('settings-employee-name'),name=cleanName(input?.value);if(!name){input?.focus();return}
  if(tabRows.some(x=>norm(x.name)===norm(name)))throw new Error('Nama karyawan sudah terdaftar.');
- const id=keyFor(name),employeeRef=doc(db,'Kasir',ownerUid,'Karyawan',id),batch=writeBatch(db);
- const payload={NamaKaryawan:name,updatedAt:serverTimestamp(),createdAt:serverTimestamp()};batch.set(employeeRef,payload,{merge:true});await batch.commit();if(input)input.value='';
+ const id=keyFor(name),batch=writeBatch(db);
+ const payload={NamaKaryawan:name,updatedAt:serverTimestamp(),createdAt:serverTimestamp()};batch.set(doc(db,'Kasir',ownerUid,'Karyawan',ownerUid),{uid:ownerUid,updatedAt:serverTimestamp()},{merge:true});batch.set(doc(db,'Kasir',ownerUid,'Karyawan',ownerUid,'TAB',id),payload,{merge:true});batch.set(doc(db,'Kasir',ownerUid,'Karyawan',ownerUid,'SHIFT',id),payload,{merge:true});await batch.commit();if(input)input.value='';
 }
 async function removeEmployee(id){
  if(window.__rekapinyuActiveProfileMode==='Karyawan')return;
  if(!ownerUid||!id)return;
  const row=tabRows.find(item=>item.id===id),removedName=norm(row?.name||'');
- const shiftRef=doc(db,'Kasir',ownerUid,'SHIFT','Config'),shiftSnap=await getDoc(shiftRef),shiftData=shiftSnap.exists()?shiftSnap.data()||{}:{};
- const batch=writeBatch(db);batch.delete(doc(db,'Kasir',ownerUid,'Karyawan',id));
+ const shiftRef=doc(db,'Kasir',ownerUid,'SHIFT',ownerUid),shiftSnap=await getDoc(shiftRef),shiftData=shiftSnap.exists()?shiftSnap.data()||{}:{};
+ const batch=writeBatch(db);batch.delete(doc(db,'Kasir',ownerUid,'Karyawan',ownerUid,'TAB',id));batch.delete(doc(db,'Kasir',ownerUid,'Karyawan',ownerUid,'SHIFT',id));
  if(removedName){const a=shiftData.SHIFT1||{},b=shiftData.SHIFT2||{};let changed=false;const next={...shiftData};if(norm(a.NamaKaryawan??a.employee??'')===removedName){next.SHIFT1={...a,NamaKaryawan:''};changed=true}if(norm(b.NamaKaryawan??b.employee??'')===removedName){next.SHIFT2={...b,NamaKaryawan:''};changed=true}if(changed){next.updatedAt=serverTimestamp();batch.set(shiftRef,next,{merge:true})}}
  await batch.commit();
 }
@@ -16515,7 +16637,7 @@ async function saveShiftConfig(){
   SHIFT2:{NamaKaryawan:cleanName($('shift-2-employee')?.value),JamMulai:$('shift-2-start')?.value||'14:00',JamSelesai:$('shift-2-end')?.value||'22:00'},
   updatedAt:serverTimestamp(),ownerUid
  };
- await setDoc(doc(db,'Kasir',ownerUid,'SHIFT','Config'),payload,{merge:true});
+ await setDoc(doc(db,'Kasir',ownerUid,'SHIFT',ownerUid),payload,{merge:true});
 }
 document.addEventListener('click',async event=>{
  const tab=event.target.closest('[data-settings-shift-tab]');if(tab){const key=tab.dataset.settingsShiftTab;document.querySelectorAll('[data-settings-shift-tab]').forEach(x=>x.classList.toggle('is-active',x===tab));document.querySelectorAll('[data-settings-shift-content]').forEach(x=>x.classList.toggle('is-active',x.dataset.settingsShiftContent===key));if(key==='tab')renderEmployeeList();return}
