@@ -1260,10 +1260,11 @@ async function sendPendingProduct(){
    const cost=Math.max(0,Number(latest.Hpp??0)||0)/scale;
    if(target){
     target.qty=Math.max(0,Number(target.qty)||0)+item.qty;
+    target.productKey=String(item.productKey||target.productKey||'');target.firestoreProductKey=target.productKey;
     target.stockSource=source;target.stockLabel=sourceLabel(source);
     if(source==='barcode')target.usedBarcodes.push(...codes);
    }else{
-    cart.push({id:productId,name:String(latest.NamaProduk||item.name),barcode:String(item.barcode||''),qty:item.qty,
+    cart.push({id:productId,productKey:String(item.productKey||''),firestoreProductKey:String(item.productKey||''),name:String(latest.NamaProduk||item.name),barcode:String(item.barcode||''),qty:item.qty,
      price:price||Math.max(0,Number(item.price)||0),cost:cost||Math.max(0,Number(item.cost)||0),
      unit:String(latest.Satuan||item.unit||'Bungkus'),stockSource:source,stockLabel:sourceLabel(source),usedBarcodes:codes});
    }
