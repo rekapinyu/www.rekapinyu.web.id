@@ -633,8 +633,6 @@ header #logoutButton.header-circle svg,header #connection.store-circle svg{
   #activePanel .suggestion-stepper button{width:39px!important;height:34px!important;font-size:18px!important}
   #activePanel .product-result{order:4!important;margin:0 4% 8px!important}
   #activePanel #historyPanel{order:5!important}
-  #activePanel .action-dock .send-btn{font-size:0!important}
-  #activePanel .action-dock .send-btn:after{content:"KIRIM KE KERANJANG";font-size:clamp(10px,3vw,13px)!important}
 }
 
 
@@ -772,7 +770,7 @@ header #logoutButton.header-circle svg,header #connection.store-circle svg{
  
   <div id="scanMessage" class="muted" style="margin-top:10px;min-height:17px;text-align:center">Setiap hasil scan harus dikirim terlebih dahulu.</div>
   <div id="actionDock" class="action-dock">
-   <button type="button" id="sendButton" class="btn send-btn" disabled>KIRIM KE KERANJANG</button>
+   <button type="button" id="sendButton" class="btn send-btn" disabled></button>
    <button type="button" id="finishButton" class="btn finish-btn">PROSES SELESAI</button>
   </div>
 </section>
@@ -1366,8 +1364,10 @@ function renderPending(){
  }else{choiceBox.classList.add('hidden')}
  $('quantityValue').textContent=String(pendingProduct.qty);
  const button=$('sendButton');
- if(pendingProduct.sent){button.textContent='TERKIRIM';button.classList.add('sent');button.disabled=true}
- else{button.textContent='KIRIM KE KERANJANG';button.classList.remove('sent');button.disabled=isSending||pendingProduct.available<=0}
+ const sent=pendingProduct.sent===true;
+ button.textContent=sent?'TERKIRIM':'KIRIM KE KERANJANG';
+ button.classList.toggle('sent',sent);
+ button.disabled=sent||isSending||pendingProduct.available<=0;
  $('qtyMinus').disabled=pendingProduct.sent||pendingProduct.qty<=1;
  $('qtyPlus').disabled=pendingProduct.sent||pendingProduct.qty>=pendingProduct.available;
 }
@@ -1432,7 +1432,7 @@ async function sendPendingProduct(){
    return current;
   });
   tabs=updated;
-  pendingProduct.sent=true;renderPending();setMessage('Produk berhasil dikirim ke '+(tabs.find(tab=>String(tab.id)===String(activeTabId))?.name||'Tab Kasir')+'.','success');
+  pendingProduct.sent=true;setMessage('Produk berhasil dikirim ke '+(tabs.find(tab=>String(tab.id)===String(activeTabId))?.name||'Tab Kasir')+'.','success');
   historyCount++;scannerHistoryEntries.unshift({name:String(item.name||''),qty:item.qty,stockLabel:sourceLabel(item.stockSource),time:new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})});renderScannerHistory();
  }catch(error){console.error('Gagal mengirim produk ke tab:',error);setMessage(error?.message||'Produk gagal dikirim. Silakan coba lagi.','error');}
  finally{isSending=false;renderPending();}
