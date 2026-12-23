@@ -2064,14 +2064,8 @@ function phoneFolderLabel(uri){
  }catch(_){return '';}
 }
 function readPhoneFolderMeta(){
- const fs=getPhoneFS();
- if(!fs||!fs.hasAccess())return '';
- try{
-  const raw=fs.readText(PHONE_FOLDER_META_FILE);
-  if(!raw)return '';
-  const data=JSON.parse(raw);
-  return String(data&&data.name||'').trim();
- }catch(_){return '';}
+ // Metadata JSON lokal tidak dibaca lagi. Nama folder diambil dari localStorage.
+ return '';
 }
 function savePhoneFolderName(name){
  const value=String(name||'').trim();
@@ -2084,7 +2078,7 @@ function savePhoneFolderName(name){
  }
 }
 function phoneWriteJson(relativePath,value){const fs=getPhoneFS();if(!fs||!fs.hasAccess())return false;return fs.writeText(relativePath,JSON.stringify(value,null,2))===true;}
-function phoneReadJson(relativePath,fallback){const fs=getPhoneFS();if(!fs||!fs.hasAccess())return fallback;try{const stat=fs.stat(relativePath);if(!stat||!stat.ok)return fallback;const raw=fs.readText(relativePath);return raw?JSON.parse(raw):fallback;}catch(error){console.warn('Gagal membaca JSON penyimpanan HP:',relativePath,error);return fallback;}}
+function phoneReadJson(_relativePath,fallback){return fallback;}
 // Hanya dipanggil setelah pengguna memilih/membuat folder target, bukan saat startup.
 function ensurePhoneDataFolders(){const fs=getPhoneFS();if(!fs||!fs.hasAccess())return false;return PHONE_DATA_DIRS.every(name=>fs.mkdir(name)===true)&&phoneProductDirectoryExists(fs);}
 
@@ -2577,82 +2571,34 @@ async function removeUnusedProductPhotoFiles(fs=getPhoneFS()){
   catch(error){console.warn('Foto Cache Thumbnail yang tidak terpakai gagal dibersihkan:',name,error);}
  }
 }
-async function refreshProductsFromFolder(force=false,showError=false){
+async function refreshProductsFromFolder(_force=false,_showError=false){
  if(folderReadBusy)return false;
- // Navigasi menu/render keranjang tidak boleh memicu enumerasi dan pembacaan
- // JSON berulang. Hanya pembacaan awal (atau force eksplisit setelah perubahan)
- // yang boleh mengakses subfolder Produk Kasir.
- if(!force&&productFolderInitialReadComplete)return false;
  const fs=getPhoneFS();
  if(!phoneStorageMode||!fs||!fs.hasAccess()||!phoneProductDirectoryExists(fs)){
   if(phoneFolderWasSelected)markProductFolderMissing('refresh-mendeteksi-folder-hilang');
   else{productFolderReady=false;updateProductFolderButton(null);renderProducts();renderCart();}
   return false;
  }
- folderReadBusy=true;
+ // Folder lokal hanya dipakai untuk mencocokkan/memuat foto Cache Thumbnail.
+ // Tidak ada enumerasi atau pembacaan isi file JSON produk.
+ productFolderReady=true;
  try{
-  const entries=fs.list('Produk Kasir')||[];
-  const jsonEntries=entries.filter(item=>!item.isDirectory&&/\.json$/i.test(item.name)).sort((a,b)=>Number(/^produk\.json$/i.test(b.name))-Number(/^produk\.json$/i.test(a.name))||a.name.localeCompare(b.name));
-  const phoneJsonContents=new Map();
-  const signatureParts=[];
-  // SAF readText bersifat sinkron. Baca per kelompok kecil dan beri kesempatan
-  // WebView menggambar layar di antara kelompok, terutama saat startup/resume.
-  for(let index=0;index<jsonEntries.length;index++){
-   const item=jsonEntries[index];
-   try{
-    const rawText=fs.readText(`Produk Kasir/${item.name}`)||'';
-    phoneJsonContents.set(item.name,rawText);
-    signatureParts.push(`${item.name}:${jsonContentFingerprint(rawText)}`);
-   }catch(error){
-    if(showError)console.warn('JSON produk HP gagal dibaca:',item.name,error);
-    phoneJsonContents.set(item.name,'');
-    signatureParts.push(`${item.name}:read-error`);
-   }
-   if((index+1)%6===0&&index+1<jsonEntries.length)await new Promise(resolve=>setTimeout(resolve,16));
-  }
-  const signature=signatureParts.sort().join('|');
-  if(!force&&signature===lastJsonSignature)return false;
-  const merged=new Map();let sequence=0;
-  for(let index=0;index<jsonEntries.length;index++){
-   const entry=jsonEntries[index];
-   try{
-    const rawText=phoneJsonContents.get(entry.name)||'';
-    if(!rawText)continue;
-    const parsed=JSON.parse(rawText);
-    for(const raw of extractProducts(parsed))mergeTypedProduct(merged,raw,entry.name,++sequence);
-   }catch(error){if(showError)console.warn('JSON produk HP dilewati:',entry.name,error);}
-   if((index+1)%6===0&&index+1<jsonEntries.length)await new Promise(resolve=>setTimeout(resolve,16));
-  }
-  const next=[...merged.values()];
-  const used=new Set();let nextId=1;
-  for(const product of next){
-   if(!Number.isFinite(Number(product.id))||used.has(String(product.id))){
-    while(used.has(String(nextId)))nextId++;
-    product.id=nextId++;
-   }
-   used.add(String(product.id));
-   product.stockManual=Math.max(0,numberValue(product.stockManual));
-   product.stockBarcode=Math.max(0,numberValue(product.stockBarcode));
-  }
-  hydrateProductPhotosFromFolder(next,fs);
-  window.__rekapinyuLocalProdukKasirPhotoMetadata=next.map(product=>({...product}));
+  hydrateProductPhotosFromFolder(products,fs);
+  window.__rekapinyuLocalProdukKasirPhotoMetadata=products.map(product=>({...product}));
   if(window.__rekapinyuProdukKasirFirestoreReady===true){
-   try{window.__rekapinyuApplyProdukKasirFirestoreToMobile?.(window.__rekapinyuProdukKasirFirestoreData||[])}catch(_){}
-  }else{
-   products=[];
-   window.__rekapinyuProdukKasirData=[];
+   window.__rekapinyuApplyProdukKasirFirestoreToMobile?.(window.__rekapinyuProdukKasirFirestoreData||[]);
   }
-  lastJsonSignature=signature;
   productFolderInitialReadComplete=true;
   persistProductCacheSnapshot();
   renderProducts();renderCart();
   return true;
  }catch(error){
-  if(showError)toast('Gagal membaca JSON Produk Kasir dari penyimpanan HP.');
-  console.warn('Pembacaan JSON HP gagal:',error);
+  if(_showError)toast('Foto produk lokal belum dapat diperiksa.');
+  console.warn('Pemeriksaan foto Cache Thumbnail gagal:',error);
   return false;
- }finally{folderReadBusy=false;}
+ }
 }
+
 function canonicalProductData(p){
  const costInternal=Number(p.cost??p.price*.8)||0,priceInternal=Number(p.price)||0;
  const costActual=Math.round(costInternal*1000),priceActual=Math.round(priceInternal*1000);
@@ -4294,7 +4240,7 @@ async function writeKasirStockProductsToJson(changedProducts,{syncFirestore=true
  if(!phoneProductDirectoryExists(getPhoneFS()))throw new Error('Subfolder Produk Kasir tidak ditemukan. Buat folder kembali.');
  const waitStarted=Date.now();
  while(folderReadBusy&&Date.now()-waitStarted<5000)await new Promise(resolve=>setTimeout(resolve,10));
- if(folderReadBusy)throw new Error('Pembacaan JSON Produk Kasir belum selesai.');
+ if(folderReadBusy)throw new Error('Sinkronisasi katalog Firestore belum selesai.');
  folderReadBusy=true;
  try{
   if(!phoneProductDirectoryExists(getPhoneFS()))throw new Error('Subfolder Produk Kasir pada penyimpanan HP sudah dihapus.');
@@ -4529,7 +4475,7 @@ async function completeSale({requirePayment=false,closeDrawer=false,paymentData=
  if(folderReadBusy){
   const waitStarted=Date.now();
   while(folderReadBusy&&Date.now()-waitStarted<5000)await new Promise(resolve=>setTimeout(resolve,10));
-  if(folderReadBusy){toast('JSON Produk Kasir masih dimuat. Coba simpan transaksi kembali.');return false;}
+  if(folderReadBusy){toast('Sinkronisasi katalog Firestore masih berlangsung. Coba simpan transaksi kembali.');return false;}
  }
  const cloneProduct=product=>({...product,barcodes:Array.isArray(product.barcodes)?[...product.barcodes]:[],barcodeStocks:Array.isArray(product.barcodeStocks)?product.barcodeStocks.map(row=>({...row})):[]});
  const priorProducts=products.map(cloneProduct),updates=new Map(),stockOperations=[];
