@@ -678,6 +678,31 @@ header #logoutButton.header-circle svg,header #connection.store-circle svg{
   #activePanel .manual-row button{width:68px!important}
 }
 
+
+/* Dropdown suggest: pilihan stok MANUAL/ECER menggantikan kontrol tambah-kurang. */
+@media(max-width:560px){
+ #activePanel .suggestion-item{
+  grid-template-columns:minmax(0,1fr) auto!important;
+  column-gap:8px!important;min-height:49px!important;padding:6px 8px!important;
+ }
+ #activePanel .suggestion-select{display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:3px!important;min-width:0!important}
+ #activePanel .suggestion-select strong{font-size:13px!important;line-height:1.2!important}
+ #activePanel .suggestion-select small{font-size:10px!important;line-height:1.2!important;white-space:nowrap!important}
+ #activePanel .suggestion-source-buttons{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:5px!important}
+ #activePanel .suggestion-source-btn{
+  min-width:68px!important;height:32px!important;padding:0 8px!important;
+  border:1px solid #9bcbdc!important;border-radius:7px!important;
+  background:#eaf5ff!important;color:#df2635!important;
+  font-size:10px!important;font-weight:900!important;line-height:1!important;
+ }
+ #activePanel .suggestion-source-btn:disabled{opacity:.4!important}
+}
+@media(max-width:360px){
+ #activePanel .suggestion-item{column-gap:5px!important;padding-left:6px!important;padding-right:6px!important}
+ #activePanel .suggestion-source-buttons{gap:4px!important}
+ #activePanel .suggestion-source-btn{min-width:59px!important;height:29px!important;padding:0 5px!important;font-size:9px!important}
+}
+
 </style>
 </head>
 <body>
@@ -1150,22 +1175,22 @@ function hideNameSuggestions(){
  const box=$('nameSuggestions');if(!box)return;
  nameSuggestionRenderToken++;box.classList.add('hidden');box.innerHTML='';
 }
-function selectNameSuggestion(product){
+function selectNameSuggestion(product,selectedSource){
  if(!product||!activeTabId)return;
  const replacing=!!(pendingProduct&&!pendingProduct.sent);
- const options=catalogCandidates(product).filter(option=>option.stockSource==='manual'||option.stockSource==='ecer');
- if(!options.length){setMessage('Produk tidak memiliki data Stok Manual atau Stok Ecer.','error');return}
- const sourcePriority={manual:0,ecer:1};
- options.sort((a,b)=>b.available-a.available||b.stock-a.stock||(sourcePriority[a.stockSource]-sourcePriority[b.stockSource]));
- const info=options[0];
- if(info.available<=0){setMessage('Stok Manual dan Stok Ecer untuk produk ini sedang habis atau sudah dipesan di tab lain.','error');return}
  const sourceOptions={};
  if(product.hasManual)sourceOptions.manual=makePendingCandidate(product,'manual');
  if(product.hasEcer)sourceOptions.ecer=makePendingCandidate(product,'ecer');
- const rememberedQty=Math.max(1,Number(nameSuggestionQuantities.get(String(product.id))||1));
+ const options=Object.values(sourceOptions);
+ if(!options.length){setMessage('Produk tidak memiliki data Stok Manual atau Stok Ecer.','error');return}
+ const sourcePriority={manual:0,ecer:1};
+ options.sort((a,b)=>b.available-a.available||b.stock-a.stock||(sourcePriority[a.stockSource]-sourcePriority[b.stockSource]));
+ const info=selectedSource?sourceOptions[selectedSource]:options[0];
+ if(!info||info.available<=0){setMessage('Stok '+(selectedSource==='ecer'?'Ecer':'Manual')+' untuk produk ini sedang habis atau sudah dipesan di tab lain.','error');return}
+ const rememberedQty=1;
  pendingProduct={...info,sourceOptions,qty:Math.min(rememberedQty,info.available),sent:false,sendId:(window.crypto?.randomUUID?.()||('name-'+Date.now()+'-'+Math.random().toString(36).slice(2,10)))};
  $('manualProductName').value='';hideNameSuggestions();renderPending();
- setMessage(replacing?'Hasil produk sebelumnya diganti. Pilih jenis stok, atur jumlah, lalu tekan KIRIM.':'Produk ditemukan. Pilih jenis stok Manual atau Ecer, atur jumlah, lalu tekan KIRIM.','success');
+ setMessage(replacing?'Hasil produk sebelumnya diganti. Atur jumlah lalu tekan KIRIM KE KERANJANG.':'Produk ditemukan. Atur jumlah lalu tekan KIRIM KE KERANJANG.','success');
 }
 async function renderNameSuggestions(value){
  const box=$('nameSuggestions');if(!box)return;
@@ -1189,26 +1214,18 @@ async function renderNameSuggestions(value){
   const name=document.createElement('strong');name.textContent=String(product.name||'Produk')+(exactNameCounts.get(normalizeProductName(product.name))>1?' · '+String(product.unit||''):'');
   const stock=document.createElement('small');stock.textContent='Stok '+String(available)+' '+String(product.unit||'');
   choose.append(name,stock);choose.addEventListener('click',()=>selectNameSuggestion(product));
-  const stepper=document.createElement('div');stepper.className='suggestion-stepper';
-  const minus=document.createElement('button');minus.type='button';minus.textContent='−';minus.setAttribute('aria-label','Kurangi jumlah '+product.name);
-  const maxQty=Math.max(1,available);
-  const initialQty=Math.max(1,Math.min(maxQty,Number(nameSuggestionQuantities.get(String(product.id))||1)));
-  nameSuggestionQuantities.set(String(product.id),initialQty);
-  const output=document.createElement('output');output.textContent=String(initialQty);
-  const plus=document.createElement('button');plus.type='button';plus.textContent='+';plus.setAttribute('aria-label','Tambah jumlah '+product.name);
-  const updateQty=delta=>{
-   const current=Math.max(1,Number(nameSuggestionQuantities.get(String(product.id))||1));
-   const next=Math.max(1,Math.min(maxQty,current+delta));
-   if(delta<0&&current===1)return;
-   nameSuggestionQuantities.set(String(product.id),next);output.textContent=String(next);
-   if(pendingProduct&&!pendingProduct.sent&&String(pendingProduct.productId)===String(product.id)){
-    pendingProduct.qty=Math.max(1,Math.min(next,Number(pendingProduct.available)||1));renderPending();
-   }
-   minus.disabled=next<=1;plus.disabled=next>=maxQty||available<=0;
-  };
-  minus.disabled=available<=0||Number(output.textContent)<=1;plus.disabled=available<=0||Number(output.textContent)>=maxQty;
-  minus.addEventListener('click',updateQty.bind(null,-1));plus.addEventListener('click',updateQty.bind(null,1));
-  stepper.append(minus,output,plus);row.append(choose,stepper);box.append(row);
+  const sourceButtons=document.createElement('div');sourceButtons.className='suggestion-source-buttons';
+  for(const source of ['manual','ecer']){
+   const option=options.find(item=>item.stockSource===source);
+   if(!option)continue;
+   const sourceButton=document.createElement('button');sourceButton.type='button';
+   sourceButton.className='suggestion-source-btn';sourceButton.textContent=source==='manual'?'MANUAL':'ECER';
+   sourceButton.disabled=option.available<=0;
+   sourceButton.setAttribute('aria-label','Pilih stok '+(source==='manual'?'Manual':'Ecer')+' untuk '+product.name);
+   sourceButton.addEventListener('click',()=>selectNameSuggestion(product,source));
+   sourceButtons.append(sourceButton);
+  }
+  row.append(choose,sourceButtons);box.append(row);
  });
  box.classList.remove('hidden');
 }
