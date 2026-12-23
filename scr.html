@@ -1045,7 +1045,7 @@ function hideNameSuggestions(){
 }
 function selectNameSuggestion(product){
  if(!product||!activeTabId)return;
- if(pendingProduct&&!pendingProduct.sent){setMessage('Kirim hasil pencarian sebelumnya terlebih dahulu.','error');return}
+ const replacing=!!(pendingProduct&&!pendingProduct.sent);
  const options=catalogCandidates(product).filter(option=>option.stockSource==='manual'||option.stockSource==='ecer');
  if(!options.length){setMessage('Produk tidak memiliki data Stok Manual atau Stok Ecer.','error');return}
  const sourcePriority={manual:0,ecer:1};
@@ -1063,7 +1063,7 @@ function selectNameSuggestion(product){
 async function renderNameSuggestions(value){
  const box=$('nameSuggestions');if(!box)return;
  const query=normalizeProductName(value);const token=++nameSuggestionRenderToken;
- if(!query||!activeTabId||(pendingProduct&&!pendingProduct.sent)){box.classList.add('hidden');box.innerHTML='';return}
+ if(!query||!activeTabId){box.classList.add('hidden');box.innerHTML='';return}
  if(!produkKasirReady){box.classList.add('hidden');box.innerHTML='';return}
  const matches=produkKasirRows.filter(product=>
   (product.hasManual===true||product.hasEcer===true)&&normalizeProductName(product.name).includes(query)
@@ -1162,7 +1162,7 @@ async function searchProductByName(value){
   if(matchedProduct?.hasEcer)sourceOptions.ecer=makePendingCandidate(matchedProduct,'ecer');
   pendingProduct={...info,sourceOptions,qty:1,sent:false,sendId:(window.crypto?.randomUUID?.()||('name-'+Date.now()+'-'+Math.random().toString(36).slice(2,10)))};
   renderPending();$('manualProductName').value='';hideNameSuggestions();
-  setMessage('Produk ditemukan. Pilih jenis stok Manual atau Ecer, atur jumlah, lalu tekan KIRIM.','success');
+  setMessage(replacing?'Hasil produk sebelumnya diganti. Pilih jenis stok, atur jumlah, lalu tekan KIRIM.':'Produk ditemukan. Pilih jenis stok Manual atau Ecer, atur jumlah, lalu tekan KIRIM.','success');
  }catch(error){console.warn('Pencarian nama ProdukKasir:',error);setMessage(error?.message||'Nama produk tidak ditemukan.','error')}
  finally{if(button)button.disabled=false}
 }
