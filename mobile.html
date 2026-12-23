@@ -5218,11 +5218,11 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
       const uid=String(auth.currentUser?.uid||'').trim();
       if(!uid)throw new Error('Sesi Firebase belum aktif; katalog produk belum dapat dihapus.');
       const key=rekapinyuMobileCatalogProductKey(product);if(!key)return false;
-      const barcodeSnap=await getDocs(collection(db,'Kasir',uid,'ProdukKasir','StokBarcode'));
+      const barcodeSnap=await getDocs(collection(db,'ProdukKasir',uid,'StokBarcode'));
       const obsolete=barcodeSnap.docs.filter(item=>rekapinyuMobileCatalogProductKey(item.data()||{})===key).map(item=>item.ref);
       await deleteMobileCatalogDocuments([
-        doc(db,'Kasir',uid,'ProdukKasir','StokManual',key),
-        doc(db,'Kasir',uid,'ProdukKasir','StokEcer',key),
+        doc(db,'ProdukKasir',uid,'StokManual',key),
+        doc(db,'ProdukKasir',uid,'StokEcer',key),
         ...obsolete
       ]);
       return true;
@@ -5271,10 +5271,10 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
         };
         const manualPayload={...meta};
         if(!baseline||manualStock!==baselineManual)manualPayload.Stok=manualStock;
-        writes.push({ref:doc(db,'Kasir',owner,'ProdukKasir','StokManual',key),payload:manualPayload});
+        writes.push({ref:doc(db,'ProdukKasir',owner,'StokManual',key),payload:manualPayload});
         const ecerPayload={...meta};
         if(!baseline||ecerStock!==baselineEcer)ecerPayload.Stok=ecerStock;
-        writes.push({ref:doc(db,'Kasir',owner,'ProdukKasir','StokEcer',key),payload:ecerPayload});
+        writes.push({ref:doc(db,'ProdukKasir',owner,'StokEcer',key),payload:ecerPayload});
 
         const baselineBarcode=new Map((Array.isArray(baseline?.barcodeStocks)?baseline.barcodeStocks:[]).map(row=>[String(row?.code||'').trim(),Math.max(0,Math.floor(Number(row?.stock)||0))]).filter(([code])=>code));
         const activeCodes=new Set();
@@ -5285,10 +5285,10 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
           const stock=Math.max(0,Math.floor(Number(row?.stock??row?.Stok)||0));
           const payload={...meta,Barcode:code};
           if(!baseline||!baselineBarcode.has(code)||stock!==baselineBarcode.get(code))payload.Stok=stock;
-          writes.push({ref:doc(db,'Kasir',owner,'ProdukKasir','StokBarcode',code),payload});
+          writes.push({ref:doc(db,'ProdukKasir',owner,'StokBarcode',code),payload});
         }
         if(options.cleanupStaleBarcode!==false){
-          for(const [code] of baselineBarcode){if(!activeCodes.has(code))removedBarcodeRefs.push(doc(db,'Kasir',owner,'ProdukKasir','StokBarcode',code));}
+          for(const [code] of baselineBarcode){if(!activeCodes.has(code))removedBarcodeRefs.push(doc(db,'ProdukKasir',owner,'StokBarcode',code));}
         }
       }
       if(!writes.length&&!removedBarcodeRefs.length)return {success:true,count:0,path:`ProdukKasir/${owner}`};
@@ -5327,9 +5327,9 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
       return await runTransaction(db,async transaction=>{
         const reads=[];
         for(const item of groups){
-          reads.push({ref:doc(db,'Kasir',owner,'ProdukKasir','StokManual',item.key),kind:'manual',item});
-          reads.push({ref:doc(db,'Kasir',owner,'ProdukKasir','StokEcer',item.key),kind:'ecer',item});
-          for(const code of item.knownBarcodeCodes)reads.push({ref:doc(db,'Kasir',owner,'ProdukKasir','StokBarcode',code),kind:'barcode',item,code});
+          reads.push({ref:doc(db,'ProdukKasir',owner,'StokManual',item.key),kind:'manual',item});
+          reads.push({ref:doc(db,'ProdukKasir',owner,'StokEcer',item.key),kind:'ecer',item});
+          for(const code of item.knownBarcodeCodes)reads.push({ref:doc(db,'ProdukKasir',owner,'StokBarcode',code),kind:'barcode',item,code});
         }
         const snapshots=await Promise.all(reads.map(entry=>transaction.get(entry.ref)));
         const snapshotByPath=new Map(reads.map((entry,index)=>[entry.ref.path,snapshots[index]]));
@@ -5338,7 +5338,7 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
         const writes=[];
         for(const item of groups){
           const result=resultByKey.get(item.key);
-          const manualRef=doc(db,'Kasir',owner,'ProdukKasir','StokManual',item.key);
+          const manualRef=doc(db,'ProdukKasir',owner,'StokManual',item.key);
           const manualSnap=snapshotByPath.get(manualRef.path);
           if(!manualSnap?.exists()&&item.manualQty)throw new Error(`Dokumen stok Manual ${item.name} tidak ditemukan di Firestore.`);
           const manualCurrent=manualSnap?.exists()?Math.max(0,Math.floor(Number(manualSnap.data()?.Stok)||0)):0;
@@ -5346,7 +5346,7 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
           result.manualStock=manualCurrent-item.manualQty;
           if(item.manualQty)writes.push(()=>transaction.update(manualRef,{Stok:result.manualStock,updatedAt:serverTimestamp()}));
 
-          const ecerRef=doc(db,'Kasir',owner,'ProdukKasir','StokEcer',item.key);
+          const ecerRef=doc(db,'ProdukKasir',owner,'StokEcer',item.key);
           const ecerSnap=snapshotByPath.get(ecerRef.path);
           if(!ecerSnap?.exists()&&item.ecerQty)throw new Error(`Dokumen stok Ecer ${item.name} tidak ditemukan di Firestore.`);
           const ecerCurrent=ecerSnap?.exists()?Math.max(0,Math.floor(Number(ecerSnap.data()?.Stok)||0)):0;
@@ -5355,7 +5355,7 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
           if(item.ecerQty)writes.push(()=>transaction.update(ecerRef,{Stok:result.ecerStock,updatedAt:serverTimestamp()}));
 
           for(const code of item.knownBarcodeCodes){
-            const ref=doc(db,'Kasir',owner,'ProdukKasir','StokBarcode',code),snap=snapshotByPath.get(ref.path);
+            const ref=doc(db,'ProdukKasir',owner,'StokBarcode',code),snap=snapshotByPath.get(ref.path);
             const usedQty=item.barcodeCounts.get(code)||0;
             if(!snap?.exists()){
               if(usedQty)throw new Error(`Barcode ${code} tidak ditemukan lagi di Firestore.`);
