@@ -573,6 +573,70 @@ header #logoutButton.header-circle svg,header #connection.store-circle svg{
   margin:0!important;flex:0 0 20px!important;stroke:#fff!important;fill:none!important;
 }
 
+
+/* ===== Penyesuaian tampilan sesuai referensi foto; hanya presentasi ===== */
+@media(max-width:560px){
+  #activePanel{width:calc(100% + 16px)!important;margin-left:-8px!important;margin-right:-8px!important;overflow:visible!important}
+  #activePanel .camera-wrap{
+    width:100%!important;margin:0!important;border-radius:0 0 7px 7px!important;
+    aspect-ratio:2.31/1!important;height:auto!important;min-height:0!important;max-height:none!important;
+    position:relative!important;background:#071326!important;overflow:hidden!important;order:1!important
+  }
+  #activePanel .camera-wrap video{width:100%!important;height:100%!important;object-fit:cover!important}
+  #cameraButton{
+    position:absolute!important;left:50%!important;top:43%!important;transform:translate(-50%,-50%)!important;
+    width:88px!important;height:88px!important;min-width:88px!important;min-height:88px!important;
+    padding:0!important;border:5px solid #fff!important;border-radius:50%!important;
+    background:#20b34d!important;box-shadow:none!important;z-index:4!important;font-size:0!important
+  }
+  #cameraButton:active{filter:brightness(.94)}
+  #activePanel .camera-help{left:10px!important;right:10px!important;bottom:21px!important;font-size:14px!important}
+  #activePanel .camera-actions{
+    order:2!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    gap:9px!important;margin:16px 5% 17px!important
+  }
+  #activePanel .camera-actions .btn{
+    width:100%!important;height:62px!important;min-height:62px!important;padding:5px 4px!important;
+    border:0!important;border-radius:14px!important;background:#16a34a!important;color:#fff!important;
+    box-shadow:0 3px 8px rgba(22,163,74,.16)!important;font-size:13px!important;font-weight:900!important
+  }
+  #activePanel .search-suggest-wrap{
+    order:3!important;position:relative!important;margin:0 5% 12px!important;width:90%!important;z-index:30!important
+  }
+  #activePanel .manual-row{
+    order:initial!important;width:100%!important;height:88px!important;margin:0!important;gap:0!important;
+    border:1px solid #dfe5eb!important;border-radius:21px!important;overflow:hidden!important;background:#fff!important
+  }
+  #activePanel .manual-row input{
+    height:100%!important;min-width:0!important;padding:0 22px!important;border:0!important;
+    border-radius:0!important;font-size:24px!important;background:#fff!important
+  }
+  #activePanel .manual-row button{
+    width:104px!important;height:100%!important;display:flex!important;align-items:center!important;
+    justify-content:center!important;gap:7px!important;border:0!important;border-left:1px solid #d8e4ef!important;
+    border-radius:0!important;background:#eaf4ff!important;color:#111827!important;font-size:14px!important;font-weight:900!important
+  }
+  #activePanel .manual-row button svg{width:19px!important;height:19px!important}
+  #activePanel .name-suggestions{
+    position:absolute!important;left:0!important;right:0!important;top:calc(100% + 8px)!important;
+    width:100%!important;margin:0!important;padding:7px 10px!important;max-height:220px!important;
+    overflow-y:auto!important;border:1px solid #e1e7eb!important;border-radius:20px!important;
+    background:#fff!important;box-shadow:0 5px 16px rgba(25,45,75,.12)!important;z-index:50!important
+  }
+  #activePanel .suggestion-item{
+    min-height:67px!important;padding:8px 10px!important;column-gap:12px!important;
+    grid-template-columns:minmax(0,1fr) auto auto!important;border-bottom:1px solid #edf0f2!important
+  }
+  #activePanel .suggestion-select strong{font-size:16px!important;color:#172033!important}
+  #activePanel .suggestion-select small{font-size:13px!important;color:#405477!important}
+  #activePanel .suggestion-stepper{gap:6px!important}
+  #activePanel .suggestion-stepper button{width:39px!important;height:34px!important;font-size:18px!important}
+  #activePanel .product-result{order:4!important;margin:0 4% 8px!important}
+  #activePanel #historyPanel{order:5!important}
+  #activePanel .action-dock .send-btn{font-size:0!important}
+  #activePanel .action-dock .send-btn:after{content:"KIRIM KE KERANJANG";font-size:clamp(10px,3vw,13px)!important}
+}
+
 </style>
 </head>
 <body>
@@ -611,11 +675,13 @@ header #logoutButton.header-circle svg,header #connection.store-circle svg{
 
  <section id="activePanel" class="card hidden">
   <div class="active-head"><div class="active-title"><small id="activeEmployeeLabel">Karyawan : </small><strong id="activeTabTitle">Tab 1</strong></div><span class="pill-process">SEDANG SCAN</span></div>
-  <div class="camera-wrap"><video id="camera" autoplay muted playsinline></video><div class="camera-help" id="cameraHelp">Aktifkan kamera untuk memindai barcode</div></div>
-  <div class="camera-actions"><button type="button" id="cameraButton" class="btn btn-primary">Aktifkan Kamera</button><button type="button" id="historyButton" class="btn btn-primary">History Scan</button><button type="button" id="exitTabButton" class="btn btn-secondary">Tutup Tab</button></div>
+  <div class="camera-wrap"><video id="camera" autoplay muted playsinline></video><button type="button" id="cameraButton" aria-label="Aktifkan kamera"></button><div class="camera-help" id="cameraHelp">Aktifkan kamera untuk memindai barcode</div></div>
+  <div class="camera-actions"><button type="button" id="scanInputButton" class="btn btn-primary">SCAN / INPUT</button><button type="button" id="historyButton" class="btn btn-primary">HISTORY</button><button type="button" id="exitTabButton" class="btn btn-secondary">TUTUP TAB</button></div>
   <section id="historyPanel" class="hidden"><div class="history-title">HISTORY SCAN</div><div id="historyEntries"></div></section>
-  <div class="manual-row"><input id="manualProductName" type="text" inputmode="text" autocomplete="off" placeholder="Input nama produk"><button type="button" id="manualProductButton" class="btn btn-primary"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg><span>Cari</span></button></div>
-  <div id="nameSuggestions" class="name-suggestions hidden" role="listbox" aria-label="Pilihan varian produk"></div>
+  <div class="search-suggest-wrap">
+   <div class="manual-row"><input id="manualProductName" type="text" inputmode="text" autocomplete="off" placeholder="Input nama produk"><button type="button" id="manualProductButton" class="btn btn-primary"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg><span>Cari</span></button></div>
+   <div id="nameSuggestions" class="name-suggestions hidden" role="listbox" aria-label="Pilihan varian produk"></div>
+  </div>
   <div id="productResult" class="product-result hidden">
    <div class="product-result-head"><strong>HASIL PEMINDAIAN</strong><span class="found" id="productFound">PRODUK DITEMUKAN</span></div>
    <div class="product-data">
@@ -1208,7 +1274,7 @@ function renderPending(){
  $('quantityValue').textContent=String(pendingProduct.qty);
  const button=$('sendButton');
  if(pendingProduct.sent){button.textContent='TERKIRIM KE KERANJANG';button.classList.add('sent');button.disabled=true}
- else{button.textContent='KIRIM';button.classList.remove('sent');button.disabled=isSending||pendingProduct.available<=0}
+ else{button.textContent='KIRIM KE KERANJANG';button.classList.remove('sent');button.disabled=isSending||pendingProduct.available<=0}
  $('qtyMinus').disabled=pendingProduct.sent||pendingProduct.qty<=1;
  $('qtyPlus').disabled=pendingProduct.sent||pendingProduct.qty>=pendingProduct.available;
 }
@@ -1340,6 +1406,16 @@ $('logoutButton').addEventListener('click',async()=>{
  stopScanner();stopConnectionHeartbeat();try{await updateConnection(false)}catch(error){console.warn('Status Scanner saat logout belum tersimpan:',error)}if(unsubscribeKasir)unsubscribeKasir();unsubscribeKasir=null;await signOut(auth)
 });
 $('cameraButton').addEventListener('click',()=>scanLoop?stopScanner():startScanner());
+$('scanInputButton').addEventListener('click',()=>{
+ const panel=$('historyPanel');
+ panel.classList.add('hidden');
+ $('manualProductName').closest('.manual-row').classList.remove('hidden');
+ $('nameSuggestions').classList.add('hidden');
+ $('productResult').classList.toggle('hidden',!pendingProduct);
+ $('scanMessage').classList.remove('hidden');
+ $('actionDock').classList.remove('hidden');
+ $('historyButton').textContent='HISTORY';
+});
 $('historyButton').addEventListener('click',()=>{
  const panel=$('historyPanel'),show=panel.classList.contains('hidden');
  panel.classList.toggle('hidden',!show);
