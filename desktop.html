@@ -6716,14 +6716,12 @@ function updateUserAvatarUI() {
         };
 
         function getHistoryForDisplay() {
-            /* DESKTOP DIPERTAHANKAN: JSON lokal valid tetap menjadi sumber utama;
-               Firestore menjadi fallback bila data lokal tidak tersedia. */
-            if (window.__rekapinyuHasLocalHistoryFiles === true) {
-                return (Array.isArray(historyData) ? historyData : [])
-                    .map(item => ({...item, __historySource:'local'}));
-            }
-            const cloudDoc = window.__rekapinyuFirestoreRekap || window.__rekapinyuLocalRekapData || {};
-            const cloudRows = Array.isArray(cloudDoc.InputData) ? cloudDoc.InputData : [];
+            /* SUMBER TUNGGAL HISTORY: Rekap/{UID}.InputData dari Firestore.
+               File JSON lokal hanya salinan/backup dan tidak pernah menjadi sumber tampilan. */
+            if (window.__rekapinyuFirestoreRekapLoaded !== true) return [];
+            const cloudDoc = window.__rekapinyuFirestoreRekap || {};
+            const raw = cloudDoc.InputData;
+            const cloudRows = Array.isArray(raw) ? raw : (raw && typeof raw === 'object' ? Object.values(raw) : []);
             return cloudRows
                 .filter(item => item && typeof item === 'object' && !Array.isArray(item))
                 .map(item => ({...item, __historySource:'firestore'}))
@@ -6734,6 +6732,10 @@ function updateUserAvatarUI() {
         function renderHistory() {
             const container = document.getElementById('history-grid');
             if (!container) return;
+            if (window.__rekapinyuFirestoreRekapLoaded !== true) {
+                container.innerHTML = '<div class="col-span-full text-center py-12 text-slate-500"><i class="fa-solid fa-spinner fa-spin text-2xl mb-3"></i><p class="text-sm font-semibold">Memuat History dari Firestore...</p></div>';
+                return;
+            }
 
             const searchEl = document.getElementById('history-filter-search');
             const fDateEl = document.getElementById('history-filter-date');
@@ -6886,23 +6888,23 @@ function updateUserAvatarUI() {
             yearSelect.value = currentSelectedYear;
         }
 
-        /* Listener Firestore memperbarui History mobile melalui renderer khusus; desktop tetap menggunakan renderHistory lama. */
+        /* Listener Firestore memperbarui History di desktop maupun tampilan mobile.
+           History selalu memakai Rekap/{UID}.InputData, tanpa fallback ke JSON lokal. */
         window.__rekapinyuRefreshHistoryFromFirestore = function() {
-            const mobileHistoryView = window.matchMedia && window.matchMedia('(max-width: 767px)').matches;
-            if (mobileHistoryView) {
-                if (document.documentElement.getAttribute('data-mobile-view') === 'history') {
-                    try { window.__rekapinyuRenderMobileFirestoreHistory?.(); } catch (err) { console.warn('Rekapinyu: render mobile History gagal.', err); }
-                }
+            if (window.__rekapinyuFirestoreRekapLoaded !== true) {
+                const container = document.getElementById('history-grid');
+                if (container) container.innerHTML = '<div class="col-span-full text-center py-12 text-slate-500"><i class="fa-solid fa-spinner fa-spin text-2xl mb-3"></i><p class="text-sm font-semibold">Memuat History dari Firestore...</p></div>';
                 return;
             }
-            if (window.__rekapinyuHasLocalHistoryFiles === true) return;
             const cloudDoc = window.__rekapinyuFirestoreRekap || {};
-            const cloudRows = Array.isArray(cloudDoc.InputData) ? cloudDoc.InputData : [];
+            const raw = cloudDoc.InputData;
+            const cloudRows = Array.isArray(raw) ? raw : (raw && typeof raw === 'object' ? Object.values(raw) : []);
             historyData = cloudRows.filter(item => item && typeof item === 'object' && !Array.isArray(item))
                 .map(item => ({...item, __historySource:'firestore'}))
                 .sort((a,b) => sortHistoryChronological(a,b));
             try { populateHistoryFilters(); } catch (_) {}
             try { renderHistory(); } catch (err) { console.warn('Rekapinyu: render History Firestore gagal.', err); }
+            try { window.__rekapinyuRenderMobileFirestoreHistory?.(); } catch (err) { console.warn('Rekapinyu: render mobile History gagal.', err); }
         };
 
         // RENDER LAPORAN PER BULAN & TAHUN.
@@ -7716,8 +7718,12 @@ function updateUserAvatarUI() {
     }
   }
 
-  async function readJsonHandle(_handle){
-    throw new Error('Pembacaan file JSON lokal dinonaktifkan. Data operasional dibaca dari Firestore.');
+  async function readJsonHandle(handle){
+    if(!handle || typeof handle.getFile!=='function')throw new Error('Handle file JSON lokal tidak valid.');
+    const file=await handle.getFile();
+    const text=await file.text();
+    if(!String(text||'').trim())return {};
+    return JSON.parse(text);
   }
 
   function mergeUnique(target,items){
@@ -7840,20 +7846,32 @@ function updateUserAvatarUI() {
       }
     }
 
-    /* JSON lokal menjadi sumber utama. Jika tidak ada record lokal valid
-       (file hilang, kosong, rusak, atau tidak terbaca), gunakan Rekap.InputData. */
+    /* Impor awal: JSON lama di subfolder Input Data ditambahkan ke Firestore.
+       Setelah proses ini, History tetap membaca Firestore sebagai sumber utama. */
     window.__rekapinyuHasLocalHistoryFiles = localHistoryRows.length > 0;
-    if(window.__rekapinyuHasLocalHistoryFiles){
-      historyData=localHistoryRows
-        .map(item=>({...item,__historySource:'local'}))
-        .sort(sortNewest);
-    }else{
-      const cloudDoc=window.__rekapinyuFirestoreRekap||window.__rekapinyuLocalRekapData||{};
-      const cloudRows=Array.isArray(cloudDoc.InputData)?cloudDoc.InputData:[];
-      historyData=cloudRows
-        .filter(item=>item&&typeof item==='object'&&!Array.isArray(item))
-        .map(item=>({...item,__historySource:'firestore'}))
-        .sort(sortNewest);
+    const cloudDoc=window.__rekapinyuFirestoreRekap||window.__rekapinyuLocalRekapData||{};
+    const cloudRows=Array.isArray(cloudDoc.InputData)?cloudDoc.InputData:[];
+    const rowKey=item=>{
+      const id=String(item?.id??item?.ID??'').trim();
+      if(id)return 'id:'+id;
+      return 'row:'+[
+        item?.day??item?.Hari??'',item?.date??item?.Tanggal??'',item?.month??item?.Bulan??'',item?.year??item?.Tahun??'',
+        item?.time??item?.Waktu??'',item?.income??item?.Pendapatan??'',item?.expense??item?.['Total Belanja']??'',item?.cashout??item?.Pengeluaran??''
+      ].map(value=>String(value??'').trim().toLowerCase()).join('|');
+    };
+    const mergedRows=[...cloudRows.filter(item=>item&&typeof item==='object'&&!Array.isArray(item))];
+    const knownKeys=new Set(mergedRows.map(rowKey));
+    for(const localItem of localHistoryRows){
+      const key=rowKey(localItem);
+      if(!knownKeys.has(key)){mergedRows.push({...localItem});knownKeys.add(key);}
+    }
+    historyData=mergedRows.map(item=>({...item,__historySource:'firestore'})).sort(sortNewest);
+    if(localHistoryRows.length && typeof window.__rekapinyuSaveRekapCloud==='function'){
+      try{
+        const importedPayload={NamaToko:String(currentSessionUser?.shopName||cloudDoc.NamaToko||''),NomorHp:String(currentSessionUser?.phone||cloudDoc.NomorHp||''),InputData:mergedRows,Pengeluaran:Array.isArray(cloudDoc.Pengeluaran)?cloudDoc.Pengeluaran:[],Kasbon:Array.isArray(cloudDoc.Kasbon)?cloudDoc.Kasbon:[]};
+        const imported=await window.__rekapinyuSaveRekapCloud(importedPayload);
+        if(imported===false)console.warn('Rekapinyu: impor JSON Input Data tertunda karena Firestore belum siap.');
+      }catch(error){console.warn('Rekapinyu: impor JSON Input Data ke Firestore gagal:',error);}
     }
 
     /* ---------------------------------------------------------
@@ -7979,9 +7997,10 @@ function updateUserAvatarUI() {
       try{
         const cloudSave=window.__rekapinyuSaveRekapCloud;
         if(typeof cloudSave==='function'){
-          Promise.resolve(cloudSave(cloudPayload)).catch(err=>
-            console.warn('Rekapinyu: sinkronisasi cloud Input Data gagal.',err)
-          );
+          const cloudResult=await cloudSave(cloudPayload);
+          if(cloudResult===false)throw new Error('Firestore belum siap menerima data Input Data.');
+        }else{
+          throw new Error('Fungsi penyimpanan Firestore Rekap belum tersedia.');
         }
       }catch(err){
         console.warn('Rekapinyu: sinkronisasi cloud Input Data gagal.',err);
@@ -8879,16 +8898,24 @@ async function saveRekapCloud(payload){
   if(!uid||!p)return false;
   const r=getRekapRef(uid,p);
   const incoming=exactRekapDoc(payload||currentRekapPayload());
-  /* PATCH FOKUS INPUTDATA: Firestore menjadi cadangan; lokal selalu prioritas. */
+  /* Firestore menyimpan gabungan data lama dan perubahan baru tanpa menghapus
+     record lain pada tanggal yang sama. ID tetap menjadi identitas utama. */
   const existingCloud=exactRekapDoc(window.__rekapinyuFirestoreRekap||{});
   const localItems=Array.isArray(historyData)?historyData:[];
-  const localDates=new Set(localItems.map(item=>`${String(item?.day||'').trim()}|${String(item?.date||'').trim()}|${String(item?.month||'').trim()}|${String(item?.year||'').trim()}`.toLowerCase()));
-  const valueKey=item=>`${String(item?.day||'').trim()}|${String(item?.date||'').trim()}|${String(item?.month||'').trim()}|${String(item?.year||'').trim()}|${Number(item?.income)||0}|${Number(item?.expense)||0}|${Number(item?.cashout)||0}`.toLowerCase();
-  const localValues=new Set(localItems.map(valueKey));
   const cloudBase=Array.isArray(existingCloud.InputData)?existingCloud.InputData:[];
-  const retainedCloud=cloudBase.filter(item=>!localDates.has(historyDateKey(item)) && !localValues.has(valueKey(item)));
-  const mergedInput=[...retainedCloud];
-  for(const item of localItems){if(!mergedInput.some(x=>valueKey(x)===valueKey(item)))mergedInput.push({...item});}
+  const inputKey=item=>{
+    const id=String(item?.id??item?.ID??'').trim();
+    if(id)return 'id:'+id;
+    return 'row:'+[
+      item?.day??item?.Hari??'',item?.date??item?.Tanggal??'',item?.month??item?.Bulan??'',item?.year??item?.Tahun??'',
+      item?.time??item?.Waktu??'',item?.income??item?.Pendapatan??'',item?.expense??item?.['Total Belanja']??'',item?.cashout??item?.Pengeluaran??''
+    ].map(value=>String(value??'').trim().toLowerCase()).join('|');
+  };
+  const mergedMap=new Map();
+  for(const item of cloudBase)if(item&&typeof item==='object'&&!Array.isArray(item))mergedMap.set(inputKey(item),item);
+  for(const item of (Array.isArray(incoming.InputData)?incoming.InputData:[]))if(item&&typeof item==='object'&&!Array.isArray(item))mergedMap.set(inputKey(item),item);
+  for(const item of localItems)if(item&&typeof item==='object'&&!Array.isArray(item))mergedMap.set(inputKey(item),item);
+  const mergedInput=[...mergedMap.values()];
   const docData=exactRekapDoc({...incoming,InputData:mergedInput});
   window.__rekapinyuLocalRekapData=docData;
   return enqueue(()=>setDoc(r,docData));
@@ -9453,7 +9480,7 @@ function realtime(uid){
       if(document.documentElement.getAttribute("data-mobile-view")==="report"){
         try{window.__rekapinyuRenderMobileLaporanBulanan?.()}catch(err){console.warn("Rekapinyu: refresh Laporan Bulanan mobile gagal.",err)}
       }
-    }else if(window.__rekapinyuHasLocalHistoryFiles!==true){
+    }else{
       try{window.__rekapinyuRefreshHistoryFromFirestore?.()}catch(_){}
     }
     if(!s.exists())log("listener Rekap: dokumen tidak ditemukan",uid);
