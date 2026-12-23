@@ -6063,180 +6063,23 @@ function updateUserAvatarUI() {
         }
 
         async function syncEditedHistoryItemToJson(item, oldInfo) {
-            /*
-             * SATU BLOK PENYIMPANAN HISTORY.
-             * Tidak memakai getDir/listRekapFiles/readJsonHandle/writeJson dari
-             * blok JavaScript lain karena fungsi-fungsi tersebut berada di IIFE
-             * berbeda. Semua kebutuhan Edit History dibuat lokal di sini.
-             */
-            const getRekapDir = async () => {
-                if (typeof window.__rekapinyuGetDataSubdirectory !== 'function') {
-                    throw new Error('Folder Input Data belum terhubung. Gunakan folder yang sudah ditentukan di Menu Produk Kasir.');
-                }
-                const dir = await window.__rekapinyuGetDataSubdirectory('Input Data');
-                if (!dir) {
-                    throw new Error('Subfolder Input Data belum tersedia. Pilih folder toko di Menu Produk Kasir terlebih dahulu.');
-                }
-                return dir;
+            if (!item || typeof item !== 'object') return false;
+            const id = String(item.id ?? '');
+            const index = Array.isArray(historyData) ? historyData.findIndex(row => String(row?.id ?? '') === id) : -1;
+            if (index >= 0) historyData[index] = { ...historyData[index], ...item };
+            else historyData = [...(Array.isArray(historyData) ? historyData : []), item];
+            const payload = {
+                NamaToko: String(currentSessionUser?.shopName || ''),
+                NomorHp: String(currentSessionUser?.phone || ''),
+                InputData: Array.isArray(historyData) ? historyData : [],
+                Pengeluaran: Array.isArray(pengeluaranData) ? pengeluaranData : [],
+                Kasbon: Array.isArray(kasbonData) ? kasbonData : []
             };
-
-            const readJson = async (handle) => {
-                const file = await handle.getFile();
-                const raw = await file.text();
-                const data = JSON.parse(raw);
-                if (!data || typeof data !== 'object') throw new Error('Format file JSON Rekap tidak valid.');
-                return data;
-            };
-
-            const writeJson = async (handle, data) => {
-                const writable = await handle.createWritable();
-                try {
-                    await writable.write(JSON.stringify(data, null, 2));
-                } finally {
-                    await writable.close();
-                }
-            };
-
-            const listJsonFiles = async (root) => {
-                const files = [];
-                const walk = async (dir, prefix = '') => {
-                    for await (const [name, handle] of dir.entries()) {
-                        const path = prefix ? `${prefix}/${name}` : String(name);
-                        if (handle?.kind === 'directory') {
-                            await walk(handle, path);
-                        } else if (handle?.kind === 'file' && /\.json$/i.test(String(name))) {
-                            files.push({ name: String(name), path, handle });
-                        }
-                    }
-                };
-                await walk(root);
-                return files;
-            };
-
-            const months = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-            const days = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
-            const pad = value => String(value).padStart(2, '0');
-
-            const dateInfo = (item) => {
-                const year = Number(item?.year);
-                const date = Number(item?.date);
-                let monthIndex = Number(item?.monthIndex);
-                if (!Number.isInteger(monthIndex) || monthIndex < 0 || monthIndex > 11) {
-                    monthIndex = months.indexOf(String(item?.month || ''));
-                }
-                if (!Number.isInteger(monthIndex) || monthIndex < 0 || monthIndex > 11) monthIndex = 0;
-                const safeYear = Number.isInteger(year) && year > 0 ? year : new Date().getFullYear();
-                const maxDate = new Date(safeYear, monthIndex + 1, 0).getDate();
-                const safeDate = Number.isInteger(date) && date > 0 ? Math.min(date, maxDate) : 1;
-                const d = new Date(safeYear, monthIndex, safeDate);
-                return {
-                    day: days[d.getDay()],
-                    date: safeDate,
-                    monthIndex,
-                    month: months[monthIndex],
-                    year: safeYear,
-                    dateKey: `${safeYear}-${pad(monthIndex + 1)}-${pad(safeDate)}`
-                };
-            };
-
-            const fileNameFor = info => `InputData_${info.day}_${info.date}_${info.month}_${info.year}.json`;
-            const rowsOf = data => Array.isArray(data?.InputData) ? data.InputData : [];
-
-            const dir = await getRekapDir();
-            const entries = await listJsonFiles(dir);
-            const inputEntries = entries.filter(entry => /^InputData_.+\.json$/i.test(entry.name));
-            const newInfo = dateInfo(item);
-            const oldInfoSafe = oldInfo || dateInfo(item);
-            const oldName = fileNameFor(oldInfoSafe);
-            const newName = fileNameFor(newInfo);
-
-            let source = null;
-            let target = null;
-
-            for (const entry of inputEntries) {
-                if (entry.name.toLowerCase() === newName.toLowerCase()) {
-                    try { target = { entry, data: await readJson(entry.handle) }; } catch (_) {}
-                }
-                try {
-                    const data = await readJson(entry.handle);
-                    if (rowsOf(data).some(row => String(row?.id ?? '') === String(item?.id ?? ''))) {
-                        source = { entry, data };
-                    }
-                } catch (_) {}
+            window.__rekapinyuLocalRekapData = payload;
+            if (typeof window.__rekapinyuSaveRekapCloud !== 'function') {
+                throw new Error('Penyimpanan History Firestore belum tersedia.');
             }
-
-            if (!source) {
-                const oldEntry = inputEntries.find(entry => entry.name.toLowerCase() === oldName.toLowerCase());
-                if (oldEntry) source = { entry: oldEntry, data: await readJson(oldEntry.handle) };
-            }
-
-            if (!source) throw new Error('Data History tidak ditemukan di file InputData pada folder Rekap.');
-
-            const updatedItem = {
-                ...item,
-                day: newInfo.day,
-                date: newInfo.date,
-                monthIndex: newInfo.monthIndex,
-                month: newInfo.month,
-                year: newInfo.year,
-                dateKey: newInfo.dateKey
-            };
-
-            /* EDIT NOMINAL: file sumber tetap sama. */
-            if (source.entry.name.toLowerCase() === newName.toLowerCase()) {
-                const updatedRows = rowsOf(source.data).map(row =>
-                    String(row?.id ?? '') === String(updatedItem?.id ?? '') ? updatedItem : row
-                );
-                await writeJson(source.entry.handle, {
-                    ...source.data,
-                    Rekap_hari: newInfo.day,
-                    Tanggal: newInfo.date,
-                    Bulan: newInfo.month,
-                    Tahun: newInfo.year,
-                    InputData: updatedRows
-                });
-                return true;
-            }
-
-            /* EDIT TANGGAL: hapus item dari file lama. */
-            const remainingRows = rowsOf(source.data).filter(row =>
-                String(row?.id ?? '') !== String(updatedItem?.id ?? '')
-            );
-            await writeJson(source.entry.handle, {
-                ...source.data,
-                InputData: remainingRows
-            });
-
-            /* EDIT TANGGAL: masukkan item ke file tanggal baru. */
-            let targetHandle = target?.entry?.handle || null;
-            let targetData = target?.data || null;
-
-            if (!targetHandle) {
-                targetHandle = await dir.getFileHandle(newName, { create: true });
-                targetData = {
-                    Rekap_hari: newInfo.day,
-                    Tanggal: newInfo.date,
-                    Bulan: newInfo.month,
-                    Tahun: newInfo.year,
-                    InputData: [],
-                    Pengeluaran: [],
-                    Kasbon: []
-                };
-            }
-
-            const targetRows = rowsOf(targetData).filter(row =>
-                String(row?.id ?? '') !== String(updatedItem?.id ?? '')
-            );
-
-            await writeJson(targetHandle, {
-                ...targetData,
-                Rekap_hari: newInfo.day,
-                Tanggal: newInfo.date,
-                Bulan: newInfo.month,
-                Tahun: newInfo.year,
-                InputData: [...targetRows, updatedItem]
-            });
-
+            await window.__rekapinyuSaveRekapCloud(payload);
             return true;
         }
 
@@ -7873,12 +7716,8 @@ function updateUserAvatarUI() {
     }
   }
 
-  async function readJsonHandle(handle){
-    const file=await handle.getFile();
-    const raw=await file.text();
-    const data=JSON.parse(raw);
-    if(!data || typeof data!=='object')throw new Error('Format JSON Rekapinyu tidak valid.');
-    return data;
+  async function readJsonHandle(_handle){
+    throw new Error('Pembacaan file JSON lokal dinonaktifkan. Data operasional dibaca dari Firestore.');
   }
 
   function mergeUnique(target,items){
@@ -8045,8 +7884,9 @@ function updateUserAvatarUI() {
       }catch(err){console.warn(`Rekapinyu: subfolder ${field} tidak dapat dibaca.`,err);}
     }
 
-    pengeluaranData=Array.from(pengeluaranMap.values()).sort(sortNewest);
-    kasbonData=Array.from(kasbonMap.values()).sort(sortNewest);
+    const operationalCloudDoc=window.__rekapinyuFirestoreRekap||window.__rekapinyuLocalRekapData||{};
+    pengeluaranData=normalizeLoadedArray(operationalCloudDoc.Pengeluaran).sort(sortNewest);
+    kasbonData=normalizeLoadedArray(operationalCloudDoc.Kasbon).sort(sortNewest);
 
     syncBackupFromHistory();
     window.__rekapinyuDataLaporanBulanan=
@@ -8115,21 +7955,10 @@ function updateUserAvatarUI() {
         Tahun:info.year,
         InputData:[]
       };
-      try{
-        handle=await dir.getFileHandle(targetName,{create:false});
-        const existing=await readJsonHandle(handle);
-        if(existing && typeof existing==='object' && !Array.isArray(existing)){
-          payload={...existing};
-          payload.Rekap_hari=info.day;
-          payload.Tanggal=info.date;
-          payload.Bulan=info.month;
-          payload.Tahun=info.year;
-          payload.InputData=normalizeLoadedArray(existing.InputData||existing.inputData);
-        }
-      }catch(err){
-        if(err?.name!=='NotFoundError')throw err;
-        handle=await dir.getFileHandle(targetName,{create:true});
-      }
+      // Tidak membaca file JSON lama. Gunakan data yang sudah berada di memori
+      // dari listener Firestore agar file lokal (bila masih ditulis) tidak menjadi sumber data.
+      handle=await dir.getFileHandle(targetName,{create:true});
+      payload.InputData=normalizeLoadedArray(historyData);
       const rows=mergeUnique(payload.InputData,[entry]);
       payload.InputData=rows;
       if(!handle)handle=await dir.getFileHandle(targetName,{create:true});
@@ -10017,89 +9846,8 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     }
 
     async function importHistoryBackupFromJson() {
-        try {
-            const dir = await window.__rekapinyuGetDataSubdirectory?.('Input Data');
-            if (!dir) throw new Error('Subfolder Input Data tidak ditemukan. Pilih folder toko di Menu Produk Kasir terlebih dahulu.');
-            if (!('showOpenFilePicker' in window)) throw new Error('Browser ini belum mendukung pemilihan file langsung dari folder Data/Rekap. Gunakan Chrome/Edge terbaru.');
-            const picked = await window.showOpenFilePicker({multiple:false,startIn:dir,types:[{description:'Rekapinyu History JSON (BackupHistory / InputData)',accept:{'application/json':['.json']}}]});
-            const handle = picked?.[0];
-            if (!handle) return;
-            const file = await handle.getFile();
-            const fileName = String(file.name || '');
-            if (!/^(?:BackupHistory|InputData)_.+\.json$/i.test(fileName)) throw new Error('File ditolak. Pilih file BackupHistory_hari_tanggal_bulan_tahun.json atau InputData_hari_tanggal_bulan_Tahun.json.');
-            const text = await file.text();
-            if (!text.trim()) throw new Error('File JSON kosong.');
-            let payload;
-            try { payload = JSON.parse(text); } catch (_) { throw new Error('File yang dipilih bukan JSON yang valid.'); }
-            const isBackup = /^BackupHistory_.+\.json$/i.test(fileName);
-            const isInputData = /^InputData_.+\.json$/i.test(fileName);
-            let sourceItems = [];
-            if (isBackup) {
-                if (payload && Array.isArray(payload.history)) sourceItems = payload.history;
-                else if (payload && Array.isArray(payload.History)) sourceItems = payload.History;
-                else if (payload && Array.isArray(payload.data)) sourceItems = payload.data;
-                else if (Array.isArray(payload)) sourceItems = payload;
-                else throw new Error('File BackupHistory harus berisi array history, History, data, atau array JSON langsung.');
-            } else if (isInputData) {
-                if (Array.isArray(payload?.InputData)) sourceItems = payload.InputData;
-                else if (Array.isArray(payload?.inputData)) sourceItems = payload.inputData;
-                else if (Array.isArray(payload?.data)) sourceItems = payload.data;
-                else if (Array.isArray(payload?.records)) sourceItems = payload.records;
-                else if (Array.isArray(payload?.items)) sourceItems = payload.items;
-                else if (Array.isArray(payload?.rekap)) sourceItems = payload.rekap;
-                else if (Array.isArray(payload)) sourceItems = payload;
-                else if (payload && typeof payload === 'object' && Object.values(payload).some(value => value && typeof value === 'object' && !Array.isArray(value))) sourceItems = Object.values(payload).filter(value => value && typeof value === 'object' && !Array.isArray(value));
-                else throw new Error('File InputData tidak berisi data yang dapat dibaca.');
-            }
-            // Jika record InputData tidak menyimpan tanggal lengkap, gunakan metadata tanggal dari nama file.
-            const nameMatch = fileName.match(/^(?:BackupHistory|InputData)_([^_]+)_(\d{1,2})_([^_]+)_(\d{4})\.json$/i);
-            const fileDay = nameMatch?.[1] || '';
-            const fileDate = nameMatch ? Number(nameMatch[2]) : 0;
-            const fileMonth = nameMatch ? monthNames.find(m => m.toLowerCase() === nameMatch[3].toLowerCase()) : '';
-            const fileYear = nameMatch ? Number(nameMatch[4]) : 0;
-            const enriched = sourceItems.map(item => {
-                if (!item || typeof item !== 'object') return item;
-                const copy = {...item};
-                if (!(copy.date ?? copy.Tanggal ?? copy.tanggal) && fileDate) copy.date = fileDate;
-                if (!(copy.month ?? copy.Bulan ?? copy.bulan) && fileMonth) copy.month = fileMonth;
-                if (!(copy.year ?? copy.Tahun ?? copy.tahun) && fileYear) copy.year = fileYear;
-                if (!(copy.day ?? copy.Rekap_hari ?? copy.Hari ?? copy.hari) && fileDay) copy.day = fileDay;
-                return copy;
-            });
-            const imported = enriched.map(normalizeImportedHistoryItem).filter(Boolean).sort(sortHistoryChronological);
-            if (!imported.length) throw new Error(`File ${isBackup ? 'BackupHistory' : 'InputData'} tidak berisi data History yang valid atau field tanggal/nominal tidak dikenali.`);
-            const merged = new Map();
-            (Array.isArray(historyData) ? historyData : []).forEach(item => { const key = String(item?.id ?? '').trim() || JSON.stringify(item); merged.set(key, item); });
-            imported.forEach(item => { const key = String(item?.id ?? '').trim() || JSON.stringify(item); merged.set(key, item); });
-            historyData = Array.from(merged.values()).sort(sortHistoryChronological);
-            window.__rekapinyuHasLocalHistoryFiles = true;
-            syncBackupFromHistory();
-            if (typeof window.__rekapinyuSaveLocalRekap === 'function') {
-                const saved = await window.__rekapinyuSaveLocalRekap();
-                if (saved === false) throw new Error('Data berhasil diimport tetapi gagal disimpan ke folder Data/Rekap.');
-            }
-
-            /* IMPORT JSON -> FIRESTORE Rekap.InputData.
-               Jalankan setelah historyData berisi hasil impor agar fungsi sinkronisasi
-               menulis data terbaru, bukan snapshot lama. Jangan laporkan sukses cloud
-               bila listener/auth Firestore belum siap atau proses tulis gagal. */
-            if (typeof window.__rekapinyuSaveRekapCloud !== 'function') {
-                throw new Error('Data lokal berhasil diimport, tetapi fungsi sinkronisasi Firestore tidak tersedia.');
-            }
-            const cloudSaved = await window.__rekapinyuSaveRekapCloud({
-                ...(window.__rekapinyuLocalRekapData || window.__rekapinyuFirestoreRekap || {}),
-                InputData: historyData
-            });
-            if (cloudSaved === false) {
-                throw new Error('Data lokal berhasil diimport, tetapi Firestore belum siap atau gagal menyimpan. Pastikan akun sudah login dan koneksi Firestore aktif, lalu impor ulang.');
-            }
-            populateHistoryFilters();
-            renderHistory();
-            showModal('Import Berhasil', `${imported.length} data History dari ${isBackup ? 'BackupHistory' : 'InputData'} berhasil diimport.`);
-        } catch (error) {
-            if (error?.name === 'AbortError') return;
-            showModal('Import Gagal', error?.message || 'File BackupHistory/InputData tidak dapat diimport.', 'fa-solid fa-circle-xmark text-rose-600');
-        }
+        showModal('Import Dinonaktifkan', 'Pembacaan file JSON lokal sudah dinonaktifkan. Gunakan data History yang tersinkron melalui Firestore.');
+        return false;
     }
 
     function bindHistoryIo() {
@@ -11119,106 +10867,8 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
   window.__rekapinyuDeleteProdukKasirJson=deleteProdukKasirJson;
   window.__rekapinyuGetTargetDirectory=getPhotoDirectoryQuiet;
 
-  /* Pembaca bersama: menggabungkan tiga file sumber menjadi satu produk per nama+satuan. */
-  window.__rekapinyuReadProdukKasirJsonFolder=async function(rootDir){
-    if(!rootDir)return [];
-    const merged=new Map();
-    const cleanCodes=value=>Array.isArray(value)?[...new Set(value.map(code=>String(code||'').trim()).filter(Boolean))]:[];
-    const detectSource=(raw,fileName)=>{
-      const value=String(raw?.jenis_stok||raw?.stock_source||raw?.source_type||'').trim().toLowerCase();
-      if(value==='manual')return 'Manual';
-      if(value==='ecer')return 'Ecer';
-      if(value==='barcode')return 'Barcode';
-      const match=String(fileName||'').match(/_(Manual|Ecer|Barcode)\.json$/i);
-      return match?match[1][0].toUpperCase()+match[1].slice(1).toLowerCase():'';
-    };
-    function mergeRow(row,sourceType){
-      if(!row||typeof row!=='object')return;
-      const name=String(row.name??row.nama_produk??'').trim();
-      if(!name)return;
-      const unit=String(row.unit??row.satuan??row.nama_satuan??'Bungkus').trim()||'Bungkus';
-      const key=name.toLocaleLowerCase('id')+'::'+unit.toLocaleLowerCase('id');
-      let item=merged.get(key);
-      if(!item){
-        item={id:String(row.id||('folder_'+produkKasirJsonBaseName(name)+'__'+produkKasirJsonBaseName(unit))),name,unit,category:'Lainnya',cost:0,grosir:0,price:0,manualStock:0,ecerStock:0,barcodes:[],barcodeStocks:[],barcodeStock:0,stock:0,photoFileName:'',photo:'',_sources:{manual:false,ecer:false,barcode:false}};
-        merged.set(key,item);
-      }
-      if(row.id)item.id=String(row.id);
-      if(row.category!==undefined||row.kategori!==undefined)item.category=String(row.category??row.kategori??item.category??'Lainnya');
-      if(row.cost!==undefined||row.harga_hpp!==undefined||row.grosir!==undefined){item.cost=Number(row.cost??row.harga_hpp??row.grosir)||0;item.grosir=Number(row.grosir??row.harga_hpp??row.cost)||0;}
-      if(row.price!==undefined||row.harga_jual!==undefined)item.price=Number(row.price??row.harga_jual)||0;
-      if(row.photoFileName!==undefined||row.nama_file_foto!==undefined)item.photoFileName=String(row.photoFileName??row.nama_file_foto??'').trim();
-      const rowSources=String(row.jenis_stok||sourceType||'').trim().toLowerCase();
-      const manualValue=row.manualStock??row.stok_input_manual??row.stockManual??row.Stok;
-      const ecerValue=row.ecerStock??row.stok_ecer??row.pcsStock??row.stok_pcs??row.Stok;
-      if(rowSources==='manual'){
-        if(manualValue!==undefined)item.manualStock=Math.max(0,Number(manualValue)||0);
-        item._sources.manual=true;
-      }else if(rowSources==='ecer'){
-        if(ecerValue!==undefined)item.ecerStock=Math.max(0,Number(ecerValue)||0);
-        item._sources.ecer=true;
-      }else if(rowSources==='barcode'){
-        const codes=cleanCodes(row.barcodes??row.barcode_aktif);
-        const savedRows=Array.isArray(row.barcodeStocks)?row.barcodeStocks:(Array.isArray(row.barcode_stocks)?row.barcode_stocks:[]);
-        const allCodes=[...new Set([...codes,...savedRows.map(entry=>String(entry?.code||'').trim()).filter(Boolean)])];
-        const legacyStock=Math.max(0,Number(row.barcodeStock??row.stok_barcode_aktif??row.Stok??row.stok??allCodes.length)||0);
-        item.barcodes=allCodes;
-        item.barcodeStocks=allCodes.map((code,index)=>{const saved=savedRows.find(entry=>String(entry?.code||'').trim()===code);return {code,stock:Math.max(0,Number(saved?.stock??(savedRows.length?0:(index===0?legacyStock:0)))||0)}});
-        item.barcodeStock=item.barcodeStocks.reduce((sum,entry)=>sum+entry.stock,0);
-        item._sources.barcode=true;
-      }else{
-        if(!item._sources.manual&&manualValue!==undefined)item.manualStock=Math.max(0,Number(manualValue)||0);
-        if(!item._sources.ecer&&ecerValue!==undefined)item.ecerStock=Math.max(0,Number(ecerValue)||0);
-        const hasBarcode=Array.isArray(row.barcodes)||Array.isArray(row.barcode_aktif)||Array.isArray(row.barcodeStocks)||Array.isArray(row.barcode_stocks)||row.barcode!==undefined||row.barcodeStock!==undefined||row.stok_barcode_aktif!==undefined;
-        if(!item._sources.barcode&&hasBarcode){
-          const codes=cleanCodes(row.barcodes??row.barcode_aktif??(row.barcode?[row.barcode]:[]));
-          const savedRows=Array.isArray(row.barcodeStocks)?row.barcodeStocks:(Array.isArray(row.barcode_stocks)?row.barcode_stocks:[]);
-          const allCodes=[...new Set([...codes,...savedRows.map(entry=>String(entry?.code||'').trim()).filter(Boolean)])];
-          const legacyStock=Math.max(0,Number(row.barcodeStock??row.stok_barcode_aktif??allCodes.length)||0);
-          item.barcodes=allCodes;
-          item.barcodeStocks=allCodes.map((code,index)=>{const saved=savedRows.find(entry=>String(entry?.code||'').trim()===code);return {code,stock:Math.max(0,Number(saved?.stock??(savedRows.length?0:(index===0?legacyStock:0)))||0)}});
-          item.barcodeStock=item.barcodeStocks.reduce((sum,entry)=>sum+entry.stock,0);
-        }
-      }
-    }
-    async function walk(currentDir){
-      try{
-        for await(const [entryName,entry] of currentDir.entries()){
-          if(entry?.kind==='directory'){await walk(entry);continue;}
-          if(entry?.kind!=='file'||!/^[^/\\]+\.json$/i.test(String(entryName||''))||/^BackupProduk_[^/\\]*\.json$/i.test(String(entryName||'')))continue;
-          try{
-            const raw=JSON.parse(await (await entry.getFile()).text());
-            let rows=[];
-            if(Array.isArray(raw?.products))rows=raw.products;
-            else if(Array.isArray(raw?.ProdukKasir))rows=raw.ProdukKasir;
-            else if(raw?.nama_produk||raw?.name)rows=[raw];
-            else if(Array.isArray(raw))rows=raw;
-            if(!rows.length)continue;
-            const sourceType=detectSource(raw,entryName);
-            for(const row of rows){
-              if(!row||typeof row!=='object')continue;
-              const looksLikeProduct=Object.prototype.hasOwnProperty.call(row,'nama_produk')||Object.prototype.hasOwnProperty.call(row,'harga_hpp')||Object.prototype.hasOwnProperty.call(row,'harga_jual')||Object.prototype.hasOwnProperty.call(row,'stok_barcode_aktif')||Object.prototype.hasOwnProperty.call(row,'stok_input_manual')||Object.prototype.hasOwnProperty.call(row,'stok_ecer')||Object.prototype.hasOwnProperty.call(row,'barcode_aktif')||Object.prototype.hasOwnProperty.call(row,'photoFileName')||Object.prototype.hasOwnProperty.call(row,'nama_file_foto')||Object.prototype.hasOwnProperty.call(row,'manualStock')||Object.prototype.hasOwnProperty.call(row,'barcodeStock')||Object.prototype.hasOwnProperty.call(row,'barcode_stocks')||Object.prototype.hasOwnProperty.call(row,'barcodeStocks');
-              if(!looksLikeProduct)continue;
-              mergeRow(row,sourceType);
-            }
-          }catch(_){}
-        }
-      }catch(_){}
-    }
-    await walk(rootDir);
-    return [...merged.values()].map(item=>{
-      const result={...item};
-      delete result._sources;
-      result.barcodes=cleanCodes(result.barcodes);
-      result.barcodeStocks=Array.isArray(result.barcodeStocks)?result.barcodeStocks:[];
-      result.barcodeStock=result.barcodeStocks.reduce((sum,row)=>sum+Math.max(0,Number(row?.stock)||0),0);
-      result.barcode=result.barcodes[0]||'';
-      result.manualStock=Math.max(0,Number(result.manualStock)||0);
-      result.ecerStock=Math.max(0,Number(result.ecerStock)||0);
-      result.stock=result.manualStock+result.ecerStock+result.barcodeStock;
-      return result;
-    });
-  };
+  /* Data produk hanya berasal dari listener Firestore. Folder lokal tetap dipakai khusus foto. */
+  window.__rekapinyuReadProdukKasirJsonFolder=async function(_rootDir){ return []; };
 
   async function scanMissingPhotos(){
     /* Hanya membaca ulang folder target. Tidak menghapus/mengubah data ProdukKasir. */
@@ -11232,10 +10882,8 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
   }
 
   async function loadProdukKasirJsonFromFolder(){
-    const dir=await window.__rekapinyuGetDataSubdirectory?.('Produk Kasir');
-    if(!dir)return [];
-    const loaded=await window.__rekapinyuReadProdukKasirJsonFolder?.(dir)||[];
-    return loaded.map(normalizeProduct);
+    // Tidak membaca file JSON produk; metadata foto dicocokkan langsung dari folder foto lokal.
+    return [];
   }
 
   async function saveProductsCloud(){
@@ -11706,51 +11354,8 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
    * Membaca hanya file JSON backup Produk Kasir, mengganti daftar produk dengan isi backup,
    * lalu menyimpannya kembali melalui jalur penyimpanan Produk Kasir yang sudah ada.
    */
-  async function importProducts(file){
-    try{
-      const dir=await requirePhotoDirectory();
-      if(!file && 'showOpenFilePicker' in window){
-        const handles=await window.showOpenFilePicker({
-          multiple:false,
-          types:[{description:'Backup Produk Kasir (JSON)',accept:{'application/json':['.json']}}],
-          excludeAcceptAllOption:true,
-          startIn:dir
-        });
-        if(!handles?.length)return;
-        file=await handles[0].getFile();
-      }
-      if(!file){
-        const input=$('pk3-import-file');
-        if(!input)throw new Error('Pemilih file JSON tidak tersedia.');
-        input.value='';
-        input.accept='.json,application/json';
-        input.click();
-        return;
-      }
-      if(!/^BackupProduk_.*\.json$/i.test(String(file.name||'')))
-        throw new Error('Pilih file backup Produk Kasir bernama BackupProduk_*.json dari subfolder Produk Kasir.');
-      const raw=String(await file.text()).trim();
-      if(!raw)throw new Error('File backup kosong.');
-      const parsed=JSON.parse(raw);
-      const source=Array.isArray(parsed?.products)
-        ?parsed.products
-        :(Array.isArray(parsed?.ProdukKasir)?parsed.ProdukKasir:(Array.isArray(parsed)?parsed:null));
-      if(!Array.isArray(source)||!source.length)throw new Error('File backup tidak berisi daftar produk.');
-      const imported=source
-        .map((product,index)=>normalizeProduct({...product,id:String(product?.id||uid()+'_'+index)}))
-        .filter(product=>product.name);
-      if(!imported.length)throw new Error('Tidak ada data produk yang valid pada file backup.');
-      products=imported;
-      await write();
-      render();
-      try{window.__initKasirViews?.()}catch(_){}
-      if(typeof showModal==='function')showModal('Import Berhasil',`${imported.length} produk berhasil diimport dari file backup subfolder Produk Kasir.`);
-    }catch(err){
-      if(err?.name!=='AbortError'&&typeof showModal==='function')
-        showModal('Import Gagal',err?.message||'File backup produk tidak dapat dibaca.');
-    }finally{
-      if($('pk3-import-file'))$('pk3-import-file').value='';
-    }
+  async function importProducts(_file){
+    if(typeof showModal==='function')showModal('Import Dinonaktifkan','Pembacaan file JSON lokal sudah dinonaktifkan. Data produk dikelola melalui Firestore.');
   }
 
   function bind(){
@@ -12610,12 +12215,8 @@ async function initKasirViews(){
     const dir=await window.__rekapinyuGetDataSubdirectory?.('Transaksi Kasir'); if(!dir)return false;
     const now=Date.now(),info=kasirJsonDateInfo(now);
     const memoryTx=Array.isArray(kasirTransactions)?kasirTransactions:[];
-    let fileTx=[];
-    try{
-      const existingHandle=await dir.getFileHandle(info.fileName,{create:false});
-      const existingRaw=JSON.parse(await (await existingHandle.getFile()).text());
-      if(Array.isArray(existingRaw?.TransaksiKasir))fileTx=existingRaw.TransaksiKasir.filter(x=>x&&typeof x==='object');
-    }catch(_){/* file harian belum ada */}
+    // Tidak membaca file JSON transaksi lama; gunakan cache transaksi Firestore.
+    const fileTx=[];
     const candidates=[...fileTx,...memoryTx];
     if(transactionToGuarantee&&typeof transactionToGuarantee==='object')candidates.push(transactionToGuarantee);
     const seen=new Set(),merged=[];
@@ -12746,12 +12347,10 @@ async function initKasirViews(){
       const months=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
       const transactionFileName=`TransaksiKasir_${days[now.getDay()]}_${now.getDate()}_${months[now.getMonth()]}_${now.getFullYear()}.json`;
       const transactionFile=await transaksiDir.getFileHandle(transactionFileName,{create:true});
-      let dailyTransactions=[];
-      try{
-        const previous=JSON.parse(await (await transactionFile.getFile()).text());
-        if(Array.isArray(previous?.TransaksiKasir))dailyTransactions=previous.TransaksiKasir;
-        else if(Array.isArray(previous))dailyTransactions=previous;
-      }catch(_){dailyTransactions=[];}
+      // Riwayat harian berasal dari cache/listener Firestore, bukan membaca JSON lokal.
+      const dailyTransactions=Array.isArray(kasirTransactions)?kasirTransactions.filter(item=>{
+        const date=transactionDate(item);return date&&date.getFullYear()===now.getFullYear()&&date.getMonth()===now.getMonth()&&date.getDate()===now.getDate();
+      }):[];
       const transactionMap=new Map(dailyTransactions.map(item=>[String(item?.id??''),item]));
       transactionMap.set(String(transaction.id),transaction);
       const transactionPayload={Rekap_hari:days[now.getDay()],Tanggal:now.getDate(),Bulan:months[now.getMonth()],Tahun:now.getFullYear(),TransaksiKasir:[...transactionMap.values()]};
@@ -14321,48 +13920,15 @@ async function initKasirViews(){
   }
 
   async function scanKasirJson(){
-    const root=await currentKasirDirectory();
-    const files=[];
-    async function walk(dir,path=''){
-      for await(const [name,entry] of dir.entries()){
-        const entryPath=path?`${path}/${name}`:String(name);
-        if(entry?.kind==='directory'){
-          await walk(entry,entryPath);
-          continue;
-        }
-        if(entry?.kind!=='file'||!String(name).toLowerCase().endsWith('.json'))continue;
-        files.push({name:String(name),path:entryPath,handle:entry});
-      }
-    }
-    await walk(root);
-
-    const byKey=new Map();
-    for(const entry of files){
-      try{
-        const file=await entry.handle.getFile();
-        const raw=JSON.parse(await file.text());
-        const rows=extractTransactions(raw);
-        for(const row of rows){
-          const key=transactionKey(row);
-          const modified=Number(file.lastModified||0);
-          const previous=byKey.get(key);
-          /* File dengan waktu modifikasi lebih baru menjadi versi yang dipakai. */
-          if(!previous||modified>=previous.modified){
-            byKey.set(key,{tx:row,modified,path:entry.path});
-          }
-        }
-      }catch(error){
-        console.warn('Rekapinyu: file JSON Transaksi Kasir dilewati karena tidak valid.',entry.path,error);
-      }
-    }
-
-    const rows=Array.from(byKey.values()).map(item=>item.tx);
-    rows.sort((a,b)=>{
+    // Nama fungsi dipertahankan untuk kompatibilitas; tidak lagi membaca folder/file JSON.
+    const rows=Array.isArray(window.__rekapinyuTransaksiKasirFirestoreRows)
+      ?window.__rekapinyuTransaksiKasirFirestoreRows
+      :(Array.isArray(kasirTransactions)?kasirTransactions:[]);
+    return [...rows].sort((a,b)=>{
       const da=transactionDate(a)?.getTime()||Number(a?.id)||0;
       const db=transactionDate(b)?.getTime()||Number(b?.id)||0;
       return db-da;
     });
-    return rows;
   }
 
   function makeDailyReports(source){
