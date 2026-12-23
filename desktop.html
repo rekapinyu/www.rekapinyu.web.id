@@ -8518,7 +8518,7 @@ async function setPenggunaPresence(uid,isOnline){
   return presence;
 }
 function getKasirRef(uid,p){if(refs.kasir?.id===uid)return refs.kasir;refs.kasir=directRef(COLLECTION.KASIR,uid);return refs.kasir;}
-function getTabKasirRef(uid){return doc(db,'Kasir',uid,'TabKasir','Data');}
+function getTabKasirRef(uid){return doc(db,'Kasir',uid,'LaporanKasir','Data','TabKasir','Data');}
 /* Tab scanner dipisahkan dari pengaturan toko agar collection Seting hanya menyimpan konfigurasi. */
 window.__rekapinyuPatchScannerKasirTabCloud=async function(tabId,patch={},options={}){
   const uid=String(auth.currentUser?.uid||cloudUid()||'').trim();
@@ -8979,7 +8979,7 @@ async function migrateLegacyKasirCollections(uid){
   const legacyRef=doc(db,'Kasir',uid),legacySnap=await getDoc(legacyRef);
   if(!legacySnap.exists())return;
   const legacy=legacySnap.data()||{};
-  const settingRef=doc(db,'Seting',uid),tabRef=doc(db,'Kasir',uid,'TabKasir','Data');
+  const settingRef=doc(db,'Seting',uid),tabRef=doc(db,'Kasir',uid,'LaporanKasir','Data','TabKasir','Data');
   const [settingSnap,tabSnap]=await Promise.all([getDoc(settingRef),getDoc(tabRef)]);
   const oldSetting=legacy.Seting&&typeof legacy.Seting==='object'?legacy.Seting:{};
   if(!settingSnap.exists()){
@@ -16476,18 +16476,18 @@ function applyShiftConfig(data){
 }
 function listenOwner(uid){
  [unsubTab,unsubShiftNames,unsubShiftConfig].forEach(fn=>{try{fn?.()}catch{}});unsubTab=unsubShiftNames=unsubShiftConfig=null;ownerUid=uid;
- const tabRef=collection(db,'Kasir',uid,'Karyawan','TAB');
+ const tabRef=collection(db,'Kasir',uid,'LaporanKasir','Data','Karyawan','TAB');
  unsubTab=onSnapshot(tabRef,snap=>{tabRows=snap.docs.map(item=>({id:item.id,name:cleanName(item.data()?.NamaKaryawan??item.data()?.namaKaryawan)})).filter(x=>x.name).sort((a,b)=>a.name.localeCompare(b.name,'id'));renderEmployeeList();updateLegacyNames()},err=>console.error('Listener Karyawan/TAB gagal:',err));
- const shiftNamesRef=collection(db,'Kasir',uid,'Karyawan','SHIFT');
+ const shiftNamesRef=collection(db,'Kasir',uid,'LaporanKasir','Data','Karyawan','SHIFT');
  unsubShiftNames=onSnapshot(shiftNamesRef,snap=>{shiftRows=snap.docs.map(item=>({id:item.id,name:cleanName(item.data()?.NamaKaryawan??item.data()?.namaKaryawan)})).filter(x=>x.name).sort((a,b)=>a.name.localeCompare(b.name,'id'));refreshShiftDatalist()},err=>console.error('Listener Karyawan/SHIFT gagal:',err));
- unsubShiftConfig=onSnapshot(doc(db,'Kasir',uid,'SHIFT','Config'),snap=>{if(snap.exists())applyShiftConfig(snap.data()||{})},err=>console.error('Listener SHIFT gagal:',err));
+ unsubShiftConfig=onSnapshot(doc(db,'Kasir',uid,'LaporanKasir','Data','SHIFT','Config'),snap=>{if(snap.exists())applyShiftConfig(snap.data()||{})},err=>console.error('Listener SHIFT gagal:',err));
  // Migrasi satu kali data lama SettingKaryawan/SettingShift bila koleksi baru belum berisi data.
  setTimeout(async()=>{try{
   if(ownerUid!==uid)return;
   const legacyRoot=window.__rekapinyuSettingData||{};
   const oldNames=Array.isArray(legacyRoot.SettingKaryawan)?legacyRoot.SettingKaryawan.map(cleanName).filter(Boolean):[];
-  if(!tabRows.length&&oldNames.length){const batch=writeBatch(db);batch.set(doc(db,'Kasir',uid),'Karyawan',{uid,updatedAt:serverTimestamp()},{merge:true});for(const name of [...new Set(oldNames.map(x=>x))]){const id=keyFor(name),payload={NamaKaryawan:name,createdAt:serverTimestamp(),updatedAt:serverTimestamp()};batch.set(doc(db,'Kasir',uid,'Karyawan','TAB',id),payload,{merge:true});batch.set(doc(db,'Kasir',uid,'Karyawan','SHIFT',id),payload,{merge:true})}await batch.commit()}
-  const shiftRef=doc(db,'Kasir',uid,'SHIFT','Config'),shiftSnap=await getDoc(shiftRef);
+  if(!tabRows.length&&oldNames.length){const batch=writeBatch(db);batch.set(doc(db,'Kasir',uid),'Karyawan',{uid,updatedAt:serverTimestamp()},{merge:true});for(const name of [...new Set(oldNames.map(x=>x))]){const id=keyFor(name),payload={NamaKaryawan:name,createdAt:serverTimestamp(),updatedAt:serverTimestamp()};batch.set(doc(db,'Kasir',uid,'Karyawan','TAB',id),payload,{merge:true});batch.set(doc(db,'Kasir',uid,'LaporanKasir','Data','Karyawan','SHIFT',id),payload,{merge:true})}await batch.commit()}
+  const shiftRef=doc(db,'Kasir',uid,'LaporanKasir','Data','SHIFT','Config'),shiftSnap=await getDoc(shiftRef);
   if(!shiftSnap.exists()){const legacy=legacyRoot.SettingShift||{};const a=legacy.shift1||{},b=legacy.shift2||{};if(a.employee||a.start||a.end||b.employee||b.start||b.end)await setDoc(shiftRef,{SHIFT1:{NamaKaryawan:cleanName(a.employee),JamMulai:a.start||'06:00',JamSelesai:a.end||'14:00'},SHIFT2:{NamaKaryawan:cleanName(b.employee),JamMulai:b.start||'14:00',JamSelesai:b.end||'22:00'},ownerUid:uid,updatedAt:serverTimestamp()},{merge:true})}
  }catch(error){console.warn('Migrasi data karyawan/SHIFT lama belum berhasil:',error)}},2200);
 }
@@ -16496,7 +16496,7 @@ async function addEmployee(){
  if(!ownerUid)throw new Error('Akun Firebase belum siap. Login kembali lalu coba lagi.');
  const input=$('settings-employee-name'),name=cleanName(input?.value);if(!name){input?.focus();return}
  if(tabRows.some(x=>norm(x.name)===norm(name)))throw new Error('Nama karyawan sudah terdaftar.');
- const id=keyFor(name),parent=doc(db,'Kasir',ownerUid),'Karyawan',tabRef=doc(db,'Kasir',ownerUid,'Karyawan','TAB',id),shiftRef=doc(db,'Kasir',ownerUid,'Karyawan','SHIFT',id),batch=writeBatch(db);
+ const id=keyFor(name),parent=doc(db,'Kasir',ownerUid),'Karyawan',tabRef=doc(db,'Kasir',ownerUid,'LaporanKasir','Data','Karyawan','TAB',id),shiftRef=doc(db,'Kasir',ownerUid,'LaporanKasir','Data','Karyawan','SHIFT',id),batch=writeBatch(db);
  batch.set(parent,{uid:ownerUid,updatedAt:serverTimestamp()},{merge:true});
  const payload={NamaKaryawan:name,updatedAt:serverTimestamp(),createdAt:serverTimestamp()};batch.set(tabRef,payload,{merge:true});batch.set(shiftRef,payload,{merge:true});await batch.commit();if(input)input.value='';
 }
@@ -16504,8 +16504,8 @@ async function removeEmployee(id){
  if(window.__rekapinyuActiveProfileMode==='Karyawan')return;
  if(!ownerUid||!id)return;
  const row=tabRows.find(item=>item.id===id),removedName=norm(row?.name||'');
- const shiftRef=doc(db,'Kasir',ownerUid,'SHIFT','Config'),shiftSnap=await getDoc(shiftRef),shiftData=shiftSnap.exists()?shiftSnap.data()||{}:{};
- const batch=writeBatch(db);batch.delete(doc(db,'Kasir',ownerUid,'Karyawan','TAB',id));batch.delete(doc(db,'Kasir',ownerUid,'Karyawan','SHIFT',id));
+ const shiftRef=doc(db,'Kasir',ownerUid,'LaporanKasir','Data','SHIFT','Config'),shiftSnap=await getDoc(shiftRef),shiftData=shiftSnap.exists()?shiftSnap.data()||{}:{};
+ const batch=writeBatch(db);batch.delete(doc(db,'Kasir',ownerUid,'LaporanKasir','Data','Karyawan','TAB',id));batch.delete(doc(db,'Kasir',ownerUid,'LaporanKasir','Data','Karyawan','SHIFT',id));
  if(removedName){const a=shiftData.SHIFT1||{},b=shiftData.SHIFT2||{};let changed=false;const next={...shiftData};if(norm(a.NamaKaryawan??a.employee??'')===removedName){next.SHIFT1={...a,NamaKaryawan:''};changed=true}if(norm(b.NamaKaryawan??b.employee??'')===removedName){next.SHIFT2={...b,NamaKaryawan:''};changed=true}if(changed){next.updatedAt=serverTimestamp();batch.set(shiftRef,next,{merge:true})}}
  await batch.commit();
 }
@@ -16517,7 +16517,7 @@ async function saveShiftConfig(){
   SHIFT2:{NamaKaryawan:cleanName($('shift-2-employee')?.value),JamMulai:$('shift-2-start')?.value||'14:00',JamSelesai:$('shift-2-end')?.value||'22:00'},
   updatedAt:serverTimestamp(),ownerUid
  };
- await setDoc(doc(db,'Kasir',ownerUid,'SHIFT','Config'),payload,{merge:true});
+ await setDoc(doc(db,'Kasir',ownerUid,'LaporanKasir','Data','SHIFT','Config'),payload,{merge:true});
 }
 document.addEventListener('click',async event=>{
  const tab=event.target.closest('[data-settings-shift-tab]');if(tab){const key=tab.dataset.settingsShiftTab;document.querySelectorAll('[data-settings-shift-tab]').forEach(x=>x.classList.toggle('is-active',x===tab));document.querySelectorAll('[data-settings-shift-content]').forEach(x=>x.classList.toggle('is-active',x.dataset.settingsShiftContent===key));if(key==='tab')renderEmployeeList();return}
