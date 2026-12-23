@@ -6607,6 +6607,34 @@ function updateUserAvatarUI() {
          * - Jika file lokal sudah tidak ada, Firestore menjadi fallback.
          * - Tidak ada penggabungan/duplikasi berdasarkan ID antar-file lokal.
          * ========================================================= */
+        /*
+         * HISTORY SORT DESKTOP — harus berada pada scope script utama.
+         * Renderer dan listener Firestore memanggil fungsi ini dari luar
+         * IIFE normalisasi JSON yang memiliki helper sort terpisah.
+         */
+        function sortHistoryChronological(a, b) {
+            const monthNames = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+            const getKey = item => {
+                const year = Number(item?.year ?? item?.Tahun ?? 0) || 0;
+                let monthIndex = item?.monthIndex == null || item.monthIndex === '' ? -1 : Number(item.monthIndex);
+                if (!Number.isInteger(monthIndex) || monthIndex < 0 || monthIndex > 11) {
+                    const monthName = String(item?.month ?? item?.Bulan ?? '').trim().toLowerCase();
+                    monthIndex = monthNames.findIndex(name => name.toLowerCase() === monthName);
+                    if (monthIndex < 0) monthIndex = 0;
+                }
+                const date = Number(item?.date ?? item?.Tanggal ?? 0) || 0;
+                const time = String(item?.time ?? item?.Waktu ?? '00:00').trim();
+                const match = time.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+                const hour = match ? Number(match[1]) || 0 : 0;
+                const minute = match ? Number(match[2]) || 0 : 0;
+                const second = match ? Number(match[3]) || 0 : 0;
+                return new Date(year || 2000, monthIndex, date || 1, hour, minute, second).getTime();
+            };
+            const dateDifference = getKey(a) - getKey(b);
+            if (dateDifference) return dateDifference;
+            return (Number(a?.id ?? a?.ID) || 0) - (Number(b?.id ?? b?.ID) || 0);
+        }
+
         function historyDateKey(item) {
             try {
                 const info = itemDateInfo(item);
@@ -9487,11 +9515,15 @@ function realtime(uid){
     commonAfter();
   },e=>{
     log("realtime Rekap gagal",e);
-    if(window.matchMedia && window.matchMedia('(max-width: 767px)').matches){
-      const container=document.getElementById("history-grid");
-      if(container && document.documentElement.getAttribute("data-mobile-view")==="history"){
-        container.innerHTML='<div class="col-span-full text-center py-10 bg-white rounded-2xl border border-rose-200 text-rose-600"><p class="text-sm font-semibold">Firestore gagal dibaca.</p><p class="text-xs mt-2">Periksa koneksi, izin baca Firestore, dan dokumen Rekap pengguna.</p></div>';
-      }
+    /* Jangan biarkan History desktop terus berputar jika listener ditolak/gagal. */
+    const container=document.getElementById("history-grid");
+    const isHistoryVisible=!!container && (
+      !window.matchMedia || !window.matchMedia('(max-width: 767px)').matches ||
+      document.documentElement.getAttribute("data-mobile-view")==="history"
+    );
+    if(isHistoryVisible){
+      const detail=String(e?.code||e?.message||'Periksa koneksi dan izin baca Firestore.');
+      container.innerHTML='<div class="col-span-full text-center py-10 bg-white rounded-2xl border border-rose-200 text-rose-600"><p class="text-sm font-semibold">Firestore gagal dibaca.</p><p class="text-xs mt-2">'+detail.replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))+'</p></div>';
     }
   }));
 
