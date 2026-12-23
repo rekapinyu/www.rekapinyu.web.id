@@ -11186,6 +11186,10 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     editingId=null;editingGroupVariants=[];editBarcodes=[];editBarcodeStocks={};editPhotoFile=null;editPhotoFileName='';
   }
 
+  function productEditEcerStockValue(item){
+    return Math.max(0,...['ecerStock','stockEcer','stokEcer','stok_ecer','pcsStock','stok_pcs','StokEcer','Stok Ecer','stok ecer'].map(key=>Math.max(0,Number(item?.[key])||0)));
+  }
+
   function loadEditVariant(p){
     if(!p)return;
     editingId=String(p.id);
@@ -11197,7 +11201,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     $('pk3-edit-name').value=p.name||'';
     $('pk3-edit-category').value=CATEGORIES.includes(p.category)?p.category:'Lainnya';
     $('pk3-edit-stock').value=String(Math.max(0,Number(p.manualStock??p.stockManual??p.stok_manual??0)||0));
-    $('pk3-edit-ecer-stock').value=String(Math.max(0,Number(p.ecerStock??p.stok_ecer??p.pcsStock??p.stok_pcs??0)||0));
+    $('pk3-edit-ecer-stock').value=String(productEditEcerStockValue(p));
     $('pk3-edit-cost').value=Number(p.cost??p.grosir)||0;
     $('pk3-edit-price').value=Number(p.price)||0;
     formatNominalInput($('pk3-edit-cost'));formatNominalInput($('pk3-edit-price'));
@@ -11210,6 +11214,10 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
 
   function openEdit(p,variants=[p]){
     editingGroupVariants=Array.isArray(variants)&&variants.length?variants.slice():[p];
+    /* Pilih varian yang benar-benar menyimpan stok Ecer agar nilai awal popup
+       tidak mengambil varian pertama yang stok Ecer-nya nol. Dropdown satuan
+       tetap tersedia untuk membuka dan mengedit varian lainnya. */
+    const defaultVariant=editingGroupVariants.reduce((best,item)=>productEditEcerStockValue(item)>productEditEcerStockValue(best)?item:best,editingGroupVariants[0]||p);
     const select=$('pk3-edit-unit');
     if(select){
       const counts=new Map();
@@ -11225,7 +11233,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
         return `<option value="${escapeHtml(item.id)}">${escapeHtml(label)}</option>`;
       }).join('');
     }
-    loadEditVariant(p);
+    loadEditVariant(defaultVariant);
     const m=$('pk3-edit-modal');
     m.hidden=false;m.setAttribute('aria-hidden','false');
     updateFolderStatus();
@@ -11254,7 +11262,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     const stockBox=(label,value)=>{const d=document.createElement('div');const sm=document.createElement('small');sm.textContent=label;const b=document.createElement('strong');b.textContent=String(value);d.append(sm,b);return d};
     const totalManual=variants.reduce((sum,item)=>sum+Math.max(0,Number(item.manualStock??item.stockManual??item.stok_manual??0)||0),0);
     const totalBarcode=variants.reduce((sum,item)=>sum+Math.max(0,Number(item.barcodeStock??(Array.isArray(item.barcodeStocks)?item.barcodeStocks.reduce((n,row)=>n+(Number(row?.stock)||0),0):0))||0),0);
-    const totalEcer=variants.reduce((sum,item)=>sum+Math.max(0,Number(item.ecerStock??item.stok_ecer??item.pcsStock??item.stok_pcs??0)||0),0);
+    const totalEcer=variants.reduce((sum,item)=>sum+productEditEcerStockValue(item),0);
     stockRow.append(
       stockBox('MANUAL',String(totalManual)),
       stockBox('BARCODE',String(totalBarcode)),
