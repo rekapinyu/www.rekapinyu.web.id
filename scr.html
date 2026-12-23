@@ -1175,54 +1175,57 @@ function hideNameSuggestions(){
  const box=$('nameSuggestions');if(!box)return;
  nameSuggestionRenderToken++;box.classList.add('hidden');box.innerHTML='';
 }
-function selectNameSuggestion(product,selectedSource){
- if(!product||!activeTabId)return;
- const replacing=!!(pendingProduct&&!pendingProduct.sent);
+function buildNameSourceOptions(products){
  const sourceOptions={};
- if(product.hasManual)sourceOptions.manual=makePendingCandidate(product,'manual');
- if(product.hasEcer)sourceOptions.ecer=makePendingCandidate(product,'ecer');
+ for(const source of ['manual','ecer']){
+  const candidates=products.filter(product=>source==='manual'?product.hasManual:product.hasEcer)
+   .map(product=>makePendingCandidate(product,source))
+   .sort((a,b)=>b.available-a.available||b.stock-a.stock);
+  if(candidates.length)sourceOptions[source]=candidates[0];
+ }
+ return sourceOptions;
+}
+function selectNameSuggestion(products,selectedSource){
+ if(!Array.isArray(products))products=[products];
+ if(!products.length||!activeTabId)return;
+ const replacing=!!(pendingProduct&&!pendingProduct.sent);
+ const sourceOptions=buildNameSourceOptions(products);
  const options=Object.values(sourceOptions);
  if(!options.length){setMessage('Produk tidak memiliki data Stok Manual atau Stok Ecer.','error');return}
  const sourcePriority={manual:0,ecer:1};
  options.sort((a,b)=>b.available-a.available||b.stock-a.stock||(sourcePriority[a.stockSource]-sourcePriority[b.stockSource]));
  const info=selectedSource?sourceOptions[selectedSource]:options[0];
  if(!info||info.available<=0){setMessage('Stok '+(selectedSource==='ecer'?'Ecer':'Manual')+' untuk produk ini sedang habis atau sudah dipesan di tab lain.','error');return}
- const rememberedQty=1;
- pendingProduct={...info,sourceOptions,qty:Math.min(rememberedQty,info.available),sent:false,sendId:(window.crypto?.randomUUID?.()||('name-'+Date.now()+'-'+Math.random().toString(36).slice(2,10)))};
+ pendingProduct={...info,sourceOptions,qty:Math.min(1,info.available),sent:false,sendId:(window.crypto?.randomUUID?.()||('name-'+Date.now()+'-'+Math.random().toString(36).slice(2,10)))};
  $('manualProductName').value='';hideNameSuggestions();renderPending();
  setMessage(replacing?'Hasil produk sebelumnya diganti. Atur jumlah lalu tekan KIRIM KE KERANJANG.':'Produk ditemukan. Atur jumlah lalu tekan KIRIM KE KERANJANG.','success');
 }
 async function renderNameSuggestions(value){
  const box=$('nameSuggestions');if(!box)return;
  const query=normalizeProductName(value);const token=++nameSuggestionRenderToken;
- if(!query||!activeTabId){box.classList.add('hidden');box.innerHTML='';return}
- if(!produkKasirReady){box.classList.add('hidden');box.innerHTML='';return}
- const matches=produkKasirRows.filter(product=>
-  (product.hasManual===true||product.hasEcer===true)&&normalizeProductName(product.name).includes(query)
- );
+ if(!query||!activeTabId||!produkKasirReady){box.classList.add('hidden');box.innerHTML='';return}
+ const matches=produkKasirRows.filter(product=>(product.hasManual===true||product.hasEcer===true)&&normalizeProductName(product.name).includes(query));
  if(token!==nameSuggestionRenderToken||normalizeProductName($('manualProductName').value)!==query)return;
- const distinctNames=[...new Set(matches.map(product=>normalizeProductName(product.name)))];
- if(matches.length<2||distinctNames.length<2){box.classList.add('hidden');box.innerHTML='';return}
- matches.sort((a,b)=>a.name.localeCompare(b.name,'id',{sensitivity:'base'})||String(a.unit).localeCompare(String(b.unit),'id'));
- const exactNameCounts=new Map();matches.forEach(product=>{const key=normalizeProductName(product.name);exactNameCounts.set(key,(exactNameCounts.get(key)||0)+1)});
+ const groups=new Map();
+ matches.forEach(product=>{const key=normalizeProductName(product.name);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(product)});
+ if(!groups.size){box.classList.add('hidden');box.innerHTML='';return}
  box.innerHTML='';
- matches.forEach(product=>{
-  const options=catalogCandidates(product).filter(option=>option.stockSource==='manual'||option.stockSource==='ecer');
-  const available=options.reduce((sum,option)=>sum+Math.max(0,Number(option.available)||0),0);
+ [...groups.values()].sort((a,b)=>String(a[0].name).localeCompare(String(b[0].name),'id',{sensitivity:'base'})).forEach(products=>{
+  const options=buildNameSourceOptions(products);
+  const available=Object.values(options).reduce((sum,option)=>sum+Math.max(0,Number(option.available)||0),0);
   const row=document.createElement('div');row.className='suggestion-item';
   const choose=document.createElement('button');choose.type='button';choose.className='suggestion-select';choose.disabled=available<=0;
-  const name=document.createElement('strong');name.textContent=String(product.name||'Produk')+(exactNameCounts.get(normalizeProductName(product.name))>1?' · '+String(product.unit||''):'');
-  const stock=document.createElement('small');stock.textContent='Stok '+String(available)+' '+String(product.unit||'');
-  choose.append(name,stock);choose.addEventListener('click',()=>selectNameSuggestion(product));
+  const name=document.createElement('strong');name.textContent=String(products[0].name||'Produk');
+  const stock=document.createElement('small');stock.textContent='Stok '+String(available)+' '+String(products[0].unit||'');
+  choose.append(name,stock);choose.addEventListener('click',()=>selectNameSuggestion(products));
   const sourceButtons=document.createElement('div');sourceButtons.className='suggestion-source-buttons';
   for(const source of ['manual','ecer']){
-   const option=options.find(item=>item.stockSource===source);
-   if(!option)continue;
+   const option=options[source];if(!option)continue;
    const sourceButton=document.createElement('button');sourceButton.type='button';
    sourceButton.className='suggestion-source-btn';sourceButton.textContent=source==='manual'?'MANUAL':'ECER';
    sourceButton.disabled=option.available<=0;
-   sourceButton.setAttribute('aria-label','Pilih stok '+(source==='manual'?'Manual':'Ecer')+' untuk '+product.name);
-   sourceButton.addEventListener('click',()=>selectNameSuggestion(product,source));
+   sourceButton.setAttribute('aria-label','Pilih stok '+(source==='manual'?'Manual':'Ecer')+' untuk '+products[0].name);
+   sourceButton.addEventListener('click',()=>selectNameSuggestion(products,source));
    sourceButtons.append(sourceButton);
   }
   row.append(choose,sourceButtons);box.append(row);
@@ -1274,16 +1277,13 @@ async function searchProductByName(value){
    return;
   }
   const matches=exact.length?exact:relatedMatches;
-  const options=matches.flatMap(product=>catalogCandidates(product).filter(option=>option.stockSource==='manual'||option.stockSource==='ecer'));
+  const sourceOptions=buildNameSourceOptions(matches);
+  const options=Object.values(sourceOptions);
   if(!options.length)throw new Error('Produk tidak memiliki data StokManual atau StokEcer.');
   const sourcePriority={manual:0,ecer:1};
   options.sort((a,b)=>b.available-a.available||b.stock-a.stock||(sourcePriority[a.stockSource]-sourcePriority[b.stockSource]));
   const info=options[0];
   if(info.available<=0)throw new Error('Stok Manual dan Stok Ecer untuk produk ini sedang habis atau sudah dipesan di tab lain.');
-  const matchedProduct=matches.find(product=>String(product.id)===String(info.productId));
-  const sourceOptions={};
-  if(matchedProduct?.hasManual)sourceOptions.manual=makePendingCandidate(matchedProduct,'manual');
-  if(matchedProduct?.hasEcer)sourceOptions.ecer=makePendingCandidate(matchedProduct,'ecer');
   pendingProduct={...info,sourceOptions,qty:1,sent:false,sendId:(window.crypto?.randomUUID?.()||('name-'+Date.now()+'-'+Math.random().toString(36).slice(2,10)))};
   renderPending();$('manualProductName').value='';hideNameSuggestions();
   setMessage(replacing?'Hasil produk sebelumnya diganti. Pilih jenis stok, atur jumlah, lalu tekan KIRIM.':'Produk ditemukan. Pilih jenis stok Manual atau Ecer, atur jumlah, lalu tekan KIRIM.','success');
@@ -1425,7 +1425,7 @@ async function startScanner(){
   if(!window.isSecureContext)throw new Error('Scanner memerlukan HTTPS.');
   if(!navigator.mediaDevices?.getUserMedia)throw new Error('Browser tidak mendukung kamera.');
   stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:cameraFacing},width:{ideal:1280},height:{ideal:720}}});
-  $('camera').srcObject=stream;await $('camera').play();scanLoop=true;$('cameraButton').querySelector('.camera-button-label').textContent='Kamera Aktif';$('cameraHelp').textContent='Arahkan barcode ke kamera. Hasil tidak dikirim otomatis.';
+  $('camera').srcObject=stream;await $('camera').play();scanLoop=true;$('cameraButton').classList.add('hidden');$('cameraHelp').textContent='Arahkan barcode ke kamera. Hasil tidak dikirim otomatis.';
   if('BarcodeDetector'in window){
    try{const supported=await BarcodeDetector.getSupportedFormats(),formats=['ean_13','ean_8','upc_a','upc_e','code_128','code_39','code_93','itf','codabar'].filter(value=>supported.includes(value));if(formats.length){const detector=new BarcodeDetector({formats});let busy=false;const loop=async()=>{if(!scanLoop)return;if(!busy&&!(pendingProduct&&!pendingProduct.sent)){busy=true;try{const canvas=getFocusCanvas();if(canvas){const found=await detector.detect(canvas);if(found?.[0]?.rawValue)await scanBarcode(found[0].rawValue)}}catch{}finally{busy=false}}if(scanLoop)requestAnimationFrame(loop)};requestAnimationFrame(loop);return}}catch{}
   }
