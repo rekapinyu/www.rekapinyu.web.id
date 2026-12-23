@@ -8448,7 +8448,7 @@ window.__rekapinyuStartProdukKasirRealtime=async function(uid){
       const key=rekapinyuCatalogProductKey({name,unit});
       let row=rows.get(key);
       const scale=Number(data?.HargaSkala)===1000?1000:1;
-      if(!row){row={id:`firestore_${key}`,name,unit,category:String(data?.KategoriProduk||data?.Kategori||data?.category||'Lainnya'),cost:Math.max(0,Number(data?.Hpp??0)||0)/scale,price:Math.max(0,Number(data?.HargaJual??0)||0)/scale,manualStock:0,ecerStock:0,barcodeStocks:[],hasStockData:true,hasBarcodeData:false,_codes:new Map()};rows.set(key,row)}
+      if(!row){row={id:`firestore_${key}`,productKey:key,firestoreProductKey:key,name,unit,category:String(data?.KategoriProduk||data?.Kategori||data?.category||'Lainnya'),cost:Math.max(0,Number(data?.Hpp??0)||0)/scale,price:Math.max(0,Number(data?.HargaJual??0)||0)/scale,manualStock:0,ecerStock:0,barcodeStocks:[],hasStockData:true,hasBarcodeData:false,_codes:new Map()};rows.set(key,row)}
       else{
         if(data?.Hpp!==undefined)row.cost=Math.max(0,Number(data.Hpp)||0)/scale;
         if(data?.HargaJual!==undefined)row.price=Math.max(0,Number(data.HargaJual)||0)/scale;
@@ -11744,30 +11744,36 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       const code=String(item?.barcode||codes[0]||'').trim();
       const itemName=String(item?.name||item?.nama||item?.productName||'').trim();
       const itemUnit=String(item?.unit||item?.satuan||'').trim();
+      const normalizeIdentity=value=>String(value||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('id-ID');
+      const itemProductKey=String(item?.productKey||item?.firestoreProductKey||'').trim();
       const sameNameVariant=kasirProducts.find(p=>
-        String(p.name||'').trim().toLocaleLowerCase('id')===itemName.toLocaleLowerCase('id')&&
-        (!itemUnit||String(p.unit||'Bungkus')===itemUnit)
+        normalizeIdentity(p.name)===normalizeIdentity(itemName)&&
+        (!itemUnit||normalizeIdentity(p.unit||'Bungkus')===normalizeIdentity(itemUnit))
       );
       const product=kasirProducts.find(p=>String(p.id||'')===String(item?.id||''))||
+        (itemProductKey?kasirProducts.find(p=>String(p.firestoreProductKey||p.productKey||'')===itemProductKey):null)||
         (code?findKasirProductByBarcode(code):null)||sameNameVariant||null;
-      if(!product)return null;
       const source=['barcode','ecer','manual'].includes(String(item?.stockSource||''))?String(item.stockSource):'barcode';
-      const productId=String(product.id||'');
+      const fallback=itemName?{id:String(item?.id||`scanner_${itemProductKey||Date.now()}`),name:itemName,unit:itemUnit||'Bungkus',price:Number(item?.price)||0,cost:Number(item?.cost)||0}:null;
+      const resolvedProduct=product||fallback;
+      if(!resolvedProduct)return null;
+      const productId=String(product?.id||item?.id||'');
       const money=value=>{
         if(typeof value==='number')return Number.isFinite(value)&&value>0?value:0;
         const digits=String(value??'').replace(/[^0-9]/g,'');
         return digits?Number(digits):0;
       };
       const itemPrice=money(item?.price)||money(item?.harga_jual)||money(item?.hargaJual)||money(item?.sellingPrice);
-      const productPrice=money(product?.price)||money(product?.harga_jual)||money(product?.hargaJual)||money(product?.sellingPrice);
+      const productPrice=money(resolvedProduct?.price)||money(resolvedProduct?.harga_jual)||money(resolvedProduct?.hargaJual)||money(resolvedProduct?.sellingPrice);
       const itemCost=money(item?.cost)||money(item?.grosir)||money(item?.harga_hpp);
-      const productCost=money(product?.cost)||money(product?.grosir)||money(product?.harga_hpp);
+      const productCost=money(resolvedProduct?.cost)||money(resolvedProduct?.grosir)||money(resolvedProduct?.harga_hpp);
       const qty=Math.max(1,Number(item?.qty)||1);
       return {
-        ...product,...item,
+        ...resolvedProduct,...item,
         id:productId,
-        name:String(product.name||itemName||''),
-        unit:String(itemUnit||product.unit||'Bungkus'),
+        productKey:itemProductKey||String(resolvedProduct.firestoreProductKey||resolvedProduct.productKey||''),
+        name:String(resolvedProduct.name||itemName||''),
+        unit:String(itemUnit||resolvedProduct.unit||'Bungkus'),
         price:itemPrice||productPrice||0,
         cost:itemCost||productCost||0,
         stockSource:source,
@@ -11827,7 +11833,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
           String(remoteStatus)!==String(tab.status||'')||
           !!remote?.operatorReserved!==!!tab.operatorReserved||
           (released&&(String(remote?.name||'')!==defaultName||String(remote?.employeeName||'')!==''||Number(remote?.lastSelectedAt)||0));
-        if(shouldReset&&!preservePendingLocal){
+        if(shouldReset&&!preservePendingLocal&&remoteStatus!=='proses'){
           scannerTabsToResetCloud.push(tab);
         }
         return tab;
@@ -12115,7 +12121,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
             activeTab.status='kosong';activeTab.name='Transaksi '+(kasirTransactionTabs.indexOf(activeTab)+1);
             activeTab.employeeName='';activeTab.lastSelectedAt=0;activeTab.operatorReserved=false;
           }
-          if(!applyingRemoteScannerTabs&&!kasirScannerPaymentLockId)queueScannerTabCloudWrite(activeTab,{immediate:true});
+          if(!applyingRemoteScannerTabs&&!kasirScannerPaymentLockId&&String(activeTab.status||'kosong')!=='proses')queueScannerTabCloudWrite(activeTab,{immediate:true});
         }
       }
     }
@@ -12299,7 +12305,7 @@ async function initKasirViews(){
         String(tab.status||'kosong')!==cleaned.status||
         !!tab.operatorReserved!==cleaned.operatorReserved||
         (released&&(String(tab.name||'')!==cleaned.name||String(tab.employeeName||'')!==''||Number(tab.lastSelectedAt)||0));
-      if(wasChanged)queueScannerTabCloudWrite(cleaned,{immediate:true});
+      if(wasChanged&&status!=='proses')queueScannerTabCloudWrite(cleaned,{immediate:true});
       return cleaned;
     });
     const active=kasirTransactionTabs.find(x=>x.id===kasirActiveTransactionTabId);
@@ -12965,6 +12971,8 @@ async function initKasirViews(){
       next.push({
         ...local,
         id:local.id??String(cloud.id||`firestore_${encodeURIComponent(productKey)}`),
+        productKey:String(cloud.productKey||encodeURIComponent(productKey)),
+        firestoreProductKey:String(cloud.productKey||encodeURIComponent(productKey)),
         name:String(cloud.name||'').trim(),
         unit:String(cloud.unit||'Bungkus'),
         category:String(cloud.category||'Lainnya'),
