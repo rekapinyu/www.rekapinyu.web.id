@@ -2988,12 +2988,12 @@ bind();
 <form autocomplete="off" class="pk3-form" id="pk3-form">
 <div class="pk3-field pk3-name"><label for="pk3-name">Nama Produk</label><input id="pk3-name" placeholder="Contoh: Kopi Susu" required="" type="text"/></div>
 <div class="pk3-field pk3-category-field"><label for="pk3-category">Kategori Produk</label><select id="pk3-category"><option value="Sembako">Sembako</option><option value="Rokok">Rokok</option><option value="Bumbu Dapur">Bumbu Dapur</option><option value="Obat Obatan">Obat Obatan</option><option value="Listrik">Listrik</option><option value="Sampo">Sampo</option><option value="Es Krim">Es Krim</option><option value="Jajanan">Jajanan</option><option value="Minuman">Minuman</option><option value="Sayuran">Sayuran</option><option value="Galon">Galon</option><option value="Pembalut & Popok">Pembalut & Popok</option><option value="Mie Instan">Mie Instan</option><option value="ATK">ATK</option><option value="Pulsa & Token">Pulsa & Token</option></select></div>
-<div class="pk3-field pk3-barcode-field"><label for="pk3-barcode">Barcode (Bisa Banyak)</label><input id="pk3-barcode" placeholder="Ketik, Lalu Enter" type="text" autocomplete="off"/><div class="pk3-barcode-list" id="pk3-barcode-list"></div></div>
 <div class="pk3-field"><label for="pk3-cost">HPP / Grosir</label><input id="pk3-cost" inputmode="numeric" placeholder="0" type="text"/></div>
 <div class="pk3-field"><label for="pk3-price">Harga Jual</label><input id="pk3-price" inputmode="numeric" placeholder="0" required="" type="text"/></div>
 <details class="pk3-stock-dropdown" id="pk3-stock-dropdown">
-<summary aria-label="Buka input Stok Manual dan Stok Ecer"><span>Stok Manual &amp; Ecer</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
-<div class="pk3-stock-dropdown-menu">
+<summary aria-label="Buka input Barcode, Stok Manual, dan Stok Ecer"><span>Barcode • Stok Manual • Stok Ecer</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+<div class="pk3-stock-dropdown-menu pk3-stock-dropdown-menu-all">
+<div class="pk3-field pk3-stock-dropdown-field pk3-stock-dropdown-barcode-field pk3-barcode-field"><label for="pk3-barcode">Barcode (Bisa Banyak)</label><input id="pk3-barcode" placeholder="Ketik, Lalu Enter" type="text" autocomplete="off"/><div class="pk3-barcode-list" id="pk3-barcode-list"></div></div>
 <div class="pk3-field pk3-stock-dropdown-field"><label for="pk3-stock">Stok Manual</label><input id="pk3-stock" inputmode="numeric" min="0" placeholder="0" type="text"/></div>
 <div class="pk3-field pk3-stock-dropdown-field"><label for="pk3-ecer-stock">Stok Ecer</label><input id="pk3-ecer-stock" inputmode="numeric" min="0" placeholder="0" type="text"/></div>
 </div>
@@ -16804,6 +16804,87 @@ document.addEventListener('click',async event=>{
 });
 onAuthStateChanged(auth,user=>{if(user?.uid)listenOwner(user.uid);else{[unsubTab,unsubShiftNames,unsubShiftConfig].forEach(fn=>{try{fn?.()}catch{}});unsubTab=unsubShiftNames=unsubShiftConfig=null;ownerUid='';tabRows=[];shiftRows=[];renderEmployeeList();refreshShiftDatalist()}});
 </script>
+
+
+<style id="pk3-desktop-single-dropdown-barcode-manual-ecer">
+/* Desktop Produk Kasir: Barcode, Manual, dan Ecer berada dalam satu dropdown.
+   Elemen input dan ID asli dipertahankan agar seluruh handler stok tetap aktif. */
+@media(min-width:1101px){
+  #pk3-form.pk3-form{
+    grid-template-columns:minmax(120px,1.05fr) minmax(86px,.62fr) minmax(78px,.68fr) minmax(78px,.68fr) minmax(220px,1.8fr) minmax(86px,.72fr) minmax(135px,1.1fr) 124px!important;
+  }
+}
+#pk3-form .pk3-stock-dropdown>summary span{
+  white-space:normal!important;
+  line-height:1.15!important;
+  text-overflow:clip!important;
+}
+#pk3-form .pk3-stock-dropdown-menu-all{
+  width:480px!important;
+  max-width:min(480px,calc(100vw - 32px))!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  align-items:start!important;
+}
+#pk3-form .pk3-stock-dropdown-menu-all .pk3-stock-dropdown-barcode-field{
+  grid-column:1/-1!important;
+  position:relative!important;
+  z-index:2!important;
+}
+#pk3-form .pk3-stock-dropdown-menu-all .pk3-stock-dropdown-barcode-field>input{
+  display:block!important;
+  width:100%!important;
+  height:38px!important;
+  min-height:38px!important;
+  max-height:38px!important;
+  box-sizing:border-box!important;
+  margin:0!important;
+}
+#pk3-form .pk3-stock-dropdown-menu-all #pk3-barcode-list{
+  position:static!important;
+  inset:auto!important;
+  display:flex!important;
+  flex-direction:column!important;
+  gap:5px!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:none!important;
+  max-height:170px!important;
+  margin:7px 0 0!important;
+  padding:6px!important;
+  box-sizing:border-box!important;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  border:1px solid #d8e0e8!important;
+  border-radius:9px!important;
+  background:#fff!important;
+  box-shadow:none!important;
+  z-index:5!important;
+}
+#pk3-form .pk3-stock-dropdown-menu-all #pk3-barcode-list:empty{display:none!important}
+#pk3-form .pk3-stock-dropdown-menu-all .pk3-barcode-stock-chip{
+  display:flex!important;
+  flex-direction:row!important;
+  align-items:center!important;
+  justify-content:space-between!important;
+  gap:8px!important;
+  width:100%!important;
+  min-height:39px!important;
+  margin:0!important;
+  padding:5px 8px!important;
+  box-sizing:border-box!important;
+}
+@media(max-width:1100px){
+  #pk3-form .pk3-stock-dropdown-menu-all{
+    width:min(480px,calc(100vw - 32px))!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  }
+}
+@media(max-width:520px){
+  #pk3-form .pk3-stock-dropdown-menu-all{grid-template-columns:1fr!important}
+  #pk3-form .pk3-stock-dropdown-menu-all .pk3-stock-dropdown-barcode-field{grid-column:1!important}
+}
+</style>
+
 </body>
 </html>
 
