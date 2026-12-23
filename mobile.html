@@ -3132,6 +3132,8 @@ window.__rekapinyuApplyProdukKasirFirestoreToMobile=function(rows){
   const next={
    ...(existing?{desc:existing.desc,icon:existing.icon}:{}),
    id:existing?.id??cloud.id??cloud.productId??encodeURIComponent(productKey),
+   productKey:String(cloud?.productKey||encodeURIComponent(productKey)),
+   firestoreProductKey:String(cloud?.productKey||encodeURIComponent(productKey)),
    name,category:String(cloud.category||'Lainnya'),
    desc:String(existing?.desc||unit||'1 pcs'),unit,
    cost:hpp,price:hargaJual,
@@ -3175,7 +3177,7 @@ window.__rekapinyuApplyProdukKasirFirestoreToMobile=function(rows){
    String(status)!==String(cleaned.status)||
    !!tab?.operatorReserved!==cleaned.operatorReserved||
    (released&&(String(tab?.name||'')!==cleaned.name||String(tab?.employeeName||'')!==''||Number(tab?.lastSelectedAt)||0));
-  if(needsCloudCleanup)staleTabUpdates.push({...cleaned,updatedAt:tab?.updatedAt});
+  if(needsCloudCleanup&&status!=='proses')staleTabUpdates.push({...cleaned,updatedAt:tab?.updatedAt});
   return cleaned;
  });
  staleTabUpdates.forEach(tab=>{
@@ -3236,13 +3238,19 @@ function normalizeMobileScannerCartItems(items){
   const code=String(item?.barcode||codes[0]||'').trim();
   const name=String(item?.name||item?.nama||item?.productName||'').trim();
   const unit=String(item?.unit||item?.satuan||'').trim();
+  const normalizeIdentity=value=>String(value||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('id-ID');
+  const itemProductKey=String(item?.productKey||item?.firestoreProductKey||'').trim();
   const sameNameVariant=products.find(product=>
-   String(product.name||'').trim().toLocaleLowerCase('id')===name.toLocaleLowerCase('id')&&
-   (!unit||String(product.unit||'Bungkus')===unit)
+   normalizeIdentity(product.name)===normalizeIdentity(name)&&
+   (!unit||normalizeIdentity(product.unit||'Bungkus')===normalizeIdentity(unit))
   );
-  const product=findProductById(item?.id)||(code?findProductByBarcode(code):null)||sameNameVariant||null;
-  if(!product)return null;
-  return {...item,id:String(product.id),name:String(product.name||name),unit:String(unit||product.unit||'Bungkus')};
+  const product=findProductById(item?.id)||
+   (itemProductKey?products.find(row=>String(row.firestoreProductKey||row.productKey||'')===itemProductKey):null)||
+   (code?findProductByBarcode(code):null)||sameNameVariant||null;
+  const fallback=name?{id:String(item?.id||`scanner_${itemProductKey||Date.now()}`),name,unit:unit||'Bungkus',price:mobileScannerRemotePriceToUi(item?.price??item?.harga_jual??item?.hargaJual??0),cost:mobileScannerRemotePriceToUi(item?.cost??item?.grosir??item?.harga_hpp??0)}:null;
+  const resolvedProduct=product||fallback;
+  if(!resolvedProduct)return null;
+  return {...item,id:String(product?.id||item?.id||resolvedProduct.id),productKey:itemProductKey||String(resolvedProduct.firestoreProductKey||resolvedProduct.productKey||''),name:String(resolvedProduct.name||name),unit:String(unit||resolvedProduct.unit||'Bungkus')};
  }).filter(Boolean);
 }
 function getProductBarcodeRows(product){
@@ -3333,8 +3341,8 @@ function loadMobileCartFromTab(tab){
   const code=String(item.barcode||codes[0]||'').trim();
   const itemName=String(item.name||item.nama||item.productName||'').trim();
   const itemUnit=String(item.unit||item.satuan||'').trim();
-  const sameNameVariant=products.find(row=>String(row.name||'').trim().toLocaleLowerCase('id')===itemName.toLocaleLowerCase('id')&&(!itemUnit||String(row.unit||'Bungkus')===itemUnit));
-  const product=findProductById(item.id)||findProductByBarcode(code)||sameNameVariant||null;
+  const normalizedItem=normalizeMobileScannerCartItems([item])[0]||null;
+  const product=normalizedItem?(findProductById(normalizedItem.id)||normalizedItem):null;
   const productId=String(product?.id||item.id||'');
   if(!productId||!product)continue;
   const source=['barcode','ecer','manual'].includes(String(item.stockSource||''))?String(item.stockSource):'barcode';
@@ -3462,7 +3470,7 @@ function applyMobileScannerTabs(rawTabs){
    !!tab?.operatorReserved!==cleaned.operatorReserved||
    String(tab?.status||'kosong')!==cleaned.status||
    (released&&(String(tab?.name||'')!==cleaned.name||String(tab?.employeeName||'')!==''||Number(tab?.lastSelectedAt)||0));
-  if(rawTabs.length&&changed&&!preservePendingLocal)tabsToResetCloud.push({...cleaned,updatedAt:tab?.updatedAt});
+  if(rawTabs.length&&changed&&!preservePendingLocal&&remoteStatus!=='proses')tabsToResetCloud.push({...cleaned,updatedAt:tab?.updatedAt});
   return cleaned;
  }).sort((a,b)=>{
   const numberOf=tab=>{const match=String(tab?.id||'').match(/^kasir-tab-(\d+)/);return match?Number(match[1]):9999};
