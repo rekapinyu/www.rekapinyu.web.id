@@ -1705,6 +1705,26 @@ body.mobile-product-menu .rekapinyu-grid-card .product-admin-actions button {pos
 .mobile-employee-save{width:100%;min-height:42px;border:0;border-radius:11px;background:#0f766e;color:#fff;font-size:12px;font-weight:850}
 .mobile-employee-save:disabled{opacity:.55}
 </style>
+
+<style id="mobile-history-firestore-view">
+@media screen and (max-width:1100px){
+ body.mobile-history-menu{overflow:hidden!important;background:#f4f6fb!important}
+ body.mobile-history-menu #mobileHome,body.mobile-history-menu #products,body.mobile-history-menu .mainhead,body.mobile-history-menu .desktop-barcode-toolbar,body.mobile-history-menu .mobile-toolbar,body.mobile-history-menu .product-manager-toolbar,body.mobile-history-menu .order,body.mobile-history-menu .transaction-kasir-screen,body.mobile-history-menu .mobile-profile-screen,body.mobile-history-menu .rekapinyu-settings-screen{display:none!important}
+ body.mobile-history-menu .main{display:block!important;position:static!important;height:auto!important;min-height:0!important;overflow:visible!important}
+ .mobile-history-screen{display:none;position:fixed;inset:0 0 78px 0;z-index:32;flex-direction:column;overflow:hidden;background:#f4f6fb;padding:calc(12px + env(safe-area-inset-top,0px)) 12px 10px;box-sizing:border-box;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+ body.mobile-history-menu .mobile-history-screen{display:flex}
+ .mobile-history-header{display:flex;align-items:center;gap:11px;flex:0 0 auto;padding:0 2px 13px}
+ .mobile-history-header button{width:40px;height:40px;flex:0 0 40px;border:1px solid #e2e8f0;border-radius:12px;background:#fff;color:#334155;display:grid;place-items:center}
+ .mobile-history-header div{flex:1;min-width:0}.mobile-history-header h2{margin:0;color:#172033;font-size:19px;font-weight:800}.mobile-history-header p{margin:3px 0 0;color:#8792a2;font-size:10px}
+ .mobile-history-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:10px;padding:1px 1px 14px}
+ .mobile-history-card{background:#fff;border:1px solid #e7ebf2;border-radius:14px;padding:13px;box-shadow:0 3px 12px #17203308}
+ .mobile-history-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;border-bottom:1px solid #eef1f5;padding-bottom:9px;margin-bottom:10px}
+ .mobile-history-card-date{font-size:12px;font-weight:800;color:#1e293b}.mobile-history-card-id{font-size:9px;color:#94a3b8;margin-top:3px}.mobile-history-cloud{font-size:9px;font-weight:800;color:#0f766e;white-space:nowrap}
+ .mobile-history-values{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mobile-history-value{background:#f8fafc;border:1px solid #eef1f5;border-radius:10px;padding:9px;min-width:0}.mobile-history-value small{display:block;font-size:9px;color:#7b8797;font-weight:700;margin-bottom:4px}.mobile-history-value strong{display:block;font-size:12px;font-weight:850;overflow-wrap:anywhere;color:#263449}.mobile-history-value.income strong{color:#059669}.mobile-history-value.cashout strong{color:#e11d48}.mobile-history-value.profit strong{color:#d97706}
+ .mobile-history-state{margin:auto;text-align:center;color:#8290a3;background:#fff;border:1px dashed #dbe2ea;border-radius:14px;padding:24px 16px;font-size:12px;line-height:1.6;width:100%;box-sizing:border-box}
+}
+</style>
+
 </head>
 <body>
 <div class="stage">
@@ -1755,7 +1775,7 @@ body.mobile-product-menu .rekapinyu-grid-card .product-admin-actions button {pos
     <div class="home-group-title home-rekap-title"><span>REKAP</span></div>
     <div class="home-grid home-grid-rekap">
       <button type="button"><span class="home-card-icon violet"><span class="material-symbols-rounded">edit_square</span></span><strong>Input Data</strong></button>
-      <button type="button"><span class="home-card-icon red"><span class="material-symbols-rounded">history</span></span><strong>History</strong></button>
+      <button type="button" data-mobile-history-open><span class="home-card-icon red"><span class="material-symbols-rounded">history</span></span><strong>History</strong></button>
       <button type="button"><span class="home-card-icon teal"><span class="material-symbols-rounded">monitoring</span></span><strong>Laporan<br>Bulanan</strong></button>
       <button type="button"><span class="home-card-icon orange"><span class="material-symbols-rounded">cloud_upload</span></span><strong>Backup<br>Otomatis</strong></button>
       <button type="button"><span class="home-card-icon amber"><span class="material-symbols-rounded">volunteer_activism</span></span><strong>Kasbon</strong></button>
@@ -1774,6 +1794,15 @@ body.mobile-product-menu .rekapinyu-grid-card .product-admin-actions button {pos
   <label class="transaction-filter-field"><span>Tahun</span><select id="transactionKasirFilterYear" aria-label="Filter tahun"><option value="">Semua</option></select></label>
  </div>
  <div class="transaction-kasir-list" id="transactionKasirList"></div>
+</section>
+
+<section class="mobile-history-screen" id="mobileHistoryScreen" aria-label="History">
+  <header class="mobile-history-header">
+    <button type="button" id="mobileHistoryBackButton" aria-label="Kembali"><span class="material-symbols-rounded">arrow_back</span></button>
+    <div><h2>History</h2><p>Data dari Input Data • Firestore</p></div>
+    <button type="button" id="mobileHistoryRefreshButton" aria-label="Muat ulang"><span class="material-symbols-rounded">refresh</span></button>
+  </header>
+  <div class="mobile-history-list" id="mobileHistoryList"><div class="mobile-history-state">Memuat History dari Firestore...</div></div>
 </section>
 
 <section class="rekapinyu-settings-screen" id="rekapinyuSettingsScreen" aria-label="Pengaturan">
@@ -4836,7 +4865,8 @@ function navigateMobileView(view) {
     'mobile-cashier-menu',
     'mobile-transaction-menu',
     'mobile-profile-menu',
-    'mobile-settings-menu'
+    'mobile-settings-menu',
+    'mobile-history-menu'
   );
 
   if (typeof closeCartDrawer === 'function') closeCartDrawer();
@@ -4894,6 +4924,15 @@ function navigateMobileView(view) {
     return;
   }
 
+  if (view === 'history') {
+    currentMobileMenu = 'history';
+    body.classList.add('mobile-history-menu');
+    setMobileSidebarActive(-1);
+    setMobileDockActive('');
+    try { window.__rekapinyuRenderMobileHistory?.(); } catch (_) {}
+    return;
+  }
+
   if (view === 'seting') {
     currentMobileMenu = 'seting';
     body.classList.add('mobile-settings-menu');
@@ -4903,6 +4942,33 @@ function navigateMobileView(view) {
     return;
   }
 }
+
+// History Mobile selalu membaca Rekap/{UID}.InputData dari snapshot Firestore.
+window.__rekapinyuMobileHistoryRows = [];
+window.__rekapinyuRenderMobileHistory = function(){
+  const list=document.getElementById('mobileHistoryList');if(!list)return;
+  if(window.__rekapinyuMobileHistoryLoaded!==true){list.innerHTML='<div class="mobile-history-state">Memuat History dari Firestore...</div>';return;}
+  const rows=Array.isArray(window.__rekapinyuMobileHistoryRows)?window.__rekapinyuMobileHistoryRows:[];
+  if(!rows.length){list.innerHTML='<div class="mobile-history-state">Belum ada data History. Data akan tampil setelah menu Input Data tersimpan ke Firestore.</div>';return;}
+  const months=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+  const pick=(o,keys)=>{for(const k of keys)if(o?.[k]!==undefined&&o?.[k]!==null&&o[k]!=='')return o[k];return '';};
+  const money=v=>{if(typeof v==='number')return Number.isFinite(v)?v:0;let t=String(v??'').replace(/[^0-9,.-]/g,'').trim();if(!t)return 0;if(t.includes(',')&&t.includes('.'))t=t.lastIndexOf(',')>t.lastIndexOf('.')?t.replace(/\./g,'').replace(',','.'):t.replace(/,/g,'');else if(t.includes(','))t=/,\d{1,2}$/.test(t)?t.replace(',','.'):t.replace(/,/g,'');else if(/\.\d{3}$/.test(t))t=t.replace(/\./g,'');return Number(t)||0;};
+  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const rupiah=v=>'Rp '+Number(v||0).toLocaleString('id-ID');
+  const records=rows.map((item,index)=>{
+    const day=pick(item,['date','Tanggal','tanggal','tgl']);const month=pick(item,['month','Bulan','bulan']);const year=pick(item,['year','Tahun','tahun']);
+    const dateText=[day,month,year].filter(Boolean).join(' ')||pick(item,['dateKey','tanggalWaktu'])||'Tanggal tidak tersedia';
+    const income=money(pick(item,['income','Pendapatan','pendapatan','totalPendapatan','omzet']));
+    const expense=money(pick(item,['expense','Total Belanja','Belanja','totalBelanja','modal','Hpp']));
+    const cashout=money(pick(item,['cashout','Pengeluaran','pengeluaran','nominalPengeluaran']));
+    const pct=money(pick(item,['profitPercentage','Profit Persen','profitPersen']))||10;
+    const profit=money(pick(item,['profit','Profit']))||((income*pct/100)-cashout);
+    return {item,index,dateText,income,expense,cashout,profit,id:pick(item,['id','ID'])||index+1};
+  }).sort((a,b)=>{
+    const dateKey=r=>{const m=months.findIndex(x=>x.toLowerCase()===String(pick(r.item,['month','Bulan','bulan'])).toLowerCase());return new Date(Number(pick(r.item,['year','Tahun','tahun']))||2000,m>=0?m:0,Number(pick(r.item,['date','Tanggal','tanggal','tgl']))||1).getTime()};return dateKey(b)-dateKey(a)||b.index-a.index;
+  });
+  list.innerHTML=records.map(r=>`<article class="mobile-history-card"><div class="mobile-history-card-head"><div><div class="mobile-history-card-date">${esc(r.dateText)}</div><div class="mobile-history-card-id">ID: #${esc(r.id)}</div></div><span class="mobile-history-cloud">FIRESTORE</span></div><div class="mobile-history-values"><div class="mobile-history-value income"><small>Pendapatan</small><strong>${esc(rupiah(r.income))}</strong></div><div class="mobile-history-value"><small>Total Belanja</small><strong>${esc(rupiah(r.expense))}</strong></div><div class="mobile-history-value cashout"><small>Pengeluaran</small><strong>${esc(rupiah(r.cashout))}</strong></div><div class="mobile-history-value profit"><small>Profit</small><strong>${esc(rupiah(r.profit))}</strong></div></div></article>`).join('');
+};
 
 // One delegated click handler replaces the previous per-button handlers.
 document.addEventListener('click', event => {
@@ -4923,6 +4989,10 @@ document.addEventListener('click', event => {
     else if (tab === 'akun') navigateMobileView('profil');
     return;
   }
+
+  if (event.target.closest('[data-mobile-history-open]')) { navigateMobileView('history'); return; }
+  if (event.target.closest('#mobileHistoryBackButton')) { navigateMobileView('beranda'); return; }
+  if (event.target.closest('#mobileHistoryRefreshButton')) { window.__rekapinyuRenderMobileHistory?.(); return; }
 
   const homeMenu = event.target.closest('[data-home-menu]');
   if (homeMenu) {
@@ -8054,13 +8124,40 @@ import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/13.
 import {getFirestore,doc,collection,onSnapshot,setDoc,deleteDoc,writeBatch,serverTimestamp,getDoc} from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
 const firebaseConfig={apiKey:'AIzaSyAyzAV68m4BRtwmn0iu2vDplZaJ9r_uQVk',authDomain:'rekapinyu.firebaseapp.com',databaseURL:'https://rekapinyu-default-rtdb.asia-southeast1.firebasedatabase.app',projectId:'rekapinyu',storageBucket:'rekapinyu.firebasestorage.app',messagingSenderId:'835450919713',appId:'1:835450919713:web:818f9f48c5b05330d67c60',measurementId:'G-4KSJC9ENH8'};
 const app=getApps().length?getApp():initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app),$=id=>document.getElementById(id);
-let ownerUid='',unsubTab=null,unsubShiftNames=null,unsubShiftConfig=null,tabRows=[],shiftRows=[];
+let ownerUid='',unsubTab=null,unsubShiftNames=null,unsubShiftConfig=null,unsubRekapHistory=null,tabRows=[],shiftRows=[];
 const cleanName=v=>String(v||'').trim().replace(/\s+/g,' '),norm=v=>cleanName(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('id-ID'),keyFor=v=>'emp_'+encodeURIComponent(norm(v)).replace(/%/g,'_').slice(0,180);
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function renderList(){const box=$('mobileEmployeeList');if(!box)return;box.innerHTML=tabRows.length?tabRows.map(row=>`<div class="mobile-employee-row"><span>${esc(row.name)}</span><button type="button" data-mobile-remove-employee="${esc(row.id)}" aria-label="Hapus ${esc(row.name)}">×</button></div>`).join(''):'<div class="mobile-employee-empty">Belum ada nama karyawan.</div>'}
 function renderShiftNames(){const list=$('mobileShiftEmployeeOptions');if(list)list.innerHTML=shiftRows.map(row=>`<option value="${esc(row.name)}"></option>`).join('')}
 function applyShiftConfig(data){if(!data)return;const a=data.SHIFT1||data.shift1||{},b=data.SHIFT2||data.shift2||{};const vals={settingsEmployee1:a.NamaKaryawan??a.employee??'',settingsShift1Start:a.JamMulai??a.start??'06:00',settingsShift1End:a.JamSelesai??a.end??'14:00',settingsEmployee2:b.NamaKaryawan??b.employee??'',settingsShift2Start:b.JamMulai??b.start??'14:00',settingsShift2End:b.JamSelesai??b.end??'22:00'};Object.entries(vals).forEach(([id,v])=>{const el=$(id);if(el)el.value=String(v||'')});try{window.saveRekapinyuKasirSettings?.()}catch{}}
-function listenOwner(uid){[unsubTab,unsubShiftNames,unsubShiftConfig].forEach(fn=>{try{fn?.()}catch{}});ownerUid=uid;
+async function importExistingMobileInputData(uid){
+ const fs=window.WebToApkFS;
+ if(!fs||typeof fs.hasAccess!=='function'||!fs.hasAccess()||typeof fs.list!=='function'||typeof fs.readText!=='function')return 0;
+ let entries=[];try{entries=fs.list('Input Data')||[]}catch(error){console.warn('Folder Input Data Mobile tidak dapat dibaca:',error);return 0;}
+ const localRows=[];
+ for(const entry of entries){
+  const name=String(entry?.name||'');if(entry?.isDirectory||!name.toLowerCase().endsWith('.json'))continue;
+  try{
+   const raw=await Promise.resolve(fs.readText('Input Data/'+name));
+   const parsed=typeof raw==='string'?JSON.parse(raw):raw;
+   const rows=Array.isArray(parsed)?parsed:(Array.isArray(parsed?.InputData)?parsed.InputData:(Array.isArray(parsed?.inputData)?parsed.inputData:[]));
+   for(const row of rows)if(row&&typeof row==='object'&&!Array.isArray(row))localRows.push({...row});
+  }catch(error){console.warn('File Input Data Mobile dilewati karena tidak valid:',name,error);}
+ }
+ if(!localRows.length)return 0;
+ const ref=doc(db,'Rekap',uid),snap=await getDoc(ref),data=snap.exists()?snap.data()||{}:{},rawCloud=data.InputData;
+ const cloudRows=Array.isArray(rawCloud)?rawCloud:(rawCloud&&typeof rawCloud==='object'?Object.values(rawCloud):[]);
+ const key=row=>{const id=String(row?.id??row?.ID??'').trim();if(id)return 'id:'+id;return 'row:'+[
+  row?.day??row?.Hari??'',row?.date??row?.Tanggal??'',row?.month??row?.Bulan??'',row?.year??row?.Tahun??'',row?.time??row?.Waktu??'',row?.income??row?.Pendapatan??'',row?.expense??row?.['Total Belanja']??'',row?.cashout??row?.Pengeluaran??''
+ ].map(value=>String(value??'').trim().toLowerCase()).join('|')};
+ const merged=[...cloudRows.filter(row=>row&&typeof row==='object'&&!Array.isArray(row))],known=new Set(merged.map(key));
+ for(const row of localRows){const k=key(row);if(!known.has(k)){merged.push(row);known.add(k)}}
+ if(merged.length>cloudRows.length){await setDoc(ref,{NamaToko:String(data.NamaToko||''),NomorHp:String(data.NomorHp||''),InputData:merged,updatedAt:serverTimestamp()},{merge:true});}
+ return localRows.length;
+}
+function listenOwner(uid){[unsubTab,unsubShiftNames,unsubShiftConfig,unsubRekapHistory].forEach(fn=>{try{fn?.()}catch{}});ownerUid=uid;
+ importExistingMobileInputData(uid).catch(error=>console.warn('Impor JSON Input Data Mobile ke Firestore gagal:',error));
+ unsubRekapHistory=onSnapshot(doc(db,'Rekap',uid),snap=>{const data=snap.exists()?snap.data()||{}:{};const raw=data.InputData;const rows=Array.isArray(raw)?raw:(raw&&typeof raw==='object'?Object.values(raw):[]);window.__rekapinyuMobileHistoryRows=rows.filter(row=>row&&typeof row==='object'&&!Array.isArray(row));window.__rekapinyuMobileHistoryLoaded=true;try{window.__rekapinyuRenderMobileHistory?.()}catch(error){console.warn('Render History Mobile gagal:',error)}},error=>{window.__rekapinyuMobileHistoryLoaded=false;const list=$('mobileHistoryList');if(list)list.innerHTML='<div class="mobile-history-state">Firestore gagal dibaca. Periksa koneksi dan izin akses data Rekap.</div>';console.error('Listener History Rekap Mobile gagal:',error)});
  unsubTab=onSnapshot(collection(db,'Kasir',uid,'Karyawan',uid,'TAB'),snap=>{tabRows=snap.docs.map(x=>({id:x.id,name:cleanName(x.data()?.NamaKaryawan??x.data()?.namaKaryawan)})).filter(x=>x.name).sort((a,b)=>a.name.localeCompare(b.name,'id'));renderList()},err=>console.error('Listener Karyawan/TAB Mobile gagal:',err));
  unsubShiftNames=onSnapshot(collection(db,'Kasir',uid,'Karyawan',uid,'SHIFT'),snap=>{shiftRows=snap.docs.map(x=>({id:x.id,name:cleanName(x.data()?.NamaKaryawan??x.data()?.namaKaryawan)})).filter(x=>x.name).sort((a,b)=>a.name.localeCompare(b.name,'id'));renderShiftNames()},err=>console.error('Listener Karyawan/SHIFT Mobile gagal:',err));
  unsubShiftConfig=onSnapshot(doc(db,'Kasir',uid,'SHIFT',uid),snap=>{if(snap.exists())applyShiftConfig(snap.data()||{})},err=>console.error('Listener SHIFT Mobile gagal:',err));
@@ -8076,7 +8173,7 @@ document.addEventListener('click',async event=>{
  const remove=event.target.closest('[data-mobile-remove-employee]');if(remove){try{await removeEmployee(remove.dataset.mobileRemoveEmployee)}catch(error){const f=$('settingsSaveFeedback');if(f)f.textContent=error.message||'Nama karyawan gagal dihapus.'}return}
  if(event.target.closest('#settingsSaveButton')){try{await saveShift()}catch(error){const f=$('settingsSaveFeedback');if(f)f.textContent='Gagal menyimpan SHIFT ke Firestore: '+(error.message||error)}}
 });
-onAuthStateChanged(auth,user=>{if(user?.uid)listenOwner(user.uid);else{[unsubTab,unsubShiftNames,unsubShiftConfig].forEach(fn=>{try{fn?.()}catch{}});unsubTab=unsubShiftNames=unsubShiftConfig=null;ownerUid='';tabRows=[];shiftRows=[];renderList();renderShiftNames()}});
+onAuthStateChanged(auth,user=>{if(user?.uid)listenOwner(user.uid);else{[unsubTab,unsubShiftNames,unsubShiftConfig,unsubRekapHistory].forEach(fn=>{try{fn?.()}catch{}});unsubTab=unsubShiftNames=unsubShiftConfig=unsubRekapHistory=null;ownerUid='';tabRows=[];shiftRows=[];window.__rekapinyuMobileHistoryRows=[];window.__rekapinyuMobileHistoryLoaded=false;renderList();renderShiftNames();try{window.__rekapinyuRenderMobileHistory?.()}catch{}}});
 </script>
 </body>
 </html>
