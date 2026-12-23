@@ -2183,7 +2183,7 @@ function normalizeProduct(raw,index=0){
  const manualStockAliases=['manualStock','stockManual','stokManual','stok_manual','stock_manual','StokManual','Stok Manual','stok manual','stokInputManual','stok_input_manual','stock_input_manual'];
  const stockManual=Math.max(0,...manualStockAliases.map(key=>Math.max(0,numberValue(source?.[key])||0)));
  const barcodeStockRaw=firstValue(source,['barcodeStock','stockBarcode','stokBarcode','stok_barcode','stock_barcode','Stok Barcode','stok barcode']);
- const stockEcer=Math.max(0,numberValue(firstValue(source,['ecerStock','pcsStock','stockEcer','stokEcer','stok_ecer','stock_ecer','Stok Ecer','stok ecer','stok_pcs','ecer'])??0));
+ const stockEcer=Math.max(0,...['ecerStock','pcsStock','stockEcer','stokEcer','stok_ecer','stock_ecer','Stok Ecer','stok ecer','stok_pcs','ecer'].map(key=>Math.max(0,numberValue(source?.[key])||0)));
  const rawBarcodeRows=Array.isArray(source.barcodeStocks)?source.barcodeStocks:
   (Array.isArray(source.barcodeStockRows)?source.barcodeStockRows:
   (Array.isArray(source.barcode_stocks)?source.barcode_stocks:
@@ -2965,7 +2965,7 @@ function buildKasirProductGroups(){
   const units=[...new Set(variants.flatMap(kasirProductUnitList))];
   const stockManual=variants.reduce((n,p)=>n+Math.max(0,Number(p.stockManual??p.manualStock??p.stokManual??0)||0),0);
   const stockBarcode=variants.reduce((n,p)=>n+getProductBarcodeRows(p).reduce((a,row)=>a+Math.max(0,Number(row.stock)||0),0),0);
-  const stockEcer=variants.reduce((n,p)=>n+Math.max(0,Number(p.stockEcer??p.stokEcer??p.ecerStock??0)||0),0);
+  const stockEcer=variants.reduce((n,p)=>n+productEditEcerStockValue(p),0);
   const photoProduct=variants.find(productHasPhoto)||first;
   kasirProductGroups.set(id,{id,name:String(first.name||name),category:first.category||'',photo:productPhotoInlineSource(photoProduct),photoFile:productPhotoFileReference(photoProduct),price:Number(first.price)||0,cost:Number(first.cost)||0,stockManual,stockBarcode,stockEcer,units,variants});
  });
@@ -4127,6 +4127,9 @@ async function loadProductEditPhotoFromCache(product){
  editProductPhotoObjectUrl=url;img.src=url;img.style.display='block';
  document.getElementById('editProductPhotoFallback').style.display='none';
 }
+function productEditEcerStockValue(product){
+ return Math.max(0,...['stockEcer','ecerStock','stokEcer','stok_ecer','pcsStock','stok_pcs','Stok Ecer','stok ecer','ecer'].map(key=>Math.max(0,Number(product?.[key])||0)));
+}
 function populateProductEditVariant(product){
  if(!product)return;
  editingProductId=product.id;editedPhotoDataUrl=null;
@@ -4134,7 +4137,7 @@ function populateProductEditVariant(product){
  document.getElementById('editProductHpp').value=String(Math.round(Number(product.cost??product.price*.8)*1000));
  document.getElementById('editProductPrice').value=String(Math.round(Number(product.price||0)*1000));
  document.getElementById('editProductStockManual').value=String(Math.max(0,Math.floor(Number(product.stockManual??product.manualStock)||0)));
- document.getElementById('editProductStockEcer').value=String(Math.max(0,Math.floor(Number(product.stockEcer??product.ecerStock??product.pcsStock)||0)));
+ document.getElementById('editProductStockEcer').value=String(Math.max(0,Math.floor(productEditEcerStockValue(product))));
  const editBarcodeRows=document.getElementById('editProductBarcodeRows');
  editBarcodeRows.replaceChildren();
  const existingBarcodeRows=getProductBarcodeRows(product);
@@ -4153,6 +4156,10 @@ function openProductEdit(id){
  let variants=group?group.variants.slice():[findProductById(id)].filter(Boolean);
  if(!variants.length){toast('Produk tidak ditemukan');return;}
  editingProductGroupVariants=variants;
+ /* Pilih varian yang menyimpan stok Ecer paling besar sebagai tampilan awal.
+    Popup tidak lagi selalu mengambil varian pertama yang bisa bernilai nol;
+    pilihan satuan tetap dapat digunakan untuk berpindah ke varian lain. */
+ const defaultVariant=variants.reduce((best,item)=>productEditEcerStockValue(item)>productEditEcerStockValue(best)?item:best,variants[0]);
  const unitSelect=document.getElementById('editProductUnit');
  if(unitSelect){
   const counts=new Map();
@@ -4167,9 +4174,9 @@ function openProductEdit(id){
    const label=counts.get(unit)>1?`${unit} (${index})`:unit;
    return `<option value="${escapeHtml(item.id)}">${escapeHtml(label)}</option>`;
   }).join('');
-  unitSelect.value=String(variants[0].id);
+  unitSelect.value=String(defaultVariant.id);
  }
- populateProductEditVariant(variants[0]);
+ populateProductEditVariant(defaultVariant);
  productEditModal.classList.add('is-open');productEditModal.setAttribute('aria-hidden','false');
  document.body.classList.add('product-edit-open');
  // Jangan fokus otomatis: popup edit tampil tanpa memunculkan keyboard HP.
