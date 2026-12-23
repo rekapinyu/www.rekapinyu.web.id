@@ -11106,17 +11106,16 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
   }
 
   function updateAddBarcodeStockLock(){
-    const barcodeInput=$('pk3-barcode');
-    const stockInput=$('pk3-stock');
-    if(!barcodeInput||!stockInput)return;
-    const hasBarcode=addBarcodes.length>0||!!barcodeInput.value.trim();
-    const hasManualStock=Math.max(0,Number(String(stockInput.value||'').replace(/[^0-9]/g,''))||0)>0;
-    stockInput.disabled=hasBarcode;
-    barcodeInput.disabled=hasManualStock;
-    stockInput.setAttribute('aria-disabled',hasBarcode?'true':'false');
-    barcodeInput.setAttribute('aria-disabled',hasManualStock?'true':'false');
-    stockInput.title=hasBarcode?'Stok manual tidak dapat diisi selama barcode aktif.':'';
-    barcodeInput.title=hasManualStock?'Barcode tidak dapat diisi selama stok manual terisi.':'';
+    /* Ketiga sumber stok dapat diisi bersamaan saat menambah satu produk.
+       Jangan mengunci Barcode, Stok Manual, maupun Stok Ecer berdasarkan
+       isi kolom lainnya. */
+    ['pk3-barcode','pk3-stock','pk3-ecer-stock'].forEach(id=>{
+      const input=$(id);
+      if(!input)return;
+      input.disabled=false;
+      input.removeAttribute('aria-disabled');
+      input.removeAttribute('title');
+    });
   }
   function addBarcode(target,value){
     const clean=String(value||'').trim();
@@ -11213,7 +11212,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
 
   function isEmployeeProductView(){return window.__rekapinyuActiveProfileMode==='Karyawan';}
 
-  function card(p){
+  function card(p,variants=[p]){
     const el=document.createElement('article');
     el.className='pk3-card';el.dataset.id=String(p.id);
     const photo=document.createElement('div');
@@ -11224,19 +11223,20 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     const cat=document.createElement('div');cat.className='pk3-category';cat.textContent=p.category||'Lainnya';
     const unitRow=document.createElement('div');unitRow.className='pk3-unit-row';
     const unitLabel=document.createElement('span');unitLabel.className='pk3-unit-label';unitLabel.textContent='SATUAN';
-    const unitValue=document.createElement('strong');unitValue.className='pk3-unit-value';unitValue.textContent=String(p.unit||'Bungkus').toUpperCase();
+    const unitValue=document.createElement('strong');unitValue.className='pk3-unit-value';
+    const units=[...new Set(variants.map(item=>String(item.unit||'Bungkus').trim()).filter(Boolean))];
+    unitValue.textContent=units.map(unit=>unit.toUpperCase()).join(' / ');
+    unitValue.title=units.join(' / ');
     unitRow.append(unitLabel,unitValue);
     const stockRow=document.createElement('div');stockRow.className='pk3-stock-row';
     const stockBox=(label,value)=>{const d=document.createElement('div');const sm=document.createElement('small');sm.textContent=label;const b=document.createElement('strong');b.textContent=String(value);d.append(sm,b);return d};
-    const sharedEcerPcsStock=Math.max(
-      0,
-      Number(p.ecerStock??p.stok_ecer??0)||0,
-      Number(p.pcsStock??p.stok_pcs??0)||0
-    );
+    const totalManual=variants.reduce((sum,item)=>sum+Math.max(0,Number(item.manualStock??item.stockManual??item.stok_manual??0)||0),0);
+    const totalBarcode=variants.reduce((sum,item)=>sum+Math.max(0,Number(item.barcodeStock??(Array.isArray(item.barcodeStocks)?item.barcodeStocks.reduce((n,row)=>n+(Number(row?.stock)||0),0):0))||0),0);
+    const totalEcer=variants.reduce((sum,item)=>sum+Math.max(0,Number(item.ecerStock??item.stok_ecer??item.pcsStock??item.stok_pcs??0)||0),0);
     stockRow.append(
-      stockBox('MANUAL',String(Math.max(0,Number(p.manualStock)||0))),
-      stockBox('BARCODE',String(Math.max(0,Number(p.barcodeStock??(Array.isArray(p.barcodeStocks)?p.barcodeStocks.reduce((a,r)=>a+(Number(r?.stock)||0),0):normalizeBarcodes(p).length))||0))),
-      stockBox('ECER',String(sharedEcerPcsStock))
+      stockBox('MANUAL',String(totalManual)),
+      stockBox('BARCODE',String(totalBarcode)),
+      stockBox('ECER',String(totalEcer))
     );
     const data=document.createElement('div');data.className='pk3-data';
     const box=(label,value,cls='')=>{const d=document.createElement('div');d.className='pk3-data-box'+(cls?' '+cls:'');const sm=document.createElement('small');sm.textContent=label;const b=document.createElement('strong');b.textContent=value;d.append(sm,b);return d};
@@ -11245,25 +11245,43 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     info.append(name,cat,unitRow,stockRow,data);
     if(!isEmployeeProductView()){
       const actions=document.createElement('div');actions.className='pk3-actions';
-      const edit=document.createElement('button');edit.type='button';edit.className='pk3-edit';edit.dataset.action='edit';edit.dataset.id=String(p.id);edit.innerHTML='<i class="fa-solid fa-pen"></i> Edit';
-      const del=document.createElement('button');del.type='button';del.className='pk3-delete';del.dataset.action='delete';del.dataset.id=String(p.id);del.innerHTML='<i class="fa-solid fa-trash-can"></i> Hapus';
-      actions.append(edit,del);info.append(actions);
+      variants.forEach(variant=>{
+        const unit=String(variant.unit||'Bungkus').trim();
+        const suffix=variants.length>1?` ${unit}`:'';
+        const edit=document.createElement('button');edit.type='button';edit.className='pk3-edit';edit.dataset.action='edit';edit.dataset.id=String(variant.id);edit.textContent=`Edit${suffix}`;edit.title=`Edit ${p.name} (${unit})`;
+        const del=document.createElement('button');del.type='button';del.className='pk3-delete';del.dataset.action='delete';del.dataset.id=String(variant.id);del.textContent=`Hapus${suffix}`;del.title=`Hapus ${p.name} (${unit})`;
+        actions.append(edit,del);
+      });
+      info.append(actions);
     }
     el.append(photo,info);return el;
   }
   function render(){
     const grid=$('pk3-grid');if(!grid)return;
     const q=String($('pk3-search')?.value||'').trim().toLowerCase();
-    const list=products.slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'id',{numeric:true,sensitivity:'base'})||String(a.id||'').localeCompare(String(b.id||''),'id',{numeric:true})).filter(p=>`${p.name||''} ${p.category||''} ${normalizeBarcodes(p).join(' ')}`.toLowerCase().includes(q));
-    if($('pk3-count'))$('pk3-count').textContent=`${products.length} produk`;
+    const grouped=new Map();
+    products.forEach(product=>{
+      const key=norm(product.name);
+      if(!key)return;
+      if(!grouped.has(key))grouped.set(key,[]);
+      grouped.get(key).push(product);
+    });
+    const groups=[...grouped.values()].sort((a,b)=>
+      String(a[0]?.name||'').localeCompare(String(b[0]?.name||''),'id',{numeric:true,sensitivity:'base'})||
+      String(a[0]?.id||'').localeCompare(String(b[0]?.id||''),'id',{numeric:true})
+    );
+    const list=groups.filter(variants=>variants.some(product=>
+      `${product.name||''} ${product.category||''} ${normalizeBarcodes(product).join(' ')}`.toLowerCase().includes(q)
+    ));
+    if($('pk3-count'))$('pk3-count').textContent=`${groups.length} produk`;
     grid.replaceChildren();
     if(!list.length){
       const e=document.createElement('div');e.className='pk3-empty';
-      e.innerHTML=`<i class="fa-solid fa-box-open"></i><strong>${products.length?'Produk tidak ditemukan':'Belum ada produk'}</strong><span>${products.length?'Coba gunakan kata pencarian lain.':'Tambahkan produk melalui form di atas.'}</span>`;
+      e.innerHTML=`<i class="fa-solid fa-box-open"></i><strong>${groups.length?'Produk tidak ditemukan':'Belum ada produk'}</strong><span>${groups.length?'Coba gunakan kata pencarian lain.':'Tambahkan produk melalui form di atas.'}</span>`;
       grid.appendChild(e);return;
     }
     const frag=document.createDocumentFragment();
-    list.forEach(p=>frag.appendChild(card(p)));
+    list.forEach(variants=>frag.appendChild(card(variants[0],variants)));
     grid.appendChild(frag);
     refreshRenderedPhotos().catch(()=>{});
   }
