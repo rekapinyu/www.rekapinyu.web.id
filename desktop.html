@@ -8813,11 +8813,21 @@ window.__rekapinyuSyncProdukKasirCatalogCollections=async function(rows,knownOwn
   ]);
   const verify=(snapshot,expected,label)=>{
     const docs=new Map(snapshot.docs.map(item=>[item.id,item.data()||{}]));
+    /* Satu dokumen Firestore hanya menyimpan satu nilai untuk setiap ID.
+       Jika daftar produk lokal memuat ID produk yang sama lebih dari sekali,
+       operasi batch terakhir menjadi nilai final. Verifikasi juga harus
+       memakai entri terakhir per ID, bukan membandingkan entri lama yang
+       sudah tertimpa oleh operasi batch berikutnya. */
+    const finalExpectedById=new Map();
     for(const item of expected){
+      if(item?.id)finalExpectedById.set(item.id,item);
+    }
+    for(const item of finalExpectedById.values()){
       const data=docs.get(item.id);
       if(!data)throw new Error(`Stok ${label} ${item.name} belum ditemukan setelah dikirim ke Firestore.`);
-      if(Math.max(0,Math.floor(Number(data.Stok)||0))!==item.stock)
-        throw new Error(`Stok ${label} ${item.name} belum sesuai dengan nilai yang disimpan.`);
+      const actualStock=Math.max(0,Math.floor(Number(data.Stok)||0));
+      if(actualStock!==item.stock)
+        throw new Error(`Stok ${label} ${item.name} belum sesuai dengan nilai yang disimpan (tersimpan: ${actualStock}, diminta: ${item.stock}).`);
     }
   };
   verify(verifyManual,expectedManual,'Manual');
