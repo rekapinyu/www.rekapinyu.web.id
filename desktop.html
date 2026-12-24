@@ -16828,5 +16828,24 @@ onAuthStateChanged(auth,user=>{if(user?.uid)listenOwner(user.uid);else{[unsubTab
 }
 </style>
 
+<script id="pk3-stock-dropdown-outside-close">
+(function(){
+  const closeStockDropdown = function(event){
+    const dropdown = document.getElementById('pk3-stock-dropdown');
+    if(!dropdown || !dropdown.open) return;
+    if(!dropdown.contains(event.target)) dropdown.open = false;
+  };
+  document.addEventListener('click', closeStockDropdown, true);
+  document.addEventListener('keydown', function(event){
+    if(event.key !== 'Escape') return;
+    const dropdown = document.getElementById('pk3-stock-dropdown');
+    if(dropdown && dropdown.open){
+      dropdown.open = false;
+      const summary = dropdown.querySelector(':scope > summary');
+      if(summary) summary.focus();
+    }
+  }, true);
+})();
+</script>
 </body>
 </html>
