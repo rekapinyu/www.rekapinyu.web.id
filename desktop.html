@@ -8752,6 +8752,7 @@ window.__rekapinyuSyncProdukKasirCatalogCollections=async function(rows,knownOwn
     const sourceMeta=(source)=>({
       NamaProduk:name,
       Satuan:String(product[`${source}Unit`]||unit),
+      ProdukKey:key,
       KategoriProduk:categoryName,
       Hpp:Math.round(Math.max(0,Number(product[`${source}Cost`]??product.cost??product.grosir??product.hpp)||0)*1000),
       HargaJual:Math.round(Math.max(0,Number(product[`${source}Price`]??product.price??product.hargaJual)||0)*1000),
@@ -8914,14 +8915,26 @@ window.__rekapinyuStartProdukKasirRealtime=async function(uid){
   const build=()=>{
     if(Object.values(state).some(value=>value===null))return;
     const rows=new Map();
-    const ensure=data=>{
+    const decodeProductKey=value=>{
+      try{
+        const decoded=decodeURIComponent(String(value||''));
+        const split=decoded.lastIndexOf('::');
+        if(split<0)return null;
+        const name=decoded.slice(0,split).trim();
+        const unit=decoded.slice(split+2).trim()||'Bungkus';
+        return name?{name,unit,key:rekapinyuCatalogProductKey({name,unit})}:null;
+      }catch(_){return null}
+    };
+    const ensure=(data,forcedKey='')=>{
       const name=String(data?.NamaProduk||data?.name||'').trim();
-      const unit=String(data?.Satuan||data?.unit||'Bungkus').trim()||'Bungkus';
       if(!name)return null;
-      const key=rekapinyuCatalogProductKey({name,unit});
+      const identity=decodeProductKey(data?.ProdukKey)||decodeProductKey(forcedKey);
+      const unit=identity?.unit||String(data?.Satuan||data?.unit||'Bungkus').trim()||'Bungkus';
+      const canonicalName=identity?.name||name;
+      const key=identity?.key||rekapinyuCatalogProductKey({name:canonicalName,unit});
       let row=rows.get(key);
       const scale=Number(data?.HargaSkala)===1000?1000:1;
-      if(!row){row={id:`firestore_${key}`,productKey:key,firestoreProductKey:key,name,unit,category:String(data?.KategoriProduk||data?.Kategori||data?.category||'Lainnya'),cost:Math.max(0,Number(data?.Hpp??0)||0)/scale,price:Math.max(0,Number(data?.HargaJual??0)||0)/scale,manualStock:0,ecerStock:0,barcodeStocks:[],hasStockData:true,hasBarcodeData:false,_codes:new Map()};rows.set(key,row)}
+      if(!row){row={id:`firestore_${key}`,productKey:key,firestoreProductKey:key,name:canonicalName,unit,category:String(data?.KategoriProduk||data?.Kategori||data?.category||'Lainnya'),cost:Math.max(0,Number(data?.Hpp??0)||0)/scale,price:Math.max(0,Number(data?.HargaJual??0)||0)/scale,manualStock:0,ecerStock:0,barcodeStocks:[],hasStockData:true,hasBarcodeData:false,_codes:new Map()};rows.set(key,row)}
       else{
         if(data?.Hpp!==undefined)row.cost=Math.max(0,Number(data.Hpp)||0)/scale;
         if(data?.HargaJual!==undefined)row.price=Math.max(0,Number(data.HargaJual)||0)/scale;
@@ -8929,16 +8942,23 @@ window.__rekapinyuStartProdukKasirRealtime=async function(uid){
       }
       return row;
     };
-    state.manual.docs.forEach(item=>{const data=item.data()||{};const row=ensure(data);if(row)row.manualStock=Math.max(0,Number(data.Stok??0)||0)});
-    state.ecer.docs.forEach(item=>{const data=item.data()||{};const row=ensure(data);if(row)row.ecerStock=Math.max(0,Number(data.Stok??0)||0)});
+    state.manual.docs.forEach(item=>{const data=item.data()||{};const row=ensure(data,item.id);if(row)row.manualStock=Math.max(0,Number(data.Stok??0)||0)});
+    state.ecer.docs.forEach(item=>{const data=item.data()||{};const row=ensure(data,item.id);if(row)row.ecerStock=Math.max(0,Number(data.Stok??0)||0)});
     state.barcode.docs.forEach(item=>{
-      const data=item.data()||{};const row=ensure(data);if(!row)return;
+      const data=item.data()||{};
+      let row=ensure(data);
+      if(!data.ProdukKey){
+        const name=String(data?.NamaProduk||'').trim().toLocaleLowerCase('id');
+        const matches=[...rows.values()].filter(candidate=>candidate.name.trim().toLocaleLowerCase('id')===name);
+        if(matches.length===1)row=matches[0];
+      }
+      if(!row)return;
       row.hasBarcodeData=true;
       const code=String(data.Barcode||item.id||'').trim();if(!code)return;
       const updated=stamp(data.updatedAt),existing=row._codes.get(code);
       if(!existing||updated>=existing.updatedAt)row._codes.set(code,{code,stock:Math.max(0,Number(data.Stok??0)||0),updatedAt:updated});
     });
-    const result=[];
+        const result=[];
     for(const [key,row] of rows){
       row.barcodeStocks=[...row._codes.values()].map(({code,stock})=>({code,stock}));
       row.barcodeStock=row.barcodeStocks.reduce((sum,item)=>sum+item.stock,0);
