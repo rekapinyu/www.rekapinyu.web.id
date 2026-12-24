@@ -3279,7 +3279,7 @@ bind();
 <div class="pk3-field pk3-name"><label for="pk3-name">Nama Produk</label><input id="pk3-name" placeholder="Contoh: Kopi Susu" required="" type="text"/></div>
 <div class="pk3-field pk3-category-field"><label for="pk3-category">Kategori Produk</label><select id="pk3-category"><option value="Sembako">Sembako</option><option value="Rokok">Rokok</option><option value="Bumbu Dapur">Bumbu Dapur</option><option value="Obat Obatan">Obat Obatan</option><option value="Listrik">Listrik</option><option value="Sampo">Sampo</option><option value="Es Krim">Es Krim</option><option value="Jajanan">Jajanan</option><option value="Minuman">Minuman</option><option value="Sayuran">Sayuran</option><option value="Galon">Galon</option><option value="Pembalut & Popok">Pembalut & Popok</option><option value="Mie Instan">Mie Instan</option><option value="ATK">ATK</option><option value="Pulsa & Token">Pulsa & Token</option></select></div>
 <details class="pk3-stock-dropdown" id="pk3-stock-dropdown">
-<summary aria-label="Atur harga dan stok Barcode, Manual, Ecer"><span>Barcode, Manual, Ecer</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+<summary aria-label="Atur harga dan stok Barcode, Manual, Ecer"><span>Atur Harga Barcode, Manual, Ecer</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
 <div class="pk3-stock-dropdown-menu pk3-stock-dropdown-menu-all pk3-price-stock-layout">
 <section class="pk3-source-panel pk3-source-barcode">
 <h4>STOK BARCODE</h4>
@@ -11398,9 +11398,48 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     if(stockType==='Ecer')return {...common,stok_ecer:ecerStock,ecerStock,stok:ecerStock};
     return {...common,stok_barcode_aktif:barcodeStock,barcode_aktif:barcodes,barcode_stocks:barcodeRows,stok:barcodeStock};
   }
+  /* Serialisasi penulisan file Produk Kasir dan ambil ulang handle setiap
+     percobaan. Chromium dapat menolak handle lama bila file/folder berubah
+     di disk sejak handle tersebut dibaca (InvalidStateError). */
+  let produkKasirFileWriteChain=Promise.resolve();
+  async function writeProdukKasirJsonFile(fileName,content){
+    const task=produkKasirFileWriteChain.then(async()=>{
+      let lastError=null;
+      for(let attempt=0;attempt<3;attempt++){
+        let writer=null;
+        try{
+          let root=null;
+          try{root=await idbGet()}catch(_){}
+          if(!root)root=await getDataRootDirectory();
+          if(!root)throw new Error('Folder toko belum tersedia atau izin akses folder telah berubah.');
+          const permission=await root.queryPermission({mode:'readwrite'});
+          if(permission!=='granted')throw new Error('Izin tulis folder toko tidak aktif. Pilih kembali folder toko.');
+          const dir=await root.getDirectoryHandle('Produk Kasir',{create:false});
+          const handle=await dir.getFileHandle(fileName,{create:true});
+          writer=await handle.createWritable({keepExistingData:false});
+          await writer.write(content);
+          await writer.close();
+          writer=null;
+          return true;
+        }catch(error){
+          lastError=error;
+          if(writer){try{await writer.abort()}catch(_){}}
+          const message=String(error?.message||'');
+          const stale=error?.name==='InvalidStateError'||/state cached in an interface object|state.*changed.*disk/i.test(message);
+          if(!stale||attempt===2)throw error;
+          /* Lepaskan cache lokal agar a próxima tentativa use handles novos. */
+          photoDirectoryHandle=null;
+          try{await new Promise(resolve=>setTimeout(resolve,80*(attempt+1)))}catch(_){}
+        }
+      }
+      throw lastError||new Error('Gagal menulis file Produk Kasir.');
+    });
+    produkKasirFileWriteChain=task.catch(()=>{});
+    return task;
+  }
+
   async function writeProdukKasirJson(product,productsList=[]){
-    const dir=await window.__rekapinyuGetDataSubdirectory?.('Produk Kasir');
-    if(!dir||!product?.name)return false;
+    if(!product?.name)return false;
     const list=Array.isArray(productsList)&&productsList.length?productsList:[product];
     const sameName=list.filter(item=>item?.name&&String(item.name).trim().toLocaleLowerCase('id')===String(product.name).trim().toLocaleLowerCase('id'));
     const variants=sameName.length?sameName:[product];
@@ -11412,12 +11451,11 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
         nama_produk:String(product.name||'').trim(),
         products:variants.map(item=>produkKasirJsonData(item,stockType))
       };
-      const handle=await dir.getFileHandle(produkKasirJsonFileName(product.name,stockType),{create:true});
-      const writer=await handle.createWritable();
-      try{await writer.write(JSON.stringify(payload,null,2))}finally{await writer.close()}
+      await writeProdukKasirJsonFile(produkKasirJsonFileName(product.name,stockType),JSON.stringify(payload,null,2));
     }
     /* Bersihkan format gabungan lama agar tidak terbaca ganda setelah migrasi. */
-    for(const item of variants){
+    const dir=await window.__rekapinyuGetDataSubdirectory?.('Produk Kasir');
+    if(dir)for(const item of variants){
       try{const legacy=await dir.getFileHandle(produkKasirJsonLegacyFileName(item.name,item.unit||'Bungkus'),{create:false});await legacy.remove()}catch(_){}
     }
     return true;
@@ -11456,8 +11494,8 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
   window.__rekapinyuDeleteProdukKasirJson=deleteProdukKasirJson;
   window.__rekapinyuGetTargetDirectory=getPhotoDirectoryQuiet;
 
-  /* Data produk hanya berasal dari listener Firestore. Folder lokal tetap dipakai khusus foto. */
-  window.__rekapinyuReadProdukKasirJsonFolder=async function(_rootDir){ return []; };
+  /* Subfolder Produk Kasir hanya tujuan salinan/backup JSON.
+     Tidak ada fungsi pembacaan katalog produk dari folder tersebut. */
 
   async function scanMissingPhotos(){
     /* Hanya membaca ulang folder target. Tidak menghapus/mengubah data ProdukKasir. */
@@ -11468,11 +11506,6 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
   function startPhotoWatch(){
     if(photoScanTimer)clearInterval(photoScanTimer);
     photoScanTimer=setInterval(()=>{scanMissingPhotos().catch(()=>{})},4000);
-  }
-
-  async function loadProdukKasirJsonFromFolder(){
-    // Tidak membaca file JSON produk; metadata foto dicocokkan langsung dari folder foto lokal.
-    return [];
   }
 
   async function saveProductsCloud(){
@@ -11499,9 +11532,9 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
   async function write(){return await saveProductsCloud()}
 
   async function load(){
-    const fromFolder=await loadProdukKasirJsonFromFolder();
-    window.__rekapinyuProdukKasirPhotoMetadata=fromFolder.map(normalizeProduct);
-    // JSON hanya memasok referensi foto. Katalog dan kuantitas menunggu snapshot Firestore.
+    // Katalog, harga, barcode, dan stok hanya dimuat dari listener Firestore.
+    // Foto tetap dibaca melalui mekanisme folder foto lokal yang terpisah.
+    window.__rekapinyuProdukKasirPhotoMetadata=[];
     if(window.__rekapinyuProdukKasirFirestoreReady===true){
       try{await window.__rekapinyuApplyProdukKasirFirestoreToInventory?.(window.__rekapinyuProdukKasirFirestoreData)}catch(_){}
     }else{
@@ -12533,14 +12566,9 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
   }
 
   async function loadKasirStore(){
-    const dir=await window.__rekapinyuGetProdukKasirSelectedFolder?.();
-    const loaded=dir?(await window.__rekapinyuReadProdukKasirJsonFolder?.(dir)||[]):[];
-    const localByKey=new Map();
-    loaded.forEach(item=>{
-      const key=String(item.name||item.id).trim().toLocaleLowerCase('id')+'::'+String(item.unit||'Bungkus').trim().toLocaleLowerCase('id');
-      if(!localByKey.has(key))localByKey.set(key,item);
-    });
-    window.__rekapinyuKasirPhotoMetadata=Array.from(localByKey.values());
+    // Menu Kasir tidak membaca katalog dari JSON subfolder Produk Kasir.
+    // Data produk dan stok hanya berasal dari listener Firestore.
+    window.__rekapinyuKasirPhotoMetadata=[];
     kasirProducts=[];
     if(window.__rekapinyuProdukKasirFirestoreReady===true){
       await applyFirestoreStocksToKasirProducts(window.__rekapinyuProdukKasirFirestoreData||[]);
@@ -17277,7 +17305,7 @@ onAuthStateChanged(auth,user=>{if(user?.uid)listenOwner(user.uid);else{[unsubTab
 #pk3-form>.pk3-photo-field{grid-column:4!important;min-width:0!important}
 #pk3-form>.pk3-add{grid-column:5!important;min-width:0!important;width:100%!important}
 #pk3-form>.pk3-stock-dropdown::before{
-  content:"Atur Harga / Stok Disini";display:block;height:18px;line-height:18px;
+  content:"Atur Harga Disini";display:block;height:18px;line-height:18px;
   margin:0 0 4px;color:#111827;font-size:9px;font-weight:800;white-space:nowrap;
 }
 #pk3-form>.pk3-stock-dropdown>summary{
