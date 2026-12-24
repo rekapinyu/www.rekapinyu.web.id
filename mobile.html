@@ -2365,6 +2365,7 @@ function clearProductPhotoRuntimeCache(){
   productPhotoBatchState=null;
   for(const url of productPhotoObjectUrls.values()){try{URL.revokeObjectURL(url);}catch(_){}}
   productPhotoObjectUrls.clear();productPhotoMemoryCache.clear();productPhotoReadPromises.clear();productPhotoImageElements.clear();
+  productPhotoFolderFileIndex=null;productPhotoFolderFileIndexFS=null;
   if(typeof productPhotoFailedFiles!=='undefined')productPhotoFailedFiles.clear();
  }catch(error){console.warn('Cache RAM foto produk gagal dibersihkan:',error);}
 }
@@ -2439,6 +2440,32 @@ function productPhotoCachePath(fileName){
  const key=normalizeProductPhotoFile(fileName);
  return key?`${PRODUCT_PHOTO_CACHE_DIR}/${key}`:'';
 }
+// Indeks nama file aktual di Cache Thumbnail, dengan kunci tanpa membedakan
+// huruf besar/kecil. Saat membaca, selalu gunakan ejaan nama yang ada di folder.
+let productPhotoFolderFileIndex=null;
+let productPhotoFolderFileIndexFS=null;
+function rebuildProductPhotoFolderFileIndex(fs=getPhoneFS()){
+ productPhotoFolderFileIndex=null;productPhotoFolderFileIndexFS=null;
+ if(!fs||typeof fs.list!=='function')return null;
+ try{
+  const index=new Map();
+  const entries=fs.list(PRODUCT_PHOTO_CACHE_DIR)||[];
+  for(const entry of entries){
+   if(entry?.isDirectory)continue;
+   const actualName=String(entry?.name||'').trim();
+   if(actualName)index.set(actualName.toLocaleLowerCase(),actualName);
+  }
+  productPhotoFolderFileIndex=index;productPhotoFolderFileIndexFS=fs;
+  return index;
+ }catch(error){console.warn('Daftar nama foto Cache Thumbnail gagal dibaca:',error);return null;}
+}
+function resolveProductPhotoCacheFileName(fileName,fs=getPhoneFS()){
+ const requested=normalizeProductPhotoFile(fileName);
+ if(!requested||!fs)return requested;
+ let index=productPhotoFolderFileIndexFS===fs?productPhotoFolderFileIndex:null;
+ if(!index)index=rebuildProductPhotoFolderFileIndex(fs);
+ return index?.get(requested.toLocaleLowerCase())||requested;
+}
 function readProductPhotoFileBlob(relativePath,fs=getPhoneFS()){
  if(!relativePath||!fs||!fs.hasAccess())return null;
  let base64='';
@@ -2456,7 +2483,8 @@ function readProductPhotoFileBlob(relativePath,fs=getPhoneFS()){
  }catch(error){console.warn('Gagal membaca thumbnail foto:',relativePath,error);return null;}
 }
 async function getProductPhotoCacheBlob(fileName,fs=getPhoneFS()){
- const path=productPhotoCachePath(fileName);
+ const actualFileName=resolveProductPhotoCacheFileName(fileName,fs);
+ const path=productPhotoCachePath(actualFileName);
  if(!path)return null;
  return readProductPhotoFileBlob(path,fs);
 }
@@ -2471,6 +2499,7 @@ async function putProductPhotoCacheBlob(fileName,blob,fs=getPhoneFS()){
  if(!(thumbnailBlob instanceof Blob)||thumbnailBlob.size>PRODUCT_THUMBNAIL_MAX_BYTES)throw new Error('Thumbnail gagal mencapai batas 10 KB.');
  const base64=await blobToBase64(thumbnailBlob);
  writeProductPhotoBytes(path,base64);
+ rebuildProductPhotoFolderFileIndex(fs);
  return true;
 }
 async function deleteProductPhotoCacheBlob(fileName,fs=getPhoneFS()){
@@ -2481,7 +2510,7 @@ async function deleteProductPhotoCacheBlob(fileName,fs=getPhoneFS()){
   if(stat&&stat.ok===false){invalidateProductPhotoMemory(fileName);return true;}
   if(typeof fs.delete==='function'){
    const deleted=fs.delete(path)===true;
-   if(deleted)invalidateProductPhotoMemory(fileName);
+   if(deleted){invalidateProductPhotoMemory(fileName);rebuildProductPhotoFolderFileIndex(fs);}
    return deleted;
   }
   return false;
@@ -2694,14 +2723,16 @@ async function ensureProductPhotoFile(product,fs=getPhoneFS()){
  return '';
 }
 function hydrateProductPhotosFromFolder(rows,fs=getPhoneFS()){
- // Gabungkan metadata foto lintas format JSON. Nama otomatis dipakai hanya bila file benar-benar ada di Cache Thumbnail.
+ // Cocokkan tanpa membedakan kapitalisasi, tetapi simpan ejaan nama file aktual.
  if(!Array.isArray(rows)||!fs||!fs.hasAccess())return;
- const cachedFiles=new Set((fs.list(PRODUCT_PHOTO_CACHE_DIR)||[]).filter(entry=>!entry.isDirectory).map(entry=>String(entry.name||'').toLowerCase()));
+ const cachedIndex=rebuildProductPhotoFolderFileIndex(fs)||new Map();
  for(const product of rows){
   const photoValue=String(product.photo||'');
   const explicit=normalizeProductPhotoFile(product.photoFile||product.photoFileName||product.nama_file_foto||product.namaFileFoto||product.fotoFile||product.imageFile||(!/^data:image\//i.test(photoValue)&&!/^(https?:|blob:)/i.test(photoValue)?photoValue:''));
   const fallback=normalizeProductPhotoFile(productPhotoFileName(product));
-  const fileName=explicit||(cachedFiles.has(String(fallback).toLowerCase())?fallback:'');
+  const actualExplicit=explicit?cachedIndex.get(explicit.toLocaleLowerCase()):'';
+  const actualFallback=fallback?cachedIndex.get(fallback.toLocaleLowerCase()):'';
+  const fileName=actualExplicit||explicit||actualFallback||'';
   if(fileName){product.photoFile=fileName;product.photoFileName=fileName;}
  }
 }
