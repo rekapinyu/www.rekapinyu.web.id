@@ -17080,13 +17080,17 @@ onAuthStateChanged(auth,user=>{if(user?.uid)listenOwner(user.uid);else{[unsubTab
 #pk3-form .pk3-source-panel .pk3-stock-dropdown-field>input{height:36px}
 @media(max-width:680px){#pk3-form .pk3-price-stock-layout{grid-template-columns:1fr!important;width:min(360px,calc(100vw - 28px))!important;max-width:min(360px,calc(100vw - 28px))!important}#pk3-form .pk3-source-side{grid-template-columns:1fr 1fr;gap:7px}#pk3-form .pk3-source-panel{padding:7px}#pk3-form .pk3-source-prices{grid-template-columns:1fr}}
 
-/* Penyelarasan baris form dan panel dropdown mengikuti foto acuan */
+/* Penyelarasan presisi sesuai foto acuan terbaru */
 #pk3-form{
-  grid-template-columns:minmax(120px,1.05fr) minmax(86px,.62fr) minmax(100px,.9fr) minmax(250px,2.35fr) minmax(86px,.72fr) max-content!important;
+  grid-template-columns:minmax(0,2.4fr) minmax(0,1fr) minmax(0,4.3fr) minmax(0,.85fr) minmax(0,1.25fr)!important;
   gap:8px!important;
   align-items:end!important;
 }
-#pk3-form>.pk3-stock-dropdown{grid-column:auto!important;align-self:end!important}
+#pk3-form>.pk3-name{grid-column:1!important}
+#pk3-form>.pk3-category-field{grid-column:2!important}
+#pk3-form>.pk3-stock-dropdown{grid-column:3!important;align-self:end!important;min-width:0!important}
+#pk3-form>.pk3-photo-field{grid-column:4!important}
+#pk3-form>.pk3-add{grid-column:5!important}
 #pk3-form>.pk3-stock-dropdown::before{
   content:"Atur Harga Disini";
   display:block;height:18px;line-height:18px;margin:0 0 4px;
@@ -17095,28 +17099,83 @@ onAuthStateChanged(auth,user=>{if(user?.uid)listenOwner(user.uid);else{[unsubTab
 #pk3-form .pk3-stock-dropdown>summary{height:40px!important}
 #pk3-form .pk3-price-stock-layout{
   position:absolute!important;left:0!important;top:calc(100% + 10px)!important;
-  width:546px!important;max-width:min(546px,calc(100vw - 32px))!important;
-  grid-template-columns:minmax(0,1.28fr) minmax(0,.96fr)!important;
+  display:grid!important;
+  width:554px!important;max-width:min(554px,calc(100vw - 32px))!important;
+  grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)!important;
+  align-items:start!important;
   padding:10px!important;gap:8px!important;
+  box-sizing:border-box!important;
 }
-#pk3-form .pk3-source-side{grid-template-columns:1fr;gap:9px}
-#pk3-form .pk3-source-panel{padding:9px!important;gap:7px!important}
-#pk3-form .pk3-source-prices{grid-template-columns:repeat(2,minmax(0,1fr))!important}
-#pk3-form .pk3-source-panel .pk3-field label{font-size:9px!important}
-#pk3-form .pk3-source-panel input,#pk3-form .pk3-source-panel select{height:36px!important;font-size:10px!important}
-#pk3-form .pk3-source-panel .pk3-stock-dropdown-barcode-field>input{height:38px!important}
+#pk3-form .pk3-source-side{
+  display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+  gap:8px!important;min-width:0!important;
+}
+#pk3-form .pk3-source-panel{
+  display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+  align-content:start!important;gap:7px!important;
+  min-width:0!important;box-sizing:border-box!important;
+  padding:9px!important;border:1px solid #dbe3eb!important;
+  border-radius:10px!important;background:#fff!important;
+}
+#pk3-form .pk3-source-barcode{min-height:240px!important}
+#pk3-form .pk3-source-manual,#pk3-form .pk3-source-ecer{min-height:236px!important}
+#pk3-form .pk3-source-panel h4{
+  margin:0!important;padding:0!important;color:#111827!important;
+  font-size:10px!important;line-height:13px!important;font-weight:850!important;
+}
+#pk3-form .pk3-source-prices{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:7px!important;min-width:0!important;
+}
+#pk3-form .pk3-source-panel .pk3-field{
+  display:block!important;width:100%!important;min-width:0!important;margin:0!important;
+}
+#pk3-form .pk3-source-panel .pk3-field label{
+  display:block!important;height:13px!important;line-height:13px!important;
+  margin:0 0 4px!important;color:#64748b!important;
+  font-size:9px!important;font-weight:750!important;white-space:nowrap!important;
+}
+#pk3-form .pk3-source-panel input,#pk3-form .pk3-source-panel select{
+  display:block!important;width:100%!important;min-width:0!important;
+  height:40px!important;min-height:40px!important;max-height:40px!important;
+  box-sizing:border-box!important;padding:0 9px!important;
+  border:1px solid #cbd5e1!important;border-radius:9px!important;
+  background:#f8fafc!important;color:#0f172a!important;
+  font-size:10px!important;
+}
+#pk3-form .pk3-source-panel .pk3-stock-dropdown-barcode-field>input{
+  height:38px!important;min-height:38px!important;max-height:38px!important;
+}
+#pk3-form .pk3-source-panel .pk3-barcode-list{
+  width:100%!important;max-width:none!important;max-height:150px!important;
+  box-sizing:border-box!important;
+}
+#pk3-form .pk3-source-panel .pk3-stock-dropdown-field>input{
+  height:38px!important;min-height:38px!important;max-height:38px!important;text-align:center!important;
+}
 @media(max-width:1100px){
-  #pk3-form{grid-template-columns:repeat(3,minmax(0,1fr))!important}
-  #pk3-form>.pk3-stock-dropdown{grid-column:span 2!important}
-  #pk3-form>.pk3-photo-field{grid-column:span 1!important}
-  #pk3-form>.pk3-add{grid-column:1/-1!important}
+  #pk3-form{grid-template-columns:minmax(0,1.5fr) minmax(0,.8fr) minmax(0,2.5fr)!important}
+  #pk3-form>.pk3-name{grid-column:1!important}
+  #pk3-form>.pk3-category-field{grid-column:2!important}
+  #pk3-form>.pk3-stock-dropdown{grid-column:3!important}
+  #pk3-form>.pk3-photo-field{grid-column:1!important}
+  #pk3-form>.pk3-add{grid-column:2/4!important}
 }
 @media(max-width:680px){
   #pk3-form{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  #pk3-form>.pk3-name{grid-column:1/-1!important}
+  #pk3-form>.pk3-category-field{grid-column:1!important}
   #pk3-form>.pk3-stock-dropdown{grid-column:1/-1!important}
-  #pk3-form .pk3-price-stock-layout{position:absolute!important;width:min(546px,calc(100vw - 24px))!important;max-width:min(546px,calc(100vw - 24px))!important;grid-template-columns:1fr!important}
+  #pk3-form>.pk3-photo-field{grid-column:1!important}
+  #pk3-form>.pk3-add{grid-column:2!important}
+  #pk3-form .pk3-price-stock-layout{
+    position:absolute!important;left:0!important;top:calc(100% + 8px)!important;
+    width:min(554px,calc(100vw - 24px))!important;
+    max-width:min(554px,calc(100vw - 24px))!important;
+    grid-template-columns:minmax(0,1fr)!important;
+  }
   #pk3-form .pk3-source-side{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}
-  #pk3-form .pk3-source-panel{padding:7px!important}
+  #pk3-form .pk3-source-panel{padding:7px!important;min-height:0!important}
   #pk3-form .pk3-source-prices{grid-template-columns:1fr!important}
 }
 </style>
