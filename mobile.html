@@ -2402,6 +2402,26 @@ function isProductStorageReady(){
  return true;
 }
 
+function isPhotoFolderAuthorized(){
+ if(!isProductStorageReady())return false;
+ const fs=getPhoneFS();
+ try{
+  if(typeof fs.stat==='function'){
+   const stat=fs.stat('Cache Thumbnail');
+   if(stat&&typeof stat.ok==='boolean')return stat.ok;
+   if(stat===false||stat?.exists===false)return false;
+  }
+  return typeof fs.list==='function'&&Array.isArray(fs.list('Cache Thumbnail'));
+ }catch(_){return false;}
+}
+function refreshPhotoPermissionControls(){
+ const allowed=isPhotoFolderAuthorized();
+ ['newProductPhoto','editProductPhotoInput','profileAvatarInput','profileCoverInput'].forEach(id=>{
+  const el=document.getElementById(id);if(el)el.disabled=!allowed;
+ });
+ return allowed;
+}
+
 function jsonContentFingerprint(value){
  const raw=String(value??'');let hash=2166136261;
  // A sparse fingerprint avoids scanning huge embedded photo data on every resume.
@@ -2441,6 +2461,7 @@ async function getProductPhotoCacheBlob(fileName,fs=getPhoneFS()){
  return readProductPhotoFileBlob(path,fs);
 }
 async function putProductPhotoCacheBlob(fileName,blob,fs=getPhoneFS()){
+ if(!isPhotoFolderAuthorized())throw new Error('Pilih izin folder melalui tombol Buat Folder terlebih dahulu.');
  const path=productPhotoCachePath(fileName);
  if(!path||!(blob instanceof Blob)||!fs||!fs.hasAccess())return false;
  if(typeof fs.mkdir==='function'&&fs.mkdir(PRODUCT_PHOTO_CACHE_DIR)!==true)throw new Error('Folder Cache Thumbnail tidak dapat dibuat.');
@@ -2512,6 +2533,7 @@ function invalidateProductPhotoMemory(fileName){
  productPhotoFailedFiles.delete(normalized);
 }
 async function readProductPhotoBlob(fileName,fs=getPhoneFS(),onCacheMiss=null){
+ if(!isPhotoFolderAuthorized())return null;
  const normalized=normalizeProductPhotoFile(fileName);
  if(!normalized)return null;
  if(productPhotoMemoryCache.has(normalized))return productPhotoMemoryCache.get(normalized);
@@ -2951,6 +2973,8 @@ async function restoreProductFolderOnStartup(){
   productDirectoryHandle={name:'Produk Kasir'};
   productFolderReady=true;productFolderBlockedUntilCreated=false;lastJsonSignature='';
   updateProductFolderButton(targetDirectoryHandle);
+  refreshPhotoPermissionControls();
+  window.__rekapinyuReloadProfileThumbnails?.();
   await refreshProductsFromFolder(true,false);
   window.__rekapinyuApplyProdukKasirFirestoreToMobile?.(window.__rekapinyuProdukKasirFirestoreData||[]);
  }catch(error){
@@ -2967,6 +2991,7 @@ function productPhotoFileReference(product){
  return normalizeProductPhotoFile(reference)||normalizeProductPhotoFile(productPhotoFileName(product));
 }
 function productPhotoInlineSource(product){
+ if(!isPhotoFolderAuthorized())return '';
  const value=String(product?.photo||'').trim();
  return /^data:image\//i.test(value)||/^https?:\/\//i.test(value)||/^blob:/i.test(value)?value:'';
 }
@@ -4246,6 +4271,7 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape'&&document.ge
 function yieldToUi(){return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));}
 let selectedProductPhoto = '';
 document.getElementById('newProductPhoto').addEventListener('change', event => {
+ if(!isPhotoFolderAuthorized()){event.target.value='';selectedProductPhoto='';toast('Pilih izin folder melalui tombol Buat Folder terlebih dahulu.');return;}
  const file = event.target.files && event.target.files[0];
  const label = document.getElementById('newProductPhotoLabel');
  if (!file) { selectedProductPhoto = ''; label.textContent = 'Foto'; return; }
@@ -4457,6 +4483,7 @@ document.getElementById('productEditClose').addEventListener('click',closeProduc
 document.getElementById('productEditCancel').addEventListener('click',closeProductEdit);
 productEditModal.addEventListener('click',e=>{if(e.target===productEditModal)closeProductEdit();});
 document.getElementById('editProductPhotoInput').addEventListener('change',event=>{
+ if(!isPhotoFolderAuthorized()){event.target.value='';editedPhotoDataUrl=null;toast('Pilih izin folder melalui tombol Buat Folder terlebih dahulu.');return;}
  const file=event.target.files&&event.target.files[0];if(!file)return;
  if(!file.type.startsWith('image/')){event.target.value='';toast('Pilih file gambar yang valid');return;}
  const reader=new FileReader();reader.onload=()=>{editedPhotoDataUrl=typeof reader.result==='string'?reader.result:null;if(editedPhotoDataUrl)setProductEditPhotoPreview(editedPhotoDataUrl);};
@@ -4590,6 +4617,8 @@ async function chooseProductTargetFolder(){
   productFolderInitialReadComplete=true;productFolderReady=true;mobileScannerCatalogReady=false;
   lastJsonSignature='';
   updateProductFolderButton(targetDirectoryHandle);
+  refreshPhotoPermissionControls();
+  window.__rekapinyuReloadProfileThumbnails?.();
   renderProducts();
   renderCart();
   try{await window.__rekapinyuApplyProdukKasirFirestoreToMobile?.(window.__rekapinyuProdukKasirFirestoreData||[])}catch(error){console.warn('Produk Firestore belum berhasil diterapkan di Mobile:',error)}
@@ -7017,7 +7046,7 @@ body.mobile-transaction-menu #transactionKasirList .transaction-filter-empty{
  };
  function profileThumbnailPath(storageKey){return `${PROFILE_THUMBNAIL_DIR}/${PROFILE_THUMBNAIL_FILES[storageKey]}`;}
  async function readProfileThumbnail(storageKey){
-  const fs=getPhoneFS();if(!fs||!fs.hasAccess())return '';
+  const fs=getPhoneFS();if(!isPhotoFolderAuthorized())return '';
   const path=profileThumbnailPath(storageKey);let result=null;
   try{
    if(typeof fs.readAll==='function')result=fs.readAll(path);
@@ -7028,7 +7057,7 @@ body.mobile-transaction-menu #transactionKasirList .transaction-filter-empty{
  }
  async function writeProfileThumbnail(storageKey,dataUrl){
   const fs=getPhoneFS();
-  if(!fs||!fs.hasAccess())throw new Error('Akses folder HP belum tersedia. Hubungkan folder penyimpanan agar foto masuk ke Cache Thumbnail.');
+  if(!isPhotoFolderAuthorized())throw new Error('Pilih izin folder melalui tombol Buat Folder terlebih dahulu agar foto disimpan di Cache Thumbnail.');
   if(typeof fs.mkdir==='function'&&fs.mkdir(PROFILE_THUMBNAIL_DIR)!==true)throw new Error('Folder Cache Thumbnail tidak dapat dibuat.');
   const blob=await compressProductPhotoToJpeg(dataUrl,PROFILE_THUMBNAIL_MAX_BYTES);
   if(!(blob instanceof Blob)||blob.size>PROFILE_THUMBNAIL_MAX_BYTES)throw new Error('Foto harus berhasil dikompres maksimal 100 KB.');
@@ -7041,6 +7070,7 @@ body.mobile-transaction-menu #transactionKasirList .transaction-filter-empty{
   img.hidden=true;if(fallbackEl)fallbackEl.hidden=false;
   (async()=>{
    try{
+    if(!isPhotoFolderAuthorized())return;
     // File Cache Thumbnail adalah sumber utama untuk foto sampul dan profil.
     const cached=await readProfileThumbnail(storageKey);
     if(cached){showProfileImage(img,fallbackEl,cached);return;}
@@ -7061,6 +7091,7 @@ body.mobile-transaction-menu #transactionKasirList .transaction-filter-empty{
    }catch(error){console.warn('Pemuatan foto profil/sampul dari Cache Thumbnail:',error);}
   })();
   input?.addEventListener('change',()=>{
+   if(!isPhotoFolderAuthorized()){if(input)input.value='';alert('Pilih izin folder melalui tombol Buat Folder terlebih dahulu.');return;}
    const file=input.files?.[0];if(!file)return;
    if(!file.type.startsWith('image/')){alert('Pilih file gambar.');input.value='';return;}
    if(file.size>8*1024*1024){alert('Ukuran gambar maksimal 8 MB.');input.value='';return;}
@@ -7081,6 +7112,11 @@ body.mobile-transaction-menu #transactionKasirList .transaction-filter-empty{
  }
  loadImage('profileAvatarInput','profileAvatarImage','rekapinyu_profile_avatar',fallback);
  loadImage('profileCoverInput','profileCoverImage','rekapinyu_profile_cover',null);
+ window.__rekapinyuReloadProfileThumbnails=()=>{
+  loadImage('profileAvatarInput','profileAvatarImage','rekapinyu_profile_avatar',fallback);
+  loadImage('profileCoverInput','profileCoverImage','rekapinyu_profile_cover',null);
+ };
+ refreshPhotoPermissionControls();
  $('profileLogoutButton')?.addEventListener('click',async()=>{
   if(!confirm('Yakin ingin keluar dari akun Rekapinyu?'))return;
   const profileButton=$('profileLogoutButton');
