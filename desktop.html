@@ -5726,8 +5726,16 @@ function updateUserAvatarUI() {
         ]);
         const STOCK_INPUT_IDS = new Set(['pk3-stock', 'pk3-ecer-stock', 'pk3-edit-stock', 'pk3-edit-ecer-stock', 'pk3-edit-barcode-stock']);
 
+        function isNominalInput(input) {
+            if (!(input instanceof HTMLInputElement)) return false;
+            if (NOMINAL_INPUT_IDS.has(input.id)) return true;
+            const id = String(input.id || '').toLowerCase();
+            if (!id || /stock|stok|qty|quantity|jumlah|date|tanggal|year|tahun|percentage|persen|copy-count/.test(id)) return false;
+            return /nominal|harga|price|cost|hpp|grosir|paid|cash|uang|income|pendapatan|expense|pengeluaran|cashout|belanja|discount|diskon|profit/.test(id);
+        }
+
         function formatNominalInput(input) {
-            if (!(input instanceof HTMLInputElement) || !NOMINAL_INPUT_IDS.has(input.id)) return;
+            if (!isNominalInput(input)) return;
             const raw = String(input.value || '');
             const cursor = typeof input.selectionStart === 'number' ? input.selectionStart : raw.length;
             const digitsBeforeCursor = (raw.slice(0, cursor).match(/\d/g) || []).length;
@@ -5759,7 +5767,7 @@ function updateUserAvatarUI() {
             const input = event.target;
             if (!(input instanceof HTMLInputElement)) return;
 
-            if (NOMINAL_INPUT_IDS.has(input.id)) {
+            if (isNominalInput(input)) {
                 formatNominalInput(input);
                 if (input.id === 'income' || input.id === 'expense' || input.id === 'cashout') {
                     updateLiveProfit();
@@ -5776,6 +5784,10 @@ function updateUserAvatarUI() {
             if (input.id === 'profit-percentage') {
                 updateLiveProfit();
             }
+        });
+
+        document.addEventListener('focusout', event => {
+            if (isNominalInput(event.target)) formatNominalInput(event.target);
         });
 
         function updateHeaderDate() {
@@ -11720,7 +11732,9 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     const ecerToAdd=Math.max(0,num('pk3-ecer-stock'));
     if(!name||price<=0){if(typeof showModal==='function')showModal('Data belum lengkap','Nama Produk dan Harga Jual wajib diisi.');return}
     const btn=$('pk3-submit');if(btn?.disabled)return;
+    const btnLabel=btn.innerHTML;
     btn.disabled=true;
+    btn.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i><span>Menyimpan . .</span>';
     const beforeProducts=JSON.parse(JSON.stringify(products));
     let savedPhotoName='';
     let oldPhotoName='';
@@ -11825,6 +11839,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       }
     }finally{
       btn.disabled=false;
+      btn.innerHTML=btnLabel;
     }
   }
 
@@ -12157,7 +12172,13 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       editPhotoFile=e.target.files?.[0]||null;
       if($('pk3-edit-photo-name'))$('pk3-edit-photo-name').textContent=editPhotoFile?editPhotoFile.name:'Pertahankan foto';
     });
-    $('pk3-edit-form')?.addEventListener('submit',saveEdit);
+    $('pk3-edit-form')?.addEventListener('submit',async e=>{
+      const btn=$('pk3-edit-form')?.querySelector('button[type="submit"]');
+      if(btn?.disabled){e.preventDefault();return}
+      const original=btn?.innerHTML||'Simpan';
+      if(btn){btn.disabled=true;btn.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan . .';}
+      try{await saveEdit(e)}finally{if(btn){btn.disabled=false;btn.innerHTML=original}}
+    });
     $('pk3-backup')?.addEventListener('click',backupProducts);
     $('pk3-import')?.addEventListener('click',()=>importProducts());
     $('pk3-import-file')?.addEventListener('change',e=>importProducts(e.target.files?.[0]));
@@ -13675,8 +13696,14 @@ async function initKasirViews(){
     popup?.classList.remove('is-open');
     popup?.setAttribute('aria-hidden','true');
   }
+  let kasirSaveOnlyBusy=false;
   async function saveKasirPaymentOnly(){
-    if(!kasirCart.length)return;
+    if(!kasirCart.length||kasirSaveOnlyBusy)return;
+    const button=document.getElementById('kasir-save-btn-popup');
+    const original=button?.innerHTML||'Simpan';
+    kasirSaveOnlyBusy=true;
+    if(button){button.disabled=true;button.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan . .';}
+    try{
     const paid=document.getElementById('kasir-popup-paid')?.value||'';
     const discount=document.getElementById('kasir-popup-discount')?.value||'';
     const customerName=document.getElementById('kasir-popup-customer')?.value||'';
@@ -13694,6 +13721,10 @@ async function initKasirViews(){
     closeKasirPaymentPopup();
     
     showModal('Berhasil','Transaksi berhasil disimpan dan masuk ke Laporan Kasir.','fa-solid fa-circle-check text-emerald-600');
+    }finally{
+      kasirSaveOnlyBusy=false;
+      if(button){button.disabled=false;button.innerHTML=original;}
+    }
   }
 
   function ensureKasirPrintLoading(){
@@ -13750,7 +13781,8 @@ async function initKasirViews(){
     kasirSavePrintBusy=true;
     const printButton=document.getElementById('kasir-save-print-btn');
     const oldDisabled=!!printButton?.disabled;
-    if(printButton)printButton.disabled=true;
+    const originalPrintButtonHtml=printButton?.innerHTML||'Simpan dan Cetak';
+    if(printButton){printButton.disabled=true;printButton.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan . .';}
 
     try{
       commitKasirReceiptInvoiceId();
@@ -13800,7 +13832,7 @@ async function initKasirViews(){
     }finally{
       hideKasirPrintLoading();
       kasirSavePrintBusy=false;
-      if(printButton)printButton.disabled=oldDisabled;
+      if(printButton){printButton.disabled=oldDisabled;printButton.innerHTML=originalPrintButtonHtml;}
     }
   }
 
