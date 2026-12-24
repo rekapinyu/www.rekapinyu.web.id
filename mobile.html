@@ -5632,14 +5632,35 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
         };
         const metaFor=source=>{
           const suffix=source==='manual'?'Manual':source==='ecer'?'Ecer':'Barcode';
-          const cost=Number(product['cost'+suffix]??0)||0;
-          const price=Number(product['price'+suffix]??0)||0;
-          const sourceFields=source==='manual'
-            ?{HppManual:Math.round(Math.max(0,cost)*1000000),HargaJualManual:Math.round(Math.max(0,price)*1000000)}
-            :source==='ecer'
-              ?{HppEcer:Math.round(Math.max(0,cost)*1000000),HargaJualEcer:Math.round(Math.max(0,price)*1000000)}
-              :{HppBarcode:Math.round(Math.max(0,cost)*1000000),HargaJualBarcode:Math.round(Math.max(0,price)*1000000)};
-          return {...baseMeta,...sourceFields,Hpp:Math.round(Math.max(0,cost)*1000000),HargaJual:Math.round(Math.max(0,price)*1000000)};
+          const cost=Math.max(0,Number(product['cost'+suffix])||0);
+          const price=Math.max(0,Number(product['price'+suffix])||0);
+          const scaledCost=Math.round(cost*1000000);
+          const scaledPrice=Math.round(price*1000000);
+
+          // Field harga yang tidak dimiliki koleksi ini wajib dibersihkan.
+          // Hpp/HargaJual generik tetap ditulis sebagai nilai milik dokumen
+          // tersebut agar kompatibel dengan pembaca lama; bukan nilai lintas koleksi.
+          const isolatedFields={
+            HppManual:deleteField(),HargaJualManual:deleteField(),
+            HppEcer:deleteField(),HargaJualEcer:deleteField(),
+            HppBarcode:deleteField(),HargaJualBarcode:deleteField()
+          };
+          if(source==='manual'){
+            isolatedFields.HppManual=scaledCost;
+            isolatedFields.HargaJualManual=scaledPrice;
+          }else if(source==='ecer'){
+            isolatedFields.HppEcer=scaledCost;
+            isolatedFields.HargaJualEcer=scaledPrice;
+          }else{
+            isolatedFields.HppBarcode=scaledCost;
+            isolatedFields.HargaJualBarcode=scaledPrice;
+          }
+          return {
+            ...baseMeta,
+            ...isolatedFields,
+            Hpp:scaledCost,
+            HargaJual:scaledPrice
+          };
         };
         const manualPayload={...metaFor('manual')};
         if(options.forceStockWrite===true||!baseline||manualStock!==baselineManual)manualPayload.Stok=manualStock;
