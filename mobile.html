@@ -4267,7 +4267,7 @@ async function saveManagedProduct(){
  await yieldToUi();
  const resetSaveButton=()=>{if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan';}};
  let saved=false;
- const name=document.getElementById('newProductName').value.trim();
+ const name=String(document.getElementById('newProductName').value||'').trim().replace(/\s+/g,' ');
  const category=String(document.getElementById('newProductCategory')?.value||'Umum').trim()||'Umum';
  const unit=document.getElementById('newProductUnit').value;
  const readPrice=(id)=>{const raw=String(document.getElementById(id)?.value||'').trim();if(!raw)return null;const amount=Number(raw.replace(/[^0-9]/g,''));return Number.isFinite(amount)&&amount>=0?amount/1000:NaN;};
@@ -4307,17 +4307,24 @@ async function saveManagedProduct(){
  if(oldManual+stockManual+oldEcer+stockEcer+totalBarcode<=0){toast('Masukkan minimal satu stok Manual, Ecer, atau Barcode');resetSaveButton();return;}
  const id=same?.id??(products.reduce((max,p)=>Math.max(max,Number(p.id)||0),0)+1);
  const primaryType=(oldManual+stockManual)>0?'Manual':(oldEcer+stockEcer)>0?'Ecer':'Barcode';
- const product={...(same||{}),...typedPrices,id,name:same?.name||name,category,desc:same?.desc||'1 pcs',unit,
+ const product={...(same||{}),...typedPrices,id,name,category,desc:same?.desc||'1 pcs',unit,
   price:typedPrices['price'+primaryType],cost:typedPrices['cost'+primaryType],
   barcode:combinedBarcodeRows[0]?.code||'',barcodes:combinedBarcodeRows.map(row=>row.code),barcodeStocks:combinedBarcodeRows,barcodeStock:totalBarcode,stockBarcode:totalBarcode,
   stockManual:oldManual+stockManual,manualStock:oldManual+stockManual,stockEcer:oldEcer+stockEcer,ecerStock:oldEcer+stockEcer,pcsStock:oldEcer+stockEcer,
   stock:oldManual+stockManual+oldEcer+stockEcer+totalBarcode,
   photo:selectedProductPhoto||same?.photo||'',photoFile:same?.photoFile||same?.photoFileName||'',photoDataDirty:selectedProductPhoto?true:!!same?.photoDataDirty,icon:same?.icon||'📦'};
- const previousProducts=products.slice();
+ const previousProducts=products.map(item=>({...item,
+  barcodes:Array.isArray(item.barcodes)?[...item.barcodes]:item.barcodes,
+  barcodeStocks:Array.isArray(item.barcodeStocks)?item.barcodeStocks.map(row=>({...row})):item.barcodeStocks
+ }));
  if(same){const sameIndex=products.findIndex(p=>String(p.id)===String(same.id));if(sameIndex>=0)products[sameIndex]=product;}else products.push(product);
+ const canonicalNameKey=normalizedName(name);
+ const affectedNameVariants=products.filter(item=>normalizedName(item.name)===canonicalNameKey);
+ affectedNameVariants.forEach(item=>{item.name=name;});
  try{
-  // Simpan ke Firestore sebagai data utama; JSON/thumbnail hanya salinan lokal.
-  const saveResult=await writeProductsToJson([product],{localCopy:false,forceStockWrite:true});
+  // Simpan seluruh varian satu nama agar Metadata NamaProduk pada StokBarcode,
+  // StokManual, dan StokEcer selalu sama persis dengan input terbaru.
+  const saveResult=await writeProductsToJson(affectedNameVariants.length?affectedNameVariants:[product],{localCopy:false,forceStockWrite:true});
   renderProducts();renderCart();
   const fields=['newProductName','newProductHpp','newProductPrice','newProductHppManual','newProductPriceManual','newProductHppEcer','newProductPriceEcer','newProductBarcode','newProductStockManual','newProductStockEcer','newProductUnit','newProductCategory','newProductPhoto'];
   fields.forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
