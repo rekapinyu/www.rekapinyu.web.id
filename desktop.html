@@ -8749,16 +8749,39 @@ window.__rekapinyuSyncProdukKasirCatalogCollections=async function(rows,knownOwn
       return {code,stock:Math.max(0,Math.floor(Number(supplied?.stock??supplied?.Stok??fallbackStock)||0))};
     });
     const categoryName=String(product.category||product.KategoriProduk||product.Kategori||'Lainnya');
-    const sourceMeta=(source)=>({
-      NamaProduk:name,
-      Satuan:String(product[`${source}Unit`]||unit),
-      ProdukKey:key,
-      KategoriProduk:categoryName,
-      Hpp:Math.round(Math.max(0,Number(product[`${source}Cost`]??product.cost??product.grosir??product.hpp)||0)*1000),
-      HargaJual:Math.round(Math.max(0,Number(product[`${source}Price`]??product.price??product.hargaJual)||0)*1000),
-      HargaSkala:1000,
-      updatedAt:serverTimestamp()
-    });
+    const sourceMeta=(source)=>{
+      const fallbackCost=source==='manual'?(product.cost??product.grosir??product.hpp):0;
+      const fallbackPrice=source==='manual'?(product.price??product.hargaJual):0;
+      const cost=Math.max(0,Number(product[`${source}Cost`]??fallbackCost)||0);
+      const price=Math.max(0,Number(product[`${source}Price`]??fallbackPrice)||0);
+      const payload={
+        NamaProduk:name,
+        Satuan:String(product[`${source}Unit`]||unit),
+        ProdukKey:key,
+        KategoriProduk:categoryName,
+        Hpp:Math.round(cost*1000),
+        HargaJual:Math.round(price*1000),
+        HargaSkala:1000,
+        updatedAt:serverTimestamp()
+      };
+      /* Field HPP/harga lintas sumber yang pernah tersimpan pada dokumen
+         koleksi lain dibersihkan saat dokumen sumber ini diperbarui. */
+      const sourceFields={
+        manual:['HppManual','HargaJualManual'],
+        ecer:['HppEcer','HargaJualEcer'],
+        barcode:['HppBarcode','HargaJualBarcode']
+      };
+      for(const [kind,fields] of Object.entries(sourceFields)){
+        if(kind===source)continue;
+        for(const field of fields)payload[field]=deleteField();
+      }
+      const ownFields=sourceFields[source]||[];
+      if(ownFields.length){
+        payload[ownFields[0]]=Math.round(cost*1000);
+        payload[ownFields[1]]=Math.round(price*1000);
+      }
+      return payload;
+    };
     const manualRef=doc(db,'Kasir',owner,'ProdukKasir',owner,'StokManual',key);
     const ecerRef=doc(db,'Kasir',owner,'ProdukKasir',owner,'StokEcer',key);
     writes.push({ref:manualRef,payload:{...sourceMeta('manual'),Stok:manualStock}});
@@ -8934,8 +8957,8 @@ window.__rekapinyuStartProdukKasirRealtime=async function(uid){
       const key=identity?.key||rekapinyuCatalogProductKey({name:canonicalName,unit});
       let row=rows.get(key);
       const scale=Number(data?.HargaSkala)===1000?1000:1;
-      const sourceCost=Math.max(0,Number(data?.Hpp??0)||0)/scale;
-      const sourcePrice=Math.max(0,Number(data?.HargaJual??0)||0)/scale;
+      const sourceCost=Math.max(0,Number(data?.[`Hpp${source[0].toUpperCase()+source.slice(1)}`]??data?.Hpp??0)||0)/scale;
+      const sourcePrice=Math.max(0,Number(data?.[`HargaJual${source[0].toUpperCase()+source.slice(1)}`]??data?.HargaJual??0)||0)/scale;
       if(!row){
         row={
           id:`firestore_${key}`,productKey:key,firestoreProductKey:key,
