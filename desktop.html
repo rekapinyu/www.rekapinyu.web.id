@@ -11850,7 +11850,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
   async function add(e){
     e.preventDefault();
     finishPendingBarcode('add');
-    const name=$('pk3-name').value.trim();
+    const name=String($('pk3-name').value||'').trim().replace(/\s+/g,' ');
     const price=num('pk3-price');
     const category=$('pk3-category').value||'Lainnya';
     const cost=num('pk3-cost');
@@ -11914,6 +11914,10 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
         target={id,name,category,unit:selectedUnit,barcodeCost:num('pk3-barcode-cost'),barcodePrice:num('pk3-barcode-price'),barcodeUnit:$('pk3-barcode-unit')?.value||selectedUnit,manualCost:num('pk3-manual-cost'),manualPrice:num('pk3-manual-price'),manualUnit:$('pk3-manual-unit')?.value||selectedUnit,ecerCost:num('pk3-ecer-cost'),ecerPrice:num('pk3-ecer-price'),ecerUnit:$('pk3-ecer-unit')?.value||'Ecer',barcodes:incoming,barcodeStocks,barcodeStock:totalBarcodeStock,barcode:incoming[0]||'',cost,grosir:cost,price,manualStock:manualToAdd,ecerStock:ecerToAdd,pcsStock:0,stock:manualToAdd+ecerToAdd+totalBarcodeStock,photoFileName:String(sibling?.photoFileName||''),photo:''};
       }
 
+      // Nama yang diketik saat tambah produk menjadi nama kanonis untuk
+      // seluruh varian satu produk (Barcode, Manual, Ecer, termasuk satuan lain).
+      target.name=name;
+
       if(addPhotoFile){
         target.photoFileName=await savePhotoFile(target.name,addPhotoFile,oldPhotoName);
         target.photo='';
@@ -11927,6 +11931,10 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       }else{
         products.unshift(target);
       }
+      const canonicalNameKey=norm(name);
+      products.forEach(item=>{
+        if(norm(item?.name)===canonicalNameKey)item.name=name;
+      });
 
       await write();
       try{window.__initKasirViews?.()}catch(_){}
@@ -12212,15 +12220,41 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       if(b.dataset.action==='edit')openEdit(p,variants);
       if(b.dataset.action==='delete'){
         e.preventDefault();e.stopPropagation();
-        document.querySelector('#pk3-delete-stock-menu')?.remove();
-        const menu=document.createElement('select');menu.id='pk3-delete-stock-menu';
-        menu.setAttribute('aria-label','Pilih jenis stok yang akan dihapus');
-        menu.style.cssText='position:fixed;z-index:999999;min-width:150px;padding:9px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#111827;box-shadow:0 8px 24px #0002;font-size:13px;';
-        menu.innerHTML='<option value="">Hapus jenis…</option><option value="Barcode">Barcode</option><option value="Manual">Manual</option><option value="Ecer">Ecer</option><option value="Semuanya">Semuanya</option>';
-        const rect=b.getBoundingClientRect();menu.style.left=Math.max(8,Math.min(rect.left,window.innerWidth-170))+'px';menu.style.top=Math.min(rect.bottom+4,window.innerHeight-180)+'px';
-        document.body.appendChild(menu);menu.focus();
-        menu.addEventListener('change',()=>{const choice=menu.value;menu.remove();if(choice)removeGroup(variants,choice);});
-        menu.addEventListener('blur',()=>setTimeout(()=>menu.remove(),150),{once:true});
+        document.querySelectorAll('.pk3-delete-menu').forEach(node=>{
+          if(node._outsideHandler)document.removeEventListener('pointerdown',node._outsideHandler,true);
+          node.remove();
+        });
+        const card=b.closest('.pk3-card');
+        if(!card)return;
+        const menu=document.createElement('div');
+        menu.className='pk3-delete-menu';
+        menu.setAttribute('role','group');
+        menu.setAttribute('aria-label','Pilih jenis data produk yang akan dihapus');
+        const choices=[
+          {value:'Barcode',label:'Hapus Barcode',background:'#fff1f2',color:'#be123c',icon:'fa-barcode'},
+          {value:'Manual',label:'Hapus Manual',background:'#eff6ff',color:'#1d4ed8',icon:'fa-box'},
+          {value:'Ecer',label:'Hapus Ecer',background:'#fff7ed',color:'#c2410c',icon:'fa-box-open'},
+          {value:'Semuanya',label:'Hapus Semuanya',background:'#fef2f2',color:'#991b1b',icon:'fa-trash-can'}
+        ];
+        menu.innerHTML='<div class="pk3-delete-menu-title">PILIH JENIS PENGHAPUSAN</div>'+choices.map(item=>
+          `<button type="button" class="pk3-delete-option" data-delete-choice="${item.value}" style="--delete-option-bg:${item.background};--delete-option-color:${item.color}"><span class="pk3-delete-option-icon"><i class="fa-solid ${item.icon}" aria-hidden="true"></i></span><span>${item.label}</span></button>`
+        ).join('');
+        card.appendChild(menu);
+        const closeMenu=event=>{
+          if(menu.contains(event.target)||event.target===b)return;
+          menu.remove();
+          document.removeEventListener('pointerdown',closeMenu,true);
+        };
+        menu._outsideHandler=closeMenu;
+        menu.querySelectorAll('[data-delete-choice]').forEach(option=>option.addEventListener('click',event=>{
+          event.preventDefault();event.stopPropagation();
+          const choice=option.dataset.deleteChoice;
+          menu.remove();
+          document.removeEventListener('pointerdown',closeMenu,true);
+          if(choice)removeGroup(variants,choice);
+        }));
+        menu.addEventListener('click',event=>event.stopPropagation());
+        setTimeout(()=>document.addEventListener('pointerdown',closeMenu,true),0);
       }
     });
     const roleLabel=document.getElementById('sidebar-user-role-label');
@@ -17719,6 +17753,66 @@ onAuthStateChanged(auth,user=>{if(user?.uid)listenOwner(user.uid);else{[unsubTab
     box-sizing:border-box!important;
   }
 }
+</style>
+<style id="pk3-delete-menu-in-card-patch">
+#view-produk-kasir .pk3-card{
+  position:relative!important;
+  overflow:visible!important;
+}
+#view-produk-kasir .pk3-delete-menu{
+  position:absolute!important;
+  right:7px!important;
+  bottom:42px!important;
+  z-index:120!important;
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  gap:5px!important;
+  width:calc(100% - 14px)!important;
+  box-sizing:border-box!important;
+  padding:8px!important;
+  border:1px solid #e2e8f0!important;
+  border-radius:12px!important;
+  background:#fff!important;
+  box-shadow:0 12px 30px rgba(15,23,42,.22)!important;
+}
+#view-produk-kasir .pk3-delete-menu-title{
+  padding:2px 4px 5px!important;
+  color:#64748b!important;
+  font-size:9px!important;
+  font-weight:900!important;
+  letter-spacing:.04em!important;
+}
+#view-produk-kasir .pk3-delete-option{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  gap:8px!important;
+  width:100%!important;
+  min-width:0!important;
+  min-height:34px!important;
+  padding:5px 8px!important;
+  border:0!important;
+  border-radius:8px!important;
+  background:var(--delete-option-bg)!important;
+  color:var(--delete-option-color)!important;
+  font-size:10px!important;
+  line-height:1.2!important;
+  font-weight:850!important;
+  text-align:left!important;
+  cursor:pointer!important;
+}
+#view-produk-kasir .pk3-delete-option-icon{
+  display:grid!important;
+  place-items:center!important;
+  width:23px!important;
+  height:23px!important;
+  flex:0 0 23px!important;
+  border-radius:7px!important;
+  background:rgba(255,255,255,.78)!important;
+  color:inherit!important;
+  font-size:12px!important;
+}
+#view-produk-kasir .pk3-delete-option:active{transform:scale(.98)!important}
 </style>
 </body>
 </html>
