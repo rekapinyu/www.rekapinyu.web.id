@@ -8925,7 +8925,7 @@ window.__rekapinyuStartProdukKasirRealtime=async function(uid){
         return name?{name,unit,key:rekapinyuCatalogProductKey({name,unit})}:null;
       }catch(_){return null}
     };
-    const ensure=(data,forcedKey='')=>{
+    const ensure=(data,forcedKey='',source='manual')=>{
       const name=String(data?.NamaProduk||data?.name||'').trim();
       if(!name)return null;
       const identity=decodeProductKey(data?.ProdukKey)||decodeProductKey(forcedKey);
@@ -8934,19 +8934,34 @@ window.__rekapinyuStartProdukKasirRealtime=async function(uid){
       const key=identity?.key||rekapinyuCatalogProductKey({name:canonicalName,unit});
       let row=rows.get(key);
       const scale=Number(data?.HargaSkala)===1000?1000:1;
-      if(!row){row={id:`firestore_${key}`,productKey:key,firestoreProductKey:key,name:canonicalName,unit,category:String(data?.KategoriProduk||data?.Kategori||data?.category||'Lainnya'),cost:Math.max(0,Number(data?.Hpp??0)||0)/scale,price:Math.max(0,Number(data?.HargaJual??0)||0)/scale,manualStock:0,ecerStock:0,barcodeStocks:[],hasStockData:true,hasBarcodeData:false,_codes:new Map()};rows.set(key,row)}
-      else{
-        if(data?.Hpp!==undefined)row.cost=Math.max(0,Number(data.Hpp)||0)/scale;
-        if(data?.HargaJual!==undefined)row.price=Math.max(0,Number(data.HargaJual)||0)/scale;
-        if(data?.KategoriProduk||data?.Kategori||data?.category)row.category=String(data.KategoriProduk||data.Kategori||data.category);
+      const sourceCost=Math.max(0,Number(data?.Hpp??0)||0)/scale;
+      const sourcePrice=Math.max(0,Number(data?.HargaJual??0)||0)/scale;
+      if(!row){
+        row={
+          id:`firestore_${key}`,productKey:key,firestoreProductKey:key,
+          name:canonicalName,unit,
+          category:String(data?.KategoriProduk||data?.Kategori||data?.category||'Lainnya'),
+          cost:0,price:0,
+          manualCost:0,manualPrice:0,manualUnit:unit,
+          ecerCost:0,ecerPrice:0,ecerUnit:'Ecer',
+          barcodeCost:0,barcodePrice:0,barcodeUnit:unit,
+          manualStock:0,ecerStock:0,barcodeStocks:[],
+          hasStockData:true,hasBarcodeData:false,_codes:new Map()
+        };
+        rows.set(key,row);
       }
+      row[`${source}Cost`]=sourceCost;
+      row[`${source}Price`]=sourcePrice;
+      row[`${source}Unit`]=String(data?.Satuan||row[`${source}Unit`]||unit);
+      if(source==='manual'){row.cost=sourceCost;row.price=sourcePrice}
+      if(data?.KategoriProduk||data?.Kategori||data?.category)row.category=String(data.KategoriProduk||data.Kategori||data.category);
       return row;
     };
-    state.manual.docs.forEach(item=>{const data=item.data()||{};const row=ensure(data,item.id);if(row)row.manualStock=Math.max(0,Number(data.Stok??0)||0)});
-    state.ecer.docs.forEach(item=>{const data=item.data()||{};const row=ensure(data,item.id);if(row)row.ecerStock=Math.max(0,Number(data.Stok??0)||0)});
+    state.manual.docs.forEach(item=>{const data=item.data()||{};const row=ensure(data,item.id,'manual');if(row)row.manualStock=Math.max(0,Number(data.Stok??0)||0)});
+    state.ecer.docs.forEach(item=>{const data=item.data()||{};const row=ensure(data,item.id,'ecer');if(row)row.ecerStock=Math.max(0,Number(data.Stok??0)||0)});
     state.barcode.docs.forEach(item=>{
       const data=item.data()||{};
-      let row=ensure(data);
+      let row=ensure(data,'','barcode');
       if(!data.ProdukKey){
         const name=String(data?.NamaProduk||'').trim().toLocaleLowerCase('id');
         const matches=[...rows.values()].filter(candidate=>candidate.name.trim().toLocaleLowerCase('id')===name);
@@ -12307,9 +12322,18 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
         name:String(cloud.name||'').trim(),
         category:String(cloud.category||'Lainnya'),
         unit:String(cloud.unit||'Bungkus'),
-        cost:Math.max(0,Number(cloud.cost)||0),
-        grosir:Math.max(0,Number(cloud.cost)||0),
-        price:Math.max(0,Number(cloud.price)||0),
+        cost:Math.max(0,Number(cloud.manualCost??cloud.cost)||0),
+        grosir:Math.max(0,Number(cloud.manualCost??cloud.cost)||0),
+        price:Math.max(0,Number(cloud.manualPrice??cloud.price)||0),
+        manualCost:Math.max(0,Number(cloud.manualCost??cloud.cost)||0),
+        manualPrice:Math.max(0,Number(cloud.manualPrice??cloud.price)||0),
+        manualUnit:String(cloud.manualUnit||cloud.unit||'Bungkus'),
+        ecerCost:Math.max(0,Number(cloud.ecerCost)||0),
+        ecerPrice:Math.max(0,Number(cloud.ecerPrice)||0),
+        ecerUnit:String(cloud.ecerUnit||'Ecer'),
+        barcodeCost:Math.max(0,Number(cloud.barcodeCost)||0),
+        barcodePrice:Math.max(0,Number(cloud.barcodePrice)||0),
+        barcodeUnit:String(cloud.barcodeUnit||cloud.unit||'Bungkus'),
         manualStock:Math.max(0,Number(cloud.manualStock)||0),
         stockManual:Math.max(0,Number(cloud.manualStock)||0),
         ecerStock:Math.max(0,Number(cloud.ecerStock)||0),
@@ -12327,6 +12351,9 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     }
     const signature=value=>JSON.stringify((Array.isArray(value)?value:[]).map(p=>[
       key(p?.name,p?.unit),p?.category,Number(p?.cost)||0,Number(p?.price)||0,
+      Number(p?.manualCost)||0,Number(p?.manualPrice)||0,
+      Number(p?.ecerCost)||0,Number(p?.ecerPrice)||0,
+      Number(p?.barcodeCost)||0,Number(p?.barcodePrice)||0,
       Number(p?.manualStock)||0,Number(p?.ecerStock)||0,
       (p?.barcodeStocks||[]).map(row=>[row.code,Number(row.stock)||0]),
       String(p?.photoFileName||'')
