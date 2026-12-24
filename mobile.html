@@ -1724,7 +1724,28 @@ body.mobile-product-menu .rekapinyu-grid-card .product-admin-actions button {pos
  .mobile-history-state{margin:auto;text-align:center;color:#8290a3;background:#fff;border:1px dashed #dbe2ea;border-radius:14px;padding:24px 16px;font-size:12px;line-height:1.6;width:100%;box-sizing:border-box}
 }
 </style>
-</head>
+<style id="mobile-sales-view-style">
+#mobilePenjualanView{display:none;position:absolute;inset:0;z-index:35;overflow-y:auto;background:#f4f6fb;padding:14px 12px 90px;box-sizing:border-box}
+body.mobile-sales-menu #mobilePenjualanView{display:block!important}
+body.mobile-sales-menu .mainhead,body.mobile-sales-menu .categories,body.mobile-sales-menu #products,body.mobile-sales-menu .product-menu-search-capsule{display:none!important}
+body.mobile-sales-menu .mobile-toolbar{display:none!important}
+.mobile-sales-header{display:flex;align-items:center;gap:12px;margin:0 0 15px;padding:8px 2px}
+.mobile-sales-header button{width:38px;height:38px;border:0;border-radius:12px;background:#fff;color:#24324a;font-size:27px;box-shadow:0 2px 8px #15213a12}
+.mobile-sales-header strong{display:block;font-size:18px;color:#172033}.mobile-sales-header small{display:block;color:#788397;font-size:11px;margin-top:3px}
+.mobile-sales-cards{display:grid;grid-template-columns:1fr;gap:12px}
+.mobile-sales-card{background:#fff;border:1px solid #e6eaf1;border-radius:16px;padding:13px;box-shadow:0 4px 14px #1720330a;min-width:0}
+.mobile-sales-card h3{margin:0 0 10px;font-size:14px;color:#24324a}
+.mobile-sales-list{display:flex;flex-direction:column;gap:8px}.mobile-sales-list>p{margin:0;color:#98a2b3;font-size:12px;padding:10px 2px}
+.mobile-sales-row{display:flex;align-items:center;gap:10px;min-width:0;padding:7px 0;border-top:1px solid #f0f2f6}
+.mobile-sales-row:first-child{border-top:0}.mobile-sales-photo{width:48px;height:48px;flex:0 0 48px;border-radius:11px;background:#f1f4f8;display:grid;place-items:center;overflow:hidden;color:#a0a9b8}
+.mobile-sales-photo img{width:100%;height:100%;object-fit:contain}.mobile-sales-info{flex:1;min-width:0}.mobile-sales-info strong{display:block;font-size:12px;color:#273449;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mobile-sales-info small{display:block;font-size:10px;color:#8792a4;margin-top:3px}.mobile-sales-value{font-size:11px;font-weight:800;color:#315bb5;white-space:nowrap}
+.mobile-sales-note{font-size:10px;color:#98a2b3;text-align:center;margin:14px 0}
+</style>
+<style id="mobile-delete-menu-card-style">
+#products .rekapinyu-grid-card{position:relative}
+#products .mobile-delete-stock-menu{box-sizing:border-box}
+#products .mobile-delete-stock-menu button:active{transform:scale(.98)}
+</style></head>
 <body>
 <div class="stage">
  <div class="browser">
@@ -1769,6 +1790,7 @@ body.mobile-product-menu .rekapinyu-grid-card .product-admin-actions button {pos
       <button type="button" data-home-menu="1"><span class="home-card-icon blue"><span class="material-symbols-rounded">point_of_sale</span></span><strong>Kasir</strong></button>
       <button type="button" data-home-menu="2"><span class="home-card-icon indigo"><span class="material-symbols-rounded">inventory_2</span></span><strong>Produk Kasir</strong></button>
       <button type="button" data-transaction-kasir-open><span class="home-card-icon cyan"><span class="material-symbols-rounded">receipt_long</span></span><strong>Transaksi Kasir</strong></button>
+      <button type="button" data-mobile-sales-open><span class="home-card-icon teal"><span class="material-symbols-rounded">trending_up</span></span><strong>Penjualan</strong></button>
       <button type="button"><span class="home-card-icon rose"><span class="material-symbols-rounded">checklist</span></span><strong>Aktifitas</strong></button>
     </div>
     <div class="home-group-title home-rekap-title"><span>REKAP</span></div>
@@ -1962,6 +1984,15 @@ body.mobile-product-menu .rekapinyu-grid-card .product-admin-actions button {pos
     
     <div class="product-menu-search-capsule" id="productMenuSearchCapsule"><span class="material-symbols-rounded" aria-hidden="true">search</span><input id="productMenuSearch" type="search" placeholder="Cari produk..." aria-label="Cari produk"></div>
     <div class="products" id="products"></div>
+    <section id="mobilePenjualanView" aria-label="Penjualan">
+      <header class="mobile-sales-header"><button type="button" data-mobile-sales-back aria-label="Kembali">‹</button><div><strong>Penjualan</strong><small>Ringkasan produk berdasarkan transaksi kasir</small></div></header>
+      <div class="mobile-sales-cards">
+        <article class="mobile-sales-card"><h3>🏆 Produk Terlaris</h3><div id="mobileSalesBest" class="mobile-sales-list"><p>Memuat data penjualan...</p></div></article>
+        <article class="mobile-sales-card"><h3>⚡ Produk Terjual Cepat</h3><div id="mobileSalesFast" class="mobile-sales-list"><p>Memuat data penjualan...</p></div></article>
+        <article class="mobile-sales-card"><h3>📦 Produk Banyak Terjual</h3><div id="mobileSalesQuantity" class="mobile-sales-list"><p>Memuat data penjualan...</p></div></article>
+      </div>
+      <p class="mobile-sales-note">Data bersumber dari Firestore TransaksiKasir. Foto dibaca dari subfolder Cache Thumbnail.</p>
+    </section>
    </main>
    <aside class="order cart-drawer-panel" id="cartDrawer">
     <div class="orderhead"><h2>Order Details</h2><span id="cartDrawerTabName" class="cart-drawer-tab-name" aria-live="polite">Transaksi 1</span><button class="more" title="More options">···</button></div>
@@ -3231,15 +3262,19 @@ function renderProducts(){
    return;
   }
   if(deleteId!==null&&deleteId!==''){
-   document.querySelector('#mobile-delete-stock-menu')?.remove();
-   const menu=document.createElement('select');menu.id='mobile-delete-stock-menu';
-   menu.setAttribute('aria-label','Pilih jenis stok yang akan dihapus');
-   menu.style.cssText='position:fixed;z-index:999999;min-width:150px;padding:10px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#111827;box-shadow:0 8px 24px #0002;font-size:14px;';
-   menu.innerHTML='<option value="">Hapus jenis…</option><option value="Barcode">Barcode</option><option value="Manual">Manual</option><option value="Ecer">Ecer</option><option value="Semuanya">Semuanya</option>';
-   const rect=button.getBoundingClientRect();menu.style.left=Math.max(8,Math.min(rect.left,window.innerWidth-170))+'px';menu.style.top=Math.min(rect.bottom+4,window.innerHeight-190)+'px';
-   document.body.appendChild(menu);menu.focus();
-   menu.addEventListener('change',()=>{const choice=menu.value;menu.remove();if(choice)deleteManagedProduct(deleteId,choice);});
-   menu.addEventListener('blur',()=>setTimeout(()=>menu.remove(),150),{once:true});
+   document.querySelectorAll('.mobile-delete-stock-menu').forEach(node=>node.remove());
+   const card=button.closest('[data-product-card]');
+   if(!card)return;
+   const menu=document.createElement('div');menu.className='mobile-delete-stock-menu';
+   menu.setAttribute('role','group');menu.setAttribute('aria-label','Pilihan hapus produk');
+   menu.style.cssText='position:absolute;right:7px;bottom:42px;z-index:40;width:min(190px,calc(100% - 14px));padding:7px;border:1px solid #e2e8f0;border-radius:12px;background:#fff;box-shadow:0 10px 28px #0f172a26;display:grid;gap:5px;';
+   const choices=[['Barcode','barcode','Hapus Barcode','#fff1f2','#be123c'],['Manual','inventory_2','Hapus Manual','#eff6ff','#1d4ed8'],['Ecer','delete_sweep','Hapus Ecer','#fff7ed','#c2410c'],['Semuanya','delete_forever','Hapus Semuanya','#fee2e2','#991b1b']];
+   menu.innerHTML='<div style="font-size:10px;font-weight:800;color:#64748b;padding:3px 5px 5px">PILIH JENIS HAPUS</div>'+choices.map(([value,icon,label,bg,color])=>`<button type="button" data-delete-choice="${value}" style="display:flex;align-items:center;gap:8px;width:100%;min-height:34px;padding:6px 9px;border:0;border-radius:8px;background:${bg};color:${color};font-size:11px;font-weight:800;text-align:left"><span class="material-symbols-rounded" style="font-size:17px">delete</span>${label}</button>`).join('');
+   card.style.position='relative';
+   card.appendChild(menu);
+   menu.querySelectorAll('[data-delete-choice]').forEach(option=>option.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();const choice=option.dataset.deleteChoice;menu.remove();if(choice)deleteManagedProduct(deleteId,choice);}));
+   const closeMenu=event=>{if(!menu.contains(event.target)&&event.target!==button){menu.remove();document.removeEventListener('pointerdown',closeMenu,true);}};
+   setTimeout(()=>document.addEventListener('pointerdown',closeMenu,true),0);
   }
  },true);
 })();
@@ -5162,6 +5197,24 @@ function scheduleMobileProductRefresh() {
   }
 }
 
+function renderMobileSalesCards(){
+ const rows=Array.isArray(window.__rekapinyuTransaksiKasirFirestoreRows)?window.__rekapinyuTransaksiKasirFirestoreRows:[];
+ const numberValue=value=>{if(typeof value==='number')return Number.isFinite(value)?value:0;let raw=String(value??'').replace(/[^0-9,.-]/g,'').trim();if(!raw)return 0;if(raw.includes(',')&&raw.includes('.'))raw=raw.lastIndexOf(',')>raw.lastIndexOf('.')?raw.replace(/\\./g,'').replace(',','.'):raw.replace(/,/g,'');else if(raw.includes(','))raw=/,\\d{1,2}$/.test(raw)?raw.replace(',','.'):raw.replace(/,/g,'');else if(/\\.\\d{3}$/.test(raw))raw=raw.replace(/\\./g,'');return Number(raw)||0;};
+ const itemsOf=tx=>{for(const key of ['items','itemsList','produk','daftarProduk','cart','detail','itemsTransaksi'])if(Array.isArray(tx?.[key]))return tx[key];return [];};
+ const nameOf=item=>String(item?.name??item?.namaProduk??item?.nama_produk??item?.produk??item?.productName??'').trim();
+ const qtyOf=item=>Math.max(0,numberValue(item?.qty??item?.jumlah??item?.quantity??item?.kuantitas??1));
+ const amountOf=item=>numberValue(item?.subtotal??item?.total??item?.jumlahHarga??item?.amount??item?.hargaJual??item?.harga_jual??item?.price);
+ const map=new Map();
+ rows.forEach(tx=>{const seen=new Set();itemsOf(tx).forEach(item=>{const name=nameOf(item);if(!name)return;const key=name.toLocaleLowerCase('id-ID');const row=map.get(key)||{name,qty:0,revenue:0,orders:0,photoFile:productPhotoFileReference(item)||productPhotoFileName(item)};const qty=qtyOf(item);row.qty+=qty;row.revenue+=amountOf(item)||qty*numberValue(item?.price??item?.hargaJual??item?.harga_jual);if(!seen.has(key)){row.orders++;seen.add(key);}if(!row.photoFile)row.photoFile=productPhotoFileReference(item)||productPhotoFileName(item);map.set(key,row);});});
+ const all=[...map.values()];
+ const render=(id,list,metric)=>{const host=document.getElementById(id);if(!host)return;if(!rows.length){host.innerHTML='<p>Belum ada data transaksi dari Firestore.</p>';return;}if(!list.length){host.innerHTML='<p>Belum ada data penjualan.</p>';return;}host.innerHTML=list.slice(0,8).map((item,index)=>`<div class="mobile-sales-row"><span class="mobile-sales-photo" data-mobile-sales-photo="${id}-${index}">▣</span><div class="mobile-sales-info"><strong>${escapeHtml(item.name)}</strong><small>${metric==='orders'?item.orders+' transaksi':item.qty+' produk terjual'}</small></div><span class="mobile-sales-value">${metric==='revenue'?money(item.revenue):metric==='orders'?item.orders+'x':item.qty+' pcs'}</span></div>`).join('');
+ list.slice(0,8).forEach(async(item,index)=>{const frame=host.querySelector(`[data-mobile-sales-photo="${id}-${index}"]`);if(!frame)return;const match=products.find(p=>String(p.name||p.namaProduk||'').trim().toLowerCase()===item.name.toLowerCase());const file=item.photoFile||productPhotoFileReference(match)||productPhotoFileName(match||{name:item.name});if(!file)return;try{const blob=await readProductPhotoBlob(file,getPhoneFS());if(!blob||!frame.isConnected)return;const url=productPhotoBlobObjectUrl(file,blob);if(!url)return;const img=document.createElement('img');img.src=url;img.alt=item.name;frame.replaceChildren(img);}catch(error){console.warn('Foto penjualan gagal dibaca dari Cache Thumbnail:',file,error);}});
+ };
+ const byName=(a,b)=>a.name.localeCompare(b.name,'id',{numeric:true});
+ render('mobileSalesBest',[...all].sort((a,b)=>b.revenue-a.revenue||b.qty-a.qty||byName(a,b)),'revenue');
+ render('mobileSalesFast',[...all].sort((a,b)=>b.orders-a.orders||b.qty-a.qty||byName(a,b)),'orders');
+ render('mobileSalesQuantity',[...all].sort((a,b)=>b.qty-a.qty||b.revenue-a.revenue||byName(a,b)),'qty');
+}
 function navigateMobileView(view) {
   const body = document.body;
   const homeScreen = document.getElementById('mobileHome');
@@ -5186,7 +5239,8 @@ function navigateMobileView(view) {
     'mobile-transaction-menu',
     'mobile-profile-menu',
     'mobile-settings-menu',
-    'mobile-history-menu'
+    'mobile-history-menu',
+    'mobile-sales-menu'
   );
 
   if (typeof closeCartDrawer === 'function') closeCartDrawer();
@@ -5224,6 +5278,15 @@ function navigateMobileView(view) {
       renderProducts();
       scheduleMobileProductRefresh();
     });
+    return;
+  }
+
+  if (view === 'penjualan') {
+    currentMobileMenu = 'penjualan';
+    body.classList.add('mobile-sales-menu');
+    setMobileSidebarActive(-1);
+    setMobileDockActive('');
+    renderMobileSalesCards();
     return;
   }
 
@@ -8663,6 +8726,13 @@ onAuthStateChanged(auth,user=>{if(user?.uid)listenOwner(user.uid);else{[unsubTab
  body.mobile-cashier-menu .mobile-toolbar .mobile-shift[data-mode="karyawan"]{background:#2563eb!important;border-color:#1d4ed8!important;color:#fff!important}
 }
 </style>
+<script id="mobile-sales-navigation-handler">
+document.addEventListener('click',event=>{
+ if(event.target.closest('[data-mobile-sales-open]'))navigateMobileView('penjualan');
+ if(event.target.closest('[data-mobile-sales-back]'))navigateMobileView('beranda');
+});
+document.addEventListener('rekapinyu-transaksi-kasir-firestore-updated',()=>{if(currentMobileMenu==='penjualan')renderMobileSalesCards();});
+</script>
 </body>
 </html>
 
