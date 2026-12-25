@@ -8702,6 +8702,27 @@ async function rekapinyuDeleteCatalogReferences(refsToDelete){
     await batch.commit();
   }
 }
+async function rekapinyuCleanupDuplicateProductStockDocs(owner,products){
+  const root=['Kasir',String(owner||'').trim(),'ProdukKasir',String(owner||'').trim()];
+  const records=new Map();
+  for(const product of (Array.isArray(products)?products:[products])){
+    if(!product||typeof product!=='object')continue;
+    const key=rekapinyuCatalogProductKey(product);
+    const productId=String(product.ProductId||product.productId||product.id||key).trim();
+    if(key&&productId)records.set(productId,key);
+  }
+  const staleRefs=[];
+  for(const [productId,currentKey] of records){
+    const [manualSnap,ecerSnap]=await Promise.all([
+      getDocs(query(collection(db,...root,'StokManual'),where('ProductId','==',productId))),
+      getDocs(query(collection(db,...root,'StokEcer'),where('ProductId','==',productId)))
+    ]);
+    for(const snapshot of [...manualSnap.docs,...ecerSnap.docs]){
+      if(snapshot.id!==currentKey)staleRefs.push(snapshot.ref);
+    }
+  }
+  if(staleRefs.length)await rekapinyuDeleteCatalogReferences(staleRefs);
+}
 window.__rekapinyuSyncProdukKasirCatalogCollections=async function(rows,knownOwner=''){
   if(!Array.isArray(rows))throw new Error('Daftar produk tidak valid untuk katalog Firestore.');
   const owner=String(knownOwner||auth.currentUser?.uid||'').trim();
@@ -8763,6 +8784,7 @@ window.__rekapinyuSyncProdukKasirCatalogCollections=async function(rows,knownOwn
       const price=Math.max(0,Number(product[`${source}Price`]??fallbackPrice)||0);
       const payload={
         NamaProduk:name,
+        ProductId:String(product.ProductId||product.productId||product.id||key),
         Satuan:String(product[`${source}Unit`]||unit),
         ProdukKey:key,
         KategoriProduk:categoryName,
@@ -8810,6 +8832,7 @@ window.__rekapinyuSyncProdukKasirCatalogCollections=async function(rows,knownOwn
   }
   await rekapinyuCommitCatalogOperations(writes);
   if(removedBarcodeRefs.length)await rekapinyuDeleteCatalogReferences(removedBarcodeRefs);
+  await rekapinyuCleanupDuplicateProductStockDocs(owner,rows);
 
   /* Verifikasi baca-balik setelah commit. Jika Rules/path menolak atau dokumen
      tidak tertulis, proses simpan memberi error nyata dan tidak mengaku berhasil. */
@@ -8852,12 +8875,13 @@ window.__rekapinyuSaveSingleProdukKasirCatalog=async function(product,oldProduct
   const name=String(product?.name||product?.NamaProduk||'').trim();
   const key=rekapinyuCatalogProductKey(product);
   if(!name||!key)throw new Error('Nama atau identitas produk tidak valid.');
+  const stableProductId=String(oldProduct?.ProductId||oldProduct?.productId||oldProduct?.id||product?.ProductId||product?.productId||product?.id||key).trim();
   const unit=String(product.unit||product.Satuan||'Bungkus').trim()||'Bungkus';
   const category=String(product.category||product.KategoriProduk||'Lainnya');
   const root=['Kasir',owner,'ProdukKasir',owner];
   const operations=[];
   const makePayload=(kind,cost,price,sourceUnit,stock,extra={})=>({
-    NamaProduk:name,Satuan:String(sourceUnit||unit),ProdukKey:key,KategoriProduk:category,
+    NamaProduk:name,ProductId:stableProductId,Satuan:String(sourceUnit||unit),ProdukKey:key,KategoriProduk:category,
     Hpp:Math.round((Number(cost)||0)*1000),HargaJual:Math.round((Number(price)||0)*1000),
     HargaSkala:1000,Stok:Math.max(0,Math.floor(Number(stock)||0)),
     HppManual:kind==='manual'?Math.round((Number(cost)||0)*1000):deleteField(),
@@ -8880,6 +8904,7 @@ window.__rekapinyuSaveSingleProdukKasirCatalog=async function(product,oldProduct
   }
   await setDoc(doc(db,'Kasir',owner,'ProdukKasir',owner),{uid:owner,updatedAt:serverTimestamp()},{merge:true});
   await rekapinyuCommitCatalogOperations(operations);
+  await rekapinyuCleanupDuplicateProductStockDocs(owner,[{...product,id:stableProductId,ProductId:stableProductId}]);
   if(oldProduct){
     const oldKey=rekapinyuCatalogProductKey(oldProduct);
     if(oldKey&&oldKey!==key){
@@ -8916,9 +8941,21 @@ async function flushRekapinyuSingleProductWrites(){
     const failed=results.find(result=>result.status==='rejected');
     if(failed)throw failed.reason||new Error('Sinkronisasi salah satu produk gagal.');
     if(String(auth.currentUser?.uid||'').trim()!==activeUid)throw new Error('Akun berubah sebelum backup lokal diselesaikan. Antrean tetap disimpan untuk akun asal.');
-    const changedDuringFlush=entries.some(([key,job])=>rekapinyuPendingSingleProductWrites.get(key)!==job);
+    const changedEntries=entries.filter(([key,job])=>rekapinyuPendingSingleProductWrites.get(key)!==job);
+    const changedDuringFlush=changedEntries.length>0;
     const hasAdditionalPending=[...rekapinyuPendingSingleProductWrites.entries()].some(([key,job])=>job.ownerUid===activeUid&&!entries.some(([oldKey,oldJob])=>oldKey===key&&oldJob===job));
     if(changedDuringFlush||hasAdditionalPending){
+      /* Jika edit baru masuk ketika write Firestore sedang berjalan, jadikan
+         versi yang baru saja berhasil ditulis sebagai oldProduct untuk antrean
+         berikutnya. Dengan begitu dokumen versi antara ikut dibersihkan dan
+         edit berulang tidak meninggalkan dokumen produk duplikat. */
+      const clonePersisted=value=>value?JSON.parse(JSON.stringify(value)):null;
+      for(const [key,persistedJob] of entries){
+        const newerJob=rekapinyuPendingSingleProductWrites.get(key);
+        if(newerJob&&newerJob!==persistedJob&&newerJob.ownerUid===activeUid){
+          newerJob.oldProduct=clonePersisted(persistedJob.product);
+        }
+      }
       if(!rekapinyuSingleProductWriteTimer)rekapinyuSingleProductWriteTimer=setTimeout(flushRekapinyuSingleProductWrites,300);
       return;
     }
@@ -9100,7 +9137,7 @@ window.__rekapinyuStartProdukKasirRealtime=async function(uid){
       const sourcePrice=Math.max(0,Number(data?.[`HargaJual${source[0].toUpperCase()+source.slice(1)}`]??data?.HargaJual??0)||0)/scale;
       if(!row){
         row={
-          id:`firestore_${key}`,productKey:key,firestoreProductKey:key,
+          id:String(data?.ProductId||forcedKey||key),productId:String(data?.ProductId||forcedKey||key),productKey:key,firestoreProductKey:key,
           name:canonicalName,unit,_nameUpdatedAt:stamp(data?.updatedAt),
           category:String(data?.KategoriProduk||data?.Kategori||data?.category||'Lainnya'),
           cost:0,price:0,
@@ -11529,14 +11566,15 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
   async function localPhotoUrl(fileName){
     const clean=String(fileName||'').trim();
     if(!clean)return null;
-    const cached=objectUrls.get(clean);
+    const cacheKey=clean.toLocaleLowerCase('id-ID');
+    const cached=objectUrls.get(cacheKey);
     if(cached)return cached;
     const dir=await getPhotoDirectoryQuiet();
     if(!dir)return null;
     async function findFile(currentDir){
       try{
         for await(const entry of currentDir.values()){
-          if(entry?.kind==='file' && String(entry.name||'').trim()===clean)return entry;
+          if(entry?.kind==='file' && String(entry.name||'').trim().toLocaleLowerCase('id-ID')===cacheKey)return entry;
           if(entry?.kind==='directory'){
             const found=await findFile(entry);
             if(found)return found;
@@ -11550,7 +11588,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       if(!fh)return null;
       const file=await fh.getFile();
       const url=URL.createObjectURL(file);
-      objectUrls.set(clean,url);
+      objectUrls.set(cacheKey,url);
       return url;
     }catch(_){
       return null;
