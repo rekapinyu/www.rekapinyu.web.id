@@ -9817,23 +9817,8 @@ const rekapinyuAuth={busy:false,activeForm(){const l=document.getElementById("lo
       notify("Gagal Masuk",!phoneCheck.valid?phoneCheck.message:"Nomor HP dan Kata Sandi wajib diisi.","fa-solid fa-circle-xmark text-rose-600");
       return;
     }
-    /* Persiapkan pergantian akun: buang konteks UID lama sebelum Firebase mengirim
-       perubahan Auth. Jangan signOut di sini karena listener Auth utama mengarahkan
-       sesi null ke halaman login; signInWithEmailAndPassword akan mengganti user aktif. */
-    try{localStorage.removeItem("finance_active_session")}catch{}
-    currentSessionUser=null;
-    firestoreDataHydrated=false;
-    stopCollectionRealtime();
-    refs.pengguna=refs.kasir=refs.rekap=refs.aktifitas=null;
-    refCache.clear();
     /* Auth adalah sumber kebenaran login. Setelah sign-in sukses, jangan membatalkan login hanya karena Firestore gagal dibaca/ditulis. */
-    const c=await signInWithEmailAndPassword(auth,emailOf(p),password);
-    if(!auth.currentUser||auth.currentUser.uid!==c.user.uid)throw new Error("UID Firebase tidak sesuai dengan akun yang baru login.");
-    authenticated=true;
-    try{localStorage.removeItem("rekapinyu_profile_mode_state")}catch{}
-    window.__rekapinyuResetProfileMode?.();
-    refs.pengguna=refs.kasir=refs.rekap=refs.aktifitas=null;
-    refCache.clear();
+    const c=await signInWithEmailAndPassword(auth,emailOf(p),password);authenticated=true;try{localStorage.removeItem("rekapinyu_profile_mode_state")}catch{};window.__rekapinyuResetProfileMode?.();refs.pengguna=refs.kasir=refs.rekap=refs.aktifitas=null;refCache.clear();
     let d={};
     try{
       const pr=await getPenggunaRef(c.user.uid,p),ps=await getDoc(pr);
@@ -12196,12 +12181,69 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
   }
 
   /*
-   * IMPORT PRODUK KASIR — IMPLEMENTASI BARU
-   * Membaca hanya file JSON backup Produk Kasir, mengganti daftar produk dengan isi backup,
-   * lalu menyimpannya kembali melalui jalur penyimpanan Produk Kasir yang sudah ada.
+   * IMPORT PRODUK KASIR — membaca file JSON backup, menampilkan hasilnya,
+   * lalu menyinkronkan katalog ke koleksi Firestore ProdukKasir melalui
+   * jalur sinkronisasi yang sama dengan tombol Simpan Produk.
    */
-  async function importProducts(_file){
-    if(typeof showModal==='function')showModal('Import Dinonaktifkan','Pembacaan file JSON lokal sudah dinonaktifkan. Data produk dikelola melalui Firestore.');
+  async function importProducts(file){
+    const input=$('pk3-import-file');
+    if(!file){
+      input?.click();
+      return;
+    }
+    const importButton=$('pk3-import');
+    const originalLabel=importButton?.innerHTML||'';
+    if(importButton){importButton.disabled=true;importButton.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i>';}
+    try{
+      const rawText=await file.text();
+      if(!String(rawText||'').trim())throw new Error('File JSON kosong.');
+      let parsed;
+      try{parsed=JSON.parse(rawText)}catch(_){throw new Error('Isi file tidak valid. Pastikan file merupakan JSON Produk Kasir.')}
+      const source=Array.isArray(parsed)?parsed:
+        (Array.isArray(parsed?.products)?parsed.products:
+        (Array.isArray(parsed?.produk)?parsed.produk:
+        (Array.isArray(parsed?.data)?parsed.data:null)));
+      if(!source)throw new Error('Format JSON tidak dikenali. File harus berisi daftar produk pada bagian products.');
+      if(!source.length)throw new Error('File JSON tidak berisi produk.');
+      const imported=source.map(item=>normalizeProduct({
+        ...item,
+        name:item?.name||item?.NamaProduk||item?.nama_produk||item?.namaProduk||item?.nama||'',
+        category:item?.category||item?.KategoriProduk||item?.Kategori||item?.kategori||'Lainnya',
+        unit:item?.unit||item?.Satuan||item?.satuan||'Bungkus',
+        cost:item?.cost??item?.grosir??item?.Hpp??item?.harga_hpp??0,
+        price:item?.price??item?.HargaJual??item?.harga_jual??0
+      })).filter(item=>item.name);
+      if(!imported.length)throw new Error('Tidak ditemukan produk dengan nama yang valid di file JSON.');
+      const unique=new Map();
+      imported.forEach(item=>{
+        const key=rekapinyuCatalogProductKey(item);
+        if(key)unique.set(key,item);
+      });
+      if(!unique.size)throw new Error('Produk pada file JSON tidak memiliki identitas nama/satuan yang valid.');
+      const merged=new Map(products.map(item=>[rekapinyuCatalogProductKey(item),normalizeProduct(item)]));
+      unique.forEach((item,key)=>merged.set(key,item));
+      const nextProducts=[...merged.values()];
+      if(typeof window.__rekapinyuSyncProdukKasirCatalogCollections!=='function'){
+        throw new Error('Fungsi sinkronisasi Firestore ProdukKasir belum tersedia.');
+      }
+      await window.__rekapinyuSyncProdukKasirCatalogCollections(nextProducts);
+      products=nextProducts.map(normalizeProduct);
+      window.__rekapinyuProdukKasirData=products;
+      window.__rekapinyuProdukKasirLoaded=true;
+      render();
+      try{window.__initKasirViews?.()}catch(_){}
+      try{await syncProdukKasirJson(products)}catch(error){
+        console.warn('Salinan JSON lokal setelah import belum diperbarui:',error);
+      }
+      if(typeof showModal==='function'){
+        showModal('Import Berhasil',`${unique.size} produk berhasil diimpor dan dikirim ke Firestore ProdukKasir. Produk yang sudah ada tetap dipertahankan.`);
+      }
+    }catch(err){
+      if(typeof showModal==='function')showModal('Import Gagal',err?.message||'File JSON produk gagal diimpor.');
+    }finally{
+      if(importButton){importButton.disabled=false;importButton.innerHTML=originalLabel;}
+      if(input)input.value='';
+    }
   }
 
   function bind(){
