@@ -12314,7 +12314,8 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       window.__rekapinyuProdukKasirLoaded=true;
       render();
       try{window.__initKasirViews?.()}catch(_){}
-      try{await syncProdukKasirJson(products)}catch(error){console.warn('Salinan JSON lokal setelah import belum diperbarui:',error)}
+      /* Backup JSON lokal berjalan di latar belakang agar indikator Import tidak tertahan oleh penulisan file satu per satu. Firestore sudah selesai disimpan sebelum bagian ini dijalankan. */
+      Promise.resolve().then(()=>syncProdukKasirJson(products)).catch(error=>console.warn('Salinan JSON lokal setelah import belum diperbarui:',error));
       const noBarcode=imported.filter(item=>item.barcodeStock===0&&/barcode/i.test(files.map(f=>f.name).join(' '))).length;
       if(typeof showModal==='function')showModal('Import Berhasil',`${imported.length} data produk dari ${files.length} file berhasil diproses. Produk ditampilkan dan katalog dikirim ke Firestore ProdukKasir.${noBarcode?' File Barcode yang kolom Barcode-nya kosong tetap diimpor sebagai produk, tetapi stok barcode tidak dapat dibuat tanpa kode barcode.':''}`);
     }catch(err){
