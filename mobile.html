@@ -2521,14 +2521,18 @@ function readProductPhotoFileBlob(relativePath,fs=getPhoneFS()){
  let base64='';
  try{
   if(typeof fs.readAll==='function'){
-   const result=fs.readAll(relativePath);
-   if(!result||result.ok!==true||!result.base64)return null;
-   base64=result.base64;
-  }else if(typeof fs.readBytes==='function'){
+   try{
+    const result=fs.readAll(relativePath);
+    if(result&&result.ok===true&&result.base64)base64=result.base64;
+   }catch(error){console.warn('Pembacaan penuh thumbnail gagal, mencoba readBytes:',relativePath,error);}
+  }
+  // Fallback untuk versi bridge WebToApkFS yang tidak mendukung readAll
+  // pada subfolder Cache Thumbnail.
+  if(!base64&&typeof fs.readBytes==='function'){
    const result=fs.readBytes(relativePath,0,PRODUCT_THUMBNAIL_MAX_BYTES+4096);
-   if(!result||result.ok!==true||!result.base64)return null;
-   base64=result.base64;
-  }else return null;
+   if(result&&result.ok===true&&result.base64)base64=result.base64;
+  }
+  if(!base64)return null;
   return base64ToJpegBlob(base64);
  }catch(error){console.warn('Gagal membaca thumbnail foto:',relativePath,error);return null;}
 }
@@ -3039,6 +3043,16 @@ async function flushMobileProductCatalogWrites(){
   if(typeof window.__rekapinyuSyncProdukKasirCatalogCollections!=='function')throw new Error('Sinkronisasi Firestore ProdukKasir belum siap.');
   await window.__rekapinyuSyncProdukKasirCatalogCollections(changed,{forceStockWrite:true,cleanupStaleBarcode:true});
   if(String(window.__rekapinyuMobileCatalogOwnerUid||'').trim()!==activeOwner)throw new Error('Akun berubah saat sinkronisasi berjalan. Periksa akun sebelum melanjutkan.');
+  /* Bila edit berikutnya masuk saat write sebelumnya berjalan, simpan versi
+     yang baru saja berhasil ditulis sebagai pembanding untuk antrean berikutnya.
+     Ini memastikan dokumen versi perantara juga dihapus setelah rename/edit cepat. */
+  const clonePersistedMobile=value=>value?JSON.parse(JSON.stringify(value)):null;
+  for(const [key,persistedJob] of entries){
+   const newerJob=pendingMobileProductCatalogWrites.get(key);
+   if(newerJob&&newerJob!==persistedJob&&newerJob.ownerUid===activeOwner){
+    newerJob.previousProduct=clonePersistedMobile(persistedJob.product);
+   }
+  }
   for(const job of jobs){
    if(job.previousProduct&&mobileProductIdentity(job.previousProduct)!==mobileProductIdentity(job.product)){
     await window.__rekapinyuDeleteProdukKasirCatalogItem?.(job.previousProduct,'Semuanya');
@@ -6028,7 +6042,7 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
 <script type="module">
   import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js';
   import { getAuth, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
-  import { initializeFirestore, collection, getDocs, getDoc, doc, onSnapshot, setDoc, deleteDoc, deleteField, serverTimestamp, runTransaction, writeBatch } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
+  import { initializeFirestore, collection, query, where, getDocs, getDoc, doc, onSnapshot, setDoc, deleteDoc, deleteField, serverTimestamp, runTransaction, writeBatch } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
   import { getAnalytics, isSupported as analyticsIsSupported } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-analytics.js';
 
   const firebaseConfig = {
@@ -6112,6 +6126,26 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
         await batch.commit();
       }
     }
+    async function cleanupMobileDuplicateProductStockDocs(owner,products){
+      const uid=String(owner||'').trim(),root=['Kasir',uid,'ProdukKasir',uid],records=new Map();
+      for(const product of (Array.isArray(products)?products:[products])){
+        if(!product||typeof product!=='object')continue;
+        const key=rekapinyuMobileCatalogProductKey(product);
+        const productId=String(product.ProductId||product.productId||product.id||key).trim();
+        if(key&&productId)records.set(productId,key);
+      }
+      const staleRefs=[];
+      for(const [productId,currentKey] of records){
+        const [manualSnap,ecerSnap]=await Promise.all([
+          getDocs(query(collection(db,...root,'StokManual'),where('ProductId','==',productId))),
+          getDocs(query(collection(db,...root,'StokEcer'),where('ProductId','==',productId)))
+        ]);
+        for(const snapshot of [...manualSnap.docs,...ecerSnap.docs]){
+          if(snapshot.id!==currentKey)staleRefs.push(snapshot.ref);
+        }
+      }
+      if(staleRefs.length)await deleteMobileCatalogDocuments(staleRefs);
+    }
     window.__rekapinyuDeleteProdukKasirCatalogItem=async function(product,stockType='Semuanya'){
       const uid=String(auth.currentUser?.uid||'').trim();
       if(!uid)throw new Error('Sesi Firebase belum aktif; katalog produk belum dapat dihapus.');
@@ -6161,8 +6195,9 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
         const baseline=baselineByKey.get(key)||null;
         const baselineManual=baseline?Math.max(0,Math.floor(Number(baseline.manualStock)||0)):null;
         const baselineEcer=baseline?Math.max(0,Math.floor(Number(baseline.ecerStock)||0)):null;
+        const stableProductId=String(product.ProductId||product.productId||product.id||key).trim();
         const baseMeta={
-          NamaProduk:name,ProdukKey:key,KategoriProduk:String(product.category||product.KategoriProduk||product.Kategori||'Lainnya'),
+          NamaProduk:name,ProductId:stableProductId,ProdukKey:key,KategoriProduk:String(product.category||product.KategoriProduk||product.Kategori||'Lainnya'),
           // Harga disimpan dalam skala yang sama pada Desktop dan Mobile.
           HargaSkala:1000,
           photo:deleteField(),photoFile:deleteField(),photoFileName:deleteField(),nama_file_foto:deleteField(),namaFileFoto:deleteField(),fotoFile:deleteField(),imageFile:deleteField(),
@@ -6227,6 +6262,7 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
       if(!writes.length&&!removedBarcodeRefs.length)return {success:true,count:0,path:`ProdukKasir/${owner}`};
       if(writes.length)await commitMobileCatalogWrites(writes);
       if(removedBarcodeRefs.length)await deleteMobileCatalogDocuments(removedBarcodeRefs);
+      await cleanupMobileDuplicateProductStockDocs(owner,rows);
       return {success:true,count:writes.length,path:`ProdukKasir/${owner}`};
     };
 
