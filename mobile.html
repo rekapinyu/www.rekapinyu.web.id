@@ -3013,14 +3013,14 @@ function scheduleMobileProductCatalogSave(rows,previousRows=[]){
   });
  }
  if(mobileProductCatalogWriteTimer)clearTimeout(mobileProductCatalogWriteTimer);
- mobileProductCatalogWriteTimer=setTimeout(flushMobileProductCatalogWrites,1000);
+ mobileProductCatalogWriteTimer=setTimeout(flushMobileProductCatalogWrites,300);
  persistProductCacheSnapshot();
  return true;
 }
 window.__rekapinyuGetPendingMobileProductCatalogWrites=()=>[...pendingMobileProductCatalogWrites.values()];
 async function flushMobileProductCatalogWrites(){
  mobileProductCatalogWriteTimer=null;
- if(mobileProductCatalogWriteInFlight){mobileProductCatalogWriteTimer=setTimeout(flushMobileProductCatalogWrites,1000);return;}
+ if(mobileProductCatalogWriteInFlight){mobileProductCatalogWriteTimer=setTimeout(flushMobileProductCatalogWrites,300);return;}
  const activeOwner=String(window.__rekapinyuMobileCatalogOwnerUid||'').trim();
  const entries=[...pendingMobileProductCatalogWrites.entries()].filter(([,job])=>job.ownerUid===activeOwner);
  if(!entries.length)return;
@@ -3049,7 +3049,7 @@ async function flushMobileProductCatalogWrites(){
   mobileProductCatalogWriteInFlight=false;
   if(!mobileProductCatalogWriteTimer&&[...pendingMobileProductCatalogWrites.values()].some(job=>job.ownerUid===String(window.__rekapinyuMobileCatalogOwnerUid||'').trim())){
    // Perubahan baru yang masuk ketika proses berjalan tetap mendapat jeda 1 detik.
-   if(entries.some(([key,job])=>pendingMobileProductCatalogWrites.get(key)!==job))mobileProductCatalogWriteTimer=setTimeout(flushMobileProductCatalogWrites,1000);
+   if(entries.some(([key,job])=>pendingMobileProductCatalogWrites.get(key)!==job))mobileProductCatalogWriteTimer=setTimeout(flushMobileProductCatalogWrites,300);
   }
  }
 }
