@@ -8675,6 +8675,8 @@ function rekapinyuCatalogProductKey(product){
   const unit=String(product?.unit||product?.Satuan||product?.satuan||'Bungkus').trim().toLocaleLowerCase('id-ID');
   return name?encodeURIComponent(`${name}::${unit}`).slice(0,900):'';
 }
+/* Dipakai juga oleh script Produk Kasir non-module untuk identitas saat import JSON/ZIP. */
+window.rekapinyuCatalogProductKey = rekapinyuCatalogProductKey;
 async function rekapinyuCommitCatalogOperations(operations){
   const unique=new Map();
   (Array.isArray(operations)?operations:[]).forEach(item=>{if(item?.ref?.path)unique.set(item.ref.path,item)});
