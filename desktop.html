@@ -8900,7 +8900,7 @@ let rekapinyuSingleProductWriteTimer=null;
 let rekapinyuSingleProductWriteInFlight=false;
 async function flushRekapinyuSingleProductWrites(){
   rekapinyuSingleProductWriteTimer=null;
-  if(rekapinyuSingleProductWriteInFlight){rekapinyuSingleProductWriteTimer=setTimeout(flushRekapinyuSingleProductWrites,1000);return;}
+  if(rekapinyuSingleProductWriteInFlight){rekapinyuSingleProductWriteTimer=setTimeout(flushRekapinyuSingleProductWrites,300);return;}
   const activeUid=String(auth.currentUser?.uid||'').trim();
   const entries=[...rekapinyuPendingSingleProductWrites.entries()].filter(([,job])=>job.ownerUid===activeUid);
   if(!entries.length)return;
@@ -8914,7 +8914,7 @@ async function flushRekapinyuSingleProductWrites(){
     const changedDuringFlush=entries.some(([key,job])=>rekapinyuPendingSingleProductWrites.get(key)!==job);
     const hasAdditionalPending=[...rekapinyuPendingSingleProductWrites.entries()].some(([key,job])=>job.ownerUid===activeUid&&!entries.some(([oldKey,oldJob])=>oldKey===key&&oldJob===job));
     if(changedDuringFlush||hasAdditionalPending){
-      if(!rekapinyuSingleProductWriteTimer)rekapinyuSingleProductWriteTimer=setTimeout(flushRekapinyuSingleProductWrites,1000);
+      if(!rekapinyuSingleProductWriteTimer)rekapinyuSingleProductWriteTimer=setTimeout(flushRekapinyuSingleProductWrites,300);
       return;
     }
     // JSON lokal adalah salinan. Perbarui setelah seluruh dokumen Firestore berhasil.
@@ -8954,7 +8954,7 @@ window.__rekapinyuScheduleSingleProdukKasirCatalogSave=function(product,oldProdu
     });
   }
   if(rekapinyuSingleProductWriteTimer)clearTimeout(rekapinyuSingleProductWriteTimer);
-  rekapinyuSingleProductWriteTimer=setTimeout(flushRekapinyuSingleProductWrites,1000);
+  rekapinyuSingleProductWriteTimer=setTimeout(flushRekapinyuSingleProductWrites,300);
   return {queued:true,count:rows.length};
 };
 
