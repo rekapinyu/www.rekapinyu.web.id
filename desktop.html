@@ -11992,7 +11992,19 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
         if(norm(item?.name)===canonicalNameKey)item.name=name;
       });
 
-      await write();
+      /* Tambah/ubah satu produk hanya menulis dokumen stok yang terkait,
+         bukan membaca dan menulis ulang seluruh katalog. */
+      if(typeof window.__rekapinyuSaveSingleProdukKasirCatalog!=='function')
+        throw new Error('Fungsi penyimpanan produk tunggal Firestore tidak tersedia.');
+      const changedRows=products.filter(item=>norm(item?.name)===canonicalNameKey);
+      await Promise.all(changedRows.map(item=>{
+        const previous=beforeProducts.find(old=>String(old.id)===String(item.id))||null;
+        return window.__rekapinyuSaveSingleProdukKasirCatalog(item,previous);
+      }));
+      window.__rekapinyuProdukKasirData=products;
+      window.__rekapinyuProdukKasirLoaded=true;
+      /* Backup JSON lokal tidak menahan tombol setelah Firestore sukses. */
+      Promise.resolve().then(()=>syncProdukKasirJson(products)).catch(error=>console.warn('Salinan JSON lokal setelah tambah produk belum diperbarui:',error));
       try{window.__initKasirViews?.()}catch(_){}
 
       if(oldPhotoName&&oldPhotoName!==target.photoFileName){
