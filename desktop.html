@@ -3377,7 +3377,7 @@ bind();
 <button aria-label="Import daftar produk" class="pk3-data-tool pk3-import" id="pk3-import" title="Import daftar produk" type="button">
 <i class="fa-solid fa-upload"></i>
 </button>
-<input accept=".json,application/json" hidden="" id="pk3-import-file" type="file"/>
+<input accept=".json,.zip,application/json,application/zip" hidden="" id="pk3-import-file" type="file"/>
 </div>
 </section>
 <style id="kasir-stock-zero-fix-css">
@@ -12185,63 +12185,140 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
    * lalu menyinkronkan katalog ke koleksi Firestore ProdukKasir melalui
    * jalur sinkronisasi yang sama dengan tombol Simpan Produk.
    */
+  async function readImportZip(file){
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+    let eocd=-1;
+    for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65558);i--){
+      if(view.getUint32(i,true)===0x06054b50){eocd=i;break}
+    }
+    if(eocd<0)throw new Error('Struktur ZIP tidak valid.');
+    const count=view.getUint16(eocd+10,true),centralOffset=view.getUint32(eocd+16,true);
+    let cursor=centralOffset;
+    const entries=[];
+    for(let i=0;i<count;i++){
+      if(view.getUint32(cursor,true)!==0x02014b50)throw new Error('Daftar isi ZIP tidak valid.');
+      const method=view.getUint16(cursor+10,true),compressedSize=view.getUint32(cursor+20,true);
+      const nameLength=view.getUint16(cursor+28,true),extraLength=view.getUint16(cursor+30,true),commentLength=view.getUint16(cursor+32,true);
+      const localOffset=view.getUint32(cursor+42,true);
+      const name=new TextDecoder().decode(bytes.slice(cursor+46,cursor+46+nameLength));
+      cursor+=46+nameLength+extraLength+commentLength;
+      if(name.endsWith('/')||!name.toLowerCase().endsWith('.json'))continue;
+      if(view.getUint32(localOffset,true)!==0x04034b50)continue;
+      const localNameLength=view.getUint16(localOffset+26,true),localExtraLength=view.getUint16(localOffset+28,true);
+      const dataStart=localOffset+30+localNameLength+localExtraLength;
+      const compressed=bytes.slice(dataStart,dataStart+compressedSize);
+      let content;
+      if(method===0)content=compressed;
+      else if(method===8){
+        if(typeof DecompressionStream==='undefined')throw new Error('Browser ini belum mendukung pembacaan ZIP. Ekstrak ZIP menjadi file JSON lalu import kembali.');
+        const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+        content=new Uint8Array(await new Response(stream).arrayBuffer());
+      }else throw new Error(`Metode kompresi ZIP tidak didukung: ${name}`);
+      entries.push({name,text:new TextDecoder().decode(content)});
+    }
+    if(!entries.length)throw new Error('ZIP tidak berisi file JSON produk.');
+    return entries;
+  }
+
   async function importProducts(file){
     const input=$('pk3-import-file');
-    if(!file){
-      input?.click();
-      return;
-    }
-    const importButton=$('pk3-import');
-    const originalLabel=importButton?.innerHTML||'';
+    if(!file){input?.click();return}
+    const importButton=$('pk3-import'),originalLabel=importButton?.innerHTML||'';
     if(importButton){importButton.disabled=true;importButton.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i>';}
     try{
-      const rawText=await file.text();
-      if(!String(rawText||'').trim())throw new Error('File JSON kosong.');
-      let parsed;
-      try{parsed=JSON.parse(rawText)}catch(_){throw new Error('Isi file tidak valid. Pastikan file merupakan JSON Produk Kasir.')}
-      const source=Array.isArray(parsed)?parsed:
-        (Array.isArray(parsed?.products)?parsed.products:
-        (Array.isArray(parsed?.produk)?parsed.produk:
-        (Array.isArray(parsed?.data)?parsed.data:null)));
-      if(!source)throw new Error('Format JSON tidak dikenali. File harus berisi daftar produk pada bagian products.');
-      if(!source.length)throw new Error('File JSON tidak berisi produk.');
-      const imported=source.map(item=>normalizeProduct({
-        ...item,
-        name:item?.name||item?.NamaProduk||item?.nama_produk||item?.namaProduk||item?.nama||'',
-        category:item?.category||item?.KategoriProduk||item?.Kategori||item?.kategori||'Lainnya',
-        unit:item?.unit||item?.Satuan||item?.satuan||'Bungkus',
-        cost:item?.cost??item?.grosir??item?.Hpp??item?.harga_hpp??0,
-        price:item?.price??item?.HargaJual??item?.harga_jual??0
-      })).filter(item=>item.name);
-      if(!imported.length)throw new Error('Tidak ditemukan produk dengan nama yang valid di file JSON.');
-      const unique=new Map();
-      imported.forEach(item=>{
-        const key=rekapinyuCatalogProductKey(item);
-        if(key)unique.set(key,item);
-      });
-      if(!unique.size)throw new Error('Produk pada file JSON tidak memiliki identitas nama/satuan yang valid.');
-      const merged=new Map(products.map(item=>[rekapinyuCatalogProductKey(item),normalizeProduct(item)]));
-      unique.forEach((item,key)=>merged.set(key,item));
-      const nextProducts=[...merged.values()];
-      if(typeof window.__rekapinyuSyncProdukKasirCatalogCollections!=='function'){
-        throw new Error('Fungsi sinkronisasi Firestore ProdukKasir belum tersedia.');
+      const files=[];
+      if(/\.zip$/i.test(file.name||''))files.push(...await readImportZip(file));
+      else files.push({name:file.name||'produk.json',text:await file.text()});
+      const imported=[];
+      const typeFromName=name=>{
+        const match=String(name||'').match(/_(barcode|manual|ecer)(?:\.json)?$/i);
+        return match?match[1].toLowerCase():'';
+      };
+      for(const entry of files){
+        let parsed;
+        try{parsed=JSON.parse(entry.text)}catch(_){throw new Error(`File ${entry.name} bukan JSON yang valid.`)}
+        const list=Array.isArray(parsed)?parsed:
+          (Array.isArray(parsed?.products)?parsed.products:
+          (Array.isArray(parsed?.produk)?parsed.produk:
+          (Array.isArray(parsed?.data)?parsed.data:
+          (parsed&&typeof parsed==='object'?[parsed]:null))));
+        if(!list)throw new Error(`Format ${entry.name} tidak dikenali.`);
+        const kind=typeFromName(entry.name);
+        for(const item of list){
+          if(!item||typeof item!=='object')continue;
+          const name=String(item.name||item.NamaProduk||item.nama_produk||item.namaProduk||item.nama||'').trim();
+          if(!name)continue;
+          const stock=Math.max(0,Number(item.Stok??item.stok??item.stock??0)||0);
+          const unit=String(item.Satuan||item.satuan||item.unit||'Bungkus').trim()||'Bungkus';
+          const barcode=String(item.Barcode||item.barcode||'').trim();
+          const row={
+            ...item,
+            id:item.id||uid(),
+            name,
+            category:item.category||item.KategoriProduk||item.Kategori||item.kategori||'Lainnya',
+            unit,
+            cost:Number(item.cost??item.grosir??item.Hpp??item.hpp??item.harga_hpp??0)||0,
+            price:Number(item.price??item.HargaJual??item.hargaJual??item.harga_jual??0)||0
+          };
+          if(kind==='barcode'||(!kind&&(barcode||Array.isArray(item.barcodeStocks)))){
+            row.barcodeCost=Number(item.barcodeCost??item.Hpp??item.hpp??0)||0;
+            row.barcodePrice=Number(item.barcodePrice??item.HargaJual??item.hargaJual??0)||0;
+            row.barcodeUnit=unit;
+            row.barcodes=barcode?[barcode]:[];
+            row.barcodeStocks=barcode?[{code:barcode,stock}]:[];
+            row.barcodeStock=barcode?stock:0;
+          }else if(kind==='ecer'){
+            row.ecerCost=Number(item.ecerCost??item.Hpp??item.hpp??0)||0;
+            row.ecerPrice=Number(item.ecerPrice??item.HargaJual??item.hargaJual??0)||0;
+            row.ecerUnit=unit==='Bungkus'?'Ecer':unit;
+            row.ecerStock=stock;
+          }else{
+            row.manualCost=Number(item.manualCost??item.Hpp??item.hpp??row.cost)||0;
+            row.manualPrice=Number(item.manualPrice??item.HargaJual??item.hargaJual??row.price)||0;
+            row.manualUnit=unit;
+            row.manualStock=stock;
+          }
+          imported.push(normalizeProduct(row));
+        }
       }
+      if(!imported.length)throw new Error('Tidak ditemukan data produk yang memiliki NamaProduk.');
+      const merged=new Map(products.map(item=>[rekapinyuCatalogProductKey(item),normalizeProduct(item)]));
+      for(const item of imported){
+        const key=rekapinyuCatalogProductKey(item);
+        if(!key)continue;
+        const previous=merged.get(key);
+        /* File Barcode/Manual/Ecer digabung ke identitas produk yang sama,
+           tanpa menghapus jenis stok lain yang sudah ada. */
+        merged.set(key,normalizeProduct({...previous,...item,
+          manualStock:item.manualStock??previous?.manualStock??0,
+          ecerStock:item.ecerStock??previous?.ecerStock??0,
+          barcodeStocks:item.barcodeStocks?.length?item.barcodeStocks:(previous?.barcodeStocks||[]),
+          barcodeStock:item.barcodeStocks?.length?item.barcodeStock:(previous?.barcodeStock||0),
+          manualCost:item.manualCost??previous?.manualCost,
+          manualPrice:item.manualPrice??previous?.manualPrice,
+          ecerCost:item.ecerCost??previous?.ecerCost,
+          ecerPrice:item.ecerPrice??previous?.ecerPrice,
+          barcodeCost:item.barcodeCost??previous?.barcodeCost,
+          barcodePrice:item.barcodePrice??previous?.barcodePrice
+        }));
+      }
+      const nextProducts=[...merged.values()];
+      if(typeof window.__rekapinyuSyncProdukKasirCatalogCollections!=='function')
+        throw new Error('Fungsi sinkronisasi Firestore ProdukKasir belum tersedia.');
       await window.__rekapinyuSyncProdukKasirCatalogCollections(nextProducts);
       products=nextProducts.map(normalizeProduct);
       window.__rekapinyuProdukKasirData=products;
       window.__rekapinyuProdukKasirLoaded=true;
       render();
       try{window.__initKasirViews?.()}catch(_){}
-      try{await syncProdukKasirJson(products)}catch(error){
-        console.warn('Salinan JSON lokal setelah import belum diperbarui:',error);
-      }
-      if(typeof showModal==='function'){
-        showModal('Import Berhasil',`${unique.size} produk berhasil diimpor dan dikirim ke Firestore ProdukKasir. Produk yang sudah ada tetap dipertahankan.`);
-      }
+      try{await syncProdukKasirJson(products)}catch(error){console.warn('Salinan JSON lokal setelah import belum diperbarui:',error)}
+      const noBarcode=imported.filter(item=>item.barcodeStock===0&&/barcode/i.test(files.map(f=>f.name).join(' '))).length;
+      if(typeof showModal==='function')showModal('Import Berhasil',`${imported.length} data produk dari ${files.length} file berhasil diproses. Produk ditampilkan dan katalog dikirim ke Firestore ProdukKasir.${noBarcode?' File Barcode yang kolom Barcode-nya kosong tetap diimpor sebagai produk, tetapi stok barcode tidak dapat dibuat tanpa kode barcode.':''}`);
     }catch(err){
       if(typeof showModal==='function')showModal('Import Gagal',err?.message||'File JSON produk gagal diimpor.');
     }finally{
-      if(importButton){importButton.disabled=false;importButton.innerHTML=originalLabel;}
+      if(importButton){importButton.disabled=false;importButton.innerHTML=originalLabel}
       if(input)input.value='';
     }
   }
