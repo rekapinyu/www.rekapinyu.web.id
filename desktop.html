@@ -8838,6 +8838,60 @@ window.__rekapinyuSyncProdukKasirCatalogCollections=async function(rows,knownOwn
 
   return {success:true,count:writes.length,path:`Kasir/${owner}/ProdukKasir/${owner}`,verified:true};
 };
+
+/* Simpan satu produk saja saat Edit; tidak membaca ulang seluruh koleksi.
+   Mengurangi operasi Firestore dari seluruh katalog menjadi dokumen produk terkait. */
+window.__rekapinyuSaveSingleProdukKasirCatalog=async function(product,oldProduct=null){
+  const owner=String(auth.currentUser?.uid||'').trim();
+  if(!owner)throw new Error('Sesi Firebase belum aktif; produk belum dapat disimpan.');
+  const name=String(product?.name||product?.NamaProduk||'').trim();
+  const key=rekapinyuCatalogProductKey(product);
+  if(!name||!key)throw new Error('Nama atau identitas produk tidak valid.');
+  const unit=String(product.unit||product.Satuan||'Bungkus').trim()||'Bungkus';
+  const category=String(product.category||product.KategoriProduk||'Lainnya');
+  const root=['Kasir',owner,'ProdukKasir',owner];
+  const operations=[];
+  const makePayload=(kind,cost,price,sourceUnit,stock,extra={})=>({
+    NamaProduk:name,Satuan:String(sourceUnit||unit),ProdukKey:key,KategoriProduk:category,
+    Hpp:Math.round((Number(cost)||0)*1000),HargaJual:Math.round((Number(price)||0)*1000),
+    HargaSkala:1000,Stok:Math.max(0,Math.floor(Number(stock)||0)),
+    HppManual:kind==='manual'?Math.round((Number(cost)||0)*1000):deleteField(),
+    HargaJualManual:kind==='manual'?Math.round((Number(price)||0)*1000):deleteField(),
+    HppEcer:kind==='ecer'?Math.round((Number(cost)||0)*1000):deleteField(),
+    HargaJualEcer:kind==='ecer'?Math.round((Number(price)||0)*1000):deleteField(),
+    HppBarcode:kind==='barcode'?Math.round((Number(cost)||0)*1000):deleteField(),
+    HargaJualBarcode:kind==='barcode'?Math.round((Number(price)||0)*1000):deleteField(),
+    updatedAt:serverTimestamp(),...extra
+  });
+  operations.push({ref:doc(db,...root,'StokManual',key),payload:makePayload('manual',product.manualCost??product.cost,product.manualPrice??product.price,product.manualUnit||unit,product.manualStock)});
+  operations.push({ref:doc(db,...root,'StokEcer',key),payload:makePayload('ecer',product.ecerCost,product.ecerPrice,product.ecerUnit||'Ecer',product.ecerStock)});
+  const codes=[...new Set((Array.isArray(product.barcodes)?product.barcodes:[]).map(v=>String(v||'').trim()).filter(Boolean))];
+  const stockRows=Array.isArray(product.barcodeStocks)?product.barcodeStocks:[];
+  for(const code of codes){
+    if(code.includes('/'))throw new Error(`Barcode ${code} tidak valid karena mengandung karakter /.`);
+    const row=stockRows.find(item=>String(item?.code||item?.barcode||'').trim()===code);
+    const stock=Number(row?.stock??row?.Stok??(code===codes[0]?product.barcodeStock:0))||0;
+    operations.push({ref:doc(db,...root,'StokBarcode',code),payload:makePayload('barcode',product.barcodeCost??product.cost,product.barcodePrice??product.price,product.barcodeUnit||unit,stock,{Barcode:code})});
+  }
+  await setDoc(doc(db,'Kasir',owner,'ProdukKasir',owner),{uid:owner,updatedAt:serverTimestamp()},{merge:true});
+  await rekapinyuCommitCatalogOperations(operations);
+  if(oldProduct){
+    const oldKey=rekapinyuCatalogProductKey(oldProduct);
+    if(oldKey&&oldKey!==key){
+      await rekapinyuDeleteProdukKasirCatalogItem(oldProduct,'Semuanya');
+    }else{
+      const oldCodes=[...new Set([
+        ...(Array.isArray(oldProduct.barcodes)?oldProduct.barcodes:[]),
+        ...(oldProduct.barcode?[oldProduct.barcode]:[]),
+        ...(Array.isArray(oldProduct.barcodeStocks)?oldProduct.barcodeStocks.map(row=>row?.code||row?.barcode):[])
+      ].map(value=>String(value||'').trim()).filter(Boolean))];
+      const removed=oldCodes.filter(code=>!codes.includes(code));
+      if(removed.length)await rekapinyuDeleteCatalogReferences(removed.map(code=>doc(db,...root,'StokBarcode',code)));
+    }
+  }
+  return {success:true,count:operations.length};
+};
+
 window.__rekapinyuDeleteProdukKasirCatalogItem=async function(product,stockType='Semuanya'){
   const owner=String(auth.currentUser?.uid||'').trim();
   if(!owner)throw new Error('Sesi Firebase belum aktif; data katalog belum dapat dihapus.');
@@ -12110,7 +12164,13 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
         if(renamed)newProduct.photoFileName=renamed;
       }
       products[i]=newProduct;
-      await write();
+      if(typeof window.__rekapinyuSaveSingleProdukKasirCatalog!=='function')
+        throw new Error('Fungsi penyimpanan produk tunggal Firestore tidak tersedia.');
+      await window.__rekapinyuSaveSingleProdukKasirCatalog(newProduct,old);
+      window.__rekapinyuProdukKasirData=products;
+      window.__rekapinyuProdukKasirLoaded=true;
+      /* Salinan JSON perangkat diperbarui di latar belakang; tidak menahan tombol Edit. */
+      Promise.resolve().then(()=>writeProdukKasirJson(newProduct,products)).catch(error=>console.warn('Salinan JSON produk setelah edit belum diperbarui:',error));
       if(norm(old.name)!==norm(newProduct.name)||String(old.unit||'Bungkus')!==String(newProduct.unit||'Bungkus')){
         try{await window.__rekapinyuDeleteProdukKasirCatalogItem?.(old)}catch(error){console.warn('Dokumen katalog produk lama belum berhasil dibersihkan:',error)}
       }
