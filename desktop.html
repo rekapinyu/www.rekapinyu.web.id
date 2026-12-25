@@ -9092,7 +9092,7 @@ window.__rekapinyuStartProdukKasirRealtime=async function(uid){
       if(!name)return null;
       const identity=decodeProductKey(data?.ProdukKey)||decodeProductKey(forcedKey);
       const unit=identity?.unit||String(data?.Satuan||data?.unit||'Bungkus').trim()||'Bungkus';
-      const canonicalName=identity?.name||name;
+      const canonicalName=name||identity?.name||'';
       const key=identity?.key||rekapinyuCatalogProductKey({name:canonicalName,unit});
       let row=rows.get(key);
       const scale=Number(data?.HargaSkala)===1000?1000:1;
@@ -9101,7 +9101,7 @@ window.__rekapinyuStartProdukKasirRealtime=async function(uid){
       if(!row){
         row={
           id:`firestore_${key}`,productKey:key,firestoreProductKey:key,
-          name:canonicalName,unit,
+          name:canonicalName,unit,_nameUpdatedAt:stamp(data?.updatedAt),
           category:String(data?.KategoriProduk||data?.Kategori||data?.category||'Lainnya'),
           cost:0,price:0,
           manualCost:0,manualPrice:0,manualUnit:unit,
@@ -9111,6 +9111,9 @@ window.__rekapinyuStartProdukKasirRealtime=async function(uid){
           hasStockData:true,hasBarcodeData:false,_codes:new Map()
         };
         rows.set(key,row);
+      }else{
+        const nameUpdatedAt=stamp(data?.updatedAt);
+        if(nameUpdatedAt>Number(row._nameUpdatedAt||0)){row.name=canonicalName;row._nameUpdatedAt=nameUpdatedAt;}
       }
       row[`${source}Cost`]=sourceCost;
       row[`${source}Price`]=sourcePrice;
@@ -9141,6 +9144,7 @@ window.__rekapinyuStartProdukKasirRealtime=async function(uid){
       row.barcodeStock=row.barcodeStocks.reduce((sum,item)=>sum+item.stock,0);
       row.barcodeStocks.sort((a,b)=>a.code.localeCompare(b.code,'id',{numeric:true}));
       delete row._codes;
+      delete row._nameUpdatedAt;
       result.push(row);
     }
     window.__rekapinyuProdukKasirFirestoreData=result;
@@ -10984,6 +10988,8 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
   const objectUrls=new Map();
 
   function money(n){return 'Rp '+(Number(n)||0).toLocaleString('id-ID')}
+  // Katalog Desktop dibaca dari data listener Firestore di memori aplikasi.
+  // File JSON di subfolder Produk Kasir hanya salinan/backup; tidak dipakai untuk memuat katalog.
   function read(){return Array.isArray(window.__rekapinyuProdukKasirData)?window.__rekapinyuProdukKasirData:[];}
   function uid(){return String(Date.now())+'_'+Math.random().toString(36).slice(2,8)}
   function norm(v){return String(v??'').trim().toLowerCase().replace(/\s+/g,' ')}
@@ -15108,10 +15114,13 @@ async function initKasirViews(){
   }
 
   async function scanKasirJson(){
-    // Nama fungsi dipertahankan untuk kompatibilitas; tidak lagi membaca folder/file JSON.
+    // Nama fungsi dipertahankan untuk kompatibilitas; data transaksi diambil dari Firestore.
+    // Jangan memakai variabel kasirTransactions dari IIFE lain karena tidak berada
+    // dalam lingkup fungsi ini dan dapat menimbulkan ReferenceError.
     const rows=Array.isArray(window.__rekapinyuTransaksiKasirFirestoreRows)
       ?window.__rekapinyuTransaksiKasirFirestoreRows
-      :(Array.isArray(kasirTransactions)?kasirTransactions:[]);
+      :(Array.isArray(window.__rekapinyuKasirTransactionsRealtime)
+        ?window.__rekapinyuKasirTransactionsRealtime:[]);
     return [...rows].sort((a,b)=>{
       const da=transactionDate(a)?.getTime()||Number(a?.id)||0;
       const db=transactionDate(b)?.getTime()||Number(b?.id)||0;
