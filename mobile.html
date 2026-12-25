@@ -3565,14 +3565,18 @@ function renderProducts(){
    const variants=group.variants;
    const photoProduct=variants.find(productHasPhoto)||variants[0];
    const configuredUnit=String(group.variants.find(p=>p.unit||p.satuan)?.unit||group.variants.find(p=>p.unit||p.satuan)?.satuan||'').trim();
-   const selectedUnit=selectedUnitFor(group.id,group.units,configuredUnit);
-   const options=`<option value="">PILIH</option>${group.units.map(u=>`<option value="${escapeHtml(u)}"${u===selectedUnit?' selected':''}>${escapeHtml(u)}</option>`).join('')}`;
-   const profit=Number(group.price||0)-Number(group.cost||0);
+   const selectedUnit=selectedUnitFor(group.id,group.units,'');
+   const selectedVariant=selectedUnit?group.variants.find(p=>String(p.unit||p.satuan||'').trim().toLocaleLowerCase('id-ID')===selectedUnit.trim().toLocaleLowerCase('id-ID')):group.variants[0];
+   const displayProduct=selectedVariant||group.variants[0];
+   const displayPrice=Number(displayProduct?.price??displayProduct?.harga_jual??displayProduct?.hargaJual)||0;
+   const displayCost=Number(displayProduct?.cost??displayProduct?.grosir??displayProduct?.harga_hpp)||0;
+   const options=`<option value="">PILIH</option>${group.units.map(u=>`<option value="${escapeHtml(u)}"${u.trim().toLocaleLowerCase('id-ID')===selectedUnit.trim().toLocaleLowerCase('id-ID')?' selected':''}>${escapeHtml(u)}</option>`).join('')}`;
+   const profit=displayPrice-displayCost;
    return `<article class="product rekapinyu-grid-card" data-product-card="${escapeHtml(group.id)}">
     <div class="rekapinyu-card-top"><div class="productpic">${productPhotoMarkup(photoProduct,group.name)}</div><div class="rekapinyu-card-title"><div class="productname" title="${escapeHtml(group.name)}">${escapeHtml(group.name)}</div><small>${escapeHtml(group.category||'')}</small></div></div>
     <label class="rekapinyu-unit-select"><span>SATUAN</span><select aria-label="Pilih satuan produk" data-product-unit="${escapeHtml(group.id)}">${options}</select></label>
     <div class="rekapinyu-stock-row"><div><span>MANUAL</span><b>${Math.floor(group.stockManual)}</b></div><div><span>BARCODE</span><b>${Math.floor(group.stockBarcode)}</b></div><div><span>ECER</span><b>${Math.floor(group.stockEcer)}</b></div></div>
-    <div class="rekapinyu-value-box sell"><small>HARGA JUAL</small><b>${money(group.price)}</b></div>
+    <div class="rekapinyu-value-box sell"><small>HARGA JUAL</small><b>${money(displayPrice)}</b></div>
     <button class="add" data-add="${escapeHtml(group.id)}">＋ &nbsp;Tambah ke keranjang</button></article>`;
   }).join('');
  }
@@ -3583,7 +3587,7 @@ function renderProducts(){
   const saved=selectedProductUnits.get(key);
   if(saved&&valid.some(unit=>unit.toLowerCase()===String(saved).toLowerCase()))select.value=valid.find(unit=>unit.toLowerCase()===String(saved).toLowerCase());
   else if(saved)selectedProductUnits.delete(key);
-  select.addEventListener('change',()=>selectedProductUnits.set(key,select.value));
+  select.addEventListener('change',()=>{selectedProductUnits.set(key,select.value);renderProducts();});
  });
  host.querySelectorAll('[data-add]').forEach(b=>b.onclick=e=>{
   e.stopPropagation();
@@ -3591,7 +3595,8 @@ function renderProducts(){
   const card=b.closest('[data-product-card]');
   const unit=String(card?.querySelector('[data-product-unit]')?.value||'');
   const isEcer=/^(ecer|pcs)$/i.test(unit);
-  const source=isEcer?'ecer':'manual';
+  const ecerCandidate=isEcer?resolveKasirVariant(b.dataset.add,unit,'ecer'):null;
+  const source=isEcer&&ecerCandidate&&getCartSourceStock(ecerCandidate,'ecer')>0?'ecer':'manual';
   const product=resolveKasirVariant(b.dataset.add,unit,source);
   if(!product){toast('Satuan produk tersebut tidak ditemukan');return;}
   const available=getCartSourceStock(product,source)-Math.max(0,Number(cart.get(getCartLineKey(product.id,source)))||0);
