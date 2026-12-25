@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%230f766e%27%2F%3E%3Cpath d=%27M18 34l10 10 20-24%27 fill=%27none%27 stroke=%27white%27 stroke-width=%278%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%2F%3E%3C%2Fsvg%3E" />
+<link rel="shortcut icon" href="data:image/svg+xml,%3Csvg xmlns=%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%230f766e%27%2F%3E%3Cpath d=%27M18 34l10 10 20-24%27 fill=%27none%27 stroke=%27white%27 stroke-width=%278%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%2F%3E%3C%2Fsvg%3E" />
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <script id="rekapinyu-mobile-entry-login-guard">
@@ -6021,7 +6023,7 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
 <script type="module">
   import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js';
   import { getAuth, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
-  import { getFirestore, collection, getDocs, getDoc, doc, onSnapshot, setDoc, deleteDoc, deleteField, serverTimestamp, runTransaction, writeBatch } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
+  import { initializeFirestore, collection, getDocs, getDoc, doc, onSnapshot, setDoc, deleteDoc, deleteField, serverTimestamp, runTransaction, writeBatch } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
   import { getAnalytics, isSupported as analyticsIsSupported } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-analytics.js';
 
   const firebaseConfig = {
@@ -6038,7 +6040,12 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
   window.rekapinyuFirebaseReady = (async () => {
     const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
     const auth = getAuth(app);
-    const db = getFirestore(app);
+    /* Gunakan transport fallback yang sama dengan desktop agar listener Firestore
+       lebih kompatibel pada jaringan/browser yang memutus Fetch Streams. */
+    const db = initializeFirestore(app, {
+      experimentalAutoDetectLongPolling: true,
+      useFetchStreams: false
+    });
     /* Tab scanner dipisahkan pada collection TabKasir. */
     window.__rekapinyuPatchScannerKasirTabCloud=async function(tabId,patch={},options={}){
       const uid=String(auth.currentUser?.uid||'').trim();
