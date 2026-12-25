@@ -2159,7 +2159,12 @@ let products=[];
 let activeProductFolderOwnerUid='';
 function loadAccountProductCache(uid){
  PRODUCT_UI_CACHE_KEY='rekapinyu_mobile_product_ui_cache_v2_'+String(uid||'').trim();
- try{const cached=JSON.parse(localStorage.getItem(PRODUCT_UI_CACHE_KEY)||'[]');products=Array.isArray(cached)?cached:[];}catch(_){products=[];}
+ // Katalog produk tidak lagi dimuat dari cache/JSON lokal. Firestore adalah
+ // satu-satunya sumber pembacaan produk; cache lama tidak dipakai sebagai katalog.
+ products=[];
+ window.__rekapinyuProdukKasirData=[];
+ window.__rekapinyuProdukKasirLoaded=false;
+ window.__rekapinyuLocalProdukKasirPhotoMetadata=[];
 }
 
 function persistProductCacheSnapshot(){
@@ -6344,11 +6349,11 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
           if(!name)return null;
           const identity=decodeProductKey(data?.ProdukKey)||decodeProductKey(documentId);
           const unit=identity?.unit||String(data?.Satuan||data?.unit||data?.JenisStok||'Bungkus').trim()||'Bungkus';
-          const canonicalName=identity?.name||name;
+          const canonicalName=name||identity?.name||'';
           const key=identity?.key||rekapinyuMobileCatalogProductKey({name:canonicalName,unit});
           let row=rows.get(key);
-          if(!row){row={id:String(data?.ProductId||documentId||key),productId:String(data?.ProductId||documentId||key),name:canonicalName,unit,category:String(data?.KategoriProduk||data?.Kategori||data?.category||'Lainnya'),cost:firestoreAmountToMobileUi(data?.Hpp??0),price:firestoreAmountToMobileUi(data?.HargaJual??0),manualStock:0,ecerStock:0,barcodeStocks:[],hasStockData:true,hasBarcodeData:false,_codes:new Map()};rows.set(key,row)}
-          else if(data?.KategoriProduk||data?.Kategori||data?.category)row.category=String(data.KategoriProduk||data.Kategori||data.category);
+          if(!row){row={id:String(data?.ProductId||documentId||key),productId:String(data?.ProductId||documentId||key),name:canonicalName,unit,_nameUpdatedAt:stamp(data?.updatedAt),category:String(data?.KategoriProduk||data?.Kategori||data?.category||'Lainnya'),cost:firestoreAmountToMobileUi(data?.Hpp??0),price:firestoreAmountToMobileUi(data?.HargaJual??0),manualStock:0,ecerStock:0,barcodeStocks:[],hasStockData:true,hasBarcodeData:false,_codes:new Map()};rows.set(key,row)}
+          else{const nameUpdatedAt=stamp(data?.updatedAt);if(nameUpdatedAt>Number(row._nameUpdatedAt||0)){row.name=canonicalName;row._nameUpdatedAt=nameUpdatedAt;}if(data?.KategoriProduk||data?.Kategori||data?.category)row.category=String(data.KategoriProduk||data.Kategori||data.category)}
           return row;
         };
         state.manual.docs.forEach(item=>{const data=item.data()||{};const row=ensure(data,item.id);if(row){row.manualStock=Math.max(0,Number(data.Stok??0)||0);row.costManual=firestoreAmountToMobileUi(data.HppManual??data.Hpp??0);row.priceManual=firestoreAmountToMobileUi(data.HargaJualManual??data.HargaJual??0)}});
@@ -6368,7 +6373,7 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
           row.barcodeStocks.sort((a,b)=>a.code.localeCompare(b.code,'id',{numeric:true}));
           const primary=row.manualStock>0?'Manual':row.ecerStock>0?'Ecer':'Barcode';
           row.cost=Number(row['cost'+primary]??row.cost)||0;row.price=Number(row['price'+primary]??row.price)||0;
-          delete row._codes;result.push(row);
+          delete row._codes;delete row._nameUpdatedAt;result.push(row);
         }
         result.sort((a,b)=>(a.name+'::'+a.unit).localeCompare(b.name+'::'+b.unit,'id'));
         const signature=JSON.stringify(result.map(row=>[row.id,row.name,row.unit,row.cost,row.price,row.costManual,row.priceManual,row.costEcer,row.priceEcer,row.costBarcode,row.priceBarcode,row.manualStock,row.ecerStock,row.barcodeStocks]));
