@@ -2244,7 +2244,16 @@ function savePhoneFolderName(name){
  }
 }
 function phoneWriteJson(relativePath,value){const fs=getPhoneFS();if(!fs||!fs.hasAccess())return false;return fs.writeText(relativePath,JSON.stringify(value,null,2))===true;}
-function phoneReadJson(_relativePath,fallback){return fallback;}
+function phoneReadJson(relativePath,fallback){
+ const fs=getPhoneFS();
+ if(!fs||!fs.hasAccess()||typeof fs.readText!=='function')return fallback;
+ try{
+  const raw=fs.readText(relativePath);
+  if(raw&&typeof raw.then==='function')return raw.then(value=>{if(value==null||value==='')return fallback;try{return typeof value==='string'?JSON.parse(value):value;}catch(error){console.warn('JSON folder target tidak valid:',relativePath,error);return fallback;}});
+  if(raw==null||raw==='')return fallback;
+  return typeof raw==='string'?JSON.parse(raw):raw;
+ }catch(error){console.warn('JSON folder target gagal dibaca:',relativePath,error);return fallback;}
+}
 // Hanya dipanggil setelah pengguna memilih/membuat folder target, bukan saat startup.
 function ensurePhoneDataFolders(){const fs=getPhoneFS();if(!fs||!fs.hasAccess())return false;return PHONE_DATA_DIRS.every(name=>fs.mkdir(name)===true)&&phoneProductDirectoryExists(fs);}
 
@@ -2395,8 +2404,8 @@ function updateProductFolderButton(handle=targetDirectoryHandle){
  // Tombol tetap aktif; nama folder aktif ditampilkan dan dapat diganti kapan saja.
  button.disabled=false;
  button.removeAttribute('aria-disabled');
- const folderSelected=!!(productFolderReady&&phoneFolderConnected()&&phoneProductDirectoryExists());
  const selectedName=String((handle&&handle.name)||phoneFolderName||getSavedPhoneFolderName()||'').trim();
+ const folderSelected=!!(phoneFolderConnected()&&phoneFolderWasSelected&&selectedName);
  button.textContent=folderSelected&&selectedName?selectedName:'Pilih Folder Target';
  button.title=folderSelected
   ?`Folder aktif: ${selectedName}. Klik untuk mengganti folder target.`
@@ -3676,13 +3685,30 @@ function queueMobileFirestoreProductsToJson(force=false){
   if(!isProductStorageReady()||productFolderBlockedUntilCreated)return false;
   const fs=getPhoneFS();
   if(!phoneProductDirectoryExists(fs)){markProductFolderMissing('json-sync-folder-hilang');return false;}
-  await writeProductsToJson(null,{syncFirestore:false});
+  const types=['Manual','Barcode','Ecer'];
+  const entries=typeof fs.list==='function'?(fs.list('Produk Kasir')||[]):[];
+  const existingNames=new Set(entries.filter(entry=>!entry?.isDirectory).map(entry=>String(entry?.name||'').toLocaleLowerCase('id-ID')));
+  const rows=Array.isArray(products)?products:[];
+  for(const product of rows){
+   await ensureProductPhotoFile(product,fs);
+   for(const type of types){
+    const name=productTypeJsonFileName(product,type),path=`Produk Kasir/${name}`;
+    const expected=productDataForStockType(product,type);
+    const current=await Promise.resolve(phoneReadJson(path,null));
+    const currentText=current==null?'':JSON.stringify(current);
+    const expectedText=JSON.stringify(expected);
+    if(!existingNames.has(name.toLocaleLowerCase('id-ID'))||currentText!==expectedText){
+     if(!phoneWriteJson(path,expected))throw new Error(`Gagal memperbarui ${path}`);
+     existingNames.add(name.toLocaleLowerCase('id-ID'));
+    }
+   }
+  }
   if(!isProductStorageReady())return false;
   lastMobileFirestoreJsonSignature=signature;
+  persistProductCacheSnapshot();
   return true;
  }).catch(error=>{
-  // Firestore tetap menjadi sumber utama; JSON lokal hanya salinan.
-  console.warn('Produk utama sudah dibaca dari Firestore, tetapi salinan JSON lokal belum berhasil diperbarui:',error);
+  console.warn('Pemeriksaan/perbaruan file JSON lokal tertunda:',error);
   return false;
  });
  return mobileFirestoreJsonSyncQueue;
@@ -3813,9 +3839,11 @@ window.__rekapinyuApplyProdukKasirFirestoreToMobile=function(rows){
   }
   renderMobileCashierTabs();
  }
- // Render kartu dahulu. Baru setelah itu JSON lokal ditulis, dan penulisan ini
- // tidak mengirim balik data ke Firestore karena sumbernya memang listener cloud.
- if(productFolderReady&&isProductStorageReady())queueMobileFirestoreProductsToJson(false);
+ // Setiap snapshot Firestore disalin ke seluruh file JSON lokal Mobile.
+ // Queue menjaga urutan penulisan; syncFirestore:false mencegah loop tulis-balik.
+ // Jika signature sama, file yang gagal/tertinggal tetap dapat dipulihkan
+ // ketika listener dipanggil ulang setelah aplikasi kembali aktif.
+ if(productFolderReady&&isProductStorageReady())queueMobileFirestoreProductsToJson(true);
 };
 
 document.addEventListener('rekapinyu-produk-kasir-firestore-updated',event=>{
@@ -5011,8 +5039,7 @@ async function chooseProductTargetFolder(){
  const button=document.getElementById('createProductFolderBtn');
  if(button){button.disabled=true;button.textContent='Memilih folder...';}
  try{
-  // Pemilih SAF selalu dibuka, termasuk saat folder sebelumnya sudah dipilih,
-  // sehingga pengguna bebas mengganti folder target kapan saja.
+  // Pemilih SAF tetap dibuka agar pengguna dapat mengganti folder kapan saja.
   const result=await Promise.resolve(phoneFS.requestAccess());
   if(!phoneFS.hasAccess()){
    updateProductFolderButton(targetDirectoryHandle);
@@ -5024,57 +5051,53 @@ async function chooseProductTargetFolder(){
   const selectedName=String(result?.folderName||result?.displayName||result?.name||
    phoneFolderLabel(folderUri)||getSavedPhoneFolderName()||phoneFolderName||'Penyimpanan HP').trim();
 
-  // Tampilkan nama segera setelah SAF memberi akses; jangan menunggu proses
-  // sinkronisasi katalog atau penulisan salinan JSON.
+  // Nama folder ditampilkan segera setelah izin SAF diberikan. Pemindaian file
+  // dilakukan sesudahnya agar UI tidak menunggu pembacaan JSON dan gambar.
   phoneFolderName=selectedName;
   targetDirectoryHandle={name:selectedName};
+  savePhoneFolderName(selectedName);
   if(button){
    button.textContent=selectedName;
    button.title=`Folder aktif: ${selectedName}. Klik untuk mengganti folder target.`;
    button.setAttribute('aria-label',`Folder target: ${selectedName}. Klik untuk mengganti folder.`);
   }
-  savePhoneFolderName(selectedName);
-  if(activeProductFolderOwnerUid){
-   const marker={name:selectedName,ownerUid:activeProductFolderOwnerUid};
-   if(phoneFS.writeText(PHONE_FOLDER_META_FILE,JSON.stringify(marker))!==true){
-    throw new Error('Identitas folder akun gagal disimpan.');
-   }
-  }
-
-  // Siapkan direktori aplikasi. ProdukKasir hanya tujuan salinan JSON;
-  // katalog utama tetap berasal dari Firestore dan folder JSON tidak dibaca.
-  const folderPrepared=ensurePhoneDataFolders();
-  if(!folderPrepared)throw new Error('Folder aplikasi gagal disiapkan pada lokasi yang dipilih.');
-
   phoneFolderWasSelected=true;
   productFolderBlockedUntilCreated=false;
   try{localStorage.setItem(PHONE_FOLDER_WAS_SELECTED_KEY,'1');}catch(_){}
-  targetDirectoryHandle={name:selectedName};
-  productDirectoryHandle={name:'Produk Kasir'};
-  productFolderInitialReadComplete=true;
-  productFolderReady=true;
-  mobileScannerCatalogReady=false;
-  lastJsonSignature='';
+  productFolderReady=false;
+  productFolderInitialReadComplete=false;
   updateProductFolderButton(targetDirectoryHandle);
-  refreshPhotoPermissionControls();
 
-  // Pembacaan lokal dibatasi untuk foto produk, foto sampul, dan foto profil.
-  // Tidak ada pembacaan/enumerasi file JSON Produk Kasir.
-  window.__rekapinyuReloadProfileThumbnails?.();
-  renderProducts();
-  renderCart();
-
-  // Terapkan data utama dari Firestore, lalu buat/perbarui salinan JSON secara
-  // asinkron agar tombol dan nama folder tidak tertahan proses backup.
-  Promise.resolve()
-   .then(()=>window.__rekapinyuApplyProdukKasirFirestoreToMobile?.(window.__rekapinyuProdukKasirFirestoreData||[]))
-   .then(()=>queueMobileFirestoreProductsToJson(true))
-   .catch(error=>console.warn('Pembaruan katalog Firestore/salinan JSON tertunda:',error));
-  toast(`Folder ${selectedName} terhubung. Foto produk, sampul, dan profil menggunakan folder foto; JSON hanya disimpan sebagai salinan.`);
+  // Persiapan direktori, pemeriksaan JSON dan pemuatan thumbnail berjalan
+  // setelah nama folder sudah tampil. Hanya file yang berbeda yang ditulis.
+  Promise.resolve().then(async()=>{
+   if(!ensurePhoneDataFolders())throw new Error('Folder aplikasi gagal disiapkan pada lokasi yang dipilih.');
+   productDirectoryHandle={name:'Produk Kasir'};
+   productFolderReady=true;
+   lastJsonSignature='';
+   rebuildProductPhotoFolderFileIndex(phoneFS);
+   hydrateProductPhotosFromFolder(products,phoneFS);
+   window.__rekapinyuLocalProdukKasirPhotoMetadata=products.map(product=>({...product}));
+   refreshPhotoPermissionControls();
+   window.__rekapinyuReloadProfileThumbnails?.();
+   renderProducts();renderCart();
+   // Gunakan snapshot Firestore yang sudah tersedia di memori, lalu baca JSON
+   // lokal dan perbarui hanya file yang isinya memang berbeda.
+   window.__rekapinyuApplyProdukKasirFirestoreToMobile?.(window.__rekapinyuProdukKasirFirestoreData||[]);
+   await queueMobileFirestoreProductsToJson(true);
+   productFolderInitialReadComplete=true;
+   updateProductFolderButton(targetDirectoryHandle);
+  }).catch(error=>{
+   productFolderReady=false;
+   updateProductFolderButton(targetDirectoryHandle);
+   console.error('Pemeriksaan folder target gagal:',error);
+   toast('Folder dipilih, tetapi pembacaan file belum selesai. '+String(error?.message||''));
+  });
+  toast(`Folder ${selectedName} dipilih. Pemeriksaan file berjalan di latar belakang.`);
  }catch(error){
   updateProductFolderButton(targetDirectoryHandle);
   console.error('SAF folder setup gagal:',error);
-  toast('Folder target gagal disiapkan. Periksa izin penyimpanan folder HP. '+String(error?.message||''));
+  toast('Folder target gagal dipilih. Periksa izin penyimpanan folder HP. '+String(error?.message||''));
  }finally{
   if(button)button.disabled=false;
   updateProductFolderButton(targetDirectoryHandle);
@@ -7606,7 +7629,9 @@ body.mobile-transaction-menu #transactionKasirList .transaction-filter-empty{
     }
    }catch(error){console.warn('Pemuatan foto profil/sampul dari Cache Thumbnail:',error);}
   })();
-  input?.addEventListener('change',()=>{
+  if(input&&input.dataset.profileImageChangeBound!=='1'){
+   input.dataset.profileImageChangeBound='1';
+   input.addEventListener('change',()=>{
    if(!isPhotoFolderAuthorized()){if(input)input.value='';alert('Silahkan pilih folder target untuk menyimpan foto profil dan sampul.');return;}
    const file=input.files?.[0];if(!file)return;
    if(!file.type.startsWith('image/')){alert('Pilih file gambar.');input.value='';return;}
@@ -7624,7 +7649,8 @@ body.mobile-transaction-menu #transactionKasirList .transaction-filter-empty{
    };
    reader.onerror=()=>{alert('Foto gagal dibaca. Silakan pilih ulang.');input.value='';};
    reader.readAsDataURL(file);
-  });
+   });
+  }
  }
  loadImage('profileAvatarInput','profileAvatarImage','rekapinyu_profile_avatar',fallback);
  loadImage('profileCoverInput','profileCoverImage','rekapinyu_profile_cover',null);
