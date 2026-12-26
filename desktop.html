@@ -5808,11 +5808,6 @@ bind();
     /* Membuka halaman notifikasi tidak otomatis menandai semuanya sudah dibaca. */
     updateNotifBadge();
   }
-  function closeNotifications(){
-    const page=document.getElementById('komunitas-notification-page');if(!page)return;
-    const content=page.closest('.komunitas-content');if(!content)return;
-    content.classList.remove('komunitas-notif-open');page.setAttribute('aria-hidden','true');
-  }
   function renderPostList(posts){
     const list=document.getElementById(listId);if(!list)return;list.replaceChildren();
     if(!posts.length){
@@ -7100,9 +7095,6 @@ function updateUserAvatarUI() {
             await window.__rekapinyuSaveRekapCloud(payload);
             return true;
         }
-        function saveAndRefreshHistory() {
-            renderHistory();
-        }
 
         async function saveEditedHistoryAndRefresh(item, oldInfo) {
             try {
@@ -7628,28 +7620,6 @@ function updateUserAvatarUI() {
          * Renderer dan listener Firestore memanggil fungsi ini dari luar
          * IIFE normalisasi JSON yang memiliki helper sort terpisah.
          */
-        function sortHistoryChronological(a, b) {
-            const monthNames = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-            const getKey = item => {
-                const year = Number(item?.year ?? item?.Tahun ?? 0) || 0;
-                let monthIndex = item?.monthIndex == null || item.monthIndex === '' ? -1 : Number(item.monthIndex);
-                if (!Number.isInteger(monthIndex) || monthIndex < 0 || monthIndex > 11) {
-                    const monthName = String(item?.month ?? item?.Bulan ?? '').trim().toLowerCase();
-                    monthIndex = monthNames.findIndex(name => name.toLowerCase() === monthName);
-                    if (monthIndex < 0) monthIndex = 0;
-                }
-                const date = Number(item?.date ?? item?.Tanggal ?? 0) || 0;
-                const time = String(item?.time ?? item?.Waktu ?? '00:00').trim();
-                const match = time.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
-                const hour = match ? Number(match[1]) || 0 : 0;
-                const minute = match ? Number(match[2]) || 0 : 0;
-                const second = match ? Number(match[3]) || 0 : 0;
-                return new Date(year || 2000, monthIndex, date || 1, hour, minute, second).getTime();
-            };
-            const dateDifference = getKey(a) - getKey(b);
-            if (dateDifference) return dateDifference;
-            return (Number(a?.id ?? a?.ID) || 0) - (Number(b?.id ?? b?.ID) || 0);
-        }
 
         function historyDateKey(item) {
             try {
@@ -8535,10 +8505,6 @@ function updateUserAvatarUI() {
     return Array.isArray(value)?value:[];
   }
 
-  async function getDir(){
-    if(typeof window.__rekapinyuGetDataSubdirectory==='function')return await window.__rekapinyuGetDataSubdirectory('Pengeluaran');
-    return null;
-  }
 
   /* HISTORY ONLY: baca file InputData_hari_Tanggal_Bulan_Tahun.json
      dari folder yang sudah dipilih di Menu Produk Kasir. Jika folder pilihan
@@ -9648,7 +9614,6 @@ window.__rekapinyuSettingData=JSON.parse(JSON.stringify(SETTING_DEFAULTS));
 
 function cloudUid(){return auth.currentUser?.uid||currentSessionUser?.uid||null;}
 function currentPhone(){return phoneOf(currentSessionUser?.phone||auth.currentUser?.email?.split("@")[0]||"");}
-function collectionRef(name){return collection(db,name);}
 
 /* ================================================================
    FIRESTORE DATA CORE — SATU JALUR, SATU DOKUMEN PER UID
@@ -10879,9 +10844,6 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
    UI enhancement terpisah; tidak menimpa implementasi render/backup canonical. */
 (function () {
 
-  function persistBackupData() {
-    window.__rekapinyuSaveLocalRekap?.();
-  }
   function closeBackupSettings() {
     document.querySelectorAll('.backup-settings-popup').forEach(m => m.classList.add('hidden'));
   }
@@ -10948,141 +10910,6 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
 <script>
 (function () {
     'use strict';
-
-    const monthNames = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-    const dayNames = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
-
-    function parseExcelNumber(value) {
-        if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
-        const text = String(value == null ? '' : value).trim().replace(/rp/ig, '').replace(/\s/g, '');
-        if (!text) return 0;
-        const normalized = text.replace(/\./g, '').replace(',', '.').replace(/[^0-9.-]/g, '');
-        const number = parseFloat(normalized);
-        return Number.isFinite(number) ? number : 0;
-    }
-
-    function rowValue(row, names) {
-        const keys = Object.keys(row);
-        const normalize = value => String(value == null ? '' : value).toLowerCase().replace(/[\s_\-\/\\().%]/g, '');
-        for (const name of names) {
-            const wanted = normalize(name);
-            const key = keys.find(item => normalize(item) === wanted || normalize(item).includes(wanted));
-            if (key !== undefined) return row[key];
-        }
-        return '';
-    }
-
-    function parseImportedDate(value) {
-        const now = new Date();
-        if (value instanceof Date && !Number.isNaN(value.getTime())) return value;
-        const text = String(value == null ? '' : value).trim();
-        let match = text.match(/^(\d{1,2})\s+([A-Za-zÀ-ÿ]+)\s+(\d{4})$/i);
-        if (match) {
-            const month = monthNames.findIndex(item => item.toLowerCase().startsWith(match[2].toLowerCase()));
-            return new Date(Number(match[3]), month >= 0 ? month : 0, Number(match[1]));
-        }
-        match = text.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
-        if (match) return new Date(Number(match[3]), Number(match[2]) - 1, Number(match[1]));
-        return now;
-    }
-
-    function buildHistoryRows(rows) {
-        return rows.map((row, index) => {
-            const date = parseImportedDate(rowValue(row, ['Tanggal', 'Date']));
-            const income = parseExcelNumber(rowValue(row, ['Pendapatan']));
-            const cashout = parseExcelNumber(rowValue(row, ['Pengeluaran']));
-            const expense = parseExcelNumber(rowValue(row, ['Total Belanja', 'Belanja']));
-            const rawPercentage = parseExcelNumber(rowValue(row, ['Profit Persen', 'Profit %', 'Persen Profit', 'Set Profit Persen (%)']));
-            const profitPercentage = rawPercentage > 0 ? rawPercentage : 10;
-            const profit = (income * profitPercentage / 100) - cashout;
-            return {
-                id: Date.now() + index,
-                day: dayNames[date.getDay()],
-                date: date.getDate(),
-                monthIndex: date.getMonth(),
-                month: monthNames[date.getMonth()],
-                year: date.getFullYear(),
-                time: String(rowValue(row, ['Waktu', 'Time']) || '00:00'),
-                income,
-                expense,
-                cashout,
-                profitPercentage,
-                profit
-            };
-        }).filter(item => item.income || item.expense || item.cashout || item.profitPercentage);
-    }
-
-    function parseHistoryJsonPayload(payload) {
-        if (Array.isArray(payload)) return payload;
-        if (payload && Array.isArray(payload.history)) return payload.history;
-        if (payload && Array.isArray(payload.data)) return payload.data;
-        if (payload && Array.isArray(payload.History)) return payload.History;
-        return [];
-    }
-
-    function normalizeImportedHistoryItem(item, index) {
-        if (!item || typeof item !== 'object') return null;
-        const pick = (...keys) => {
-            for (const key of keys) if (item[key] !== undefined && item[key] !== null && item[key] !== '') return item[key];
-            return undefined;
-        };
-        const rawMonth = pick('month', 'Bulan', 'bulan', 'namaBulan', 'bulanRekap');
-        const rawMonthIndex = pick('monthIndex', 'MonthIndex', 'bulanIndex', 'bulanKe');
-        let monthIndex = Number(rawMonthIndex);
-        if (!Number.isFinite(monthIndex) || monthIndex < 0 || monthIndex > 11) {
-            monthIndex = monthNames.findIndex(m => String(rawMonth || '').trim().toLowerCase() === String(m).toLowerCase());
-        }
-        const rawDate = pick('date', 'Tanggal', 'tanggal', 'dayOfMonth', 'tanggalRekap', 'tgl');
-        const rawYear = pick('year', 'Tahun', 'tahun', 'tahunRekap');
-        const year = Number(rawYear);
-        const date = Number(rawDate);
-        if (!Number.isFinite(year) || year < 1 || !Number.isFinite(date) || date < 1 || date > 31 || monthIndex < 0) return null;
-        const parsedId = Number(pick('id', 'ID'));
-        const rawIncome = pick('income', 'Pendapatan', 'pendapatan', 'pemasukan', 'Pemasukan', 'totalPendapatan', 'jumlahPendapatan', 'omzet', 'Omzet');
-        const rawExpense = pick('expense', 'Total Belanja', 'Belanja', 'totalBelanja', 'belanja', 'totalPengeluaranBarang', 'modal', 'Hpp');
-        const rawCashout = pick('cashout', 'Pengeluaran', 'pengeluaran', 'nominalPengeluaran', 'pengeluaranLain', 'totalCashout');
-        const rawPercentage = pick('profitPercentage', 'Profit Persen', 'Profit 10%', 'profitPersen', 'persenProfit', 'Set Profit Persen (%)', 'setProfitPersen');
-        const rawProfit = pick('profit', 'Profit', 'Keuntungan', 'keuntungan', 'totalProfit', 'laba');
-        const toNumber = value => { if (typeof value === 'number') return Number.isFinite(value) ? value : 0; let n = String(value ?? '').replace(/[^0-9,.-]/g, '').trim(); if (!n) return 0; if (n.includes(',') && n.includes('.')) n = n.lastIndexOf(',') > n.lastIndexOf('.') ? n.replace(/\./g, '').replace(',', '.') : n.replace(/,/g, ''); else if (n.includes(',')) n = /,\d{1,2}$/.test(n) ? n.replace(',', '.') : n.replace(/,/g, ''); else if (/\.\d{3}$/.test(n)) n = n.replace(/\./g, ''); return Number(n) || 0; };
-        const id = pick('id', 'ID') !== undefined && Number.isFinite(parsedId) ? parsedId : Date.now() + index;
-        const income = toNumber(rawIncome);
-        const expense = toNumber(rawExpense);
-        const cashout = toNumber(rawCashout);
-        const parsedPercentage = toNumber(rawPercentage);
-        const profitPercentage = rawPercentage !== undefined && parsedPercentage >= 0 ? parsedPercentage : 10;
-        const result = {
-            id,
-            day: String(pick('day', 'Rekap_hari', 'Hari', 'hari') || dayNames[new Date(year, monthIndex, date).getDay()]),
-            date,
-            monthIndex,
-            month: String(rawMonth || monthNames[monthIndex]),
-            year,
-            time: String(pick('time', 'Waktu', 'waktu', 'jam') || '00:00').trim(),
-            income,
-            expense,
-            cashout,
-            profitPercentage,
-            profit: (income * profitPercentage / 100) - cashout
-        };
-        return (result.income || result.expense || result.cashout || result.profitPercentage || result.profit || toNumber(pick('nominal', 'Nominal', 'jumlah', 'Jumlah'))) ? {...result, income: result.income || toNumber(pick('nominal', 'Nominal', 'jumlah', 'Jumlah'))} : null;
-    }
-
-    function sortHistoryChronological(a, b) {
-        const aYear = Number(a?.year) || 0;
-        const bYear = Number(b?.year) || 0;
-        if (aYear !== bYear) return aYear - bYear;
-        const aMonth = Number.isFinite(Number(a?.monthIndex)) ? Number(a.monthIndex) : monthNames.indexOf(a?.month);
-        const bMonth = Number.isFinite(Number(b?.monthIndex)) ? Number(b.monthIndex) : monthNames.indexOf(b?.month);
-        if (aMonth !== bMonth) return aMonth - bMonth;
-        const aDate = Number(a?.date) || 0;
-        const bDate = Number(b?.date) || 0;
-        if (aDate !== bDate) return aDate - bDate;
-        const aTime = String(a?.time || '00:00');
-        const bTime = String(b?.time || '00:00');
-        if (aTime !== bTime) return aTime.localeCompare(bTime);
-        return (Number(a?.id) || 0) - (Number(b?.id) || 0);
-    }
-
     async function importHistoryBackupFromJson() {
         showModal('Import Dinonaktifkan', 'Pembacaan file JSON lokal sudah dinonaktifkan. Gunakan data History yang tersinkron melalui Firestore.');
         return false;
@@ -11408,16 +11235,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
   async function idbSetFolderName(value){
     return await idbSetByKey(photoUserKey(PHOTO_NAME_KEY),String(value||''));
   }
-  async function idbGetDocumentsRoot(){
-    return await idbGetByKey(PHOTO_DOCUMENTS_KEY);
-  }
-  async function idbSetDocumentsRoot(value){
-    return await idbSetByKey(PHOTO_DOCUMENTS_KEY,value);
-  }
   const PHOTO_PARENT_KEY='rekapinyu_produk_kasir_parent_directory';
-  async function idbGetParentRoot(){
-    return await idbGetByKey(photoUserKey(PHOTO_PARENT_KEY));
-  }
   async function idbSetParentRoot(value){
     return await idbSetByKey(photoUserKey(PHOTO_PARENT_KEY),value);
   }
@@ -11447,10 +11265,6 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     if(!name)return '';
     if(/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i.test(name))name=`Toko ${name}`;
     return name;
-  }
-  function isDocumentsDirectoryName(value){
-    const name=String(value||'').trim().toLowerCase();
-    return /^(documents|dokumen)(?:\s+\d+)?$/i.test(name);
   }
   async function getDocumentsRootForAutoCreate(preselectedDirectory){
     /* Pilih folder target yang SUDAH ADA. Tidak membuat folder induk toko. */
@@ -11674,25 +11488,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
   }
 
   // Alias kompatibilitas untuk pemanggilan lama saat sinkronisasi foto produk.
-  function cleanFileNameForProduct(productName){
-    return fileNameForProduct(productName);
-  }
 
-  async function ensureUniquePhotoName(dir,desiredName,excludeName=''){
-    const clean=String(desiredName||'Produk.jpg');
-    if(clean===excludeName)return clean;
-    try{await dir.getFileHandle(clean,{create:false});}
-    catch(_){return clean;}
-    const dot=clean.lastIndexOf('.');
-    const stem=dot>0?clean.slice(0,dot):clean;
-    const ext=dot>0?clean.slice(dot):'';
-    for(let i=2;i<10000;i++){
-      const candidate=`${stem} (${i})${ext}`;
-      try{await dir.getFileHandle(candidate,{create:false});}
-      catch(_){return candidate;}
-    }
-    throw new Error('Nama file foto sudah terlalu banyak digunakan.');
-  }
 
   async function compressToBlob(file,max=1200,quality=.82){
     return await new Promise((resolve,reject)=>{
@@ -13220,34 +13016,6 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       return `<button type="button" class="kasir-transaction-tab${tab.id===kasirActiveTransactionTabId?' is-active':''}" style="${style}" data-kasir-transaction-tab="${esc(tab.id)}"><span>${esc(tab.name)}</span>${tab.id===kasirActiveTransactionTabId?`<span class="kasir-tab-delete" role="button" tabindex="0" aria-label="Hapus transaksi" data-kasir-tab-clear="${esc(tab.id)}">×</span>`:''}</button>`;
     }).join('');
   }
-  function removeKasirTransactionTab(id){
-    if(kasirScannerPaymentLockId)return;
-    if(kasirTransactionTabs.length<=1)return;
-    syncKasirActiveTransactionTab();
-    const index=kasirTransactionTabs.findIndex(x=>String(x.id)===String(id));
-    if(index<0)return;
-    if(String(kasirTransactionTabs[index].status||'kosong')!=='kosong'||(Array.isArray(kasirTransactionTabs[index].cart)&&kasirTransactionTabs[index].cart.length)){
-      showModal('Tab Masih Digunakan','Selesaikan atau kosongkan transaksi pada tab ini sebelum menghapusnya.','fa-solid fa-cart-shopping text-rose-600');
-      return;
-    }
-    const wasActive=String(id)===String(kasirActiveTransactionTabId);
-    kasirTransactionTabs.splice(index,1);
-    try{window.__rekapinyuPatchScannerKasirTabCloud?.(id,{}, {action:'delete'})}catch(error){console.warn('Tab Kasir gagal dihapus dari sinkronisasi:',error)}
-    if(wasActive){
-      const next=kasirTransactionTabs[Math.min(index,kasirTransactionTabs.length-1)];
-      kasirActiveTransactionTabId=next.id;
-      kasirCart=Array.isArray(next.cart)?next.cart:[];
-      kasirCartSelectedIndex=-1;
-      kasirLastAddedProductId=null;
-      const search=document.getElementById('kasir-search'),barcode=document.getElementById('kasir-barcode');
-      if(search)search.value='';
-      if(barcode)barcode.value='';
-      closeKasirSuggestions();
-      renderCart();
-      renderKasirProducts();
-    }
-    renderKasirTransactionTabs();
-  }
   function syncKasirActiveTransactionTab(){
     const tab=kasirTransactionTabs.find(x=>x.id===kasirActiveTransactionTabId);
     if(!tab)return;
@@ -13278,15 +13046,6 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     closeKasirSuggestions(); renderKasirTransactionTabs(); renderCart(); renderKasirProducts();
     const selected=kasirTransactionTabs.find(x=>String(x.id)===String(kasirActiveTransactionTabId));if(selected){selected.lastSelectedAt=Date.now();queueScannerTabCloudWrite(selected)}
   }
-  function addKasirTransactionTab(){
-    if(kasirScannerPaymentLockId||kasirTransactionTabs.length>=5)return;
-    syncKasirActiveTransactionTab();
-    const id='kasir-tab-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),tab={id,name:'Transaksi '+(kasirTransactionTabs.length+1),employeeName:'',status:'kosong',lastSelectedAt:0,cart:[]};
-    kasirTransactionTabs.push(tab);
-    queueScannerTabCloudWrite(tab,{action:'create'}); kasirActiveTransactionTabId=id; kasirCart=tab.cart; kasirCartSelectedIndex=-1; kasirLastAddedProductId=null;
-    const search=document.getElementById('kasir-search'),barcode=document.getElementById('kasir-barcode'); if(search)search.value=''; if(barcode)barcode.value='';
-    closeKasirSuggestions(); renderKasirTransactionTabs(); renderCart(); renderKasirProducts();
-  }
 
   async function loadKasirStore(){
     // Menu Kasir tidak membaca katalog dari JSON subfolder Produk Kasir.
@@ -13299,13 +13058,6 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     window.__rekapinyuProdukKasirData=kasirProducts;
     kasirTransactions=Array.isArray(window.__rekapinyuKasirTransactionsRealtime)?window.__rekapinyuKasirTransactionsRealtime:[];
     return kasirProducts;
-  }
-  function saveKasirStore(){
-    window.__rekapinyuProdukKasirData=kasirProducts;
-    window.__rekapinyuKasirTransactionsRealtime=kasirTransactions;
-    Promise.resolve(window.__rekapinyuSaveProdukKasir?.(kasirProducts)).catch(e=>console.warn('Rekapinyu: ProdukKasir gagal disimpan.',e));
-    Promise.resolve(window.__rekapinyuSyncProdukKasirCatalogCollections?.(kasirProducts)).catch(e=>console.warn('Rekapinyu: stok ProdukKasir Desktop gagal disimpan.',e));
-    Promise.resolve(window.__rekapinyuSaveKasirTransactionsCloud?.(kasirTransactions)).catch(e=>console.warn('Rekapinyu: TransaksiKasir gagal disimpan.',e));
   }
   window.__rekapinyuSetKasirTransactionsRealtime=function(value){kasirTransactions=Array.isArray(value)?value:[];window.__rekapinyuKasirTransactionsRealtime=kasirTransactions;try{renderTransactions()}catch{}}
   document.addEventListener('rekapinyu-transaksi-kasir-firestore-updated',event=>{
@@ -13324,11 +13076,6 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
   /* STOK KASIR — SATU SUMBER KEBENARAN.
      Stok tidak pernah berubah saat produk hanya dimasukkan ke keranjang.
      Stok berubah tepat satu kali, saat transaksi dinyatakan selesai. */
-  function restoreKasirReservedStock(){
-    // Compatibility lama: tidak ada stok yang perlu di-restore karena keranjang
-    // tidak lagi melakukan reservasi/pengurangan stok sebelum pembayaran.
-    renderKasirProducts();
-  }
   function trimKasirUsedBarcodes(item){
     if(!item)return;
     const qty=Math.max(0,Number(item.qty)||0);
@@ -13390,7 +13137,6 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
   }
   function productIdSafe(p){return p?.id??''}
   function consumeKasirProductForScan(p,barcode=''){return addKasirProductToCart(p,barcode)}
-  function getKasirManualContextProduct(){const last=kasirProducts.find(p=>String(p.id)===String(kasirLastAddedProductId||''));if(last)return last;const selected=kasirCartSelectedIndex>=0?kasirCart[kasirCartSelectedIndex]:null;if(selected){const p=kasirProducts.find(x=>String(x.id)===String(selected.id));if(p)return p}if(kasirCart.length===1){const p=kasirProducts.find(x=>String(x.id)===String(kasirCart[0].id));if(p)return p}return null}
   function openKasirUnknownBarcodePopup(code){window.__rekapinyuKasirUnknownBarcodePending={code:String(code||''),productId:''};if(typeof showModal==='function')showModal('Barcode Belum Diinput','Barcode ini belum terdaftar. Silakan input barcode produk terlebih dahulu atau lakukan transaksi manual.','fa-solid fa-barcode text-emerald-600')}
   function confirmKasirUnknownBarcode(){if(!window.__rekapinyuKasirUnknownBarcodePending)return;window.__rekapinyuKasirUnknownBarcodePending=null;}
   function productSearchText(p){return `${p.name||''} ${p.category||''} ${productBarcodes(p).join(' ')}`.toLowerCase()}
@@ -13620,18 +13366,6 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
   }
 
   let kasirStockZeroProductId=null;
-  function openKasirStockZeroModal(p){
-    kasirStockZeroProductId=String(p?.id||'');
-    const modal=document.getElementById('kasir-stock-zero-modal');
-    const input=document.getElementById('kasir-stock-zero-input');
-    const message=document.getElementById('kasir-stock-zero-message');
-    if(!modal||!input)return;
-    if(message)message.textContent=`Stok ${String(p?.name||'produk')} habis silahkan perbaharui stok.`;
-    input.value=String(Math.max(0,Number(p?.stock)||0));
-    modal.classList.add('is-open');
-    modal.setAttribute('aria-hidden','false');
-    setTimeout(()=>{input.focus();input.select()},30);
-  }
   function closeKasirStockZeroModal(){
     const modal=document.getElementById('kasir-stock-zero-modal');
     if(modal){modal.classList.remove('is-open');modal.setAttribute('aria-hidden','true')}
@@ -14751,12 +14485,6 @@ async function initKasirViews(){
     btn.title=active?'Scanner barcode tersambung/aktif':'Hubungkan scanner barcode';
     btn.setAttribute('aria-label',btn.title);
   }
-  function setKasirBarcodeConnecting(active){
-    const btn=document.getElementById('kasir-barcode-scan-btn');
-    if(!btn)return;
-    btn.classList.toggle('is-scanner-connecting',!!active);
-    if(active){btn.classList.remove('is-scanner-connected','is-scanner-disconnected','is-scanning');btn.title='Menghubungkan scanner barcode...';btn.setAttribute('aria-label',btn.title);}
-  }
   setKasirBarcodeIndicator(false);
   function getKasirUserMedia(constraints){
     const nav=navigator;
@@ -15357,14 +15085,6 @@ async function initKasirViews(){
   }
   function rupiah(value){return 'Rp '+Math.max(0,num(value)).toLocaleString('id-ID');}
 
-  function transactionKey(tx){
-    const id=String(tx?.id??tx?.ID??tx?.Id??'').trim();
-    if(id)return 'id:'+id;
-    const date=String(tx?.date??tx?.tanggal??tx?.datetime??tx?.createdAt??tx?.waktu??'').trim();
-    const total=num(tx?.total??tx?.grandTotal??tx?.amount??tx?.jumlah??tx?.subtotal);
-    const items=num(tx?.items??tx?.itemCount??tx?.jumlahItem??tx?.totalItem);
-    return `sig:${date}|${total}|${items}`;
-  }
 
   function transactionDate(tx){
     const values=[tx?.date,tx?.tanggal,tx?.datetime,tx?.createdAt,tx?.waktu,tx?.time,tx?.timestamp];
@@ -15470,57 +15190,8 @@ async function initKasirViews(){
     });
   }
 
-  function makeDailyReports(source){
-    const groups=new Map();
-    for(const tx of Array.isArray(source)?source:[]){
-      const date=transactionDate(tx);
-      if(!date)continue;
-      const key=`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
-      if(!groups.has(key))groups.set(key,{date,rows:[]});
-      groups.get(key).rows.push(tx);
-    }
-    return Array.from(groups.values()).sort((a,b)=>b.date-a.date).map(group=>{
-      const rows=[...group.rows].sort((a,b)=>(transactionDate(b)?.getTime()||0)-(transactionDate(a)?.getTime()||0));
-      const omzet=rows.reduce((sum,tx)=>sum+Math.max(0,num(tx?.total??tx?.grandTotal??tx?.amount??tx?.jumlah??tx?.subtotal)),0);
-      const barang=rows.reduce((sum,tx)=>sum+itemCount(tx),0);
-      const latest=rows[0]||{};
-      const latestDate=transactionDate(latest)||group.date;
-      return {
-        date:new Date(group.date.getFullYear(),group.date.getMonth(),group.date.getDate()),
-        label:`${DAYS[group.date.getDay()]}, ${group.date.getDate()} ${MONTHS[group.date.getMonth()]} ${group.date.getFullYear()}`,
-        id:String(latest?.id??latest?.ID??latest?.Id??'--').trim()||'--',
-        time:latestDate.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}),
-        omzet,
-        transactions:rows.length,
-        barang,
-        profit:Math.round(omzet*0.10),
-        rows
-      };
-    });
-  }
 
-  function shiftTimeSeconds(value,fallback){
-    const match=String(value||fallback).match(/^(\d{1,2}):(\d{2})$/);
-    if(!match)return shiftTimeSeconds(fallback,fallback);
-    return Number(match[1])*3600+Number(match[2])*60;
-  }
 
-  function transactionBelongsToShift(tx,shiftKey,shiftSettings){
-    const date=transactionDate(tx);
-    if(!date)return false;
-    const seconds=date.getHours()*3600+date.getMinutes()*60+date.getSeconds();
-    const one=shiftSettings.shift1;
-    const start1=shiftTimeSeconds(one.start,'06:00'),end1=shiftTimeSeconds(one.end,'14:00');
-    const inShift1=start1<=end1
-      ? (seconds>=start1&&seconds<=end1)
-      : (seconds>=start1||seconds<=end1);
-
-    // SHIFT 1 hanya menerima transaksi di dalam jam SHIFT 1.
-    // Semua transaksi di luar jam SHIFT 1 otomatis masuk SHIFT 2,
-    // termasuk transaksi di luar jam SHIFT 2 yang telah diatur.
-    if(shiftKey==='shift1')return inShift1;
-    return !inShift1;
-  }
 
   function summarizeShift(rows){
     const omzet=rows.reduce((sum,tx)=>sum+Math.max(0,num(tx?.total??tx?.grandTotal??tx?.amount??tx?.jumlah??tx?.subtotal)),0);
@@ -15538,13 +15209,8 @@ async function initKasirViews(){
       shift2:{...shiftDefaults.shift2,...(shiftSaved.shift2||{})}
     };
     const toKey=date=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
-    const parseKey=key=>{
-      const m=String(key||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);
-      return m?new Date(Number(m[1]),Number(m[2])-1,Number(m[3])):null;
-    };
     const minuteOf=date=>date.getHours()*60+date.getMinutes();
     const toMin=value=>{const m=String(value||'').match(/^(\d{1,2}):(\d{2})$/);return m?Number(m[1])*60+Number(m[2]):0};
-    const inRange=(minute,start,end)=>start<=end?(minute>=start&&minute<end):(minute>=start||minute<end);
     const groups=new Map();
 
     for(const tx of Array.isArray(rows)?rows:[]){
@@ -15881,20 +15547,6 @@ async function initKasirViews(){
         });
 
         /* Navigation Tab Switcher */
-        function cetak_switchTab(tabName) {
-            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
-            document.querySelectorAll('.nav-btn').forEach(el => {
-                el.classList.remove('text-emerald-600');
-                el.classList.add('text-slate-400');
-            });
-
-            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
-            const activeNav = document.getElementById(`nav-${tabName}`);
-            if (activeNav) {
-                activeNav.classList.remove('text-slate-400');
-                activeNav.classList.add('text-emerald-600');
-            }
-        }
 
         /* Cart & Item Operations */
         function cetak_handleAddItem(e) {
@@ -16625,23 +16277,6 @@ async function initKasirViews(){
             cetak_showToast("Produk dihapus dari katalog.");
         }
 
-        function cetak_openCatalogModal() {
-            const container = document.getElementById('catalog-picker-items');
-            if (CETAK_APP_STATE.catalog.length === 0) {
-                container.innerHTML = `<div class="text-center py-8 text-slate-400 text-xs">Katalog kosong. Buat katalog di menu Toko/Katalog.</div>`;
-            } else {
-                container.innerHTML = CETAK_APP_STATE.catalog.map(item => `
-                    <div onclick="cetak_addCatalogToCart('${item.id}')" class="bg-slate-50 hover:bg-emerald-50/60 border border-slate-200 hover:border-emerald-200 rounded-2xl p-3.5 flex justify-between items-center cursor-pointer transition">
-                        <div>
-                            <div class="font-bold text-xs text-slate-800">${cetak_escapeHtml(item.name)}</div>
-                            <div class="text-[11px] text-emerald-600 font-bold">${cetak_formatRp(item.price)}</div>
-                        </div>
-                        <i class="fa-solid fa-circle-plus text-emerald-600 text-base"></i>
-                    </div>
-                `).join('');
-            }
-            document.getElementById('catalog-picker-modal').classList.remove('hidden');
-        }
 
         function cetak_closeCatalogModal() {
             document.getElementById('catalog-picker-modal').classList.add('hidden');
@@ -16655,25 +16290,6 @@ async function initKasirViews(){
             document.getElementById('add-catalog-modal').classList.add('hidden');
         }
 
-        function cetak_handleSaveCatalog(e) {
-            e.preventDefault();
-            const name = document.getElementById('cat-item-name').value.trim();
-            const price = cetak_parseNominal(document.getElementById('cat-item-price').value) || 0;
-
-            if (!name || price <= 0) return;
-
-            CETAK_APP_STATE.catalog.push({
-                id: 'c' + Date.now(),
-                name: name,
-                price: price
-            });
-
-            cetak_saveData();
-            cetak_renderCatalog();
-            cetak_closeAddCatalogModal();
-            document.getElementById('add-catalog-form').reset();
-            cetak_showToast("Produk berhasil disimpan ke katalog.");
-        }
 
         /* History Rendering */
         function cetak_renderHistory() {
@@ -17506,18 +17122,6 @@ async function initKasirViews(){
     }
     if(looksLikeTransaction(raw))out.push(raw);
     return out;
-  }
-  async function getTransactionDirectory(){
-    const getFolder=window.__rekapinyuGetProdukKasirSelectedFolder;
-    if(typeof getFolder!=='function')throw new Error('Folder Produk Kasir belum terhubung.');
-    const root=await getFolder();
-    if(!root)throw new Error('Pilih folder di Menu Produk Kasir terlebih dahulu.');
-    if(root.queryPermission&&await root.queryPermission({mode:'read'})!=='granted'){
-      if(!root.requestPermission||await root.requestPermission({mode:'read'})!=='granted')
-        throw new Error('Izin membaca folder belum diberikan. Pilih kembali folder di Menu Produk Kasir.');
-    }
-    try{return await root.getDirectoryHandle('Transaksi Kasir',{create:false});}
-    catch(_){throw new Error('Subfolder Transaksi Kasir tidak ditemukan di folder yang dipilih di Menu Produk Kasir.');}
   }
   async function loadTransactions(){
     return Array.isArray(window.__rekapinyuTransaksiKasirFirestoreRows)
