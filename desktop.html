@@ -3869,12 +3869,12 @@ color:var(--rk-text)}
 #kasir-product-grid .kasir-stock-row small,
 #view-produk-kasir .pk3-stock-row small{
   display:block!important;margin:0!important;color:var(--rk-product-card-accent)!important;
-  font-family:Arial,Helvetica,sans-serif!important;font-size:9px!important;font-weight:400!important;line-height:1.2!important;white-space:nowrap!important;
+  font-size:8px!important;font-weight:900!important;line-height:1.1!important;white-space:nowrap!important;
 }
 #kasir-product-grid .kasir-stock-row strong,
 #view-produk-kasir .pk3-stock-row strong{
   display:block!important;margin:2px 0 0!important;color:#0f172a!important;
-  font-family:Arial,Helvetica,sans-serif!important;font-size:10px!important;font-weight:400!important;line-height:1.2!important;white-space:nowrap!important;
+  font-size:10px!important;font-weight:900!important;line-height:1.2!important;white-space:nowrap!important;
 }
 #kasir-product-grid .kasir-product-data,
 #view-produk-kasir .pk3-data{display:grid!important;grid-template-columns:1fr!important;gap:5px!important;width:100%!important;margin-top:7px!important}
@@ -3887,12 +3887,12 @@ color:var(--rk-text)}
 #kasir-product-grid .kasir-product-data-box small,
 #view-produk-kasir .pk3-data-box small{
   display:block!important;margin:0!important;color:var(--rk-product-card-accent)!important;
-  font-family:Arial,Helvetica,sans-serif!important;font-size:9px!important;font-weight:400!important;text-align:center!important;
+  font-size:8px!important;font-weight:900!important;text-align:center!important;
 }
 #kasir-product-grid .kasir-product-data-box strong,
 #view-produk-kasir .pk3-data-box strong{
   display:block!important;min-width:0!important;margin-top:3px!important;color:#0f172a!important;
-  font-family:Arial,Helvetica,sans-serif!important;font-size:10px!important;font-weight:400!important;text-align:center!important;
+  font-size:11px!important;font-weight:900!important;text-align:center!important;
   white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
 }
 /* HPP dan Profit tetap disembunyikan pada kartu Kasir, sesuai perilaku sebelumnya. */
@@ -13040,7 +13040,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       return `<button type="button" class="kasir-transaction-tab${tab.id===kasirActiveTransactionTabId?' is-active':''}" style="${style}" data-kasir-transaction-tab="${esc(tab.id)}"><span>${esc(tab.name)}</span>${tab.id===kasirActiveTransactionTabId?`<span class="kasir-tab-delete" role="button" tabindex="0" aria-label="Hapus transaksi" data-kasir-tab-clear="${esc(tab.id)}">×</span>`:''}</button>`;
     }).join('');
   }
-  function syncKasirActiveTransactionTab(){
+  function syncKasirActiveTransactionTab(options={}){
     const tab=kasirTransactionTabs.find(x=>x.id===kasirActiveTransactionTabId);
     if(!tab)return;
     tab.cart=kasirCart;
@@ -13057,7 +13057,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
         tab.lastSelectedAt=0;
         tab.operatorReserved=false;
       }
-      if(!kasirScannerPaymentLockId&&String(tab.status||'')!=='proses')queueScannerTabCloudWrite(tab);
+      if(!kasirScannerPaymentLockId&&String(tab.status||'')!=='proses')queueScannerTabCloudWrite(tab,options);
       renderKasirTransactionTabs();
     }
   }
@@ -13157,7 +13157,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       kasirCart.unshift({...p,...sourceMeta,cartKey:`${id}::${source}::${Date.now()}::${Math.random().toString(36).slice(2,7)}`,stockSource:source,qty:1,usedBarcodes:cleanBarcode?[cleanBarcode]:[]})
     }
     kasirLastAddedProductId=String(productIdSafe(p));
-    syncKasirActiveTransactionTab();renderKasirProducts();renderCart();return true;
+    syncKasirActiveTransactionTab({immediate:true});renderKasirProducts();renderCart();return true;
   }
   function productIdSafe(p){return p?.id??''}
   function consumeKasirProductForScan(p,barcode=''){return addKasirProductToCart(p,barcode)}
