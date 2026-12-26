@@ -1,8 +1,6 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8719595290097938"
-     crossorigin="anonymous"></script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%230f766e%27%2F%3E%3Cpath d=%27M18 34l10 10 20-24%27 fill=%27none%27 stroke=%27white%27 stroke-width=%278%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%2F%3E%3C%2Fsvg%3E" />
 <link rel="shortcut icon" href="data:image/svg+xml,%3Csvg xmlns=%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%230f766e%27%2F%3E%3Cpath d=%27M18 34l10 10 20-24%27 fill=%27none%27 stroke=%27white%27 stroke-width=%278%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%2F%3E%3C%2Fsvg%3E" />
 <meta charset="utf-8"/>
@@ -12835,13 +12833,14 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     products=next;
     window.__rekapinyuProdukKasirData=products;
     window.__rekapinyuProdukKasirLoaded=true;
-    if(changed){
-      render();
-      try{
-        const folderSaved=await window.__rekapinyuSyncProdukKasirJson?.(products);
-        if(folderSaved!==true)console.warn('Katalog Firestore sudah dimuat, tetapi folder JSON/foto lokal belum dapat diperbarui.');
-      }catch(error){console.warn('JSON Produk Kasir dari Firestore belum berhasil diperbarui:',error)}
-    }
+    if(changed)render();
+    // Setiap snapshot Firestore menjadi pemicu sinkronisasi penuh ke file JSON
+    // lokal Desktop, termasuk ketika nilai katalog sama tetapi file lokal
+    // sebelumnya gagal ditulis atau perangkat baru saja kembali online.
+    try{
+      const folderSaved=await window.__rekapinyuSyncProdukKasirJson?.(products);
+      if(folderSaved!==true)console.warn('Snapshot Firestore diterima, tetapi folder JSON Produk Kasir Desktop belum dapat diperbarui.');
+    }catch(error){console.warn('Sinkronisasi JSON Produk Kasir Desktop dari Firestore gagal:',error)}
     return changed;
   };
   document.addEventListener('rekapinyu-produk-kasir-firestore-updated',e=>window.__rekapinyuApplyProdukKasirFirestoreToInventory?.(e?.detail?.products));
