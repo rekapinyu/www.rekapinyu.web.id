@@ -2825,22 +2825,45 @@ async function refreshProductsFromFolder(_force=false,_showError=false){
   else{productFolderReady=false;updateProductFolderButton(null);renderProducts();renderCart();}
   return false;
  }
- // Folder lokal hanya dipakai untuk mencocokkan/memuat foto Cache Thumbnail.
- // Tidak ada enumerasi atau pembacaan isi file JSON produk.
  productFolderReady=true;
  try{
+  // JSON Produk Kasir menjadi sumber awal katalog pada perangkat ini.
+  // Baca hanya saat folder baru dipilih atau pemanggil meminta pemuatan paksa.
+  if(!productFolderInitialReadComplete||_force){
+   const entries=typeof fs.list==='function'?(fs.list('Produk Kasir')||[]):[];
+   const jsonEntries=entries.filter(entry=>!entry?.isDirectory&&/_(Manual|Barcode|Ecer)\.json$/i.test(String(entry?.name||'')));
+   const merged=new Map();
+   let sequence=0;
+   for(const entry of jsonEntries){
+    const fileName=String(entry.name||'');
+    const raw=await Promise.resolve(phoneReadJson(`Produk Kasir/${fileName}`,null));
+    if(raw==null)continue;
+    const rows=Array.isArray(raw)?raw:[raw];
+    for(const row of rows){
+     if(!row||typeof row!=='object')continue;
+     mergeTypedProduct(merged,row,fileName,sequence++);
+    }
+    if(sequence&&sequence%18===0)await new Promise(resolve=>setTimeout(resolve,0));
+   }
+   const localProducts=[...merged.values()];
+   if(localProducts.length){
+    products=localProducts;
+    window.__rekapinyuProdukKasirData=products;
+    window.__rekapinyuLocalProdukKasirPhotoMetadata=products.map(product=>({...product}));
+   }
+   productFolderInitialReadComplete=true;
+  }
   hydrateProductPhotosFromFolder(products,fs);
   window.__rekapinyuLocalProdukKasirPhotoMetadata=products.map(product=>({...product}));
   if(window.__rekapinyuProdukKasirFirestoreReady===true){
    window.__rekapinyuApplyProdukKasirFirestoreToMobile?.(window.__rekapinyuProdukKasirFirestoreData||[]);
   }
-  productFolderInitialReadComplete=true;
   persistProductCacheSnapshot();
   renderProducts();renderCart();
   return true;
  }catch(error){
-  if(_showError)toast('Foto produk lokal belum dapat diperiksa.');
-  console.warn('Pemeriksaan foto Cache Thumbnail gagal:',error);
+  if(_showError)toast('Data JSON Produk Kasir belum dapat dibaca.');
+  console.warn('Pembacaan JSON/foto Produk Kasir gagal:',error);
   return false;
  }
 }
@@ -3750,11 +3773,13 @@ window.__rekapinyuApplyProdukKasirFirestoreToMobile=function(rows){
   const hpp=Number(cloud.cost!==undefined&&cloud.cost!==null?cloud.cost:(cloud.Hpp!==undefined&&cloud.Hpp!==null?Number(cloud.Hpp)/1000:(existing?.cost||0)))||0;
   const hargaJual=Number(cloud.price!==undefined&&cloud.price!==null?cloud.price:(cloud.HargaJual!==undefined&&cloud.HargaJual!==null?Number(cloud.HargaJual)/1000:(existing?.price||0)))||0;
   const next={
-   ...(existing?{desc:existing.desc,icon:existing.icon}:{}),
+   // Detail produk, kategori, satuan tambahan, dan metadata foto berasal dari JSON lokal.
+   // Firestore tetap memasok nilai stok/harga terbaru untuk sinkronisasi lintas perangkat.
+   ...(existing||{}),
    id:existing?.id??cloud.id??cloud.productId??encodeURIComponent(productKey),
-   productKey:String(cloud?.productKey||encodeURIComponent(productKey)),
-   firestoreProductKey:String(cloud?.productKey||encodeURIComponent(productKey)),
-   name,category:String(cloud.category||'Lainnya'),
+   productKey:String(cloud?.productKey||existing?.productKey||encodeURIComponent(productKey)),
+   firestoreProductKey:String(cloud?.productKey||existing?.firestoreProductKey||encodeURIComponent(productKey)),
+   name,category:String(cloud.category||existing?.category||'Lainnya'),
    desc:String(existing?.desc||unit||'1 pcs'),unit,
    costManual:Number(cloud.costManual??existing?.costManual??hpp)||0,priceManual:Number(cloud.priceManual??existing?.priceManual??hargaJual)||0,
    costEcer:Number(cloud.costEcer??existing?.costEcer??hpp)||0,priceEcer:Number(cloud.priceEcer??existing?.priceEcer??hargaJual)||0,
