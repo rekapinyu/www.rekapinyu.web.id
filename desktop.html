@@ -7622,6 +7622,29 @@ function updateUserAvatarUI() {
          * IIFE normalisasi JSON yang memiliki helper sort terpisah.
          */
 
+        function sortHistoryChronological(a, b) {
+            const monthNames = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+            const getKey = item => {
+                const year = Number(item?.year ?? item?.Tahun ?? 0) || 0;
+                let monthIndex = item?.monthIndex == null || item.monthIndex === '' ? -1 : Number(item.monthIndex);
+                if (!Number.isInteger(monthIndex) || monthIndex < 0 || monthIndex > 11) {
+                    const monthName = String(item?.month ?? item?.Bulan ?? '').trim().toLowerCase();
+                    monthIndex = monthNames.findIndex(name => name.toLowerCase() === monthName);
+                    if (monthIndex < 0) monthIndex = 0;
+                }
+                const date = Number(item?.date ?? item?.Tanggal ?? 0) || 0;
+                const time = String(item?.time ?? item?.Waktu ?? '00:00').trim();
+                const match = time.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+                const hour = match ? Number(match[1]) || 0 : 0;
+                const minute = match ? Number(match[2]) || 0 : 0;
+                const second = match ? Number(match[3]) || 0 : 0;
+                return new Date(year || 2000, monthIndex, date || 1, hour, minute, second).getTime();
+            };
+            const dateDifference = getKey(a) - getKey(b);
+            if (dateDifference) return dateDifference;
+            return (Number(a?.id ?? a?.ID) || 0) - (Number(b?.id ?? b?.ID) || 0);
+        }
+
         function historyDateKey(item) {
             try {
                 const info = itemDateInfo(item);
