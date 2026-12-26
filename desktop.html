@@ -9667,7 +9667,7 @@ window.__rekapinyuSaveSingleProdukKasirCatalog=async function(product,oldProduct
   if(!name||!key)throw new Error('Nama atau identitas produk tidak valid.');
   const stableProductId=String(oldProduct?.ProductId||oldProduct?.productId||oldProduct?.id||product?.ProductId||product?.productId||product?.id||key).trim();
   const unit=String(product.unit||product.Satuan||'Bungkus').trim()||'Bungkus';
-  const category=String(product.category||product.KategoriProduk||'Lainnya').trim()||'Lainnya';
+  const category=String(product.category||product.KategoriProduk||'Lainnya');
   const root=['Kasir',owner,'ProdukKasir',owner];
   const operations=[];
   const makePayload=(kind,cost,price,sourceUnit,stock,extra={})=>({
@@ -11588,23 +11588,6 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
 <script id="produk-kasir-v60-js">
 (function(){
   const $=id=>document.getElementById(id);
-  const CATEGORIES=['Makanan','Minuman','Snack','Sembako','Bahan Pokok','Frozen Food','Bakery','Buah','Sayur','Daging & Seafood','Bumbu & Rempah','Susu & Dairy','Kebutuhan Rumah Tangga','Kebersihan','Perawatan Diri','Kesehatan','ATK','Elektronik','Fashion','Aksesoris','Pulsa & Token','Jasa','Lainnya'];
-  function syncProductCategoryOptions(){
-    ['pk3-category','pk3-edit-category'].forEach(id=>{
-      const select=$(id);if(!select)return;
-      const selected=String(select.value||'').trim();
-      const currentOptions=[...select.options].map(option=>option.value);
-      const needsRebuild=CATEGORIES.some(category=>!currentOptions.includes(category))||currentOptions.some(value=>value&&!CATEGORIES.includes(value));
-      if(needsRebuild){
-        select.replaceChildren(...CATEGORIES.map(category=>{
-          const option=document.createElement('option');
-          option.value=category;option.textContent=category;return option;
-        }));
-      }
-      if(selected&&CATEGORIES.includes(selected))select.value=selected;
-      else if(!select.value)select.value='Lainnya';
-    });
-  }
   const PHOTO_DB='rekapinyu_produk_photo_handles_v1';
   const PHOTO_STORE='handles';
   const PHOTO_KEY='produk-directory';
@@ -11672,7 +11655,8 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       ...p,
       id:String(p?.id||uid()),
       name:String(p?.name||'').trim(),
-      category:CATEGORIES.includes(String(p?.category||''))?String(p.category):'Lainnya',
+      /* Pertahankan kategori asli dari dropdown/file/Firestore; jangan menggantinya dengan daftar kategori lain. */
+      category:String(p?.category??p?.KategoriProduk??p?.Kategori??p?.kategori??'').trim()||'Sembako',
       unit:['Bungkus','Renceng','Strip','Bendit','Pack','Pcs','Kaleng','Slop','Galon','Kg','Ons','Seperempat','Setengah','Box','Dus','Ecer'].includes(String(p?.unit||''))?String(p.unit):'Bungkus',
       allowEcer:p?.allowEcer===true,
       ecerStock,
@@ -11706,7 +11690,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     if($('pk3-ecer-stock'))$('pk3-ecer-stock').value='';
     updateAddBarcodeStockLock();
     if($('pk3-photo-name'))$('pk3-photo-name').textContent='Pilih foto';
-    if($('pk3-category'))$('pk3-category').value='Lainnya';
+    if($('pk3-category'))$('pk3-category').selectedIndex=0;
     updateFolderStatus();
   }
 
@@ -12495,7 +12479,7 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
     editPhotoFile=null;
     editPhotoFileName=String(p.photoFileName||'');
     $('pk3-edit-name').value=p.name||'';
-    $('pk3-edit-category').value=CATEGORIES.includes(p.category)?p.category:'Lainnya';
+    {const categorySelect=$('pk3-edit-category');const category=String(p.category||'').trim();if(categorySelect&&category){let option=[...categorySelect.options].find(item=>item.value===category);if(!option){option=document.createElement('option');option.value=category;option.textContent=category;categorySelect.appendChild(option)}categorySelect.value=category}else if(categorySelect)categorySelect.selectedIndex=0;}
     $('pk3-edit-stock').value=String(Math.max(0,Number(p.manualStock??p.stockManual??0)||0));
     $('pk3-edit-ecer-stock').value=String(productEditEcerStockValue(p));
     $('pk3-edit-cost').value=Number(p.manualCost??p.cost??p.grosir)||0;
@@ -13067,10 +13051,10 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
         const previous=merged.get(key);
         /* File Barcode/Manual/Ecer digabung ke identitas produk yang sama,
            tanpa menghapus jenis stok lain yang sudah ada. */
-        const importedCategory=item.category||item.KategoriProduk||item.Kategori||item.kategori;
+        const importedCategory=String(item.category??item.KategoriProduk??item.Kategori??item.kategori??'').trim();
+        const previousCategory=String(previous?.category??previous?.KategoriProduk??previous?.Kategori??'').trim();
         merged.set(key,normalizeProduct({...previous,...item,
-          category:importedCategory&&String(importedCategory).trim()&&String(importedCategory).trim()!=='Lainnya'
-            ?String(importedCategory).trim():(previous?.category||importedCategory||'Lainnya'),
+          category:importedCategory&&importedCategory!=='Lainnya'?importedCategory:(previousCategory||importedCategory||'Sembako'),
           manualStock:item.manualStock??previous?.manualStock??0,
           ecerStock:item.ecerStock??previous?.ecerStock??0,
           barcodeStocks:item.barcodeStocks?.length?item.barcodeStocks:(previous?.barcodeStocks||[]),
@@ -13107,7 +13091,6 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
 
   function bind(){
     if(bound)return;bound=true;
-    syncProductCategoryOptions();
     $('pk3-form')?.addEventListener('submit',()=>{
       const set=(id,value)=>{const el=$(id);if(el)el.value=String(value??'')};
       set('pk3-cost',$('pk3-manual-cost')?.value||$('pk3-barcode-cost')?.value||$('pk3-ecer-cost')?.value||'0');
