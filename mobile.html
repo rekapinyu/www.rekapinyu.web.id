@@ -4007,7 +4007,7 @@ async function persistMobileScannerTabCart(tabId,payload,expectedUpdatedAt,tabSn
  const options={expectedUpdatedAt};
  return await window.__rekapinyuPatchScannerKasirTabCloud(tabId,patch,options);
 }
-function scheduleMobileScannerTabSync(){
+function scheduleMobileScannerTabSync(options={}){
  if(mobileScannerApplyingRemoteTabs||mobileScannerSaleLockId||!mobileScannerActiveTabId||mobileScannerActiveTabStatus==='proses'||typeof window.__rekapinyuPatchScannerKasirTabCloud!=='function')return;
  clearTimeout(mobileScannerTabWriteTimer);
  const id=String(mobileScannerActiveTabId),payload=mobileScannerCartPayload(),expectedUpdatedAt=getMobileCashierTab(id)?.updatedAt;
@@ -4029,7 +4029,7 @@ function scheduleMobileScannerTabSync(){
     renderMobileCashierTabs();
    }
   }catch(error){console.warn('Keranjang tab Kasir Mobile gagal disinkronkan:',error)}
- },100);
+ },options.immediate?0:1000);
 }
 const mobileScannerPendingTabSnapshotWrites=new Map();
 let mobileScannerTabSnapshotFlushTimer=null,mobileScannerTabSnapshotWriteInFlight=false;
@@ -4243,6 +4243,7 @@ function addToCart(id,source='manual',scannedBarcode=''){
  meta.ecer=selectedSource==='ecer'?current+1:0;
  cart.set(lineKey,current+1);cartSources.set(lineKey,meta);
  renderCart();updateCartFabCount();
+ scheduleMobileScannerTabSync({immediate:true});
  toast(selectedSource==='barcode'?'Barcode berhasil ditambahkan ke keranjang':'Produk ditambahkan ke keranjang');
  return true;
 }
