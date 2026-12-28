@@ -6423,6 +6423,12 @@ function updateUserAvatarUI() {
             'income', 'expense', 'cashout', 'pengeluaran-nominal', 'kasbon-harga',
             'kasir-popup-paid', 'kasir-popup-discount',
             'pk3-cost', 'pk3-price', 'pk3-edit-cost', 'pk3-edit-price',
+            'pk3-barcode-cost', 'pk3-barcode-price',
+            'pk3-manual-cost', 'pk3-manual-price',
+            'pk3-ecer-cost', 'pk3-ecer-price',
+            'pk3-edit-barcode-cost', 'pk3-edit-barcode-price',
+            'pk3-edit-manual-cost', 'pk3-edit-manual-price',
+            'pk3-edit-ecer-cost', 'pk3-edit-ecer-price',
             'edit-val-income', 'edit-val-expense', 'edit-val-cashout'
         ]);
         const STOCK_INPUT_IDS = new Set(['pk3-stock', 'pk3-ecer-stock', 'pk3-edit-stock', 'pk3-edit-ecer-stock', 'pk3-edit-barcode-stock']);
@@ -9568,9 +9574,16 @@ window.__rekapinyuStartProdukKasirRealtime=async function(uid){
       const canonicalName=name||identity?.name||'';
       const key=identity?.key||rekapinyuCatalogProductKey({name:canonicalName,unit});
       let row=rows.get(key);
-      const scale=Number(data?.HargaSkala)===1000?1000:1;
-      const sourceCost=Math.max(0,Number(data?.[`Hpp${source[0].toUpperCase()+source.slice(1)}`]??data?.Hpp??0)||0)/scale;
-      const sourcePrice=Math.max(0,Number(data?.[`HargaJual${source[0].toUpperCase()+source.slice(1)}`]??data?.HargaJual??0)||0)/scale;
+      /* HargaSkala=1000 dipakai oleh format penyimpanan baru yang
+         mengalikan nominal x1000. Dokumen lama dapat memiliki penanda
+         HargaSkala tanpa nilai yang dikalikan; jangan membagi nominal lama
+         seperti 7.500 menjadi 7,5 saat katalog dibaca ulang. */
+      const rawSourceCost=Math.max(0,Number(data?.[`Hpp${source[0].toUpperCase()+source.slice(1)}`]??data?.Hpp??0)||0);
+      const rawSourcePrice=Math.max(0,Number(data?.[`HargaJual${source[0].toUpperCase()+source.slice(1)}`]??data?.HargaJual??0)||0);
+      const scaledCost=Number(data?.HargaSkala)===1000&&rawSourceCost>=100000;
+      const scaledPrice=Number(data?.HargaSkala)===1000&&rawSourcePrice>=100000;
+      const sourceCost=rawSourceCost/(scaledCost?1000:1);
+      const sourcePrice=rawSourcePrice/(scaledPrice?1000:1);
       if(!row){
         row={
           id:String(data?.ProductId||forcedKey||key),productId:String(data?.ProductId||forcedKey||key),productKey:key,firestoreProductKey:key,
