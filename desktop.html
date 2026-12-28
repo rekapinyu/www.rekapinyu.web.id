@@ -13651,17 +13651,26 @@ product.stock=Math.max(0,Number(product.manualStock)||0)+Math.max(0,Number(produ
 }
 window.__rekapinyuProdukKasirData=kasirProducts;
 
+const transactionId=Date.now();
 const transaction={
-id:Date.now(),
+id:transactionId,
+transactionId:String(transactionId),
+timestamp:new Date().toISOString(),
 date:new Date().toLocaleString('id-ID'),
 items:kasirCart.reduce((a,x)=>a+(Number(x.qty)||0),0),
 total:finalTotal,
+omzet:finalTotal,
+subtotal:finalTotal+discount,
+gross:finalTotal+discount,
 paid,
+cashReceived:paid,
 change:paid-finalTotal,
 discount,
 customerName:String(paymentData?.customerName||'').trim(),
+customer:String(paymentData?.customerName||'').trim(),
 cashierName:String(paymentData?.cashierName||'').trim(),
-/* Metadata laporan harian: transaksi di luar jadwal Shift 2 diarahkan ke laporan Shift 2 hari berikutnya. */
+cashier:String(paymentData?.cashierName||'').trim(),
+/* Metadata laporan harian: tanggal kalender dan shift mengikuti waktu transaksi. */
 reportShiftKey:(()=>{
 const d=new Date(),settings=getKasirShiftSettings(),minute=d.getHours()*60+d.getMinutes();
 const toMin=v=>{const m=String(v||'').match(/^(\\d{1,2}):(\\d{2})$/);return m?Number(m[1])*60+Number(m[2]):0};
@@ -13673,8 +13682,11 @@ reportDateKey:(()=>{
 const d=new Date();
 return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 })(),
-itemsDetail:kasirCart.map(x=>({id:String(x.id),name:String(x.name||''),qty:Number(x.qty)||1,stockSource:x.stockSource==='barcode'?'barcode':x.stockSource==='ecer'?'ecer':x.stockSource==='pcs'?'ecer':'manual',price:Number(x.price)||0,cost:Number(x.cost??x.grosir)||0,photo:String(x.photo||''),photoFileName:String(x.photoFileName||''),usedBarcodes:Array.isArray(x.usedBarcodes)?x.usedBarcodes.map(v=>String(v||'').trim()).filter(Boolean).slice(0,Math.max(0,Number(x.qty)||0)):[]})),
-profit:Math.round(Math.max(0,Number(finalTotal)||0)-kasirCart.reduce((sum,x)=>sum+(Number(x.cost??x.grosir)||0)*(Number(x.qty)||0),0))
+itemsDetail:kasirCart.map(x=>({id:String(x.id),name:String(x.name||''),qty:Number(x.qty)||1,unit:String(x.unit||x.satuan||''),stockSource:x.stockSource==='barcode'?'barcode':x.stockSource==='ecer'?'ecer':x.stockSource==='pcs'?'ecer':'manual',price:Number(x.price)||0,cost:Number(x.cost??x.grosir)||0,photo:String(x.photo||''),photoFileName:String(x.photoFileName||''),usedBarcodes:Array.isArray(x.usedBarcodes)?x.usedBarcodes.map(v=>String(v||'').trim()).filter(Boolean).slice(0,Math.max(0,Number(x.qty)||0)):[]})),
+totalHpp:Math.round(kasirCart.reduce((sum,x)=>sum+(Number(x.cost??x.grosir)||0)*(Number(x.qty)||0),0)),
+cost:Math.round(kasirCart.reduce((sum,x)=>sum+(Number(x.cost??x.grosir)||0)*(Number(x.qty)||0),0)),
+profit:Math.round(Math.max(0,Number(finalTotal)||0)-kasirCart.reduce((sum,x)=>sum+(Number(x.cost??x.grosir)||0)*(Number(x.qty)||0),0)),
+moneyUnit:'IDR'
 };
 
 /* Simpan transaksi ke JSON harian pada subfolder Transaksi Kasir,
@@ -15267,7 +15279,7 @@ return String(value??'').replace(/[&<>"']/g,char=>({
 
   function looksLikeTransaction(value){
     if(!value||typeof value!=='object'||Array.isArray(value))return false;
-    const hasMoney=['total','grandTotal','amount','jumlah','subtotal'].some(k=>value[k]!==undefined);
+    const hasMoney=['omzet','total','grandTotal','amount','jumlah','subtotal'].some(k=>value[k]!==undefined);
     const hasItems=['items','itemCount','jumlahItem','totalItem','itemsDetail','ItemsDetail','details','detail'].some(k=>value[k]!==undefined);
     const hasPayment=['paid','bayar','dibayar','uangDiterima'].some(k=>value[k]!==undefined);
     const hasDate=['date','tanggal','datetime','createdAt','waktu','timestamp','time'].some(k=>value[k]!==undefined);
@@ -15341,11 +15353,11 @@ return String(value??'').replace(/[&<>"']/g,char=>({
 
 
   function summarizeShift(rows){
-    const omzet=rows.reduce((sum,tx)=>sum+Math.max(0,num(tx?.total??tx?.grandTotal??tx?.amount??tx?.jumlah??tx?.subtotal)),0);
+    const omzet=rows.reduce((sum,tx)=>sum+Math.max(0,num(tx?.omzet??tx?.total??tx?.grandTotal??tx?.amount??tx?.jumlah??tx?.subtotal)),0);
     const profit=rows.reduce((sum,tx)=>{
       const stored=Number(tx?.profit);
       if(Number.isFinite(stored))return sum+stored;
-      const total=Math.max(0,num(tx?.total??tx?.grandTotal??tx?.amount??tx?.jumlah??tx?.subtotal));
+      const total=Math.max(0,num(tx?.omzet??tx?.total??tx?.grandTotal??tx?.amount??tx?.jumlah??tx?.subtotal));
       const detail=Array.isArray(tx?.itemsDetail)?tx.itemsDetail:[];
       if(detail.length){
         const cost=detail.reduce((value,item)=>value+(num(item?.cost??item?.hpp)*(Number(item?.qty)||0)),0);
