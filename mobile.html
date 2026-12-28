@@ -6215,6 +6215,29 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
       const unit=String(product?.unit||product?.Satuan||product?.satuan||'Bungkus').trim().toLocaleLowerCase('id-ID');
       return name?encodeURIComponent(`${name}::${unit}`).slice(0,900):'';
     };
+    function rekapinyuMobileCatalogDocumentKey(data,fallbackId=''){
+      const decode=value=>{
+        try{const decoded=decodeURIComponent(String(value||''));const split=decoded.lastIndexOf('::');if(split<1)return '';const name=decoded.slice(0,split).trim();const unit=decoded.slice(split+2).trim()||'Bungkus';return name?rekapinyuMobileCatalogProductKey({name,unit}):'';}catch(_){return '';}
+      };
+      return decode(data?.ProdukKey)||decode(fallbackId)||rekapinyuMobileCatalogProductKey(data);
+    }
+    function mobileCatalogStockDocBelongsToProduct(data,documentId,expectedProductId,expectedKey,expectedName){
+      const normalize=value=>String(value||'').normalize('NFKC').trim().replace(/\s+/g,' ').toLocaleLowerCase('id-ID');
+      const documentProductId=String(data?.ProductId||data?.productId||'').trim();
+      const productId=String(expectedProductId||'').trim();
+      if(documentProductId&&productId&&documentProductId===productId)return true;
+      const documentName=normalize(data?.NamaProduk||data?.name||data?.namaProduk);
+      const productName=normalize(expectedName);
+      if(documentName&&productName&&documentName===productName)return true;
+      const documentKey=rekapinyuMobileCatalogDocumentKey(data||{},documentId);
+      return !!documentKey&&!!expectedKey&&documentKey===expectedKey;
+    }
+    function mobileCatalogBarcodeConflictMessage(code,data,attemptedName){
+      const ownerName=String(data?.NamaProduk||data?.name||'').trim();
+      const ownerId=String(data?.ProductId||data?.productId||'').trim();
+      const owner=ownerName?`produk \"${ownerName}\"`:ownerId?`ProductId ${ownerId}`:'produk lain yang belum memiliki identitas nama';
+      return `Barcode ${code} sudah tercatat pada ${owner}, bukan pada produk \"${attemptedName}\". Periksa data barcode di Firestore sebelum memakai kode ini.`;
+    }
     async function commitMobileCatalogWrites(operations){
       const unique=new Map();
       (Array.isArray(operations)?operations:[]).forEach(item=>{if(item?.ref?.path)unique.set(item.ref.path,item)});
@@ -6297,7 +6320,7 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
     if(kind==='ecer'){row.hasEcer=true;row.ecerStock=Math.max(0,Math.floor(Number(data?.Stok)||0));}
     if(kind==='barcode'){
       const code=String(data?.Barcode||id||'').trim();
-      if(code){const entry={code,stock:Math.max(0,Math.floor(Number(data?.Stok)||0)),key};row.barcodeStocks.push(entry);serverBarcodeByCode.set(code,entry);}
+      if(code){const entry={code,stock:Math.max(0,Math.floor(Number(data?.Stok)||0)),key,productId:String(data?.ProductId||data?.productId||''),name:String(data?.NamaProduk||data?.name||''),data};row.barcodeStocks.push(entry);serverBarcodeByCode.set(code,entry);}
     }
     return row;
   };
@@ -6364,7 +6387,7 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
       const payload={...metaFor('barcode'),Barcode:code};
       let writeStock=false,skipDocument=false,resolvedStock=desired;
       if(baselineHas){
-        if(serverCode&&serverCode.key!==key)throw new Error(`Barcode ${code} sudah digunakan produk lain.`);
+        if(serverCode&&!mobileCatalogStockDocBelongsToProduct(serverCode.data,code,stableProductId,key,name))throw new Error(mobileCatalogBarcodeConflictMessage(code,serverCode.data,name));
         if(desired!==previous){
           // Perubahan stok barcode yang eksplisit dari form edit ditulis sebagai
           // target, walaupun transaksi perangkat lain mengubah baseline server.
@@ -6376,7 +6399,7 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
         }
         if(serverCode&&!writeStock)resolvedStock=serverCode.stock;
       }else if(serverCode){
-        if(serverCode.key!==key)throw new Error(`Barcode ${code} sudah digunakan produk lain.`);
+        if(!mobileCatalogStockDocBelongsToProduct(serverCode.data,code,stableProductId,key,name))throw new Error(mobileCatalogBarcodeConflictMessage(code,serverCode.data,name));
         skipDocument=true;resolvedStock=serverCode.stock;
       }else{
         writeStock=true;
@@ -6388,7 +6411,7 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
         if(activeCodes.has(code))continue;
         const serverCode=serverBarcodeByCode.get(code);
         if(!serverCode)continue;
-        if(serverCode.key!==key)throw new Error(`Barcode ${code} sudah digunakan produk lain.`);
+        if(!mobileCatalogStockDocBelongsToProduct(serverCode.data,code,stableProductId,key,name))throw new Error(mobileCatalogBarcodeConflictMessage(code,serverCode.data,name));
         // Kode yang dihapus dari form edit memang harus dihapus dari katalog,
         // sekalipun jumlahnya sudah berubah setelah baseline lokal dibaca.
         removedBarcodeRefs.push(doc(db,...catalogRoot,'StokBarcode',code));
