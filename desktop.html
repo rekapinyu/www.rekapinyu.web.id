@@ -9124,6 +9124,20 @@ function rekapinyuCatalogProductKey(product){
 }
 /* Dipakai juga oleh script Produk Kasir non-module untuk identitas saat import JSON/ZIP. */
 window.rekapinyuCatalogProductKey = rekapinyuCatalogProductKey;
+function rekapinyuCatalogDocumentKey(data,fallbackId=''){
+  const decode=value=>{
+    try{
+      const decoded=decodeURIComponent(String(value||''));
+      const split=decoded.lastIndexOf('::');
+      if(split<1)return '';
+      const name=decoded.slice(0,split).trim();
+      const unit=decoded.slice(split+2).trim()||'Bungkus';
+      return name?rekapinyuCatalogProductKey({name,unit}):'';
+    }catch(_){return '';}
+  };
+  return decode(data?.ProdukKey)||decode(fallbackId)||rekapinyuCatalogProductKey(data);
+}
+window.rekapinyuCatalogDocumentKey=rekapinyuCatalogDocumentKey;
 async function rekapinyuCommitCatalogOperations(operations){
   const unique=new Map();
   (Array.isArray(operations)?operations:[]).forEach(item=>{if(item?.ref?.path)unique.set(item.ref.path,item)});
@@ -9175,109 +9189,105 @@ window.__rekapinyuSyncProdukKasirCatalogCollections=async function(rows,knownOwn
     getDocs(collection(db,...catalogRoot,'StokEcer')),
     getDocs(collection(db,...catalogRoot,'StokBarcode'))
   ]);
-  const baselineByKey=new Map();
-  const ensureBaseline=data=>{
-    const key=rekapinyuCatalogProductKey(data);
-    if(!key)return null;
-    let row=baselineByKey.get(key);
-    if(!row){row={...data,barcodeStocks:[]};baselineByKey.set(key,row)}
+  const serverByKey=new Map(),serverBarcodeByCode=new Map();
+  const ensureServer=(data,id='',kind='')=>{
+    const key=rekapinyuCatalogDocumentKey(data,id);if(!key)return null;
+    let row=serverByKey.get(key);if(!row){row={barcodeStocks:[],hasManual:false,hasEcer:false};serverByKey.set(key,row);}
+    if(kind==='manual'){row.hasManual=true;row.manualStock=Math.max(0,Math.floor(Number(data?.Stok)||0));}
+    if(kind==='ecer'){row.hasEcer=true;row.ecerStock=Math.max(0,Math.floor(Number(data?.Stok)||0));}
+    if(kind==='barcode'){
+      const code=String(data?.Barcode||id||'').trim();
+      if(code){const entry={code,stock:Math.max(0,Math.floor(Number(data?.Stok)||0)),key};row.barcodeStocks.push(entry);serverBarcodeByCode.set(code,entry);}
+    }
     return row;
   };
-  manualSnapshot.docs.forEach(snapshot=>{const row=ensureBaseline(snapshot.data()||{});if(row)row.manualStock=Math.max(0,Math.floor(Number(snapshot.data()?.Stok)||0))});
-  ecerSnapshot.docs.forEach(snapshot=>{const row=ensureBaseline(snapshot.data()||{});if(row)row.ecerStock=Math.max(0,Math.floor(Number(snapshot.data()?.Stok)||0))});
-  barcodeSnapshot.docs.forEach(snapshot=>{
-    const data=snapshot.data()||{},row=ensureBaseline(data);
-    if(row)row.barcodeStocks.push({code:String(data.Barcode||snapshot.id||'').trim(),stock:Math.max(0,Math.floor(Number(data.Stok)||0))});
-  });
+  manualSnapshot.docs.forEach(item=>ensureServer(item.data()||{},item.id,'manual'));
+  ecerSnapshot.docs.forEach(item=>ensureServer(item.data()||{},item.id,'ecer'));
+  barcodeSnapshot.docs.forEach(item=>ensureServer(item.data()||{},item.id,'barcode'));
+  const realtimeByKey=new Map((Array.isArray(window.__rekapinyuProdukKasirFirestoreData)?window.__rekapinyuProdukKasirFirestoreData:[]).map(item=>[rekapinyuCatalogProductKey(item),item]));
   await setDoc(doc(db,'Kasir',owner,'ProdukKasir',owner),{uid:owner,updatedAt:serverTimestamp()},{merge:true});
   const writes=[],removedBarcodeRefs=[],expectedManual=[],expectedEcer=[],expectedBarcode=[];
+  const stockDecision=(label,incoming,livePresent,liveValue,serverPresent,serverValue,serverProductPresent,name)=>{
+    if(!livePresent)return !serverProductPresent;
+    const previous=Math.max(0,Math.floor(Number(liveValue)||0)),next=Math.max(0,Math.floor(Number(incoming)||0));
+    if(next===previous)return false;
+    if(serverPresent&&Math.max(0,Math.floor(Number(serverValue)||0))===previous)return true;
+    if(!serverPresent&&previous===0)return true;
+    if(serverPresent&&Math.max(0,Math.floor(Number(serverValue)||0))===next)return false;
+    throw new Error(`Stok ${label} ${name} berubah dari perangkat lain. Muat ulang Produk Kasir sebelum mengubah stok agar perubahan terbaru tidak tertimpa.`);
+  };
   for(const product of rows){
     if(!product||typeof product!=='object')continue;
     const name=String(product.name||product.NamaProduk||product.nama_produk||product.namaProduk||'').trim();
-    const key=rekapinyuCatalogProductKey(product);
-    if(!name||!key)continue;
+    const key=rekapinyuCatalogProductKey(product);if(!name||!key)continue;
     const unit=String(product.unit||product.Satuan||product.satuan||'Bungkus').trim()||'Bungkus';
-    const pickStock=(aliases)=>{
-      for(const alias of aliases){
-        if(product[alias]!==undefined&&product[alias]!==null&&product[alias]!==''){
-          return Math.max(0,Math.floor(Number(product[alias])||0));
-        }
-      }
-      return 0;
-    };
+    const pickStock=aliases=>{for(const alias of aliases){if(product[alias]!==undefined&&product[alias]!==null&&product[alias]!=='')return Math.max(0,Math.floor(Number(product[alias])||0));}return 0;};
     const manualStock=pickStock(['manualStock','stockManual','stokManual','stock_manual','StokManual','Stok Manual','stok manual','stokInputManual','stok_input_manual','stock_input_manual','Stok']);
     const ecerStock=pickStock(['ecerStock','stockEcer','stokEcer','stok_ecer','stok ecer','pcsStock','stok_pcs','StokEcer','Stok Ecer']);
     const suppliedBarcodeRows=Array.isArray(product.barcodeStocks)?product.barcodeStocks:[];
-    const rawCodes=Array.isArray(product.barcodes)?product.barcodes:
-      (product.barcode?[String(product.barcode)]:suppliedBarcodeRows.map(row=>row?.code||row?.barcode));
+    const rawCodes=Array.isArray(product.barcodes)?product.barcodes:(product.barcode?[String(product.barcode)]:suppliedBarcodeRows.map(row=>row?.code||row?.barcode));
     const productCodes=[...new Set(rawCodes.map(code=>String(code||'').trim()).filter(Boolean))];
     const barcodeRows=productCodes.map((code,index)=>{
       const supplied=suppliedBarcodeRows.find(row=>String(row?.code||row?.barcode||'').trim()===code);
-      const fallbackStock=productCodes.length===1
-        ? Number(product.barcodeStock??product.stockBarcode??product.stok_barcode_aktif??0)||0
-        : (index===0?Number(product.barcodeStock??product.stockBarcode??0)||0:0);
-      return {code,stock:Math.max(0,Math.floor(Number(supplied?.stock??supplied?.Stok??fallbackStock)||0))};
+      const fallback=productCodes.length===1?Number(product.barcodeStock??product.stockBarcode??product.stok_barcode_aktif??0)||0:(index===0?Number(product.barcodeStock??product.stockBarcode??0)||0:0);
+      return {code,stock:Math.max(0,Math.floor(Number(supplied?.stock??supplied?.Stok??fallback)||0))};
     });
+    const live=realtimeByKey.get(key)||null,server=serverByKey.get(key)||null;
     const categoryName=String(product.category||product.KategoriProduk||product.Kategori||'Lainnya');
-    const sourceMeta=(source)=>{
+    const sourceMeta=source=>{
       const fallbackCost=source==='manual'?(product.cost??product.grosir??product.hpp):0;
       const fallbackPrice=source==='manual'?(product.price??product.hargaJual):0;
       const cost=Math.max(0,Number(product[`${source}Cost`]??fallbackCost)||0);
       const price=Math.max(0,Number(product[`${source}Price`]??fallbackPrice)||0);
-      const payload={
-        NamaProduk:name,
-        ProductId:String(product.ProductId||product.productId||product.id||key),
-        Satuan:String(product[`${source}Unit`]||unit),
-        ProdukKey:key,
-        KategoriProduk:categoryName,
-        Hpp:Math.round(cost*1000),
-        HargaJual:Math.round(price*1000),
-        HargaSkala:1000,
-        updatedAt:serverTimestamp()
-      };
-      /* Field HPP/harga lintas sumber yang pernah tersimpan pada dokumen
-         koleksi lain dibersihkan saat dokumen sumber ini diperbarui. */
-      const sourceFields={
-        manual:['HppManual','HargaJualManual'],
-        ecer:['HppEcer','HargaJualEcer'],
-        barcode:['HppBarcode','HargaJualBarcode']
-      };
-      for(const [kind,fields] of Object.entries(sourceFields)){
-        if(kind===source)continue;
-        for(const field of fields)payload[field]=deleteField();
-      }
-      const ownFields=sourceFields[source]||[];
-      if(ownFields.length){
-        payload[ownFields[0]]=Math.round(cost*1000);
-        payload[ownFields[1]]=Math.round(price*1000);
-      }
+      const payload={NamaProduk:name,ProductId:String(product.ProductId||product.productId||product.id||key),Satuan:String(product[`${source}Unit`]||unit),ProdukKey:key,KategoriProduk:categoryName,Hpp:Math.round(cost*1000),HargaJual:Math.round(price*1000),HargaSkala:1000,updatedAt:serverTimestamp()};
+      const fields={manual:['HppManual','HargaJualManual'],ecer:['HppEcer','HargaJualEcer'],barcode:['HppBarcode','HargaJualBarcode']};
+      for(const [kind,items] of Object.entries(fields)){if(kind!==source)for(const field of items)payload[field]=deleteField();}
+      if(fields[source]){payload[fields[source][0]]=Math.round(cost*1000);payload[fields[source][1]]=Math.round(price*1000);}
       return payload;
     };
-    const manualRef=doc(db,'Kasir',owner,'ProdukKasir',owner,'StokManual',key);
-    const ecerRef=doc(db,'Kasir',owner,'ProdukKasir',owner,'StokEcer',key);
-    writes.push({ref:manualRef,payload:{...sourceMeta('manual'),Stok:manualStock}});
-    writes.push({ref:ecerRef,payload:{...sourceMeta('ecer'),Stok:ecerStock}});
-    expectedManual.push({id:key,stock:manualStock,name});
-    expectedEcer.push({id:key,stock:ecerStock,name});
-    const baseline=baselineByKey.get(key)||{barcodeStocks:[]};
-    const baselineBarcode=new Set((Array.isArray(baseline.barcodeStocks)?baseline.barcodeStocks:[]).map(row=>String(row?.code||'').trim()).filter(Boolean));
+    const manualRef=doc(db,...catalogRoot,'StokManual',key),ecerRef=doc(db,...catalogRoot,'StokEcer',key);
+    const manualWrite=stockDecision('Manual',manualStock,!!live,live?.manualStock,!!server?.hasManual,server?.manualStock,!!server,name);
+    const ecerWrite=stockDecision('Ecer',ecerStock,!!live,live?.ecerStock,!!server?.hasEcer,server?.ecerStock,!!server,name);
+    const manualPayload=sourceMeta('manual'),ecerPayload=sourceMeta('ecer');
+    if(manualWrite){manualPayload.Stok=manualStock;expectedManual.push({id:key,stock:manualStock,name});}
+    if(ecerWrite){ecerPayload.Stok=ecerStock;expectedEcer.push({id:key,stock:ecerStock,name});}
+    writes.push({ref:manualRef,payload:manualPayload},{ref:ecerRef,payload:ecerPayload});
+    const liveBarcodeMap=new Map((Array.isArray(live?.barcodeStocks)?live.barcodeStocks:[]).map(row=>[String(row?.code||'').trim(),Math.max(0,Math.floor(Number(row?.stock)||0))]).filter(([code])=>code));
     const activeCodes=new Set();
     for(const row of barcodeRows){
-      const code=row.code;
-      if(code.includes('/'))throw new Error(`Barcode ${code} tidak valid karena mengandung karakter /.`);
+      const code=row.code;if(code.includes('/'))throw new Error(`Barcode ${code} tidak valid karena mengandung karakter /.`);
       activeCodes.add(code);
-      const stock=Math.max(0,Math.floor(Number(row.stock)||0));
-      writes.push({ref:doc(db,'Kasir',owner,'ProdukKasir',owner,'StokBarcode',code),payload:{...sourceMeta('barcode'),Barcode:code,Stok:stock}});
-      expectedBarcode.push({id:code,stock,name});
+      const liveHas=liveBarcodeMap.has(code),liveStock=liveBarcodeMap.get(code)||0,serverCode=serverBarcodeByCode.get(code);
+      const payload=sourceMeta('barcode');payload.Barcode=code;
+      let writeStock=false,skipDocument=false;
+      if(liveHas){
+        if(row.stock!==liveStock){
+          if(serverCode&&serverCode.key===key&&serverCode.stock===liveStock)writeStock=true;
+          else if(!serverCode&&liveStock===0)writeStock=true;
+          else if(serverCode&&serverCode.key===key&&serverCode.stock===row.stock)writeStock=false;
+          else throw new Error(`Stok barcode ${code} berubah dari perangkat lain. Muat ulang sebelum mengubah stok.`);
+        }else if(!serverCode)skipDocument=true;
+      }else if(serverCode){
+        if(serverCode.key!==key)throw new Error(`Barcode ${code} sudah digunakan produk lain.`);
+        skipDocument=true; // Barcode baru dari perangkat lain belum masuk snapshot lokal.
+      }else{
+        writeStock=true; // Barcode baru pada produk yang sudah tampil.
+      }
+      if(skipDocument)continue;
+      if(writeStock){payload.Stok=row.stock;expectedBarcode.push({id:code,stock:row.stock,name});}
+      writes.push({ref:doc(db,...catalogRoot,'StokBarcode',code),payload});
     }
-    for(const code of baselineBarcode)if(!activeCodes.has(code))removedBarcodeRefs.push(doc(db,'Kasir',owner,'ProdukKasir',owner,'StokBarcode',code));
+    for(const [code,previousStock] of liveBarcodeMap){
+      if(activeCodes.has(code))continue;
+      const current=serverBarcodeByCode.get(code);
+      if(!current)continue;
+      if(current.key!==key||current.stock!==previousStock)throw new Error(`Barcode ${code} berubah di perangkat lain. Penghapusan stok dibatalkan agar data terbaru tidak hilang.`);
+      removedBarcodeRefs.push(doc(db,...catalogRoot,'StokBarcode',code));
+    }
   }
   await rekapinyuCommitCatalogOperations(writes);
   if(removedBarcodeRefs.length)await rekapinyuDeleteCatalogReferences(removedBarcodeRefs);
   await rekapinyuCleanupDuplicateProductStockDocs(owner,rows);
-
-  /* Verifikasi baca-balik setelah commit. Jika Rules/path menolak atau dokumen
-     tidak tertulis, proses simpan memberi error nyata dan tidak mengaku berhasil. */
   const [verifyManual,verifyEcer,verifyBarcode]=await Promise.all([
     getDocs(collection(db,...catalogRoot,'StokManual')),
     getDocs(collection(db,...catalogRoot,'StokEcer')),
@@ -9285,29 +9295,16 @@ window.__rekapinyuSyncProdukKasirCatalogCollections=async function(rows,knownOwn
   ]);
   const verify=(snapshot,expected,label)=>{
     const docs=new Map(snapshot.docs.map(item=>[item.id,item.data()||{}]));
-    /* Satu dokumen Firestore hanya menyimpan satu nilai untuk setiap ID.
-       Jika daftar produk lokal memuat ID produk yang sama lebih dari sekali,
-       operasi batch terakhir menjadi nilai final. Verifikasi juga harus
-       memakai entri terakhir per ID, bukan membandingkan entri lama yang
-       sudah tertimpa oleh operasi batch berikutnya. */
-    const finalExpectedById=new Map();
-    for(const item of expected){
-      if(item?.id)finalExpectedById.set(item.id,item);
-    }
+    const finalExpectedById=new Map();expected.forEach(item=>{if(item?.id)finalExpectedById.set(item.id,item);});
     for(const item of finalExpectedById.values()){
-      const data=docs.get(item.id);
-      if(!data)throw new Error(`Stok ${label} ${item.name} belum ditemukan setelah dikirim ke Firestore.`);
-      const actualStock=Math.max(0,Math.floor(Number(data.Stok)||0));
-      if(actualStock!==item.stock)
-        throw new Error(`Stok ${label} ${item.name} belum sesuai dengan nilai yang disimpan (tersimpan: ${actualStock}, diminta: ${item.stock}).`);
+      const data=docs.get(item.id);if(!data)throw new Error(`Stok ${label} ${item.name} belum ditemukan setelah dikirim ke Firestore.`);
+      const actual=Math.max(0,Math.floor(Number(data.Stok)||0));
+      if(actual!==item.stock)throw new Error(`Stok ${label} ${item.name} berubah saat sinkronisasi (tersimpan: ${actual}, diminta: ${item.stock}).`);
     }
   };
-  verify(verifyManual,expectedManual,'Manual');
-  verify(verifyEcer,expectedEcer,'Ecer');
-  verify(verifyBarcode,expectedBarcode,'Barcode');
-
+  verify(verifyManual,expectedManual,'Manual');verify(verifyEcer,expectedEcer,'Ecer');verify(verifyBarcode,expectedBarcode,'Barcode');
   return {success:true,count:writes.length,path:`Kasir/${owner}/ProdukKasir/${owner}`,verified:true};
-};
+};;
 
 /* Simpan satu produk saja saat Edit; tidak membaca ulang seluruh koleksi.
    Mengurangi operasi Firestore dari seluruh katalog menjadi dokumen produk terkait. */
@@ -9321,11 +9318,16 @@ window.__rekapinyuSaveSingleProdukKasirCatalog=async function(product,oldProduct
   const unit=String(product.unit||product.Satuan||'Bungkus').trim()||'Bungkus';
   const category=String(product.category||product.KategoriProduk||'Lainnya');
   const root=['Kasir',owner,'ProdukKasir',owner];
-  const operations=[];
-  const makePayload=(kind,cost,price,sourceUnit,stock,extra={})=>({
+  const oldKey=oldProduct?rekapinyuCatalogProductKey(oldProduct):'';
+  const sameProduct=!!oldProduct&&oldKey===key;
+  const toStock=value=>Math.max(0,Math.floor(Number(value)||0));
+  const oldManual=toStock(oldProduct?.manualStock??oldProduct?.stockManual??oldProduct?.stokManual??oldProduct?.StokManual);
+  const oldEcer=toStock(oldProduct?.ecerStock??oldProduct?.stockEcer??oldProduct?.stokEcer??oldProduct?.pcsStock??oldProduct?.StokEcer);
+  const newManual=toStock(product.manualStock??product.stockManual??product.stokManual??product.StokManual);
+  const newEcer=toStock(product.ecerStock??product.stockEcer??product.stokEcer??product.pcsStock??product.StokEcer);
+  const makePayload=(kind,cost,price,sourceUnit,extra={})=>({
     NamaProduk:name,ProductId:stableProductId,Satuan:String(sourceUnit||unit),ProdukKey:key,KategoriProduk:category,
-    Hpp:Math.round((Number(cost)||0)*1000),HargaJual:Math.round((Number(price)||0)*1000),
-    HargaSkala:1000,Stok:Math.max(0,Math.floor(Number(stock)||0)),
+    Hpp:Math.round((Number(cost)||0)*1000),HargaJual:Math.round((Number(price)||0)*1000),HargaSkala:1000,
     HppManual:kind==='manual'?Math.round((Number(cost)||0)*1000):deleteField(),
     HargaJualManual:kind==='manual'?Math.round((Number(price)||0)*1000):deleteField(),
     HppEcer:kind==='ecer'?Math.round((Number(cost)||0)*1000):deleteField(),
@@ -9334,35 +9336,104 @@ window.__rekapinyuSaveSingleProdukKasirCatalog=async function(product,oldProduct
     HargaJualBarcode:kind==='barcode'?Math.round((Number(price)||0)*1000):deleteField(),
     updatedAt:serverTimestamp(),...extra
   });
-  operations.push({ref:doc(db,...root,'StokManual',key),payload:makePayload('manual',product.manualCost??product.cost,product.manualPrice??product.price,product.manualUnit||unit,product.manualStock)});
-  operations.push({ref:doc(db,...root,'StokEcer',key),payload:makePayload('ecer',product.ecerCost,product.ecerPrice,product.ecerUnit||'Ecer',product.ecerStock)});
-  const codes=[...new Set((Array.isArray(product.barcodes)?product.barcodes:[]).map(v=>String(v||'').trim()).filter(Boolean))];
-  const stockRows=Array.isArray(product.barcodeStocks)?product.barcodeStocks:[];
-  for(const code of codes){
+  const codes=[...new Set([
+    ...(Array.isArray(product.barcodes)?product.barcodes:[]),
+    ...(Array.isArray(product.barcodeStocks)?product.barcodeStocks.map(row=>row?.code||row?.barcode):[]),
+    ...(product.barcode?[product.barcode]:[])
+  ].map(value=>String(value||'').trim()).filter(Boolean))];
+  const newBarcodeMap=new Map();
+  const newStockRows=Array.isArray(product.barcodeStocks)?product.barcodeStocks:[];
+  codes.forEach((code,index)=>{
+    const row=newStockRows.find(item=>String(item?.code||item?.barcode||'').trim()===code);
+    const fallback=codes.length===1?Number(product.barcodeStock??product.stockBarcode??0)||0:(index===0?Number(product.barcodeStock??product.stockBarcode??0)||0:0);
+    newBarcodeMap.set(code,toStock(row?.stock??row?.Stok??fallback));
+  });
+  const oldCodes=[...new Set([
+    ...(Array.isArray(oldProduct?.barcodes)?oldProduct.barcodes:[]),
+    ...(Array.isArray(oldProduct?.barcodeStocks)?oldProduct.barcodeStocks.map(row=>row?.code||row?.barcode):[]),
+    ...(oldProduct?.barcode?[oldProduct.barcode]:[])
+  ].map(value=>String(value||'').trim()).filter(Boolean))];
+  const oldBarcodeMap=new Map();
+  const oldRows=Array.isArray(oldProduct?.barcodeStocks)?oldProduct.barcodeStocks:[];
+  oldCodes.forEach((code,index)=>{
+    const row=oldRows.find(item=>String(item?.code||item?.barcode||'').trim()===code);
+    const fallback=oldCodes.length===1?Number(oldProduct?.barcodeStock??oldProduct?.stockBarcode??0)||0:(index===0?Number(oldProduct?.barcodeStock??oldProduct?.stockBarcode??0)||0:0);
+    oldBarcodeMap.set(code,toStock(row?.stock??row?.Stok??fallback));
+  });
+  const refs=new Map();
+  const addRef=ref=>{if(ref?.path)refs.set(ref.path,ref);};
+  const manualRef=doc(db,...root,'StokManual',key);
+  const ecerRef=doc(db,...root,'StokEcer',key);
+  addRef(manualRef);addRef(ecerRef);
+  for(const code of new Set([...codes,...(sameProduct?oldCodes:[])])){
     if(code.includes('/'))throw new Error(`Barcode ${code} tidak valid karena mengandung karakter /.`);
-    const row=stockRows.find(item=>String(item?.code||item?.barcode||'').trim()===code);
-    const stock=Number(row?.stock??row?.Stok??(code===codes[0]?product.barcodeStock:0))||0;
-    operations.push({ref:doc(db,...root,'StokBarcode',code),payload:makePayload('barcode',product.barcodeCost??product.cost,product.barcodePrice??product.price,product.barcodeUnit||unit,stock,{Barcode:code})});
+    addRef(doc(db,...root,'StokBarcode',code));
   }
   await setDoc(doc(db,'Kasir',owner,'ProdukKasir',owner),{uid:owner,updatedAt:serverTimestamp()},{merge:true});
-  await rekapinyuCommitCatalogOperations(operations);
-  await rekapinyuCleanupDuplicateProductStockDocs(owner,[{...product,id:stableProductId,ProductId:stableProductId}]);
-  if(oldProduct){
-    const oldKey=rekapinyuCatalogProductKey(oldProduct);
-    if(oldKey&&oldKey!==key){
-      await rekapinyuDeleteProdukKasirCatalogItem(oldProduct,'Semuanya');
-    }else{
-      const oldCodes=[...new Set([
-        ...(Array.isArray(oldProduct.barcodes)?oldProduct.barcodes:[]),
-        ...(oldProduct.barcode?[oldProduct.barcode]:[]),
-        ...(Array.isArray(oldProduct.barcodeStocks)?oldProduct.barcodeStocks.map(row=>row?.code||row?.barcode):[])
-      ].map(value=>String(value||'').trim()).filter(Boolean))];
-      const removed=oldCodes.filter(code=>!codes.includes(code));
-      if(removed.length)await rekapinyuDeleteCatalogReferences(removed.map(code=>doc(db,...root,'StokBarcode',code)));
+  await runTransaction(db,async transaction=>{
+    const refRows=[...refs.values()];
+    const snapshots=await Promise.all(refRows.map(ref=>transaction.get(ref)));
+    const byPath=new Map(refRows.map((ref,index)=>[ref.path,snapshots[index]]));
+    const applyProductStock=(ref,payload,desired,previous,hasPrevious,label)=>{
+      const snap=byPath.get(ref.path);
+      const current=snap?.exists()?toStock(snap.data()?.Stok):0;
+      if(!snap?.exists()){
+        if(hasPrevious&&previous>0)throw new Error(`Stok ${label} ${name} berubah di perangkat lain. Muat ulang produk sebelum mengedit stok.`);
+        payload.Stok=desired;
+      }else if(hasPrevious){
+        if(desired!==previous){
+          if(current===previous||current===desired)payload.Stok=desired;
+          else throw new Error(`Stok ${label} ${name} sudah diperbarui dari perangkat lain (${current}). Muat ulang sebelum mengubah stok.`);
+        }
+      }else{
+        const existingKey=rekapinyuCatalogDocumentKey(snap.data()||'',snap.id);
+        if(existingKey&&existingKey!==key)throw new Error(`Data stok ${label} untuk ${name} sudah digunakan produk lain.`);
+        // Dokumen sudah ada tetapi tidak ada baseline lama: pertahankan stok cloud.
+      }
+      transaction.set(ref,payload,{merge:true});
+    };
+    applyProductStock(manualRef,makePayload('manual',product.manualCost??product.cost,product.manualPrice??product.price,product.manualUnit||unit),newManual,oldManual,sameProduct,'Manual');
+    applyProductStock(ecerRef,makePayload('ecer',product.ecerCost,product.ecerPrice,product.ecerUnit||'Ecer'),newEcer,oldEcer,sameProduct,'Ecer');
+    for(const code of codes){
+      const ref=doc(db,...root,'StokBarcode',code),snap=byPath.get(ref.path),desired=newBarcodeMap.get(code)||0;
+      const payload=makePayload('barcode',product.barcodeCost??product.cost,product.barcodePrice??product.price,product.barcodeUnit||unit,{Barcode:code});
+      const hasPrevious=sameProduct&&oldBarcodeMap.has(code);
+      const previous=hasPrevious?oldBarcodeMap.get(code):0;
+      if(!snap?.exists()){
+        if(hasPrevious&&previous>0)throw new Error(`Stok barcode ${code} baru saja habis/diperbarui dari perangkat lain. Muat ulang sebelum mengubah barcode.`);
+        payload.Stok=desired;
+      }else{
+        const existingData=snap.data()||{};
+        const existingKey=rekapinyuCatalogDocumentKey(existingData,snap.id);
+        if(existingKey&&existingKey!==key)throw new Error(`Barcode ${code} sudah digunakan produk lain.`);
+        const current=toStock(existingData.Stok);
+        if(hasPrevious){
+          if(desired!==previous){
+            if(current===previous||current===desired)payload.Stok=desired;
+            else throw new Error(`Stok barcode ${code} berubah dari perangkat lain. Muat ulang sebelum mengubah stok.`);
+          }
+        }else{
+          // Barcode sudah dibuat perangkat lain sejak katalog terakhir dibaca. Jangan timpa stoknya.
+        }
+      }
+      // Jangan membangkitkan kembali barcode yang sudah dihapus transaksi saat stoknya nol.
+      if(snap?.exists()||!hasPrevious||desired!==previous)transaction.set(ref,payload,{merge:true});
     }
-  }
-  return {success:true,count:operations.length};
-};
+    if(sameProduct){
+      for(const code of oldCodes){
+        if(newBarcodeMap.has(code))continue;
+        const ref=doc(db,...root,'StokBarcode',code),snap=byPath.get(ref.path);
+        if(!snap?.exists())continue;
+        const current=toStock(snap.data()?.Stok),previous=oldBarcodeMap.get(code)||0;
+        if(current!==previous)throw new Error(`Barcode ${code} stoknya berubah dari perangkat lain. Penghapusan dibatalkan agar stok terbaru tidak hilang.`);
+        transaction.delete(ref);
+      }
+    }
+  });
+  await rekapinyuCleanupDuplicateProductStockDocs(owner,[{...product,id:stableProductId,ProductId:stableProductId}]);
+  if(oldProduct&&!sameProduct)await rekapinyuDeleteProdukKasirCatalogItem(oldProduct,'Semuanya');
+  return {success:true,count:codes.length+2};
+};;
 
 
 /* Antrean sinkronisasi katalog: UI dan perubahan lokal berjalan lebih dahulu,
@@ -9453,7 +9524,7 @@ window.__rekapinyuDeleteProdukKasirCatalogItem=async function(product,stockType=
   if(type==='ecer'||type==='semuanya')refs.push(doc(db,'Kasir',owner,'ProdukKasir',owner,'StokEcer',key));
   if(type==='barcode'||type==='semuanya'){
     const barcodeSnap=await getDocs(collection(db,'Kasir',owner,'ProdukKasir',owner,'StokBarcode'));
-    refs.push(...barcodeSnap.docs.filter(item=>rekapinyuCatalogProductKey(item.data()||{})===key).map(item=>item.ref));
+    refs.push(...barcodeSnap.docs.filter(item=>rekapinyuCatalogDocumentKey(item.data()||{},item.id)===key).map(item=>item.ref));
   }
   await rekapinyuDeleteCatalogReferences(refs);
   return true;
