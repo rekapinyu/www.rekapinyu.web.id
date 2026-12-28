@@ -12772,6 +12772,20 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
   window.__rekapinyuResolveProdukKasirPhoto=async function(fileName){
     return await localPhotoUrl(fileName);
   };
+  /* Menu Kasir: foto dicari otomatis berdasarkan nama produk di subfolder
+     Produk Kasir. Katalog/stok tetap berasal dari Firestore; folder hanya sumber foto. */
+  window.__rekapinyuResolveProdukKasirPhotoForProduct=async function(product){
+    const explicit=String(product?.photoFileName||product?.photoFile||product?.nama_file_foto||product?.namaFileFoto||product?.fotoFile||product?.imageFile||'').trim();
+    if(explicit){
+      const explicitUrl=await localPhotoUrl(explicit);
+      if(explicitUrl)return explicitUrl;
+    }
+    const dir=await getPhotoDirectoryQuiet();
+    if(!dir)return null;
+    const matched=await findFolderPhotoForProduct(product?.name||product?.NamaProduk||product?.nama_produk,dir);
+    if(!matched)return null;
+    return await localPhotoUrl(matched);
+  };
   window.__rekapinyuGetProdukKasirPhotoUrl=function(fileName){
     const clean=String(fileName||'').trim();
     return clean?objectUrls.get(clean)||null:null;
@@ -13253,7 +13267,9 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
         if(!node)return;
         const cached=window.__rekapinyuGetProdukKasirPhotoUrl?.(photoFileName);
         if(cached){node.innerHTML='';const img=document.createElement('img');img.src=cached;img.alt=p.name||'';node.appendChild(img);return;}
-        window.__rekapinyuResolveProdukKasirPhoto(photoFileName).then(url=>{
+        const photoProduct=group.variants.find(v=>v.photoFileName||v.photoFile||v.nama_file_foto||v.namaFileFoto||v.fotoFile||v.imageFile)||p;
+        const resolvePhoto=window.__rekapinyuResolveProdukKasirPhotoForProduct||(()=>window.__rekapinyuResolveProdukKasirPhoto(photoFileName));
+        resolvePhoto(photoProduct).then(url=>{
           if(!url)return;
           const current=grid.querySelector(`[data-kasir-local-photo="${CSS.escape(String(p.id))}"]`);
           if(!current)return;
@@ -14195,7 +14211,10 @@ async function initKasirViews(){
         current.appendChild(img);
       };
       if(cached)apply(cached);
-      else window.__rekapinyuResolveProdukKasirPhoto(photoFileName).then(apply).catch(()=>{});
+      else {
+        const resolvePhoto=window.__rekapinyuResolveProdukKasirPhotoForProduct||(()=>window.__rekapinyuResolveProdukKasirPhoto(photoFileName));
+        resolvePhoto(photoProduct).then(apply).catch(()=>{});
+      }
     });
   }
 
@@ -14484,9 +14503,13 @@ async function initKasirViews(){
     box.hidden=false;
     if(typeof window.__rekapinyuResolveProdukKasirPhoto==='function'){
       matches.forEach(p=>{
-        const cached=window.__rekapinyuGetProdukKasirPhotoUrl?.(p.photoFileName);
+        const photoFileName=kasirPhotoFileName(p);
+        const cached=window.__rekapinyuGetProdukKasirPhotoUrl?.(photoFileName);
         const apply=url=>{if(!url)return;const current=box.querySelector(`[data-kasir-suggestion-photo="${CSS.escape(String(p.id))}"]`);if(!current)return;current.innerHTML='';const img=document.createElement('img');img.src=url;img.alt=p.name||'';current.appendChild(img)};
-        if(cached)apply(cached);else window.__rekapinyuResolveProdukKasirPhoto(p.photoFileName).then(apply).catch(()=>{});
+        if(cached)apply(cached);else {
+          const resolvePhoto=window.__rekapinyuResolveProdukKasirPhotoForProduct||(()=>window.__rekapinyuResolveProdukKasirPhoto(photoFileName));
+          resolvePhoto(p).then(apply).catch(()=>{});
+        }
       });
     }
   }
