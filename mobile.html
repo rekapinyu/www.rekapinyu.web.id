@@ -3980,6 +3980,29 @@ function getCartLineUnitCostUi(key){
  const product=findProductById(meta.productId??key);if(!product)return 0;
  return kasirUnitPrice(product,String(meta.source||'manual'),'cost');
 }
+// Satu sumber perhitungan keuangan transaksi: prioritaskan HPP/Harga Jual
+// produk yang sudah dinormalisasi dari Firestore (satuan UI ribuan). Metadata
+// keranjang hanya menjadi fallback untuk item scanner yang tidak punya produk lokal.
+function getCartLineSaleAmountUi(key,kind){
+ const meta=getCartLineMeta(key);
+ if(meta.unitPending||meta.source==='pending')return 0;
+ const product=findProductById(meta.productId??key);
+ const source=String(meta.source||'manual');
+ if(product){
+  const productAmount=kasirUnitPrice(product,source,kind);
+  if(Number.isFinite(productAmount)&&productAmount>0)return productAmount;
+ }
+ const saved=Number(meta[kind==='cost'?'costUi':'priceUi']);
+ return Number.isFinite(saved)&&saved>0?saved:0;
+}
+function calculateMobileSaleTotals(cartEntries){
+ return [...cartEntries].reduce((totals,[key,quantity])=>{
+  const qty=Math.max(0,Number(quantity)||0);
+  totals.gross+=getCartLineSaleAmountUi(key,'price')*qty*1000;
+  totals.cost+=getCartLineSaleAmountUi(key,'cost')*qty*1000;
+  return totals;
+ },{gross:0,cost:0});
+}
 function mobileScannerCartPayload(){
  return [...cart.entries()].filter(([key])=>{const meta=getCartLineMeta(key);return !meta.unitPending&&meta.source!=='pending';}).map(([key,qty])=>{
   const meta=getCartLineMeta(key),product=findProductById(meta.productId??key);
@@ -5453,16 +5476,17 @@ async function completeSale({requirePayment=false,closeDrawer=false,paymentData=
   const now=new Date(),minute=now.getHours()*60+now.getMinutes();
   const shiftKey=(minute>=360&&minute<840)?'shift1':(minute>=840&&minute<1320)?'shift2':(minute<360?'shift1':'shift2');
   const saleItems=[...cart.values()].reduce((sum,qty)=>sum+(Number(qty)||0),0);
-  const saleGross=[...cart.entries()].reduce((sum,[key,qty])=>sum+getCartLineUnitPriceUi(key)*(Number(qty)||0)*1000,0);
-  const saleCost=[...cart.entries()].reduce((sum,[key,qty])=>sum+getCartLineUnitCostUi(key)*(Number(qty)||0)*1000,0);
+  const saleAmounts=calculateMobileSaleTotals(cart.entries());
+  const saleGross=Math.round(saleAmounts.gross);
+  const saleCost=Math.round(saleAmounts.cost);
   const saleDiscount=Math.min(saleGross,Math.max(0,Number(paymentData?.discount)||0));
   const saleOmzet=Math.max(0,saleGross-saleDiscount);
-  const saleProfit=saleOmzet-saleCost;
+  const saleProfit=Math.round(saleOmzet-saleCost);
   const saved=Array.isArray(transactionKasirRowsCache)?[...transactionKasirRowsCache]:await loadTransactionKasirRows();
   const dateKey=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
   const formattedDate=now.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   const saleMode=window.__rekapinyuKasirSaleMode==='karyawan'?'karyawan':'shift';
-   const saleRecord={id:Date.now(),timestamp:now.toISOString(),dateKey,date:formattedDate,reportMode:saleMode,shift:saleMode==='karyawan'?'karyawan':shiftKey,cashier:String(paymentData?.cashier||'KASIR'),customer:String(paymentData?.customer||''),omzet:Math.round(saleOmzet),gross:Math.round(saleGross),discount:Math.round(saleDiscount),cashReceived:Math.round(Number(paymentData?.received)||0),change:Math.round(Number(paymentData?.change)||0),items:saleItems,profit:Math.round(saleProfit)};
+   const saleRecord={id:Date.now(),timestamp:now.toISOString(),dateKey,date:formattedDate,reportMode:saleMode,shift:saleMode==='karyawan'?'karyawan':shiftKey,cashier:String(paymentData?.cashier||'KASIR'),customer:String(paymentData?.customer||''),omzet:Math.round(saleOmzet),gross:Math.round(saleGross),cost:Math.round(saleCost),discount:Math.round(saleDiscount),cashReceived:Math.round(Number(paymentData?.received)||0),change:Math.round(Number(paymentData?.change)||0),items:saleItems,profit:Math.round(saleProfit),moneyUnit:'IDR'};
   saved.push(saleRecord);
   await window.__rekapinyuSaveTransactionFirestore?.(saleRecord);
   const limited=saved.slice(-2000);
@@ -6604,7 +6628,10 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
       if(!uid||!transaction||typeof transaction!=='object')throw new Error('Data transaksi atau UID akun tidak tersedia.');
       const id=String(transaction.id||transaction.IDTransaksi||'').trim();
       if(!id)throw new Error('ID transaksi tidak tersedia.');
-      await setDoc(doc(db,'Kasir',uid,'TransaksiKasir',uid,'Transaksi',id),{...transaction,uid,updatedAt:serverTimestamp()},{merge:true});
+      const moneyFields=['omzet','gross','cost','discount','cashReceived','change','profit'];
+      const firestoreTransaction={...transaction};
+      moneyFields.forEach(field=>{if(firestoreTransaction[field]!==undefined&&firestoreTransaction[field]!==null)firestoreTransaction[field]=Math.round(Number(firestoreTransaction[field])||0);});
+      await setDoc(doc(db,'Kasir',uid,'TransaksiKasir',uid,'Transaksi',id),{...firestoreTransaction,moneyUnit:'IDR',uid,updatedAt:serverTimestamp()},{merge:true});
       return true;
     };
     window.__rekapinyuStartTransaksiKasirListener=function(uid){
