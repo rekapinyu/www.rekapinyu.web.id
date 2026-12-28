@@ -1986,7 +1986,7 @@ body.mobile-product-menu .mobile-product-data-tools{display:flex;}
         <input id="newProductPhoto" type="file" accept="image/*" aria-label="Pilih foto produk">
       </label>
       <select id="newProductCategory" class="pm-category" aria-label="Kategori Produk">
-        <option value="">Kategori</option><option>Sembako</option><option>Rokok</option><option>Bumbu Dapur</option><option>Obat Obatan</option><option>Listrik</option><option>Sabun & Sampo</option><option>Es Krim</option><option>Jajanan</option><option>Minuman</option><option>Sayuran</option><option>Galon</option><option>Pembalut &amp; Popok</option><option>Mie Instan</option><option>ATK</option><option>Pulsa &amp; Token</option>
+        <option value="">Kategori</option><option>Sembako</option><option>Rokok</option><option>Bumbu Dapur</option><option>Obat Obatan</option><option>Listrik</option><option>Sampo</option><option>Es Krim</option><option>Jajanan</option><option>Minuman</option><option>Sayuran</option><option>Galon</option><option>Pembalut &amp; Popok</option><option>Mie Instan</option><option>ATK</option><option>Pulsa &amp; Token</option>
       </select>
       <select id="newProductUnit" class="pm-unit" aria-label="Satuan utama" style="display:none">
         <option value="">Satuan</option><option>Bungkus</option><option>Renceng</option><option>Strip</option><option>Bendit</option><option>Pack</option><option>Pcs</option><option>Kaleng</option><option>Slop</option><option>Galon</option><option>Kg</option><option>Ons</option><option>Perempat</option><option>Box</option><option>Ecer</option><option>Setengah</option>
@@ -2120,7 +2120,7 @@ body.mobile-product-menu .mobile-product-data-tools{display:flex;}
     <label class="product-edit-field">Nama Produk<input id="editProductName" type="text" required autocomplete="off" placeholder="Nama Produk"></label>
     <label class="product-edit-field">Kategori
      <select id="editProductCategory" aria-label="Kategori Produk">
-      <option value="">Kategori</option><option>Sembako</option><option>Rokok</option><option>Bumbu Dapur</option><option>Obat Obatan</option><option>Listrik</option><option>Sabun & Sampo</option><option>Es Krim</option><option>Jajanan</option><option>Minuman</option><option>Sayuran</option><option>Galon</option><option>Pembalut &amp; Popok</option><option>Mie Instan</option><option>ATK</option><option>Pulsa &amp; Token</option>
+      <option value="">Kategori</option><option>Sembako</option><option>Rokok</option><option>Bumbu Dapur</option><option>Obat Obatan</option><option>Listrik</option><option>Sampo</option><option>Es Krim</option><option>Jajanan</option><option>Minuman</option><option>Sayuran</option><option>Galon</option><option>Pembalut &amp; Popok</option><option>Mie Instan</option><option>ATK</option><option>Pulsa &amp; Token</option>
      </select>
     </label>
     <label class="product-edit-field full">Foto Produk
@@ -3821,7 +3821,9 @@ window.__rekapinyuApplyProdukKasirFirestoreToMobile=function(rows){
   nextByKey.set(pendingKey,pendingProduct);
  });
  const nextProducts=[...nextByKey.values()];
- const changed=signature!==lastMobileFirestoreCatalogSignature||nextProducts.length!==products.length;
+ const currentVisibleSignature=mobileFirestoreCatalogSignature(products);
+ const nextVisibleSignature=mobileFirestoreCatalogSignature(nextProducts);
+ const changed=signature!==lastMobileFirestoreCatalogSignature||nextVisibleSignature!==currentVisibleSignature;
  products=nextProducts;
  window.__rekapinyuLocalProdukKasirPhotoMetadata=nextProducts.map(product=>({...product}));
  window.__rekapinyuProdukKasirData=products;
@@ -6506,6 +6508,7 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
 
     let produkKasirRealtimeUnsubs=[];
     let produkKasirRealtimeUid='';
+    let rekapinyuMobileParentCatalogUnsub=null;
     function stopMobileProdukKasirRealtime(){
       produkKasirRealtimeUnsubs.forEach(unsub=>{try{unsub?.()}catch{}});
       produkKasirRealtimeUnsubs=[];produkKasirRealtimeUid='';
@@ -6531,7 +6534,7 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
         if(Number(record?.HargaSkala??record?.hargaSkala)===1000)return amount/1000;
         return amount>=1000000?amount/1000000:amount/1000;
       };
-      const build=()=>{
+      const build=(forceApply=false)=>{
         if(Object.values(state).some(value=>value===null))return;
         const rows=new Map();
         const decodeProductKey=value=>{
@@ -6578,7 +6581,7 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
         }
         result.sort((a,b)=>(a.name+'::'+a.unit).localeCompare(b.name+'::'+b.unit,'id'));
         const signature=JSON.stringify(result.map(row=>[row.id,row.name,row.unit,row.manualUnit,row.barcodeUnit,row.ecerUnit,row.cost,row.price,row.costManual,row.priceManual,row.costEcer,row.priceEcer,row.costBarcode,row.priceBarcode,row.manualStock,row.ecerStock,row.barcodeStocks]));
-        if(signature===lastRealtimeSignature)return;
+        if(signature===lastRealtimeSignature&&!forceApply)return;
         lastRealtimeSignature=signature;
         window.__rekapinyuProdukKasirFirestoreData=result;
         window.__rekapinyuProdukKasirFirestoreReady=true;
@@ -6588,6 +6591,45 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
       watch('manual',['Kasir',owner,'ProdukKasir',owner,'StokManual']);
       watch('ecer',['Kasir',owner,'ProdukKasir',owner,'StokEcer']);
       watch('barcode',['Kasir',owner,'ProdukKasir',owner,'StokBarcode']);
+
+      // Penyegaran cadangan lintas perangkat. Desktop memperbarui dokumen induk
+      // setelah edit produk selesai dikomit. Mobile lalu membaca ulang ketiga
+      // koleksi stok dalam satu putaran, bukan memakai JSON lokal sebagai stok.
+      let catalogRefreshInFlight=false;
+      let catalogRefreshQueued=false;
+      const refreshCatalogFromFirestore=async()=>{
+        if(catalogRefreshInFlight){catalogRefreshQueued=true;return;}
+        catalogRefreshInFlight=true;
+        try{
+          do{
+            catalogRefreshQueued=false;
+            const [manualSnapshot,ecerSnapshot,barcodeSnapshot]=await Promise.all([
+              getDocs(collection(db,'Kasir',owner,'ProdukKasir',owner,'StokManual')),
+              getDocs(collection(db,'Kasir',owner,'ProdukKasir',owner,'StokEcer')),
+              getDocs(collection(db,'Kasir',owner,'ProdukKasir',owner,'StokBarcode'))
+            ]);
+            if(String(auth.currentUser?.uid||'').trim()!==owner)return;
+            state.manual=manualSnapshot;
+            state.ecer=ecerSnapshot;
+            state.barcode=barcodeSnapshot;
+            build(true);
+          }while(catalogRefreshQueued);
+        }catch(error){
+          console.warn('Penyegaran ulang stok ProdukKasir Mobile gagal:',error);
+        }finally{
+          catalogRefreshInFlight=false;
+          if(catalogRefreshQueued)refreshCatalogFromFirestore();
+        }
+      };
+      const parentRef=doc(db,'Kasir',owner,'ProdukKasir',owner);
+      rekapinyuMobileParentCatalogUnsub=onSnapshot(parentRef,snapshot=>{
+        if(!snapshot.exists())return;
+        refreshCatalogFromFirestore();
+      },error=>console.warn('Listener dokumen induk ProdukKasir Mobile gagal:',error));
+      produkKasirRealtimeUnsubs.push(()=>{
+        try{rekapinyuMobileParentCatalogUnsub?.()}catch{}
+        rekapinyuMobileParentCatalogUnsub=null;
+      });
     }
 
     let scannerSnapshotUnsubscribe = null;
