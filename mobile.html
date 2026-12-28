@@ -6330,11 +6330,10 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
     const baselinePresent=baseline!==null&&baseline!==undefined;
     if(!baselinePresent)return !hasServerProduct;
     const previous=toStock(baseline),next=toStock(incoming);
-    if(next===previous)return false;
-    if(hasServerDoc&&toStock(server)===previous)return true;
-    if(!hasServerDoc&&previous===0)return true;
-    if(hasServerDoc&&toStock(server)===next)return false;
-    throw new Error(`Stok ${kind} ${name} berubah dari perangkat lain. Muat ulang Produk Kasir sebelum mengubah stok agar data terbaru tidak tertimpa.`);
+    // Baseline hadir hanya pada aksi edit produk. Jika pengguna benar-benar
+    // mengubah angka stok, angka tersebut menjadi target transaksi Firestore.
+    // Jika tidak berubah, biarkan stok server terbaru tetap utuh.
+    return next!==previous;
   };
   for(const product of rows){
     if(!product||typeof product!=='object')continue;
@@ -6387,11 +6386,14 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
       if(baselineHas){
         if(serverCode&&serverCode.key!==key)throw new Error(`Barcode ${code} sudah digunakan produk lain.`);
         if(desired!==previous){
-          if(serverCode&&serverCode.stock===previous)writeStock=true;
-          else if(!serverCode&&previous===0)writeStock=true;
-          else if(serverCode&&serverCode.stock===desired)writeStock=false;
-          else throw new Error(`Stok barcode ${code} berubah dari perangkat lain. Muat ulang sebelum mengubah stok.`);
-        }else if(!serverCode){skipDocument=true;}
+          // Perubahan stok barcode yang eksplisit dari form edit ditulis sebagai
+          // target, walaupun transaksi perangkat lain mengubah baseline server.
+          writeStock=true;
+        }else if(!serverCode){
+          // Jangan hidupkan kembali barcode yang sudah habis dan terhapus oleh
+          // transaksi apabila pengguna tidak mengubah angka stoknya.
+          skipDocument=true;
+        }
         if(serverCode&&!writeStock)resolvedStock=serverCode.stock;
       }else if(serverCode){
         if(serverCode.key!==key)throw new Error(`Barcode ${code} sudah digunakan produk lain.`);
@@ -6406,7 +6408,9 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
         if(activeCodes.has(code))continue;
         const serverCode=serverBarcodeByCode.get(code);
         if(!serverCode)continue;
-        if(serverCode.key!==key||serverCode.stock!==previous)throw new Error(`Barcode ${code} berubah di perangkat lain. Penghapusan dibatalkan agar stok terbaru tidak hilang.`);
+        if(serverCode.key!==key)throw new Error(`Barcode ${code} sudah digunakan produk lain.`);
+        // Kode yang dihapus dari form edit memang harus dihapus dari katalog,
+        // sekalipun jumlahnya sudah berubah setelah baseline lokal dibaca.
         removedBarcodeRefs.push(doc(db,...catalogRoot,'StokBarcode',code));
       }
     }
@@ -6424,6 +6428,9 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
   if(writes.length)await commitMobileCatalogWrites(writes);
   if(removedBarcodeRefs.length)await deleteMobileCatalogDocuments(removedBarcodeRefs);
   await cleanupMobileDuplicateProductStockDocs(owner,rows);
+  await setDoc(doc(db,'Kasir',owner,'ProdukKasir',owner),{
+    uid:owner,updatedAt:serverTimestamp(),stockSyncAt:serverTimestamp()
+  },{merge:true});
   return {success:true,count:writes.length,path:`ProdukKasir/${owner}`};
 };;
 
