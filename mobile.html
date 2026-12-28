@@ -5493,7 +5493,17 @@ async function completeSale({requirePayment=false,closeDrawer=false,paymentData=
   const dateKey=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
   const formattedDate=now.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   const saleMode=window.__rekapinyuKasirSaleMode==='karyawan'?'karyawan':'shift';
-   const saleRecord={id:Date.now(),timestamp:now.toISOString(),dateKey,date:formattedDate,reportMode:saleMode,shift:saleMode==='karyawan'?'karyawan':shiftKey,cashier:String(paymentData?.cashier||'KASIR'),customer:String(paymentData?.customer||''),omzet:Math.round(saleOmzet),gross:Math.round(saleGross),cost:Math.round(saleCost),discount:Math.round(saleDiscount),cashReceived:Math.round(Number(paymentData?.received)||0),change:Math.round(Number(paymentData?.change)||0),items:saleItems,profit:Math.round(saleProfit),moneyUnit:'IDR'};
+  const transactionId=Date.now();
+  const saleItemsDetail=[...cart.entries()].map(([lineKey,quantity])=>{
+   const meta=getCartLineMeta(lineKey),product=findProductById(meta.productId??lineKey);
+   if(!product)return null;
+   const qty=Math.max(0,Number(quantity)||0),source=String(meta.source||'manual');
+   const usedBarcodes=(Array.isArray(meta.usedBarcodes)?meta.usedBarcodes:[]).map(value=>String(value||'').trim()).filter(Boolean).slice(0,qty);
+   return {id:String(product.id||meta.productId||lineKey),name:String(product.name||product.NamaProduk||''),unit:String(meta.unitLabel||product.unit||product.Satuan||''),qty,stockSource:source==='barcode'?'barcode':source==='ecer'?'ecer':'manual',price:Math.round(getCartLineSaleAmountUi(lineKey,'price')*1000),cost:Math.round(getCartLineSaleAmountUi(lineKey,'cost')*1000),total:Math.round(getCartLineSaleAmountUi(lineKey,'price')*qty*1000),totalHpp:Math.round(getCartLineSaleAmountUi(lineKey,'cost')*qty*1000),profit:Math.round((getCartLineSaleAmountUi(lineKey,'price')-getCartLineSaleAmountUi(lineKey,'cost'))*qty*1000),photo:String(product.photo||''),photoFileName:String(product.photoFileName||''),usedBarcodes,barcode:String(usedBarcodes[0]||'')};
+  }).filter(Boolean);
+  const saleCashier=String(paymentData?.cashier||'KASIR'),saleCustomer=String(paymentData?.customer||'');
+  const saleReceived=Math.round(Number(paymentData?.received)||0);
+  const saleRecord={id:transactionId,transactionId:String(transactionId),timestamp:now.toISOString(),tanggal:now.toISOString(),dateKey,reportDateKey:dateKey,date:formattedDate,reportMode:saleMode,shift:saleMode==='karyawan'?'karyawan':shiftKey,reportShiftKey:shiftKey,cashier:saleCashier,cashierName:saleCashier,kasir:saleCashier,customer:saleCustomer,customerName:saleCustomer,omzet:Math.round(saleOmzet),total:Math.round(saleOmzet),gross:Math.round(saleGross),subtotal:Math.round(saleGross),cost:Math.round(saleCost),totalHpp:Math.round(saleCost),discount:Math.round(saleDiscount),cashReceived:saleReceived,paid:saleReceived,change:Math.round(Number(paymentData?.change)||0),items:saleItems,itemsDetail:saleItemsDetail,profit:Math.round(saleProfit),moneyUnit:'IDR'};
   saved.push(saleRecord);
   await window.__rekapinyuSaveTransactionFirestore?.(saleRecord);
   const limited=saved.slice(-2000);
@@ -5579,10 +5589,25 @@ function cancelCartDrawer(){
 const TRANSAKSI_KASIR_STORAGE_KEY='rekapinyu_transaksi_kasir_ringkasan_v1';
 const transactionRupiah=value=>'Rp '+Math.round(Number(value)||0).toLocaleString('id-ID');
 let transactionKasirRowsCache=null,transactionKasirReadPromise=null;
+function normalizeTransactionKasirRow(source){
+ const row=source&&typeof source==='object'?{...source}:{};
+ const amount=Number(row.omzet??row.total??row.grandTotal??row.amount??row.jumlah??row.subtotal)||0;
+ const discountValue=Math.max(0,Number(row.discount)||0);
+ const profitValue=Number(row.profit);
+ const dateValue=row.timestamp??row.tanggal??row.date??row.createdAt??row.time??row.id;
+ const parsedDate=new Date(dateValue);
+ const validDate=Number.isNaN(parsedDate.getTime())&&/^\d{10,}$/.test(String(row.id||''))?new Date(Number(row.id)):parsedDate;
+ const dateKey=row.dateKey||row.reportDateKey||(Number.isNaN(validDate.getTime())?'':`${validDate.getFullYear()}-${String(validDate.getMonth()+1).padStart(2,'0')}-${String(validDate.getDate()).padStart(2,'0')}`);
+ const detail=Array.isArray(row.itemsDetail)?row.itemsDetail:Array.isArray(row.ItemsDetail)?row.ItemsDetail:Array.isArray(row.items)&&row.items.some(item=>item&&typeof item==='object')?row.items:[];
+ const detailCost=detail.reduce((sum,item)=>sum+(Number(item?.cost??item?.hpp)||0)*(Number(item?.qty??item?.quantity)||0),0);
+ const normalizedCost=Number(row.cost??row.totalHpp??(Number.isFinite(profitValue)?amount-profitValue:detailCost))||0;
+ const normalizedProfit=Number.isFinite(profitValue)?profitValue:(detail.length?Math.round(amount-detailCost):0);
+ return {...row,transactionId:String(row.transactionId??row.id??''),timestamp:Number.isNaN(validDate.getTime())?String(dateValue||''):validDate.toISOString(),dateKey,reportDateKey:row.reportDateKey||dateKey,omzet:amount,gross:Number(row.gross??row.subtotal??(amount+discountValue))||0,subtotal:Number(row.subtotal??row.gross??(amount+discountValue))||0,cost:normalizedCost,totalHpp:Number(row.totalHpp??row.cost??normalizedCost)||0,profit:normalizedProfit,itemsDetail:detail,items:Number.isFinite(Number(row.items))?Number(row.items):detail.reduce((sum,item)=>sum+(Number(item?.qty??item?.quantity)||0),0),cashier:String(row.cashier??row.cashierName??row.kasir??''),cashierName:String(row.cashierName??row.cashier??row.kasir??''),customer:String(row.customer??row.customerName??''),customerName:String(row.customerName??row.customer??''),cashReceived:Number(row.cashReceived??row.paid??0)||0,paid:Number(row.paid??row.cashReceived??0)||0,shift:row.shift??row.reportShiftKey??''};
+}
 function unwrapTransactionRows(parsed){
- if(Array.isArray(parsed))return parsed;
- if(Array.isArray(parsed?.transactions))return parsed.transactions;
- if(Array.isArray(parsed?.data))return parsed.data;
+ if(Array.isArray(parsed))return parsed.map(normalizeTransactionKasirRow);
+ if(Array.isArray(parsed?.transactions))return parsed.transactions.map(normalizeTransactionKasirRow);
+ if(Array.isArray(parsed?.data))return parsed.data.map(normalizeTransactionKasirRow);
  return [];
 }
 function readTransactionKasirRows(){
@@ -6742,7 +6767,7 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
       if(!uid||!transaction||typeof transaction!=='object')throw new Error('Data transaksi atau UID akun tidak tersedia.');
       const id=String(transaction.id||transaction.IDTransaksi||'').trim();
       if(!id)throw new Error('ID transaksi tidak tersedia.');
-      const moneyFields=['omzet','gross','cost','discount','cashReceived','change','profit'];
+      const moneyFields=['omzet','total','gross','subtotal','cost','totalHpp','discount','cashReceived','paid','change','profit'];
       const firestoreTransaction={...transaction};
       moneyFields.forEach(field=>{if(firestoreTransaction[field]!==undefined&&firestoreTransaction[field]!==null)firestoreTransaction[field]=Math.round(Number(firestoreTransaction[field])||0);});
       await setDoc(doc(db,'Kasir',uid,'TransaksiKasir',uid,'Transaksi',id),{...firestoreTransaction,moneyUnit:'IDR',uid,updatedAt:serverTimestamp()},{merge:true});
@@ -6752,7 +6777,7 @@ document.addEventListener('freeze',preserveRekapinyuVisibleCache);
       if(mobileTransaksiKasirUnsubscribe)mobileTransaksiKasirUnsubscribe();
       if(!uid)return;
       mobileTransaksiKasirUnsubscribe=onSnapshot(collection(db,'Kasir',uid,'TransaksiKasir',uid,'Transaksi'),snapshot=>{
-        const rows=snapshot.docs.map(item=>({id:item.id,...(item.data()||{})})).sort((a,b)=>String(a.timestamp||'').localeCompare(String(b.timestamp||'')));
+        const rows=snapshot.docs.map(item=>normalizeTransactionKasirRow({id:item.id,...(item.data()||{})})).sort((a,b)=>String(a.timestamp||a.id||'').localeCompare(String(b.timestamp||b.id||'')));
         window.__rekapinyuTransaksiKasirFirestoreRows=rows;
         transactionKasirRowsCache=rows;
         try{localStorage.setItem('rekapinyu_transaksi_kasir_ringkasan_v1',JSON.stringify(rows))}catch{}
