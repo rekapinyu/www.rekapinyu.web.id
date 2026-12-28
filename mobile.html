@@ -5188,16 +5188,27 @@ function formatKasirReceiptText(data, items, storeSettings){
   `Tanggal: ${data.date||new Date().toLocaleString('id-ID')}`,
   line
  ].filter((value,index)=>index===0||String(value).trim()!=='');
+ const receiptWidth=32;
+ const qtyWidth=4;
+ const totalWidth=11;
+ const productWidth=receiptWidth-qtyWidth-totalWidth-2;
+ const productRow=(qty,name,total='')=>{
+  const qtyText=String(qty??'');
+  const nameText=String(name||'').replace(/\s+/g,' ').slice(0,productWidth);
+  const totalText=String(total||'').slice(-totalWidth);
+  return qtyText.padEnd(qtyWidth,' ')+' '+nameText.padEnd(productWidth,' ')+' '+totalText.padStart(totalWidth,' ');
+ };
+ lines.push(productRow('Qty','Produk','Total'),line);
  for(const item of (items||[])){
-  lines.push(String(item.name||'Produk'));
-  lines.push(`${Number(item.qty)||0} x ${rupiahLabel(item.price)} = ${rupiahLabel((Number(item.qty)||0)*(Number(item.price)||0))}`);
+  const qty=Number(item.qty)||0;
+  lines.push(productRow(qty,item.name||'Produk',rupiahLabel(qty*(Number(item.price)||0))));
  }
  lines.push(
   line,
-  `Total Belanja: ${rupiahLabel(data.total)}`,
-  `Uang diterima: ${rupiahLabel(data.received)}`,
-  `Diskon: ${rupiahLabel(data.discount)}`,
-  `Kembalian: ${rupiahLabel(data.change)}`,
+  `Total : ${rupiahLabel(data.total)}`,
+  `Uang Diterima : ${rupiahLabel(data.received)}`,
+  `Kembalian : ${rupiahLabel(data.change)}`,
+  `Diskon : ${rupiahLabel(data.discount)}`,
   line,
   String(settings.receiptFooter||'Terima kasih sudah berbelanja').trim(),
   '',
