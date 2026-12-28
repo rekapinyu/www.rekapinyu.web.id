@@ -9442,82 +9442,8 @@ window.__rekapinyuSaveSingleProdukKasirCatalog=async function(product,oldProduct
 };;
 
 
-/* Antrean sinkronisasi katalog: UI dan perubahan lokal berjalan lebih dahulu,
-   lalu Firestore menerima perubahan setelah 1 detik tanpa aktivitas simpan baru. */
-const rekapinyuPendingSingleProductWrites=new Map();
-let rekapinyuSingleProductWriteTimer=null;
-let rekapinyuSingleProductWriteInFlight=false;
-async function flushRekapinyuSingleProductWrites(){
-  rekapinyuSingleProductWriteTimer=null;
-  if(rekapinyuSingleProductWriteInFlight){rekapinyuSingleProductWriteTimer=setTimeout(flushRekapinyuSingleProductWrites,300);return;}
-  const activeUid=String(auth.currentUser?.uid||'').trim();
-  const entries=[...rekapinyuPendingSingleProductWrites.entries()].filter(([,job])=>job.ownerUid===activeUid);
-  if(!entries.length)return;
-  rekapinyuSingleProductWriteInFlight=true;
-  const jobs=entries.map(([,job])=>job);
-  try{
-    const results=await Promise.allSettled(jobs.map(job=>window.__rekapinyuSaveSingleProdukKasirCatalog(job.product,job.oldProduct)));
-    const failed=results.find(result=>result.status==='rejected');
-    if(failed)throw failed.reason||new Error('Sinkronisasi salah satu produk gagal.');
-    if(String(auth.currentUser?.uid||'').trim()!==activeUid)throw new Error('Akun berubah sebelum backup lokal diselesaikan. Antrean tetap disimpan untuk akun asal.');
-    const changedEntries=entries.filter(([key,job])=>rekapinyuPendingSingleProductWrites.get(key)!==job);
-    const changedDuringFlush=changedEntries.length>0;
-    const hasAdditionalPending=[...rekapinyuPendingSingleProductWrites.entries()].some(([key,job])=>job.ownerUid===activeUid&&!entries.some(([oldKey,oldJob])=>oldKey===key&&oldJob===job));
-    if(changedDuringFlush||hasAdditionalPending){
-      /* Jika edit baru masuk ketika write Firestore sedang berjalan, jadikan
-         versi yang baru saja berhasil ditulis sebagai oldProduct untuk antrean
-         berikutnya. Dengan begitu dokumen versi antara ikut dibersihkan dan
-         edit berulang tidak meninggalkan dokumen produk duplikat. */
-      const clonePersisted=value=>value?JSON.parse(JSON.stringify(value)):null;
-      for(const [key,persistedJob] of entries){
-        const newerJob=rekapinyuPendingSingleProductWrites.get(key);
-        if(newerJob&&newerJob!==persistedJob&&newerJob.ownerUid===activeUid){
-          newerJob.oldProduct=clonePersisted(persistedJob.product);
-        }
-      }
-      if(!rekapinyuSingleProductWriteTimer)rekapinyuSingleProductWriteTimer=setTimeout(flushRekapinyuSingleProductWrites,300);
-      return;
-    }
-    // JSON lokal adalah salinan. Perbarui setelah seluruh dokumen Firestore berhasil.
-    if(typeof window.__rekapinyuSyncProdukKasirJson!=='function')throw new Error('Fungsi backup JSON Produk Kasir belum siap.');
-    const localSaved=await window.__rekapinyuSyncProdukKasirJson(window.__rekapinyuProdukKasirData||[]);
-    if(localSaved!==true)throw new Error('Firestore berhasil, tetapi backup JSON lokal belum dapat diperbarui. Periksa folder Produk Kasir.');
-    if(String(auth.currentUser?.uid||'').trim()!==activeUid)throw new Error('Akun berubah sebelum pembersihan salinan lokal. Antrean tetap dipertahankan.');
-    for(const job of jobs){
-      if(job.oldProduct&&rekapinyuCatalogProductKey(job.oldProduct)!==rekapinyuCatalogProductKey(job.product)){
-        await window.__rekapinyuDeleteProdukKasirJson?.(job.oldProduct.name,job.oldProduct.unit||'Bungkus');
-      }
-    }
-    entries.forEach(([key,job])=>{if(rekapinyuPendingSingleProductWrites.get(key)===job)rekapinyuPendingSingleProductWrites.delete(key);});
-    window.dispatchEvent(new CustomEvent('rekapinyu-product-sync-complete',{detail:{count:jobs.length}}));
-  }catch(error){
-    const message=String(error?.message||'Periksa koneksi internet, folder Produk Kasir, dan Firestore Rules ProdukKasir.');
-    console.error('Sinkronisasi produk tertunda belum selesai; antrean dan data lokal dipertahankan:',error);
-    if(typeof window.notify==='function')window.notify('Sinkronisasi Produk Belum Selesai',message);
-    else window.dispatchEvent(new CustomEvent('rekapinyu-product-sync-error',{detail:{message}}));
-  }finally{
-    rekapinyuSingleProductWriteInFlight=false;
-  }
-}
-window.__rekapinyuScheduleSingleProdukKasirCatalogSave=function(product,oldProduct=null){
-  const rows=Array.isArray(product)?product:[product];
-  const ownerUid=String(auth.currentUser?.uid||'').trim();
-  if(!ownerUid)throw new Error('Akun Firebase belum siap. Silakan login kembali sebelum menyimpan produk.');
-  for(const row of rows){
-    if(!row||typeof row!=='object')continue;
-    const id=String(row.id??rekapinyuCatalogProductKey(row));
-    const key=ownerUid+'::'+id;
-    const previousPending=rekapinyuPendingSingleProductWrites.get(key);
-    const clone=value=>value?JSON.parse(JSON.stringify(value)):null;
-    rekapinyuPendingSingleProductWrites.set(key,{
-      ownerUid,product:clone(row),
-      oldProduct:previousPending?.oldProduct||clone(oldProduct)
-    });
-  }
-  if(rekapinyuSingleProductWriteTimer)clearTimeout(rekapinyuSingleProductWriteTimer);
-  rekapinyuSingleProductWriteTimer=setTimeout(flushRekapinyuSingleProductWrites,300);
-  return {queued:true,count:rows.length};
-};
+/* Sinkronisasi produk dilakukan langsung dan menunggu konfirmasi Firestore.
+   Tidak ada timer/debounce/antrean penjadwalan untuk stok Produk Kasir. */
 
 window.__rekapinyuDeleteProdukKasirCatalogItem=async function(product,stockType='Semuanya'){
   const owner=String(auth.currentUser?.uid||'').trim();
@@ -12257,27 +12183,26 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
         if(norm(item?.name)===canonicalNameKey)item.name=name;
       });
 
-      /* Tambah/ubah satu produk hanya menulis dokumen stok yang terkait,
-         bukan membaca dan menulis ulang seluruh katalog. */
+      /* Tulis langsung ke Firestore dan tunggu commit server untuk setiap varian
+         yang memang berubah. Tidak ada penjadwalan atau antrean tertunda. */
       if(typeof window.__rekapinyuSaveSingleProdukKasirCatalog!=='function')
         throw new Error('Fungsi penyimpanan produk tunggal Firestore tidak tersedia.');
       const changedRows=products.filter(item=>norm(item?.name)===canonicalNameKey);
-      if(typeof window.__rekapinyuScheduleSingleProdukKasirCatalogSave!=='function')
-        throw new Error('Antrean sinkronisasi produk Firestore belum siap.');
-      changedRows.forEach(item=>{
+      for(const item of changedRows){
         const previous=beforeProducts.find(old=>String(old.id)===String(item.id))||null;
-        window.__rekapinyuScheduleSingleProdukKasirCatalogSave(item,previous);
-      });
+        await window.__rekapinyuSaveSingleProdukKasirCatalog(item,previous);
+      }
       window.__rekapinyuProdukKasirData=products;
       window.__rekapinyuProdukKasirLoaded=true;
-      /* Salinan JSON lokal diperbarui oleh antrean setelah Firestore berhasil. */
+      let jsonCopySaved=false;
+      try{jsonCopySaved=await window.__rekapinyuSyncProdukKasirJson?.(products)===true;}
+      catch(jsonError){console.warn('Firestore berhasil diperbarui, tetapi salinan JSON lokal gagal:',jsonError);}
       try{window.__initKasirViews?.()}catch(_){}
 
-      /* Foto lama tidak dihapus sebelum sinkronisasi Firestore dan backup JSON selesai. */
-
+      /* Foto lama tidak dihapus sebelum Firestore selesai dikomit. */
       render();
       resetForm();
-      if(typeof showModal==='function')showModal('Berhasil',same?'Produk diperbarui. Sinkronisasi Firestore dijadwalkan otomatis.':'Produk ditambahkan. Sinkronisasi Firestore dijadwalkan otomatis.','fa-solid fa-circle-check text-emerald-600');
+      if(typeof showModal==='function')showModal('Berhasil',`Produk ${same?'diperbarui':'ditambahkan'} langsung ke Firestore.${jsonCopySaved?' Salinan JSON lokal juga diperbarui.':' Salinan JSON lokal belum diperbarui; data utama tetap aman di Firestore.'}`,'fa-solid fa-circle-check text-emerald-600');
     }catch(err){
       if(err?.localSaved===true){
         /* JSON lokal sudah berhasil ditulis. Jangan rollback produk/foto hanya
@@ -12439,25 +12364,29 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       products[i]=newProduct;
       if(typeof window.__rekapinyuSaveSingleProdukKasirCatalog!=='function')
         throw new Error('Fungsi penyimpanan produk tunggal Firestore tidak tersedia.');
-      if(typeof window.__rekapinyuScheduleSingleProdukKasirCatalogSave!=='function')
-        throw new Error('Antrean sinkronisasi produk Firestore belum siap.');
-      window.__rekapinyuScheduleSingleProdukKasirCatalogSave(newProduct,old);
+      /* Simpan perubahan stok/harga langsung dan tunggu Firestore mengonfirmasi commit. */
+      await window.__rekapinyuSaveSingleProdukKasirCatalog(newProduct,old);
       window.__rekapinyuProdukKasirData=products;
       window.__rekapinyuProdukKasirLoaded=true;
-      /* Backup JSON dan pembersihan file lama dilakukan oleh antrean setelah Firestore berhasil. */
-      /* Foto lama dipertahankan sebagai cadangan sampai sinkronisasi terverifikasi. */
-      closeEdit();render();try{window.__initKasirViews?.()}catch(_){}
-      if(typeof showModal==='function')showModal('Berhasil','Perubahan produk diterapkan. Sinkronisasi Firestore dijadwalkan otomatis.','fa-solid fa-circle-check text-emerald-600');
-    }catch(err){
-      if(err?.localSaved===true){
-        window.__rekapinyuProdukKasirData=products;
-        closeEdit();
-        render();
-        try{window.__initKasirViews?.()}catch(_){}
-        if(typeof showModal==='function')showModal('Perubahan Tersimpan di Perangkat','Perubahan produk sudah tersimpan di JSON lokal, tetapi sinkronisasi Firestore belum berhasil. Periksa Rules Firestore ProdukKasir, lalu simpan ulang setelah Rules diperbarui.','fa-solid fa-cloud-arrow-up text-amber-600');
-      }else if(typeof showModal==='function'){
-        showModal('Gagal Menyimpan Produk',err?.message||'Perubahan produk gagal disimpan.');
+      let jsonCopySaved=false;
+      try{jsonCopySaved=await window.__rekapinyuSyncProdukKasirJson?.(products)===true;}
+      catch(jsonError){console.warn('Firestore berhasil diperbarui, tetapi salinan JSON lokal gagal:',jsonError);}
+      if(String(old.name||'').trim().toLocaleLowerCase('id')!==String(newProduct.name||'').trim().toLocaleLowerCase('id')){
+        try{await window.__rekapinyuDeleteProdukKasirJson?.(old.name,old.unit||'Bungkus');}
+        catch(jsonError){console.warn('File JSON nama produk lama belum berhasil dibersihkan:',jsonError);}
       }
+      /* Foto lama dipertahankan; perubahan server telah selesai sebelum modal ditutup. */
+      closeEdit();render();try{window.__initKasirViews?.()}catch(_){}
+      if(typeof showModal==='function')showModal('Berhasil',`Perubahan produk langsung tersimpan ke Firestore.${jsonCopySaved?' Salinan JSON lokal diperbarui.':' Salinan JSON lokal belum diperbarui; data utama tetap aman di Firestore.'}`,'fa-solid fa-circle-check text-emerald-600');
+    }catch(err){
+      // Jika commit Firestore gagal, pulihkan nilai produk yang tampil agar
+      // UI tidak memberi kesan stok baru sudah tersimpan.
+      const currentIndex=products.findIndex(item=>String(item.id)===String(editingId));
+      if(currentIndex>=0)products[currentIndex]=old;
+      window.__rekapinyuProdukKasirData=products;
+      render();
+      try{window.__initKasirViews?.()}catch(_){}
+      if(typeof showModal==='function')showModal('Gagal Menyimpan Produk ke Firestore',err?.message||'Perubahan produk gagal dikomit ke Firestore. Periksa koneksi dan Rules ProdukKasir.','fa-solid fa-circle-xmark text-rose-600');
     }
   }
 
@@ -12636,17 +12565,17 @@ onAuthStateChanged(auth,async u=>{await authReadyPromise;await landingHandoffPro
       const nextProducts=[...merged.values()];
       if(typeof window.__rekapinyuSyncProdukKasirCatalogCollections!=='function')
         throw new Error('Fungsi sinkronisasi Firestore ProdukKasir belum tersedia.');
-      // Import adalah operasi massal: beri jeda 1 detik sebelum satu sinkronisasi batch katalog.
-      await new Promise(resolve=>setTimeout(resolve,1000));
+      // Import adalah operasi massal: commit batch katalog langsung ke Firestore.
       await window.__rekapinyuSyncProdukKasirCatalogCollections(nextProducts);
       products=nextProducts.map(normalizeProduct);
       window.__rekapinyuProdukKasirData=products;
       window.__rekapinyuProdukKasirLoaded=true;
       render();
       try{window.__initKasirViews?.()}catch(_){}
-      Promise.resolve().then(()=>syncProdukKasirJson(products)).catch(error=>console.warn('Salinan JSON lokal setelah import belum diperbarui:',error));
+      let jsonCopySaved=false;
+      try{jsonCopySaved=await syncProdukKasirJson(products)===true;}catch(error){console.warn('Firestore import berhasil, tetapi salinan JSON lokal belum diperbarui:',error)}
       const noBarcode=imported.filter(item=>item.barcodeStock===0&&/barcode/i.test(files.map(f=>f.name).join(' '))).length;
-      if(typeof showModal==='function')showModal('Import Berhasil',`${imported.length} data produk dari ${files.length} file berhasil diproses. Katalog dikirim ke Firestore ProdukKasir dan backup JSON lokal dijadwalkan setelah Firestore sukses.${noBarcode?' File Barcode yang kolom Barcode-nya kosong tetap diimpor sebagai produk, tetapi stok barcode tidak dapat dibuat tanpa kode barcode.':''}`);
+      if(typeof showModal==='function')showModal('Import Berhasil',`${imported.length} data produk dari ${files.length} file langsung disimpan ke Firestore ProdukKasir.${jsonCopySaved?' Salinan JSON lokal juga diperbarui.':' Salinan JSON lokal belum diperbarui; data utama tetap berada di Firestore.'}${noBarcode?' File Barcode yang kolom Barcode-nya kosong tetap diimpor sebagai produk, tetapi stok barcode tidak dapat dibuat tanpa kode barcode.':''}`);
     }catch(err){
       if(typeof showModal==='function')showModal('Import Gagal',err?.message||'File JSON produk gagal diimpor.');
     }finally{
