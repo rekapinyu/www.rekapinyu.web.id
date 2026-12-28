@@ -9205,7 +9205,6 @@ window.__rekapinyuSyncProdukKasirCatalogCollections=async function(rows,knownOwn
   ecerSnapshot.docs.forEach(item=>ensureServer(item.data()||{},item.id,'ecer'));
   barcodeSnapshot.docs.forEach(item=>ensureServer(item.data()||{},item.id,'barcode'));
   const realtimeByKey=new Map((Array.isArray(window.__rekapinyuProdukKasirFirestoreData)?window.__rekapinyuProdukKasirFirestoreData:[]).map(item=>[rekapinyuCatalogProductKey(item),item]));
-  await setDoc(doc(db,'Kasir',owner,'ProdukKasir',owner),{uid:owner,updatedAt:serverTimestamp()},{merge:true});
   const writes=[],removedBarcodeRefs=[],expectedManual=[],expectedEcer=[],expectedBarcode=[];
   const stockDecision=(label,incoming,livePresent,liveValue,serverPresent,serverValue,serverProductPresent,name)=>{
     if(!livePresent)return !serverProductPresent;
@@ -9303,6 +9302,9 @@ window.__rekapinyuSyncProdukKasirCatalogCollections=async function(rows,knownOwn
     }
   };
   verify(verifyManual,expectedManual,'Manual');verify(verifyEcer,expectedEcer,'Ecer');verify(verifyBarcode,expectedBarcode,'Barcode');
+  await setDoc(doc(db,'Kasir',owner,'ProdukKasir',owner),{
+    uid:owner,updatedAt:serverTimestamp(),stockSyncAt:serverTimestamp()
+  },{merge:true});
   return {success:true,count:writes.length,path:`Kasir/${owner}/ProdukKasir/${owner}`,verified:true};
 };;
 
@@ -9369,26 +9371,24 @@ window.__rekapinyuSaveSingleProdukKasirCatalog=async function(product,oldProduct
     if(code.includes('/'))throw new Error(`Barcode ${code} tidak valid karena mengandung karakter /.`);
     addRef(doc(db,...root,'StokBarcode',code));
   }
-  await setDoc(doc(db,'Kasir',owner,'ProdukKasir',owner),{uid:owner,updatedAt:serverTimestamp()},{merge:true});
   await runTransaction(db,async transaction=>{
     const refRows=[...refs.values()];
     const snapshots=await Promise.all(refRows.map(ref=>transaction.get(ref)));
     const byPath=new Map(refRows.map((ref,index)=>[ref.path,snapshots[index]]));
     const applyProductStock=(ref,payload,desired,previous,hasPrevious,label)=>{
       const snap=byPath.get(ref.path);
-      const current=snap?.exists()?toStock(snap.data()?.Stok):0;
-      if(!snap?.exists()){
-        if(hasPrevious&&previous>0)throw new Error(`Stok ${label} ${name} berubah di perangkat lain. Muat ulang produk sebelum mengedit stok.`);
-        payload.Stok=desired;
-      }else if(hasPrevious){
-        if(desired!==previous){
-          if(current===previous||current===desired)payload.Stok=desired;
-          else throw new Error(`Stok ${label} ${name} sudah diperbarui dari perangkat lain (${current}). Muat ulang sebelum mengubah stok.`);
-        }
-      }else{
-        const existingKey=rekapinyuCatalogDocumentKey(snap.data()||'',snap.id);
+      if(snap?.exists()){
+        const existingKey=rekapinyuCatalogDocumentKey(snap.data()||{},snap.id);
         if(existingKey&&existingKey!==key)throw new Error(`Data stok ${label} untuk ${name} sudah digunakan produk lain.`);
-        // Dokumen sudah ada tetapi tidak ada baseline lama: pertahankan stok cloud.
+        // Edit stok yang benar-benar diubah pengguna adalah nilai target.
+        // Bila stok tidak diubah (misalnya hanya edit harga), jangan menimpa
+        // pengurangan stok terbaru yang mungkin masuk dari transaksi perangkat lain.
+        if(hasPrevious&&desired!==previous)payload.Stok=desired;
+        // Tanpa baseline lama, pertahankan stok cloud yang sudah ada.
+      }else{
+        // Dokumen belum ada: buat nilai baru hanya untuk produk baru atau
+        // ketika pengguna memang mengubah nominal stok pada form edit.
+        if(!hasPrevious||desired!==previous)payload.Stok=desired;
       }
       transaction.set(ref,payload,{merge:true});
     };
@@ -9400,21 +9400,17 @@ window.__rekapinyuSaveSingleProdukKasirCatalog=async function(product,oldProduct
       const hasPrevious=sameProduct&&oldBarcodeMap.has(code);
       const previous=hasPrevious?oldBarcodeMap.get(code):0;
       if(!snap?.exists()){
-        if(hasPrevious&&previous>0)throw new Error(`Stok barcode ${code} baru saja habis/diperbarui dari perangkat lain. Muat ulang sebelum mengubah barcode.`);
-        payload.Stok=desired;
+        // Barcode yang sudah habis karena transaksi tetap tidak dibuat ulang
+        // ketika form edit tidak mengubah jumlahnya. Perubahan eksplisit dari
+        // pengguna boleh membuat kembali dokumen dengan jumlah yang diminta.
+        if(!hasPrevious||desired!==previous)payload.Stok=desired;
       }else{
         const existingData=snap.data()||{};
         const existingKey=rekapinyuCatalogDocumentKey(existingData,snap.id);
         if(existingKey&&existingKey!==key)throw new Error(`Barcode ${code} sudah digunakan produk lain.`);
-        const current=toStock(existingData.Stok);
-        if(hasPrevious){
-          if(desired!==previous){
-            if(current===previous||current===desired)payload.Stok=desired;
-            else throw new Error(`Stok barcode ${code} berubah dari perangkat lain. Muat ulang sebelum mengubah stok.`);
-          }
-        }else{
-          // Barcode sudah dibuat perangkat lain sejak katalog terakhir dibaca. Jangan timpa stoknya.
-        }
+        // Hanya tulis stok barcode jika pengguna mengubah jumlahnya. Jika tidak,
+        // pertahankan nilai Firestore terkini (termasuk hasil transaksi terbaru).
+        if(hasPrevious&&desired!==previous)payload.Stok=desired;
       }
       // Jangan membangkitkan kembali barcode yang sudah dihapus transaksi saat stoknya nol.
       if(snap?.exists()||!hasPrevious||desired!==previous)transaction.set(ref,payload,{merge:true});
@@ -9424,8 +9420,10 @@ window.__rekapinyuSaveSingleProdukKasirCatalog=async function(product,oldProduct
         if(newBarcodeMap.has(code))continue;
         const ref=doc(db,...root,'StokBarcode',code),snap=byPath.get(ref.path);
         if(!snap?.exists())continue;
-        const current=toStock(snap.data()?.Stok),previous=oldBarcodeMap.get(code)||0;
-        if(current!==previous)throw new Error(`Barcode ${code} stoknya berubah dari perangkat lain. Penghapusan dibatalkan agar stok terbaru tidak hilang.`);
+        const existingKey=rekapinyuCatalogDocumentKey(snap.data()||{},snap.id);
+        if(existingKey&&existingKey!==key)throw new Error(`Barcode ${code} sudah digunakan produk lain.`);
+        // Penghapusan kode barcode pada form edit adalah tindakan eksplisit.
+        // Hapus dokumen saat ini tanpa bergantung pada stok baseline lama.
         transaction.delete(ref);
       }
     }
