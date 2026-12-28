@@ -3571,15 +3571,26 @@ function selectedUnitFor(productKey,units,configuredUnit){
  return units.find(unit=>String(unit).trim().toLowerCase()===wanted)||'';
 }
 function filterMobileCashierProductCards(query){
- // Saat mengetik di Kasir, jangan panggil renderProducts(): innerHTML baru
- // akan membuang node foto dan membuat foto terlihat berkedip.
+ // Filter kartu yang sudah ada agar node foto tidak dibuat ulang saat mengetik.
  const host=document.getElementById('products');
  if(!host)return;
  const normalized=String(query??'').trim().toLocaleLowerCase('id-ID');
  const cards=host.querySelectorAll('[data-product-card]');
  cards.forEach(card=>{
   const name=String(card.dataset.productSearch||card.querySelector('.productname')?.textContent||'').toLocaleLowerCase('id-ID');
-  card.style.display=(!normalized||name.includes(normalized))?'':'none';
+  const visible=!normalized||name.includes(normalized);
+  if(visible){
+   // Hapus override filter agar display kartu mengikuti layout CSS semula.
+   card.style.removeProperty('display');
+   card.removeAttribute('hidden');
+   card.setAttribute('aria-hidden','false');
+  }else{
+   // CSS kartu mobile memakai display:flex !important; inline !important
+   // diperlukan agar kartu yang tidak cocok benar-benar tersembunyi.
+   card.style.setProperty('display','none','important');
+   card.setAttribute('hidden','');
+   card.setAttribute('aria-hidden','true');
+  }
  });
 }
 function renderProducts(){
