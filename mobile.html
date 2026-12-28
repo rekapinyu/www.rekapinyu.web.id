@@ -3570,6 +3570,18 @@ function selectedUnitFor(productKey,units,configuredUnit){
  const wanted=String(saved??configuredUnit??'').trim().toLowerCase();
  return units.find(unit=>String(unit).trim().toLowerCase()===wanted)||'';
 }
+function filterMobileCashierProductCards(query){
+ // Saat mengetik di Kasir, jangan panggil renderProducts(): innerHTML baru
+ // akan membuang node foto dan membuat foto terlihat berkedip.
+ const host=document.getElementById('products');
+ if(!host)return;
+ const normalized=String(query??'').trim().toLocaleLowerCase('id-ID');
+ const cards=host.querySelectorAll('[data-product-card]');
+ cards.forEach(card=>{
+  const name=String(card.dataset.productSearch||card.querySelector('.productname')?.textContent||'').toLocaleLowerCase('id-ID');
+  card.style.display=(!normalized||name.includes(normalized))?'':'none';
+ });
+}
 function renderProducts(){
  const isMobileView=window.matchMedia('(max-width: 1100px)').matches;
  const isInventoryMenu=currentMobileMenu==='produk'&&isMobileView;
@@ -3595,7 +3607,7 @@ function renderProducts(){
    const options=kasirUnitSelectOptions(group.unitEntries);
    const profit=Number(group.price||0)-Number(group.cost||0);
    const managementActions=`<div class="product-admin-actions"><button type="button" class="product-edit-btn" data-edit-product="${escapeHtml(group.id)}">Edit</button><button type="button" class="product-delete-btn" data-delete-product="${escapeHtml(group.id)}">Hapus</button></div>`;
-   return `<article class="product rekapinyu-grid-card" data-product-card="${escapeHtml(group.id)}">
+   return `<article class="product rekapinyu-grid-card" data-product-card="${escapeHtml(group.id)}" data-product-search="${escapeHtml(String(group.name||'').toLocaleLowerCase('id-ID'))}">
     <div class="rekapinyu-card-top"><div class="productpic">${productPhotoMarkup(photoProduct,group.name)}</div><div class="rekapinyu-card-title"><div class="productname" title="${escapeHtml(group.name)}">${escapeHtml(group.name)}</div><small>${escapeHtml(group.category||'')}</small></div></div>
     <label class="rekapinyu-unit-select"><span>SATUAN</span><select aria-label="Pilih satuan produk" data-product-unit="${escapeHtml(group.id)}">${options}</select></label>
     <div class="rekapinyu-stock-row"><div><span>MANUAL</span><b>${Math.floor(Number(group.stockManual)||0)}</b></div><div><span>BARCODE</span><b>${Math.floor(Number(group.stockBarcode)||0)}</b></div><div><span>ECER</span><b>${Math.floor(Number(group.stockEcer)||0)}</b></div></div>
@@ -3611,7 +3623,7 @@ function renderProducts(){
    const displayCost=Number(displayProduct?.cost)||0;
    const options=kasirUnitSelectOptions(group.unitEntries);
    const profit=displayPrice-displayCost;
-   return `<article class="product rekapinyu-grid-card" data-product-card="${escapeHtml(group.id)}">
+   return `<article class="product rekapinyu-grid-card" data-product-card="${escapeHtml(group.id)}" data-product-search="${escapeHtml(String(group.name||'').toLocaleLowerCase('id-ID'))}">
     <div class="rekapinyu-card-top"><div class="productpic">${productPhotoMarkup(photoProduct,group.name)}</div><div class="rekapinyu-card-title"><div class="productname" title="${escapeHtml(group.name)}">${escapeHtml(group.name)}</div><small>${escapeHtml(group.category||'')}</small></div></div>
     <label class="rekapinyu-unit-select"><span>SATUAN</span><select aria-label="Pilih satuan produk" data-product-unit="${escapeHtml(group.id)}">${options}</select></label>
     <div class="rekapinyu-stock-row"><div><span>MANUAL</span><b>${Math.floor(group.stockManual)}</b></div><div><span>BARCODE</span><b>${Math.floor(group.stockBarcode)}</b></div><div><span>ECER</span><b>${Math.floor(group.stockEcer)}</b></div></div>
@@ -3619,6 +3631,7 @@ function renderProducts(){
     <button class="add" data-add="${escapeHtml(group.id)}">＋ &nbsp;Tambah ke keranjang</button></article>`;
   }).join('');
  }
+ if(!isInventoryMenu)filterMobileCashierProductCards(document.getElementById('mobileSearch')?.value||document.getElementById('search')?.value||'');
  activateProductPhotoLoading(host);
  // Dropdown kartu hanya menampilkan PILIH; satuan transaksi dipilih di keranjang.
 
@@ -4482,7 +4495,7 @@ function renderCart(){
 }
 function toast(msg){let el=document.getElementById('toast');if(!el)return;if(el.parentElement!==document.body)document.body.appendChild(el);el.textContent=msg;el.classList.toggle('barcode-toast',/barcode|radar|pemindaian|scanner|scan/i.test(String(msg)));el.style.display='block';clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>{el.style.display='none';el.classList.remove('barcode-toast')},2200)}
 document.getElementById('search').addEventListener('input',renderProducts);
-document.getElementById('mobileSearch')?.addEventListener('input',e=>{const desktopSearch=document.getElementById('search');if(desktopSearch)desktopSearch.value=e.target.value;renderProducts()});
+document.getElementById('mobileSearch')?.addEventListener('input',e=>{const desktopSearch=document.getElementById('search');if(desktopSearch)desktopSearch.value=e.target.value;filterMobileCashierProductCards(e.target.value)});
 document.getElementById('productMenuSearch')?.addEventListener('input',renderProducts);
 document.getElementById('clear').onclick=()=>{
  if(mobileScannerActiveTabId&&mobileScannerActiveTabStatus==='proses'){toast('Tab masih dalam proses scan.');return;}
