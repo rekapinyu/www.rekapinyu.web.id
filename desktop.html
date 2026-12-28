@@ -1,8 +1,6 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%230f766e%27%2F%3E%3Cpath d=%27M18 34l10 10 20-24%27 fill=%27none%27 stroke=%27white%27 stroke-width=%278%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%2F%3E%3C%2Fsvg%3E" />
-<link rel="shortcut icon" href="data:image/svg+xml,%3Csvg xmlns=%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%230f766e%27%2F%3E%3Cpath d=%27M18 34l10 10 20-24%27 fill=%27none%27 stroke=%27white%27 stroke-width=%278%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%2F%3E%3C%2Fsvg%3E" />
 <meta charset="utf-8"/>
 <script id="rekapinyu-no-auto-folder-create">
 (function(){
@@ -14024,20 +14022,32 @@ async function initKasirViews(){
     out+=dateText+'\n';
     out+=separator;
 
-    // Rincian item dan kuantitas/harga.
+    // Isi produk: satu baris kolom Qty, Produk, dan Total.
+    const qtyWidth=4;
+    const totalWidth=Math.min(12,Math.max(9,Math.floor(receiptWidth*0.34)));
+    const productWidth=Math.max(6,receiptWidth-qtyWidth-totalWidth-2);
+    const productRow=(qty,name,total)=>{
+      const qtyText=String(qty??'');
+      const totalText=clean(total).slice(-totalWidth);
+      const nameText=clean(name).slice(0,productWidth);
+      return qtyText.padEnd(qtyWidth,' ')+' '+nameText.padEnd(productWidth,' ')+' '+totalText.padStart(totalWidth,' ')+'\n';
+    };
+    out+=productRow('Qty','Produk','Total');
+    out+=separator;
     cart.forEach(item=>{
-      const nameLines=wrap(item?.name||item?.nama||item?.productName||'Produk',receiptWidth);
-      nameLines.forEach(nameLine=>{out+=nameLine+'\n';});
       const qty=Number(item?.qty)||0;
       const price=Number(item?.price)||0;
-      out+=line(String(qty)+' x '+rupiah(price),rupiah(qty*price),receiptWidth);
+      const nameLines=wrap(item?.name||item?.nama||item?.productName||'Produk',productWidth);
+      nameLines.forEach((nameLine,index)=>{
+        out+=productRow(index===0?qty:'',nameLine,index===0?rupiah(qty*price):'');
+      });
     });
 
     out+=separator;
-    out+=line('Total Belanja',rupiah(calc.subtotal),receiptWidth);
-    out+=line('Uang diterima',rupiah(calc.paid),receiptWidth);
-    out+=line('Diskon',rupiah(calc.discount),receiptWidth);
+    out+=line('Total',rupiah(calc.subtotal),receiptWidth);
+    out+=line('Uang Diterima',rupiah(calc.paid),receiptWidth);
     out+=line('Kembalian',rupiah(calc.change),receiptWidth);
+    out+=line('Diskon',rupiah(calc.discount),receiptWidth);
     out+=separator;
 
     // Footer rata tengah, sama seperti preview.
@@ -14203,12 +14213,16 @@ async function initKasirViews(){
       <div style="border-top:1px dashed #111;margin:6px 0"></div>
       <div>${esc(getKasirReceiptDate())}</div>
       <div style="border-top:1px dashed #111;margin:6px 0"></div>
-      ${cart.map(x=>`<div style="margin-bottom:4px"><div>${esc(x.name)}</div><div class="r-row"><span>${Number(x.qty)||0} x ${rupiah(x.price)}</span><span>${rupiah((Number(x.qty)||0)*(Number(x.price)||0))}</span></div></div>`).join('')}
+      <div class="kasir-receipt-product-table" style="font-family:monospace;font-size:11px">
+        <div style="display:grid;grid-template-columns:3ch minmax(0,1fr) auto;gap:4px;font-weight:700"><span>Qty</span><span>Produk</span><span>Total</span></div>
+        <div style="border-top:1px dashed #111;margin:3px 0"></div>
+        ${cart.map(x=>`<div style="display:grid;grid-template-columns:3ch minmax(0,1fr) auto;gap:4px"><span>${Number(x.qty)||0}</span><span style="overflow-wrap:anywhere">${esc(x.name)}</span><span>${rupiah((Number(x.qty)||0)*(Number(x.price)||0))}</span></div>`).join('')}
+      </div>
       <div style="border-top:1px dashed #111;margin:6px 0"></div>
-      <div class="r-row"><span>Total Belanja</span><strong>${rupiah(calc.subtotal)}</strong></div>
-      <div class="r-row"><span>Uang diterima</span><span>${rupiah(calc.paid)}</span></div>
-      <div class="r-row"><span>Diskon</span><span>${rupiah(calc.discount)}</span></div>
+      <div class="r-row"><span>Total</span><strong>${rupiah(calc.subtotal)}</strong></div>
+      <div class="r-row"><span>Uang Diterima</span><span>${rupiah(calc.paid)}</span></div>
       <div class="r-row"><span>Kembalian</span><strong>${rupiah(calc.change)}</strong></div>
+      <div class="r-row"><span>Diskon</span><span>${rupiah(calc.discount)}</span></div>
       <div style="border-top:1px dashed #111;margin:6px 0"></div>
       <div style="text-align:center">${esc(info.footer||'Keterangan')}</div>`;
   }
