@@ -9138,6 +9138,25 @@ function rekapinyuCatalogDocumentKey(data,fallbackId=''){
   return decode(data?.ProdukKey)||decode(fallbackId)||rekapinyuCatalogProductKey(data);
 }
 window.rekapinyuCatalogDocumentKey=rekapinyuCatalogDocumentKey;
+/* Identitas kepemilikan stok tidak boleh bergantung pada satuan.
+   Satu produk dapat memiliki satuan Barcode, Manual, dan Ecer yang berbeda. */
+function rekapinyuCatalogStockDocBelongsToProduct(data,documentId,expectedProductId,expectedKey,expectedName){
+  const normalize=value=>String(value||'').normalize('NFKC').trim().replace(/\s+/g,' ').toLocaleLowerCase('id-ID');
+  const documentProductId=String(data?.ProductId||data?.productId||'').trim();
+  const productId=String(expectedProductId||'').trim();
+  if(documentProductId&&productId&&documentProductId===productId)return true;
+  const documentName=normalize(data?.NamaProduk||data?.name||data?.namaProduk);
+  const productName=normalize(expectedName);
+  if(documentName&&productName&&documentName===productName)return true;
+  const documentKey=rekapinyuCatalogDocumentKey(data||{},documentId);
+  return !!documentKey&&!!expectedKey&&documentKey===expectedKey;
+}
+function rekapinyuCatalogBarcodeConflictMessage(code,data,attemptedName){
+  const ownerName=String(data?.NamaProduk||data?.name||'').trim();
+  const ownerId=String(data?.ProductId||data?.productId||'').trim();
+  const owner=ownerName?`produk \"${ownerName}\"`:ownerId?`ProductId ${ownerId}`:'produk lain yang belum memiliki identitas nama';
+  return `Barcode ${code} sudah tercatat pada ${owner}, bukan pada produk \"${attemptedName}\". Periksa data barcode di Firestore sebelum memakai kode ini.`;
+}
 async function rekapinyuCommitCatalogOperations(operations){
   const unique=new Map();
   (Array.isArray(operations)?operations:[]).forEach(item=>{if(item?.ref?.path)unique.set(item.ref.path,item)});
@@ -9197,7 +9216,7 @@ window.__rekapinyuSyncProdukKasirCatalogCollections=async function(rows,knownOwn
     if(kind==='ecer'){row.hasEcer=true;row.ecerStock=Math.max(0,Math.floor(Number(data?.Stok)||0));}
     if(kind==='barcode'){
       const code=String(data?.Barcode||id||'').trim();
-      if(code){const entry={code,stock:Math.max(0,Math.floor(Number(data?.Stok)||0)),key};row.barcodeStocks.push(entry);serverBarcodeByCode.set(code,entry);}
+      if(code){const entry={code,stock:Math.max(0,Math.floor(Number(data?.Stok)||0)),key,productId:String(data?.ProductId||data?.productId||''),name:String(data?.NamaProduk||data?.name||''),data};row.barcodeStocks.push(entry);serverBarcodeByCode.set(code,entry);}
     }
     return row;
   };
@@ -9259,16 +9278,16 @@ window.__rekapinyuSyncProdukKasirCatalogCollections=async function(rows,knownOwn
       const liveHas=liveBarcodeMap.has(code),liveStock=liveBarcodeMap.get(code)||0,serverCode=serverBarcodeByCode.get(code);
       const payload=sourceMeta('barcode');payload.Barcode=code;
       let writeStock=false,skipDocument=false;
+      if(serverCode&&!rekapinyuCatalogStockDocBelongsToProduct(serverCode.data,code,product.ProductId||product.productId||product.id,key,name))throw new Error(rekapinyuCatalogBarcodeConflictMessage(code,serverCode.data,name));
       if(liveHas){
         if(row.stock!==liveStock){
-          if(serverCode&&serverCode.key===key&&serverCode.stock===liveStock)writeStock=true;
+          if(serverCode&&serverCode.stock===liveStock)writeStock=true;
           else if(!serverCode&&liveStock===0)writeStock=true;
-          else if(serverCode&&serverCode.key===key&&serverCode.stock===row.stock)writeStock=false;
+          else if(serverCode&&serverCode.stock===row.stock)writeStock=false;
           else throw new Error(`Stok barcode ${code} berubah dari perangkat lain. Muat ulang sebelum mengubah stok.`);
         }else if(!serverCode)skipDocument=true;
       }else if(serverCode){
-        if(serverCode.key!==key)throw new Error(`Barcode ${code} sudah digunakan produk lain.`);
-        skipDocument=true; // Barcode baru dari perangkat lain belum masuk snapshot lokal.
+        skipDocument=true; // Barcode ini sudah tercatat untuk produk yang sama.
       }else{
         writeStock=true; // Barcode baru pada produk yang sudah tampil.
       }
@@ -9280,7 +9299,7 @@ window.__rekapinyuSyncProdukKasirCatalogCollections=async function(rows,knownOwn
       if(activeCodes.has(code))continue;
       const current=serverBarcodeByCode.get(code);
       if(!current)continue;
-      if(current.key!==key||current.stock!==previousStock)throw new Error(`Barcode ${code} berubah di perangkat lain. Penghapusan stok dibatalkan agar data terbaru tidak hilang.`);
+      if(!rekapinyuCatalogStockDocBelongsToProduct(current.data,code,product.ProductId||product.productId||product.id,key,name)||current.stock!==previousStock)throw new Error(`Barcode ${code} berubah di perangkat lain. Penghapusan stok dibatalkan agar data terbaru tidak hilang.`);
       removedBarcodeRefs.push(doc(db,...catalogRoot,'StokBarcode',code));
     }
   }
@@ -9321,7 +9340,8 @@ window.__rekapinyuSaveSingleProdukKasirCatalog=async function(product,oldProduct
   const category=String(product.category||product.KategoriProduk||'Lainnya');
   const root=['Kasir',owner,'ProdukKasir',owner];
   const oldKey=oldProduct?rekapinyuCatalogProductKey(oldProduct):'';
-  const sameProduct=!!oldProduct&&oldKey===key;
+  const oldStableProductId=String(oldProduct?.ProductId||oldProduct?.productId||oldProduct?.id||'').trim();
+  const sameProduct=!!oldProduct&&((!!oldStableProductId&&oldStableProductId===stableProductId)||oldKey===key);
   const toStock=value=>Math.max(0,Math.floor(Number(value)||0));
   const oldManual=toStock(oldProduct?.manualStock??oldProduct?.stockManual??oldProduct?.stokManual??oldProduct?.StokManual);
   const oldEcer=toStock(oldProduct?.ecerStock??oldProduct?.stockEcer??oldProduct?.stokEcer??oldProduct?.pcsStock??oldProduct?.StokEcer);
@@ -9378,8 +9398,7 @@ window.__rekapinyuSaveSingleProdukKasirCatalog=async function(product,oldProduct
     const applyProductStock=(ref,payload,desired,previous,hasPrevious,label)=>{
       const snap=byPath.get(ref.path);
       if(snap?.exists()){
-        const existingKey=rekapinyuCatalogDocumentKey(snap.data()||{},snap.id);
-        if(existingKey&&existingKey!==key)throw new Error(`Data stok ${label} untuk ${name} sudah digunakan produk lain.`);
+        if(!rekapinyuCatalogStockDocBelongsToProduct(snap.data()||{},snap.id,stableProductId,key,name))throw new Error(`Data stok ${label} untuk ${name} sudah digunakan produk lain.`);
         // Edit stok yang benar-benar diubah pengguna adalah nilai target.
         // Bila stok tidak diubah (misalnya hanya edit harga), jangan menimpa
         // pengurangan stok terbaru yang mungkin masuk dari transaksi perangkat lain.
@@ -9406,8 +9425,7 @@ window.__rekapinyuSaveSingleProdukKasirCatalog=async function(product,oldProduct
         if(!hasPrevious||desired!==previous)payload.Stok=desired;
       }else{
         const existingData=snap.data()||{};
-        const existingKey=rekapinyuCatalogDocumentKey(existingData,snap.id);
-        if(existingKey&&existingKey!==key)throw new Error(`Barcode ${code} sudah digunakan produk lain.`);
+        if(!rekapinyuCatalogStockDocBelongsToProduct(existingData,snap.id,stableProductId,key,name))throw new Error(rekapinyuCatalogBarcodeConflictMessage(code,existingData,name));
         // Hanya tulis stok barcode jika pengguna mengubah jumlahnya. Jika tidak,
         // pertahankan nilai Firestore terkini (termasuk hasil transaksi terbaru).
         if(hasPrevious&&desired!==previous)payload.Stok=desired;
@@ -9420,8 +9438,7 @@ window.__rekapinyuSaveSingleProdukKasirCatalog=async function(product,oldProduct
         if(newBarcodeMap.has(code))continue;
         const ref=doc(db,...root,'StokBarcode',code),snap=byPath.get(ref.path);
         if(!snap?.exists())continue;
-        const existingKey=rekapinyuCatalogDocumentKey(snap.data()||{},snap.id);
-        if(existingKey&&existingKey!==key)throw new Error(`Barcode ${code} sudah digunakan produk lain.`);
+        if(!rekapinyuCatalogStockDocBelongsToProduct(snap.data()||{},snap.id,stableProductId,key,name))throw new Error(rekapinyuCatalogBarcodeConflictMessage(code,snap.data()||{},name));
         // Penghapusan kode barcode pada form edit adalah tindakan eksplisit.
         // Hapus dokumen saat ini tanpa bergantung pada stok baseline lama.
         transaction.delete(ref);
