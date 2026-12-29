@@ -3501,7 +3501,7 @@ function kasirManualEcerUnitEntries(productOrEntries){
 }
 function kasirUnitSelectOptions(product,selectedValue=''){
  const entries=kasirManualEcerUnitEntries(product);
- return `<option value=""${selectedValue?'':' selected'}>PILIH</option>${entries.map(entry=>{const value=kasirUnitOptionValue(entry),label=entry.source==='ecer'?'Pcs':entry.unit;return `<option value="${escapeHtml(value)}"${value===selectedValue?' selected':''}>${escapeHtml(label)}</option>`;}).join('')}`;
+ return `<option value=""${selectedValue?'':' selected'}>PILIH</option>${entries.map(entry=>{const value=kasirUnitOptionValue(entry);return `<option value="${escapeHtml(value)}"${value===selectedValue?' selected':''}>${escapeHtml(entry.unit)}</option>`;}).join('')}`;
 }
 function kasirProductUnitList(product){return [...new Set(kasirProductUnitEntries(product).map(entry=>entry.unit))];}
 function kasirUnitOptionValue(entry){return `${entry.source}::${entry.unit}`;}
