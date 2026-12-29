@@ -4512,7 +4512,7 @@ function renderCart(){
   const photo=photoSrc?`<img src="${escapeHtml(photoSrc)}" alt="${escapeHtml(product.name)}" decoding="async">`:photoFile?`<span class="product-placeholder-icon" data-cart-photo-file="${escapeHtml(photoFile)}" data-photo-alt="${escapeHtml(product.name)}" aria-hidden="true">▣</span>`:`<span class="product-placeholder-icon" aria-hidden="true">▣</span>`;
   // Barcode tetap dipakai untuk identifikasi dan pengurangan stok, tetapi kode
   // barcode tidak ditampilkan pada keterangan item keranjang.
-  const unitLabel=String(source==='ecer'?'Pcs':(meta.unitLabel||(source==='barcode'?'BARCODE':source==='pending'?'PILIH SATUAN':product.manualUnit||product.unit||product.desc||'MANUAL'))).toUpperCase();
+  const unitLabel=String(meta.unitLabel||(source==='barcode'?'BARCODE':source==='pending'?'PILIH SATUAN':source==='ecer'?'ECER':product.manualUnit||product.unit||product.desc||'MANUAL')).toUpperCase();
   const group=meta.groupId?kasirProductGroups.get(String(meta.groupId)):null;
   const unitEntries=cartUnitOptionsForProduct(group?.unitEntries||product);
   const selectedCartUnit=source==='pending'?'':kasirUnitOptionValue({source,unit:String(meta.unitLabel||'')});
