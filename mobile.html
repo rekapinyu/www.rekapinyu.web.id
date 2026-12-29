@@ -3503,9 +3503,9 @@ function kasirManualEcerUnitEntries(productOrEntries){
  const entries=sourceEntries.filter(entry=>entry.source==='manual'||entry.source==='ecer');
  return entries.filter((entry,index,list)=>list.findIndex(item=>item.source===entry.source&&item.unit.toLocaleLowerCase('id-ID')===entry.unit.toLocaleLowerCase('id-ID'))===index);
 }
-function kasirUnitSelectOptions(product,selectedValue=''){
+function kasirUnitSelectOptions(product,selectedValue='',showEcerAsPcs=false){
  const entries=kasirManualEcerUnitEntries(product);
- return `<option value=""${selectedValue?'':' selected'}>PILIH</option>${entries.map(entry=>{const value=kasirUnitOptionValue(entry);return `<option value="${escapeHtml(value)}"${value===selectedValue?' selected':''}>${escapeHtml(entry.unit)}</option>`;}).join('')}`;
+ return `<option value=""${selectedValue?'':' selected'}>PILIH</option>${entries.map(entry=>{const value=kasirUnitOptionValue(entry),label=showEcerAsPcs&&entry.source==='ecer'?'Pcs':entry.unit;return `<option value="${escapeHtml(value)}"${value===selectedValue?' selected':''}>${escapeHtml(label)}</option>`;}).join('')}`;
 }
 function kasirProductUnitList(product){return [...new Set(kasirProductUnitEntries(product).map(entry=>entry.unit))];}
 function kasirUnitOptionValue(entry){return `${entry.source}::${entry.unit}`;}
@@ -4516,11 +4516,11 @@ function renderCart(){
   const photo=photoSrc?`<img src="${escapeHtml(photoSrc)}" alt="${escapeHtml(product.name)}" decoding="async">`:photoFile?`<span class="product-placeholder-icon" data-cart-photo-file="${escapeHtml(photoFile)}" data-photo-alt="${escapeHtml(product.name)}" aria-hidden="true">▣</span>`:`<span class="product-placeholder-icon" aria-hidden="true">▣</span>`;
   // Barcode tetap dipakai untuk identifikasi dan pengurangan stok, tetapi kode
   // barcode tidak ditampilkan pada keterangan item keranjang.
-  const unitLabel=String(meta.unitLabel||(source==='barcode'?'BARCODE':source==='pending'?'PILIH SATUAN':source==='ecer'?'ECER':product.manualUnit||product.unit||product.desc||'MANUAL')).toUpperCase();
+  const unitLabel=String(source==='ecer'?'Pcs':(meta.unitLabel||(source==='barcode'?'BARCODE':source==='pending'?'PILIH SATUAN':product.manualUnit||product.unit||product.desc||'MANUAL'))).toUpperCase();
   const group=meta.groupId?kasirProductGroups.get(String(meta.groupId)):null;
   const unitEntries=cartUnitOptionsForProduct(group?.unitEntries||product);
   const selectedCartUnit=source==='pending'?'':kasirUnitOptionValue({source,unit:String(meta.unitLabel||'')});
-  const unitSelect=`<label class="cart-unit-choice" style="display:flex;align-items:center;gap:10px;margin:8px 0;width:100%;font-size:12px;font-weight:700"><span>SATUAN</span><select data-cart-unit="${escapeHtml(key)}" style="flex:1;min-width:0;min-height:40px;padding:8px 12px;border:1px solid #d7dee8;border-radius:10px;background:#fff;color:#263445;font:inherit">${kasirUnitSelectOptions(unitEntries,selectedCartUnit)}</select></label>`;
+  const unitSelect=`<label class="cart-unit-choice" style="display:flex;align-items:center;gap:10px;margin:8px 0;width:100%;font-size:12px;font-weight:700"><span>SATUAN</span><select data-cart-unit="${escapeHtml(key)}" style="flex:1;min-width:0;min-height:40px;padding:8px 12px;border:1px solid #d7dee8;border-radius:10px;background:#fff;color:#263445;font:inherit">${kasirUnitSelectOptions(unitEntries,selectedCartUnit,true)}</select></label>`;
   const plusButton=source==='barcode'||source==='pending'?'':'<button type="button" data-plus="'+escapeHtml(key)+'" aria-label="Tambah '+escapeHtml(product.name)+'">+</button>';
   if(compactDrawer){
    const unitPrice=getCartLineUnitPriceUi(key);
