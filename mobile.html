@@ -4320,14 +4320,16 @@ function addPendingCartLine(productId){
 }
 function cartUnitOptionsForProduct(productOrEntries){
  const entries=Array.isArray(productOrEntries)?productOrEntries:kasirProductUnitEntries(productOrEntries);
- return entries.filter(entry=>entry.source==='manual'||entry.source==='ecer');
+ // Di pilihan satuan keranjang, stok Ecer ditampilkan sebagai Pcs.
+ // Identitas source tetap 'ecer' agar harga dan pengurangan stok tidak berubah.
+ return entries.filter(entry=>entry.source==='manual'||entry.source==='ecer').map(entry=>entry.source==='ecer'?{...entry,unit:'Pcs'}:entry);
 }
 function selectCartUnit(key,value){
  const meta=getCartLineMeta(key),selection=parseKasirUnitOption(value),source=selection.source;
  if(!['manual','ecer'].includes(source)){toast('Pilih satuan Manual atau Ecer');return;}
  const product=(meta.groupId?resolveKasirVariant(meta.groupId,value,source):null)||findProductById(meta.productId??key);
  if(!product){toast('Varian produk untuk satuan tersebut tidak ditemukan');return;}
- const entry=cartUnitOptionsForProduct(product).find(item=>item.source===source&&item.unit.toLocaleLowerCase('id-ID')===selection.unit.toLocaleLowerCase('id-ID'));
+ const entry=cartUnitOptionsForProduct(product).find(item=>item.source===source&&(source==='ecer'||item.unit.toLocaleLowerCase('id-ID')===selection.unit.toLocaleLowerCase('id-ID')));
  if(!entry){toast('Satuan tersebut tidak tersedia untuk produk ini');return;}
  const qty=Math.max(1,Math.floor(Number(cart.get(key))||1)),newKey=getCartLineKey(product.id,source);
  const currentSource=String(meta.source||'pending');
@@ -4512,10 +4514,10 @@ function renderCart(){
   const photo=photoSrc?`<img src="${escapeHtml(photoSrc)}" alt="${escapeHtml(product.name)}" decoding="async">`:photoFile?`<span class="product-placeholder-icon" data-cart-photo-file="${escapeHtml(photoFile)}" data-photo-alt="${escapeHtml(product.name)}" aria-hidden="true">▣</span>`:`<span class="product-placeholder-icon" aria-hidden="true">▣</span>`;
   // Barcode tetap dipakai untuk identifikasi dan pengurangan stok, tetapi kode
   // barcode tidak ditampilkan pada keterangan item keranjang.
-  const unitLabel=String(meta.unitLabel||(source==='barcode'?'BARCODE':source==='pending'?'PILIH SATUAN':source==='ecer'?'ECER':product.manualUnit||product.unit||product.desc||'MANUAL')).toUpperCase();
+  const unitLabel=String(source==='ecer'?'Pcs':(meta.unitLabel||(source==='barcode'?'BARCODE':source==='pending'?'PILIH SATUAN':product.manualUnit||product.unit||product.desc||'MANUAL'))).toUpperCase();
   const group=meta.groupId?kasirProductGroups.get(String(meta.groupId)):null;
   const unitEntries=cartUnitOptionsForProduct(group?.unitEntries||product);
-  const selectedCartUnit=source==='pending'?'':kasirUnitOptionValue({source,unit:String(meta.unitLabel||'')});
+  const selectedCartUnit=source==='pending'?'':kasirUnitOptionValue({source,unit:source==='ecer'?'Pcs':String(meta.unitLabel||'')});
   const unitSelect=`<label class="cart-unit-choice" style="display:flex;align-items:center;gap:10px;margin:8px 0;width:100%;font-size:12px;font-weight:700"><span>SATUAN</span><select data-cart-unit="${escapeHtml(key)}" style="flex:1;min-width:0;min-height:40px;padding:8px 12px;border:1px solid #d7dee8;border-radius:10px;background:#fff;color:#263445;font:inherit">${kasirUnitSelectOptions(unitEntries,selectedCartUnit)}</select></label>`;
   const plusButton=source==='barcode'||source==='pending'?'':'<button type="button" data-plus="'+escapeHtml(key)+'" aria-label="Tambah '+escapeHtml(product.name)+'">+</button>';
   if(compactDrawer){
