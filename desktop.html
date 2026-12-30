@@ -4702,18 +4702,18 @@ bind();
 <!-- PATCH: FILE MANAGER FOLDER TARGET, hanya area Atur Folder -->
 <div id="rk-folder-manager" class="rk-folder-manager" hidden>
   <div class="rk-folder-dialog">
-    <div class="rk-folder-head"><div><strong>Atur Folder</strong><span>Folder toko → Produk Kasir / Transaksi Kasir / Input Data / Kasbon / Pengeluaran</span></div><button type="button" id="rk-folder-close" aria-label="Tutup"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="rk-folder-head"><div><strong>Atur Folder</strong><span>Folder pilihan untuk foto produk, foto profil, foto sampul, dan file backup ZIP</span></div><button type="button" id="rk-folder-close" aria-label="Tutup"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="rk-folder-toolbar"><button type="button" id="rk-folder-open-doc"><i class="fa-solid fa-folder-open"></i> Buka Dokumen</button><span id="rk-folder-current">Belum ada folder Dokumen yang dibuka</span></div>
-    <div id="rk-folder-tree" class="rk-folder-tree"><div class="rk-folder-empty"><i class="fa-solid fa-folder-tree"></i><span>Pilih folder toko. Aplikasi membuat subfolder Produk Kasir, Transaksi Kasir, Input Data, Kasbon, dan Pengeluaran. Transaksi Kasir tetap disimpan ke Firestore.</span></div></div>
+    <div id="rk-folder-tree" class="rk-folder-tree"><div class="rk-folder-empty"><i class="fa-solid fa-folder-tree"></i><span>Pilih folder utama. Aplikasi membaca foto produk, foto profil, dan foto sampul langsung dari folder ini. Data produk dan transaksi tetap disimpan di Firestore.</span></div></div>
   </div>
 </div>
 <!-- VIEW PRODUK KASIR -->
 <section class="hidden pk3-view" id="view-produk-kasir">
 <div class="pk3-form-card">
 <div class="pk3-heading">
-<div><h3>Produk Kasir</h3><p>Semua data produk tersimpan di perangkat ini.</p></div>
+<div><h3>Produk Kasir</h3><p>Data produk dibaca dari Firestore. Foto dibaca dari folder yang dipilih.</p></div>
 <div class="pk3-heading-actions">
-<button type="button" class="pk3-folder-pick" id="pk3-folder-pick" title="Buat Folder" aria-pressed="false"><i class="fa-solid fa-folder-open" aria-hidden="true"></i><span>Buat Folder</span></button>
+<button type="button" class="pk3-folder-pick" id="pk3-folder-pick" title="Pilih Folder" aria-pressed="false"><i class="fa-solid fa-folder-open" aria-hidden="true"></i><span>Pilih Folder</span></button>
 <span id="pk3-count">0 produk</span>
 </div>
 </div>
@@ -6176,7 +6176,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       <article class="pv-card"><div class="pv-card-head"><span>Produk Terjual Cepat</span><i class="fa-solid fa-bolt"></i></div><div class="pv-card-body" id="pv-fast"><p class="pv-empty">Belum ada data penjualan.</p></div></article>
       <article class="pv-card"><div class="pv-card-head"><span>Produk Banyak Terjual</span><i class="fa-solid fa-boxes-stacked"></i></div><div class="pv-card-body" id="pv-quantity"><p class="pv-empty">Belum ada data penjualan.</p></div></article>
     </div>
-    <p class="pv-source-note" id="pv-source-note">Data diambil dari file transaksi kasir pada folder yang dipilih di Produk Kasir.</p>
+    <p class="pv-source-note" id="pv-source-note">Data penjualan diambil langsung dari Firestore TransaksiKasir.</p>
   </div>
 </section>
 <section class="hidden space-y-4 w-full" id="view-history">
@@ -7065,7 +7065,7 @@ if (!saved) return;
 closeEditModal();
 showModal(
 "Berhasil Disimpan",
-"Hari, tanggal, bulan, dan tahun History berhasil disimpan ke file InputData di folder Rekap."
+"Hari, tanggal, bulan, dan tahun History berhasil disimpan ke Firestore."
 );
 } finally {
 saveBtn.dataset.saving = '0';
@@ -7104,10 +7104,10 @@ try {
 const saved = await syncEditedHistoryItemToJson(item, oldInfo);
 if (!saved) return false;
 
-/* Hanya setelah file JSON berhasil ditulis, baca ulang sumbernya. */
+/* Setelah perubahan berhasil disimpan, muat ulang data dari Firestore. */
 const reloaded = await window.__rekapinyuLoadLocalRekap?.();
 if (reloaded === false) {
-throw new Error('File berhasil ditulis, tetapi folder Rekap gagal dibaca ulang.');
+throw new Error('Data berhasil dikirim, tetapi Firestore gagal dimuat ulang.');
 }
 
 return true;
@@ -7115,7 +7115,7 @@ return true;
 console.warn('Rekapinyu: penyimpanan Edit History gagal.', err);
 showModal(
 "Gagal Disimpan",
-err?.message || "Perubahan History gagal disimpan ke file JSON.",
+err?.message || "Perubahan History gagal disimpan ke Firestore.",
 "fa-solid fa-circle-xmark text-rose-600"
 );
 return false;
@@ -7159,7 +7159,7 @@ nominal: nominal
 pengeluaranData.unshift(newItem);
 if (currentSessionUser && currentSessionUser.phone) {
 const saved = await window.__rekapinyuSaveLocalRekap?.();
-if(saved!==true){ pengeluaranData=pengeluaranData.filter(x=>x.id!==newItem.id); showModal('Gagal Disimpan','Data Pengeluaran tidak berhasil ditulis ke subfolder Pengeluaran. Periksa folder pilihan dan izin akses.','fa-solid fa-circle-xmark text-rose-600'); return; }
+if(saved!==true){ pengeluaranData=pengeluaranData.filter(x=>x.id!==newItem.id); showModal('Gagal Disimpan','Data Pengeluaran tidak berhasil disimpan ke Firestore. Periksa koneksi dan izin akun.','fa-solid fa-circle-xmark text-rose-600'); return; }
 }
 
 document.getElementById('pengeluaran-form').reset();
@@ -7213,7 +7213,7 @@ kasbonData.unshift(newGroup);
 
 if (currentSessionUser && currentSessionUser.phone) {
 const saved = await window.__rekapinyuSaveLocalRekap?.();
-if(saved!==true){ showModal('Gagal Disimpan','Data Kasbon tidak berhasil ditulis ke subfolder Kasbon. Periksa folder pilihan dan izin akses.','fa-solid fa-circle-xmark text-rose-600'); return; }
+if(saved!==true){ showModal('Gagal Disimpan','Data Kasbon tidak berhasil disimpan ke Firestore. Periksa koneksi dan izin akun.','fa-solid fa-circle-xmark text-rose-600'); return; }
 }
 
 document.getElementById('kasbon-form').reset();
@@ -7229,7 +7229,7 @@ if(item) {
 item.isLunas = !item.isLunas;
 if (currentSessionUser && currentSessionUser.phone) {
 const saved = await window.__rekapinyuSaveLocalRekap?.();
-if(saved!==true){ item.isLunas=!item.isLunas; showModal('Gagal Disimpan','Perubahan Kasbon gagal disimpan ke subfolder Kasbon.','fa-solid fa-circle-xmark text-rose-600'); return; }
+if(saved!==true){ item.isLunas=!item.isLunas; showModal('Gagal Disimpan','Perubahan Kasbon gagal disimpan ke Firestore.','fa-solid fa-circle-xmark text-rose-600'); return; }
 }
 renderKasbonGrid();
 }
@@ -7541,7 +7541,7 @@ inputDataSaved=await window.__rekapinyuSaveInputDataFast?.(newEntry);
 }
 if(!inputDataSaved){
 historyData.shift();
-showModal("Gagal Disimpan", "Folder Data/Rekap belum tersedia atau file InputData tidak dapat disimpan.", "fa-solid fa-circle-xmark text-rose-600");
+showModal("Gagal Disimpan", "Data Input Data gagal disimpan ke Firestore. Periksa koneksi dan izin akun.", "fa-solid fa-circle-xmark text-rose-600");
 return;
 }
 
@@ -7613,10 +7613,8 @@ yearSelect.value = currentSelectedYear;
 
 /* =========================================================
          * HISTORY — SATU IMPLEMENTASI FINAL SUMBER DATA
-         * - Data lokal dari folder pilihan Menu Produk Kasir -> Rekap adalah utama.
-         * - Selama file JSON harian masih ada, Firestore tidak menggantikannya.
-         * - Jika file lokal sudah tidak ada, Firestore menjadi fallback.
-         * - Tidak ada penggabungan/duplikasi berdasarkan ID antar-file lokal.
+         * - Firestore Rekap/{UID}.InputData menjadi sumber utama data History.
+         * - History, Pengeluaran, dan Kasbon disimpan ke Firestore tanpa file JSON operasional.
          * ========================================================= */
 /*
          * HISTORY SORT DESKTOP — harus berada pada scope script utama.
@@ -7975,7 +7973,7 @@ const safe = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;
                             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-100 pb-4">
                                 <div>
                                     <h3 class="font-bold text-slate-800 text-base">Rekap ${group.month || ''} ${group.year || ''}</h3>
-                                    <p class="text-xs text-slate-400 mt-0.5">Rekap realtime dari data History JSON di folder target</p>
+                                    <p class="text-xs text-slate-400 mt-0.5">Rekap realtime dari data History Firestore</p>
                                 </div>
                                 <button onclick="openPdfModal('', '${String(group.month || '').replace(/'/g, "\'")}', '${String(group.year || '').replace(/'/g, "\'")}')" class="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl transition shadow-md flex items-center gap-2 cursor-pointer">
                                     <i class="fa-solid fa-file-pdf"></i> View di PDF
@@ -8455,501 +8453,68 @@ return xlsxLoading;
 window.__rekapinyuEnsureXLSX=ensureXLSX;
 })();
 </script>
-<!-- REKAPINYU: DATA OPERASIONAL JSON — INPUT DATA + PENGELUARAN + KASBON -->
+<!-- REKAPINYU: DATA OPERASIONAL — FIRESTORE ONLY -->
 <script id="rekapinyu-local-rekap-json">
 (function(){
 'use strict';
-
-const MONTHS=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-const DAYS=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
-let writeChain=Promise.resolve();
 let loaded=false;
-
-const pad=n=>String(n).padStart(2,'0');
-
-function dateInfoFromParts(day,date,month,year){
-const y=Number(year);
-const d=Number(date);
-const mIndex=Number.isFinite(Number(month)) ? Number(month) : MONTHS.indexOf(String(month||''));
-const safeMonth=Math.max(0,Math.min(11,Number.isFinite(mIndex)?mIndex:0));
-const dateObj=new Date(y,safeMonth,d>0?d:1);
-return {
-day:String(day||DAYS[dateObj.getDay()]),
-date:d>0?d:dateObj.getDate(),
-monthIndex:safeMonth,
-month:String(month&&typeof month==='string'?month:MONTHS[safeMonth]),
-year:Number.isFinite(y)?y:dateObj.getFullYear(),
-dateKey:`${Number.isFinite(y)?y:dateObj.getFullYear()}-${pad(safeMonth+1)}-${pad(d>0?d:dateObj.getDate())}`
-};
+const rows=value=>Array.isArray(value)?value:(value&&typeof value==='object'?Object.values(value):[]);
+const sortNewest=(a,b)=>Number(b?.timestamp||b?.id||0)-Number(a?.timestamp||a?.id||0);
+function applyFirestoreData(){
+  const cloud=window.__rekapinyuFirestoreRekap||window.__rekapinyuLocalRekapData||{};
+  historyData=rows(cloud.InputData).filter(item=>item&&typeof item==='object'&&!Array.isArray(item)).map(item=>({...item,__historySource:'firestore'})).sort(sortNewest);
+  pengeluaranData=rows(cloud.Pengeluaran).filter(item=>item&&typeof item==='object'&&!Array.isArray(item)).sort(sortNewest);
+  kasbonData=rows(cloud.Kasbon).filter(item=>item&&typeof item==='object'&&!Array.isArray(item)).sort(sortNewest);
+  window.__rekapinyuLocalHistoryFileKeys=new Set();
+  window.__rekapinyuHasLocalHistoryFiles=false;
+  window.__rekapinyuLocalRekapData={
+    NamaToko:String(cloud.NamaToko||currentSessionUser?.shopName||''),
+    NomorHp:String(cloud.NomorHp||currentSessionUser?.phone||''),
+    InputData:historyData,
+    Pengeluaran:pengeluaranData,
+    Kasbon:kasbonData
+  };
+  window.__rekapinyuDataLaporanBulanan=typeof window.__rekapinyuBuildLaporanBulanan==='function'
+    ?window.__rekapinyuBuildLaporanBulanan(historyData):[];
+  loaded=true;
+  try{populateHistoryFilters?.();renderHistory?.();renderReport?.();}catch(_){}
+  try{populatePengeluaranFilters?.();renderPengeluaranGrid?.();renderKasbonGrid?.();}catch(_){}
+  try{syncBackupFromHistory?.();populateBackupFilters?.();renderBackupGrid?.();renderMobileAdminSummary?.();}catch(_){}
+  return true;
 }
-
-function periodInfo(date=new Date()){
-const d=new Date(date);
-return {
-day:DAYS[d.getDay()],
-date:d.getDate(),
-monthIndex:d.getMonth(),
-month:MONTHS[d.getMonth()],
-year:d.getFullYear(),
-dateKey:`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`
-};
-}
-
-function fileName(info){
-return `InputData_${info.day}_${info.date}_${info.month}_${info.year}.json`;
-}
-
-function itemDateInfo(item){
-if(!item || typeof item!=='object')return periodInfo();
-if(item.dateKey){
-const parts=String(item.dateKey).split('-');
-if(parts.length===3)return dateInfoFromParts(item.day,parts[2],parts[1]-1,parts[0]);
-}
-
-/* Input Data menggunakan tanggal manual sebagai tanggal transaksi.
-       Jangan memakai id/timestamp (yang hanya menjadi ID/waktu penyimpanan),
-       karena itu akan mengembalikan data ke tanggal hari ini. */
-const explicitDate=Number(item.date);
-const explicitYear=Number(item.year);
-const explicitMonth=Number.isFinite(Number(item.monthIndex))
-? Number(item.monthIndex)
-: (item.month ?? item.bulan);
-if(Number.isInteger(explicitDate) && explicitDate>=1 &&
-Number.isInteger(explicitYear) && explicitYear>=1 &&
-explicitMonth!==undefined && explicitMonth!==null && String(explicitMonth)!==''){
-return dateInfoFromParts(item.day,explicitDate,explicitMonth,explicitYear);
-}
-
-if(item.timestamp || item.id){
-const ts=Number(item.timestamp||item.id);
-if(Number.isFinite(ts)&&ts>100000000000)return periodInfo(new Date(ts));
-}
-return periodInfo();
-}
-
-function normalizeLoadedArray(value){
-return Array.isArray(value)?value:[];
-}
-
-
-/* HISTORY ONLY: baca file InputData_hari_Tanggal_Bulan_Tahun.json
-     dari folder yang sudah dipilih di Menu Produk Kasir. Jika folder pilihan
-     memiliki subfolder Rekap yang sudah ada, gunakan subfolder tersebut
-     (struktur Data/Rekap); jika tidak, baca langsung folder pilihan. Tidak
-     membuat folder baru dan tidak meminta folder lain. */
-async function getHistoryTargetDir(){
-try{
-/* Gunakan resolver folder resmi yang sama dengan menu lain.
-         Resolver ini hanya membuka subfolder yang sudah ada (create:false). */
-if(typeof window.__rekapinyuGetDataSubdirectory==='function'){
-const inputDir=await window.__rekapinyuGetDataSubdirectory('Input Data');
-if(inputDir)return inputDir;
-}
-/* Fallback kompatibilitas untuk sesi/folder yang sudah tersimpan versi lama. */
-if(typeof window.__rekapinyuGetProdukKasirSelectedFolder==='function'){
-const selectedRoot=await window.__rekapinyuGetProdukKasirSelectedFolder();
-if(selectedRoot)return await selectedRoot.getDirectoryHandle('Input Data',{create:false});
-}
-return null;
-}catch(_){
-return null;
-}
-}
-
-async function readJsonHandle(handle){
-if(!handle || typeof handle.getFile!=='function')throw new Error('Handle file JSON lokal tidak valid.');
-const file=await handle.getFile();
-const text=await file.text();
-if(!String(text||'').trim())return {};
-return JSON.parse(text);
-}
-
-function mergeUnique(target,items){
-const map=new Map();
-normalizeLoadedArray(target).forEach(x=>{
-const id=String(x?.id??'');
-if(id)map.set(id,x);
-});
-normalizeLoadedArray(items).forEach(x=>{
-const id=String(x?.id??'');
-const key=id||JSON.stringify(x);
-if(!map.has(key))map.set(key,x);
-});
-return Array.from(map.values());
-}
-
-function sortNewest(a,b){
-return Number(b?.timestamp||b?.id||0)-Number(a?.timestamp||a?.id||0);
-}
-
-/* HISTORY / KASBON / PENGELUARAN — membaca langsung seluruh JSON yang SUDAH ADA di Data/Rekap.
-     Tidak membuat folder/file baru dan tetap membaca subfolder secara rekursif. */
-async function listRekapFiles(dir){
-const files=[];
-async function walk(currentDir,pathPrefix=''){
-for await(const [entryName,entry] of currentDir.entries()){
-const entryPath=pathPrefix?`${pathPrefix}/${entryName}`:String(entryName);
-if(entry?.kind==='directory'){await walk(entry,entryPath);continue;}
-if(entry?.kind!=='file')continue;
-if(!/\.json$/i.test(String(entryName)))continue;
-files.push({name:String(entryName),path:entryPath,handle:entry});
-}
-}
-await walk(dir);
-return files;
-}
-
-function fileInfoFromData(data,name){
-const fileNameText=String(name||'');
-const inputMatch=fileNameText.match(/^InputData_(.+?)_(\d{1,2})_(.+?)_(\d{4})\.json$/i);
-if(inputMatch)return dateInfoFromParts(inputMatch[1],Number(inputMatch[2]),inputMatch[3],Number(inputMatch[4]));
-const y=Number(data?.Tahun),d=Number(data?.Tanggal),m=String(data?.Bulan||'');
-if(Number.isFinite(y)&&d>0&&MONTHS.includes(m))return dateInfoFromParts(data?.Rekap_hari,d,m,y);
-const match=fileNameText.match(/^PengeluaranKasbon_(.+?)_(\d{1,2})_(.+?)_(\d{4})\.json$/i);
-return match?dateInfoFromParts(match[1],Number(match[2]),match[3],Number(match[4])):null;
-}
-
 async function load(){
-/* =========================================================
-     * HISTORY + DATA OPERASIONAL
-     * Input Data membaca subfolder Input Data.
-     * Kasbon dan Pengeluaran masing-masing membaca subfoldernya sendiri.
-     * ========================================================= */
-const historyDir=await getHistoryTargetDir();
-const pengeluaranDir=await window.__rekapinyuGetDataSubdirectory?.('Pengeluaran');
-const kasbonDir=await window.__rekapinyuGetDataSubdirectory?.('Kasbon');
-
-/* ---------------------------------------------------------
-     * HISTORY: SATU BLOK PEMBACAAN LOKAL
-     * --------------------------------------------------------- */
-window.__rekapinyuLocalHistoryFileKeys=new Set();
-window.__rekapinyuHasLocalHistoryFiles=false;
-const localHistoryRows=[];
-
-if(historyDir){
-try{
-const historyFiles=await listRekapFiles(historyDir);
-const toHistoryRows=value=>Array.isArray(value)
-?value
-:(value&&typeof value==='object'?[value]:[]);
-
-for(const entry of historyFiles){
-try{
-const name=String(entry?.name||'');
-/* Baca file JSON hasil Input Data di subfolder Input Data.
-               Nama file InputData_ tetap didukung, tetapi file JSON dengan
-               nama lain juga dibaca bila memiliki properti InputData. */
-const data=await readJsonHandle(entry.handle);
-if(!data || typeof data!=='object' || Array.isArray(data)){
-throw new Error('Struktur file JSON History tidak valid.');
+  if(!window.__rekapinyuFirestoreRekap && !window.__rekapinyuLocalRekapData)return false;
+  return applyFirestoreData();
 }
-const isNamedInputFile=/^InputData_.+\.json$/i.test(name);
-const inputRows=Array.isArray(data?.InputData)
-?data.InputData
-:(Array.isArray(data?.inputData)?data.inputData:null);
-if(!isNamedInputFile&&!inputRows)continue;
-/* File harus berisi record agar dianggap sebagai sumber lokal yang valid. */
-const fileInfo=fileInfoFromData(data,name);
-if(fileInfo?.dateKey){
-window.__rekapinyuLocalHistoryFileKeys.add(String(fileInfo.dateKey).toLowerCase());
-}
-
-const rows=toHistoryRows(inputRows);
-rows.forEach((item,index)=>{
-if(!item||typeof item!=='object')return;
-const aligned={...item};
-const info=fileInfo||itemDateInfo(item);
-if(info){
-aligned.day=info.day;
-aligned.date=info.date;
-aligned.monthIndex=info.monthIndex;
-aligned.month=info.month;
-aligned.year=info.year;
-aligned.__localFileDateKey=String(info.dateKey||'').toLowerCase();
-}
-aligned.__localFileName=name;
-aligned.__localFilePath=String(entry?.path||name);
-aligned.__localFileIndex=index;
-localHistoryRows.push(aligned);
-
-const rowKey=historyDateKey(aligned);
-if(rowKey)window.__rekapinyuLocalHistoryFileKeys.add(rowKey);
-});
-}catch(err){
-console.warn('Rekapinyu: file History JSON dilewati karena JSON tidak valid.',entry?.name,err);
-}
-}
-}catch(err){
-console.warn('Rekapinyu: folder Rekap target History tidak dapat dibaca.',err);
-}
-}
-
-/* Impor awal: JSON lama di subfolder Input Data ditambahkan ke Firestore.
-       Setelah proses ini, History tetap membaca Firestore sebagai sumber utama. */
-window.__rekapinyuHasLocalHistoryFiles = localHistoryRows.length > 0;
-const cloudDoc=window.__rekapinyuFirestoreRekap||window.__rekapinyuLocalRekapData||{};
-const cloudRows=Array.isArray(cloudDoc.InputData)?cloudDoc.InputData:[];
-const rowKey=item=>{
-const id=String(item?.id??item?.ID??'').trim();
-if(id)return 'id:'+id;
-return 'row:'+[
-item?.day??item?.Hari??'',item?.date??item?.Tanggal??'',item?.month??item?.Bulan??'',item?.year??item?.Tahun??'',
-item?.time??item?.Waktu??'',item?.income??item?.Pendapatan??'',item?.expense??item?.['Total Belanja']??'',item?.cashout??item?.Pengeluaran??''
-].map(value=>String(value??'').trim().toLowerCase()).join('|');
-};
-const mergedRows=[...cloudRows.filter(item=>item&&typeof item==='object'&&!Array.isArray(item))];
-const knownKeys=new Set(mergedRows.map(rowKey));
-for(const localItem of localHistoryRows){
-const key=rowKey(localItem);
-if(!knownKeys.has(key)){mergedRows.push({...localItem});knownKeys.add(key);}
-}
-historyData=mergedRows.map(item=>({...item,__historySource:'firestore'})).sort(sortNewest);
-if(localHistoryRows.length && typeof window.__rekapinyuSaveRekapCloud==='function'){
-try{
-const importedPayload={NamaToko:String(currentSessionUser?.shopName||cloudDoc.NamaToko||''),NomorHp:String(currentSessionUser?.phone||cloudDoc.NomorHp||''),InputData:mergedRows,Pengeluaran:Array.isArray(cloudDoc.Pengeluaran)?cloudDoc.Pengeluaran:[],Kasbon:Array.isArray(cloudDoc.Kasbon)?cloudDoc.Kasbon:[]};
-const imported=await window.__rekapinyuSaveRekapCloud(importedPayload);
-if(imported===false)console.warn('Rekapinyu: impor JSON Input Data tertunda karena Firestore belum siap.');
-}catch(error){console.warn('Rekapinyu: impor JSON Input Data ke Firestore gagal:',error);}
-}
-
-/* ---------------------------------------------------------
-     * DATA OPERASIONAL LAIN — LOGIKA LAMA DIPERTAHANKAN
-     * --------------------------------------------------------- */
-const pengeluaranMap=new Map();
-const kasbonMap=new Map();
-
-const addUnique=(map,item)=>{
-if(!item||typeof item!=='object')return;
-const id=String(item.id??'').trim();
-const key=id||JSON.stringify(item);
-if(!map.has(key))map.set(key,item);
-};
-
-for(const [dir,field,map] of [[pengeluaranDir,'Pengeluaran',pengeluaranMap],[kasbonDir,'Kasbon',kasbonMap]]){
-if(!dir)continue;
-try{
-const files=await listRekapFiles(dir);
-for(const entry of files){
-try{
-const data=await readJsonHandle(entry.handle);
-normalizeLoadedArray(data[field]).forEach(item=>addUnique(map,item));
-}catch(err){
-console.warn(`Rekapinyu: file JSON ${field} dilewati karena JSON tidak valid.`,entry.name,err);
-}
-}
-}catch(err){console.warn(`Rekapinyu: subfolder ${field} tidak dapat dibaca.`,err);}
-}
-
-const operationalCloudDoc=window.__rekapinyuFirestoreRekap||window.__rekapinyuLocalRekapData||{};
-pengeluaranData=normalizeLoadedArray(operationalCloudDoc.Pengeluaran).sort(sortNewest);
-kasbonData=normalizeLoadedArray(operationalCloudDoc.Kasbon).sort(sortNewest);
-
-syncBackupFromHistory();
-window.__rekapinyuDataLaporanBulanan=
-typeof window.__rekapinyuBuildLaporanBulanan==='function'
-?window.__rekapinyuBuildLaporanBulanan(historyData):[];
-
-loaded=true;
-try{
-populateHistoryFilters?.();
-renderHistory?.();
-renderReport?.();
-populatePengeluaranFilters?.();
-renderPengeluaranGrid?.();
-renderKasbonGrid?.();
-populateBackupFilters?.();
-renderBackupGrid?.();
-renderMobileAdminSummary?.();
-}catch(_){}
-return true;
-}
-
-function groupByDate(list){
-const groups=new Map();
-normalizeLoadedArray(list).forEach(item=>{
-const info=itemDateInfo(item);
-if(!groups.has(info.dateKey))groups.set(info.dateKey,{info,items:[]});
-groups.get(info.dateKey).items.push(item);
-});
-return groups;
-}
-
-function makePayload(info,history,pengeluaran,kasbon){
-return {
-Rekap_hari:info.day,
-Tanggal:info.date,
-Bulan:info.month,
-Tahun:info.year,
-InputData:history,
-Pengeluaran:pengeluaran,
-Kasbon:kasbon
-};
-}
-
-async function writeJson(handle,payload){
-const writer=await handle.createWritable();
-try{await writer.write(JSON.stringify(payload,null,2));}
-finally{await writer.close();}
-}
-
-/* SIMPAN CEPAT KHUSUS FORM INPUT DATA.
-     Hanya membuka dan memperbarui satu file JSON sesuai tanggal input.
-     Tidak memindai seluruh folder dan tidak menunggu sinkronisasi cloud. */
-let inputDataWriteChain=Promise.resolve();
-async function saveInputDataFast(entry){
-if(!entry || typeof entry!=='object')return false;
-const task=inputDataWriteChain.then(async()=>{
-const dir=await getHistoryTargetDir();
-if(!dir)throw new Error('Subfolder Input Data tidak tersedia atau belum diberi izin akses.');
-const info=itemDateInfo(entry);
-const targetName=fileName(info);
-let handle=null;
-let payload={
-Rekap_hari:info.day,
-Tanggal:info.date,
-Bulan:info.month,
-Tahun:info.year,
-InputData:[]
-};
-// Tidak membaca file JSON lama. Gunakan data yang sudah berada di memori
-// dari listener Firestore agar file lokal (bila masih ditulis) tidak menjadi sumber data.
-handle=await dir.getFileHandle(targetName,{create:true});
-payload.InputData=normalizeLoadedArray(historyData);
-const rows=mergeUnique(payload.InputData,[entry]);
-payload.InputData=rows;
-if(!handle)handle=await dir.getFileHandle(targetName,{create:true});
-await writeJson(handle,payload);
-
-window.__rekapinyuDataLaporanBulanan=
-typeof window.__rekapinyuBuildLaporanBulanan==='function'
-?window.__rekapinyuBuildLaporanBulanan(Array.isArray(historyData)?historyData:[]):[];
-
-const cloudPayload={
-NamaToko:String(currentSessionUser?.shopName||''),
-NomorHp:String(currentSessionUser?.phone||''),
-InputData:Array.isArray(historyData)?historyData:[],
-Pengeluaran:Array.isArray(pengeluaranData)?pengeluaranData:[],
-Kasbon:Array.isArray(kasbonData)?kasbonData:[]
-};
-window.__rekapinyuLocalRekapData=cloudPayload;
-try{
-const cloudSave=window.__rekapinyuSaveRekapCloud;
-if(typeof cloudSave==='function'){
-const cloudResult=await cloudSave(cloudPayload);
-if(cloudResult===false)throw new Error('Firestore belum siap menerima data Input Data.');
-}else{
-throw new Error('Fungsi penyimpanan Firestore Rekap belum tersedia.');
-}
-}catch(err){
-console.warn('Rekapinyu: sinkronisasi cloud Input Data gagal.',err);
-}
-return true;
-});
-inputDataWriteChain=task.catch(()=>false);
-return task;
-}
-
 async function save(){
-/* SIMPAN OTOMATIS DATA SIDEBAR KE SUBFOLDER MASING-MASING.
-       Folder harus sudah dibuat saat pemilihan folder toko; file JSON harian
-       dibuat atau diperbarui otomatis ketika data menu berubah. */
-const pengeluaranDir=await window.__rekapinyuGetDataSubdirectory?.('Pengeluaran');
-const kasbonDir=await window.__rekapinyuGetDataSubdirectory?.('Kasbon');
-const rekapCloudPayload={
-NamaToko:String(currentSessionUser?.shopName||""),
-NomorHp:String(currentSessionUser?.phone||""),
-InputData:Array.isArray(historyData)?historyData:[],
-Pengeluaran:Array.isArray(pengeluaranData)?pengeluaranData:[],
-Kasbon:Array.isArray(kasbonData)?kasbonData:[]
-};
-window.__rekapinyuLocalRekapData=rekapCloudPayload;
-writeChain=writeChain.then(async()=>{
-try{await window.__rekapinyuSaveRekapCloud?.(rekapCloudPayload)}catch(err){console.warn('Rekapinyu: sinkronisasi Rekap ke Firestore gagal.',err)}
-/* INPUT DATA: wajib memakai folder yang dipilih di Produk Kasir.
-         Jangan menganggap berhasil jika folder target tidak tersedia, karena
-         itu membuat formulir tampak tersimpan padahal file JSON tidak ditulis. */
-const dir=await getHistoryTargetDir();
-if(!dir)throw new Error('Subfolder Input Data tidak tersedia atau belum diberi izin akses.');
-
-const existing=await listRekapFiles(dir);
-const existingByKey=new Map();
-for(const entry of existing){
-try{
-const data=await readJsonHandle(entry.handle);
-const info=fileInfoFromData(data,entry.name);
-if(info)existingByKey.set(info.dateKey,{...entry,info});
-}catch(_){}
+  const payload={
+    NamaToko:String(currentSessionUser?.shopName||window.__rekapinyuFirestoreRekap?.NamaToko||''),
+    NomorHp:String(currentSessionUser?.phone||window.__rekapinyuFirestoreRekap?.NomorHp||''),
+    InputData:rows(historyData),
+    Pengeluaran:rows(pengeluaranData),
+    Kasbon:rows(kasbonData)
+  };
+  const cloudSave=window.__rekapinyuSaveRekapCloud;
+  if(typeof cloudSave!=='function')return false;
+  try{
+    const result=await cloudSave(payload);
+    if(result===false)return false;
+    window.__rekapinyuLocalRekapData=payload;
+    window.__rekapinyuFirestoreRekap={...payload};
+    window.__rekapinyuDataLaporanBulanan=typeof window.__rekapinyuBuildLaporanBulanan==='function'
+      ?window.__rekapinyuBuildLaporanBulanan(payload.InputData):[];
+    loaded=true;
+    return true;
+  }catch(error){console.warn('Rekapinyu: penyimpanan data operasional ke Firestore gagal.',error);return false;}
 }
-
-const historyGroups=groupByDate(historyData);
-if(!historyGroups.size && Array.isArray(historyData) && historyData.length){
-throw new Error('Data Input Data ada, tetapi tidak dapat dikelompokkan berdasarkan tanggal.');
+async function saveInputDataFast(entry){
+  if(!entry||typeof entry!=='object')return false;
+  const id=String(entry.id??'').trim();
+  const index=historyData.findIndex(item=>String(item?.id??'').trim()===id&&id);
+  if(index>=0)historyData[index]={...historyData[index],...entry};
+  else if(!historyData.some(item=>JSON.stringify(item)===JSON.stringify(entry)))historyData.unshift(entry);
+  return await save();
 }
-const expenseGroups=groupByDate(pengeluaranData);
-const kasbonGroups=groupByDate(kasbonData);
-
-/* INPUT DATA: gunakan/BUAT file harian di subfolder Input Data yang SUDAH ADA.
-         Folder dibuat otomatis saat pemilihan folder toko. File JSON harian dibuat
-         di subfolder Input Data ketika ada input baru. */
-const historyDates=[...historyGroups.keys()];
-for(const key of historyDates){
-const info=historyGroups.get(key)?.info;
-if(!info)continue;
-const targetName=fileName(info);
-const existingInputEntry=existing.find(entry=>String(entry.name).toLowerCase()===targetName.toLowerCase());
-const payload=makePayload(
-info,
-historyGroups.get(key)?.items||[],
-[],
-[]
-);
-if(existingInputEntry){
-await writeJson(existingInputEntry.handle,payload);
-}else{
-const handle=await dir.getFileHandle(targetName,{create:true});
-await writeJson(handle,payload);
-}
-}
-
-/* KASBON / PENGELUARAN: masing-masing ditulis ke subfolder tersendiri. */
-const writeSeparateDailyFiles = async (targetDir, groups, prefix, field) => {
-if(!targetDir)throw new Error(`Subfolder ${field} belum tersedia atau belum diberi izin akses.`);
-const targetEntries=await listRekapFiles(targetDir);
-for (const {info, items} of groups.values()) {
-const targetName = `${prefix}_${info.day}_${info.date}_${info.month}_${info.year}.json`;
-const payload = {
-Rekap_hari: info.day,
-Tanggal: info.date,
-Bulan: info.month,
-Tahun: info.year,
-[field]: items
-};
-let handle = null;
-for (const entry of targetEntries) {
-if (String(entry.name).toLowerCase() === targetName.toLowerCase()) {
-handle = entry.handle;
-break;
-}
-}
-if (!handle) handle = await targetDir.getFileHandle(targetName, {create:true});
-await writeJson(handle, payload);
-}
-};
-
-await writeSeparateDailyFiles(pengeluaranDir, expenseGroups, 'Pengeluaran', 'Pengeluaran');
-await writeSeparateDailyFiles(kasbonDir, kasbonGroups, 'Kasbon', 'Kasbon');
-
-window.__rekapinyuDataLaporanBulanan=
-typeof window.__rekapinyuBuildLaporanBulanan==='function'
-?window.__rekapinyuBuildLaporanBulanan(Array.isArray(historyData)?historyData:[]):[];
-return true;
-}).catch(err=>{
-console.warn('Rekapinyu: pembaruan JSON operasional gagal.',err);
-return false;
-});
-return writeChain;
-}
-
 window.__rekapinyuLoadLocalRekap=load;
 window.__rekapinyuSaveLocalRekap=save;
 window.__rekapinyuSaveInputDataFast=saveInputDataFast;
@@ -8958,26 +8523,8 @@ window.__rekapinyuSaveHistoryCloud=save;
 window.__rekapinyuSavePengeluaranCloud=save;
 window.__rekapinyuSaveKasbonCloud=save;
 window.__rekapinyuSaveBackupCloud=async()=>true;
-
-setTimeout(()=>{
-try{if(window.__rekapinyuDashboardSession?.read?.())load().catch(()=>{});}catch(_){}
-},0);
-
-/* Jika aplikasi kembali aktif setelah file JSON diubah dari luar aplikasi,
-     History membaca ulang folder target ketika tab History sedang terbuka. */
-let historyFolderRefreshBusy=false;
-async function refreshHistoryFromTarget(){
-if(historyFolderRefreshBusy)return;
-const view=document.getElementById('view-history');
-if(!view || view.classList.contains('hidden'))return;
-historyFolderRefreshBusy=true;
-try{await load();}finally{historyFolderRefreshBusy=false;}
-}
-window.addEventListener('focus',()=>refreshHistoryFromTarget().catch(()=>{}));
-window.addEventListener('pageshow',()=>refreshHistoryFromTarget().catch(()=>{}));
-document.addEventListener('visibilitychange',()=>{
-if(document.visibilityState==='visible')refreshHistoryFromTarget().catch(()=>{});
-});
+window.__rekapinyuRefreshOperasionalFromFirestore=applyFirestoreData;
+setTimeout(()=>{try{load().catch(()=>{});}catch(_){}},0);
 })();
 </script>
 <!-- REKAPINYU: FIREBASE — SATU IMPLEMENTASI FINAL SCHEMA KASIR / PENGGUNA / REKAP -->
@@ -9116,7 +8663,7 @@ window.__rekapinyuProdukKasirPhotoMetadata=[];
    Kasir/{uid}/ProdukKasir/{uid}/StokEcer/{productId}
    Kasir/{uid}/ProdukKasir/{uid}/StokBarcode/{barcode}
    Setiap dokumen menyimpan NamaProduk, Satuan, Hpp, HargaJual, Stok;
-   dokumen barcode juga menyimpan Barcode. Foto tetap hanya di JSON lokal. */
+   dokumen barcode juga menyimpan Barcode. Foto dibaca langsung dari folder pilihan. */
 function rekapinyuCatalogProductKey(product){
 const name=String(product?.name||product?.NamaProduk||product?.nama_produk||product?.namaProduk||'').trim().toLocaleLowerCase('id-ID');
 const unit=String(product?.unit||product?.Satuan||product?.satuan||'Bungkus').trim().toLocaleLowerCase('id-ID');
@@ -9911,141 +9458,101 @@ return list[index>=0?index:0];
 const PHOTO_MAX_BYTES=102400;
 const photoStore={
 cache:new Map(),
+objectUrls:new Map(),
 profileKey:p=>`finance_profile_photo_${phoneOf(p)}`,
 coverKey:p=>`finance_shop_cover_${phoneOf(p)}`,
-profilePath(uid){return `${String(uid||'').trim()}/profile.jpg`;},
-coverPath(uid){return `${String(uid||'').trim()}/cover.jpg`;},
-publicUrl(path){
-const {data}=supabase.storage.from(SUPABASE_PHOTO_BUCKET).getPublicUrl(path);
-return String(data?.publicUrl||'');
-},
-readProfile(p){
-const v=this.cache.get(`profile:${phoneOf(p)}`);return v?String(v):'';
-},
+profileFileName:'foto profil.jpg',
+coverFileName:'foto sampul.jpg',
+readProfile(p){const v=this.cache.get(`profile:${phoneOf(p)}`);return v?String(v):'';},
 coverPositionKey:p=>`finance_shop_cover_position_${phoneOf(p)}`,
 readCover(p){
-const phone=phoneOf(p),v=this.cache.get(`cover:${phone}`);
-if(v&&typeof v==='object')return {src:String(v.src||''),x:Number.isFinite(Number(v.x))?Number(v.x):50,y:Number.isFinite(Number(v.y))?Number(v.y):50};
-try{const saved=JSON.parse(localStorage.getItem(this.coverPositionKey(phone))||'null');if(saved&&typeof saved==='object')return {src:'',x:Math.max(0,Math.min(100,Number.isFinite(Number(saved.x))?Number(saved.x):50)),y:Math.max(0,Math.min(100,Number.isFinite(Number(saved.y))?Number(saved.y):50))}}catch(_){}
-return null;
+  const phone=phoneOf(p),v=this.cache.get(`cover:${phone}`);
+  if(v&&typeof v==='object')return {src:String(v.src||''),x:Number.isFinite(Number(v.x))?Number(v.x):50,y:Number.isFinite(Number(v.y))?Number(v.y):50};
+  try{const saved=JSON.parse(localStorage.getItem(this.coverPositionKey(phone))||'null');if(saved&&typeof saved==='object')return {src:'',x:Math.max(0,Math.min(100,Number(saved.x)||50)),y:Math.max(0,Math.min(100,Number(saved.y)||50))};}catch(_){}
+  return null;
 },
-dataUrlBytes(data){
-const b=String(data||'').split(',')[1]||'',pad=(b.match(/=*$/)||[''])[0].length;
-return Math.max(0,Math.floor((b.length*3)/4)-pad);
-},
+dataUrlBytes(data){const b=String(data||'').split(',')[1]||'',pad=(b.match(/=*$/)||[''])[0].length;return Math.max(0,Math.floor((b.length*3)/4)-pad);},
 dataUrlToBlob(data){
-const raw=String(data||'');
-const m=raw.match(/^data:([^;,]+)?(?:;base64)?,(.*)$/s);
-if(!m)throw new Error('Format foto lama tidak valid.');
-const mime=m[1]||'image/jpeg',b64=m[2]||'',bin=atob(b64),bytes=new Uint8Array(bin.length);
-for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
-return new Blob([bytes],{type:mime});
+  const raw=String(data||'');const m=raw.match(/^data:([^;,]+)?(?:;base64)?,(.*)$/s);if(!m)throw new Error('Format foto tidak valid.');
+  const mime=m[1]||'image/jpeg',bin=atob(m[2]||''),bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return new Blob([bytes],{type:mime});
 },
 async compress(file,maxBytes=PHOTO_MAX_BYTES,maxWidth=2400,maxHeight=1600){
-if(!file||!String(file.type||'').toLowerCase().startsWith('image/'))throw new Error('File harus berupa gambar yang didukung browser.');
-const src=await new Promise((resolve,reject)=>{const r=new FileReader();r.onerror=()=>reject(new Error('File gambar tidak dapat dibaca.'));r.onload=()=>resolve(r.result);r.readAsDataURL(file)});
-const img=await new Promise((resolve,reject)=>{const el=new Image();el.onload=()=>resolve(el);el.onerror=()=>reject(new Error('Format gambar tidak dapat diproses.'));el.src=src});
-const sw=img.naturalWidth||img.width||1,sh=img.naturalHeight||img.height||1;let scale=Math.min(1,maxWidth/sw,maxHeight/sh),last=null;
-for(let pass=0;pass<18;pass++){
-const w=Math.max(320,Math.round(sw*scale)),h=Math.max(320,Math.round(sh*scale)),c=document.createElement('canvas');c.width=w;c.height=h;
-const ctx=c.getContext('2d',{alpha:false});if(!ctx)throw new Error('Browser tidak mendukung pemrosesan gambar.');
-ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(img,0,0,w,h);
-for(let q=.96;q>=.30;q-=.025){
-const d=c.toDataURL('image/jpeg',q);last=d;
-if(this.dataUrlBytes(d)<=maxBytes)return this.dataUrlToBlob(d);
-}
-scale*=.90;
-}
-if(last&&this.dataUrlBytes(last)<=maxBytes)return this.dataUrlToBlob(last);
-throw new Error('Gambar tidak dapat dikompres hingga 100 KB.');
+  if(!file||!String(file.type||'').toLowerCase().startsWith('image/'))throw new Error('File harus berupa gambar yang didukung browser.');
+  const src=await new Promise((resolve,reject)=>{const r=new FileReader();r.onerror=()=>reject(new Error('File gambar tidak dapat dibaca.'));r.onload=()=>resolve(r.result);r.readAsDataURL(file)});
+  const img=await new Promise((resolve,reject)=>{const el=new Image();el.onload=()=>resolve(el);el.onerror=()=>reject(new Error('Format gambar tidak dapat diproses.'));el.src=src});
+  const sw=img.naturalWidth||img.width||1,sh=img.naturalHeight||img.height||1;let scale=Math.min(1,maxWidth/sw,maxHeight/sh),last=null;
+  for(let pass=0;pass<18;pass++){
+    const w=Math.max(320,Math.round(sw*scale)),h=Math.max(320,Math.round(sh*scale)),c=document.createElement('canvas');c.width=w;c.height=h;
+    const ctx=c.getContext('2d',{alpha:false});if(!ctx)throw new Error('Browser tidak mendukung pemrosesan gambar.');
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(img,0,0,w,h);
+    for(let q=.96;q>=.30;q-=.025){const d=c.toDataURL('image/jpeg',q);last=d;if(this.dataUrlBytes(d)<=maxBytes)return this.dataUrlToBlob(d);}
+    scale*=.90;
+  }
+  if(last&&this.dataUrlBytes(last)<=maxBytes)return this.dataUrlToBlob(last);
+  throw new Error('Gambar tidak dapat dikompres hingga 100 KB.');
 },
-async uploadBlob(path,blob){
-if(!SUPABASE_PUBLISHABLE_KEY||SUPABASE_PUBLISHABLE_KEY==='PASTE_SUPABASE_PUBLISHABLE_KEY_HERE')throw new Error('Supabase Publishable Key belum diisi pada aplikasi.');
-if(!auth.currentUser)throw new Error('Sesi Firebase tidak ditemukan.');
-const {error}=await supabase.storage.from(SUPABASE_PHOTO_BUCKET).upload(path,blob,{contentType:'image/jpeg',upsert:true,cacheControl:'3600'});
-if(error)throw error;
-return this.publicUrl(path);
+async folderRoot(){
+  const getter=window.__rekapinyuGetDataRootDirectory||window.__rekapinyuGetProdukKasirSelectedFolder;
+  if(typeof getter!=='function')throw new Error('Folder penyimpanan belum tersedia. Pilih folder pada Menu Produk Kasir terlebih dahulu.');
+  const root=await getter();if(!root)throw new Error('Pilih folder pada Menu Produk Kasir terlebih dahulu.');
+  try{if(await root.queryPermission({mode:'readwrite'})!=='granted'&&(!root.requestPermission||await root.requestPermission({mode:'readwrite'})!=='granted'))throw new Error('Izin folder belum diberikan. Pilih kembali folder pada Menu Produk Kasir.');}catch(error){if(error?.message)throw error;throw new Error('Izin akses folder tidak tersedia. Pilih kembali folder pada Menu Produk Kasir.');}
+  return root;
 },
-async migrateLegacy(uid,p){
-const phone=phoneOf(p),profileLegacy=localStorage.getItem(this.profileKey(phone)),coverLegacy=localStorage.getItem(this.coverKey(phone));
-let profileUrl='',coverUrl='',coverData=null;
-if(profileLegacy){
-try{
-if(String(profileLegacy).startsWith('data:')){
-profileUrl=await this.uploadBlob(this.profilePath(uid),this.dataUrlToBlob(profileLegacy));
-nativeRemove.call(localStorage,this.profileKey(phone));
-}else if(/^https?:\/\//i.test(profileLegacy))profileUrl=profileLegacy;
-}catch(e){console.warn('Migrasi foto profil lama gagal; data lokal dipertahankan.',e)}
-}
-if(coverLegacy){
-try{
-let old;
-try{old=JSON.parse(coverLegacy)}catch{old={src:coverLegacy,x:50,y:50}}
-const src=String(old?.src||'');
-if(src.startsWith('data:')){
-coverUrl=await this.uploadBlob(this.coverPath(uid),this.dataUrlToBlob(src));
-coverData={src:coverUrl,x:Number(old?.x)||50,y:Number(old?.y)||50};
-nativeRemove.call(localStorage,this.coverKey(phone));
-}else if(/^https?:\/\//i.test(src))coverData={src,x:Number(old?.x)||50,y:Number(old?.y)||50};
-}catch(e){console.warn('Migrasi foto sampul lama gagal; data lokal dipertahankan.',e)}
-}
-return {profileUrl,coverData};
+async makeObjectUrl(fileName){
+  const key=String(fileName||'').toLowerCase();const previous=this.objectUrls.get(key);if(previous){try{URL.revokeObjectURL(previous)}catch(_){}}
+  const root=await this.folderRoot();let handle;try{handle=await root.getFileHandle(fileName,{create:false});}catch(_){this.objectUrls.delete(key);return '';}
+  const url=URL.createObjectURL(await handle.getFile());this.objectUrls.set(key,url);return url;
 },
 async hydrate(p){
-if(!currentSessionUser)return;
-const uid=String(currentSessionUser.uid||auth.currentUser?.uid||'').trim();if(!uid)return;
-let profileUrl='',coverData=null;
-try{
-const migrated=await this.migrateLegacy(uid,p);profileUrl=migrated.profileUrl;coverData=migrated.coverData;
-if(!profileUrl||!coverData){
-const {data:list,error}=await supabase.storage.from(SUPABASE_PHOTO_BUCKET).list(uid,{limit:100});
-if(error)throw error;
-const names=new Set((Array.isArray(list)?list:[]).map(item=>String(item?.name||'')));
-if(!profileUrl&&names.has('profile.jpg'))profileUrl=this.publicUrl(this.profilePath(uid));
-if(!coverData&&names.has('cover.jpg')){const saved=this.readCover(p)||{};coverData={src:this.publicUrl(this.coverPath(uid)),x:saved.x??50,y:saved.y??50};}
-}
-this.cache.set(`profile:${phoneOf(p)}`,profileUrl);
-this.cache.set(`cover:${phoneOf(p)}`,coverData);
-}catch(e){console.warn('Supabase foto tidak dapat dimuat.',e);this.cache.set(`profile:${phoneOf(p)}`,'');this.cache.set(`cover:${phoneOf(p)}`,null)}
-Object.defineProperty(currentSessionUser,'photo',{value:profileUrl,writable:true,configurable:true,enumerable:false});
-Object.defineProperty(currentSessionUser,'cover',{value:coverData?.src||'',writable:true,configurable:true,enumerable:false});
-Object.defineProperty(currentSessionUser,'coverX',{value:Number(coverData?.x)||50,writable:true,configurable:true,enumerable:false});
-Object.defineProperty(currentSessionUser,'coverY',{value:Number(coverData?.y)||50,writable:true,configurable:true,enumerable:false});
-nativeSet.call(localStorage,'finance_active_session',JSON.stringify(currentSessionUser));
-upsertRegisteredLocalUser(currentSessionUser);
-try{updateUserAvatarUI?.()}catch{}try{this.refreshCover()}catch{}
+  if(!currentSessionUser)return;
+  const phone=phoneOf(p||currentSessionUser.phone);let profileUrl='',coverUrl='';
+  try{profileUrl=await this.makeObjectUrl(this.profileFileName);coverUrl=await this.makeObjectUrl(this.coverFileName);}
+  catch(error){console.warn('Foto akun belum dapat dibaca dari folder yang dipilih.',error);}
+  const saved=this.readCover(phone)||{};const coverData=coverUrl?{src:coverUrl,x:saved.x??50,y:saved.y??50}:null;
+  this.cache.set(`profile:${phone}`,profileUrl);this.cache.set(`cover:${phone}`,coverData);
+  Object.defineProperty(currentSessionUser,'photo',{value:profileUrl,writable:true,configurable:true,enumerable:false});
+  Object.defineProperty(currentSessionUser,'cover',{value:coverData?.src||'',writable:true,configurable:true,enumerable:false});
+  Object.defineProperty(currentSessionUser,'coverX',{value:Number(coverData?.x)||50,writable:true,configurable:true,enumerable:false});
+  Object.defineProperty(currentSessionUser,'coverY',{value:Number(coverData?.y)||50,writable:true,configurable:true,enumerable:false});
+  try{updateUserAvatarUI?.()}catch(_){}try{this.refreshCover()}catch(_){}
+},
+async writeNamedPhoto(file,fileName,maxWidth,maxHeight){
+  const root=await this.folderRoot(),blob=await this.compress(file,PHOTO_MAX_BYTES,maxWidth,maxHeight);
+  const handle=await root.getFileHandle(fileName,{create:true}),writer=await handle.createWritable();
+  try{await writer.write(blob)}finally{await writer.close()}
+  const key=fileName.toLowerCase(),old=this.objectUrls.get(key);if(old){try{URL.revokeObjectURL(old)}catch(_){}}
+  const url=URL.createObjectURL(blob);this.objectUrls.set(key,url);return url;
 },
 async saveProfile(file){
-const uid=String(currentSessionUser?.uid||auth.currentUser?.uid||'').trim();if(!uid)throw new Error('Sesi pengguna tidak ditemukan.');
-const blob=await this.compress(file,PHOTO_MAX_BYTES,1800,1800),url=await this.uploadBlob(this.profilePath(uid),blob),p=phoneOf(currentSessionUser?.phone);
-this.cache.set(`profile:${p}`,url);currentSessionUser.photo=url;updateUserAvatarUI();return url;
+  const url=await this.writeNamedPhoto(file,this.profileFileName,1800,1800),p=phoneOf(currentSessionUser?.phone);
+  this.cache.set(`profile:${p}`,url);currentSessionUser.photo=url;updateUserAvatarUI();return url;
 },
 async saveCover(file,x=50,y=50){
-const uid=String(currentSessionUser?.uid||auth.currentUser?.uid||'').trim();if(!uid)throw new Error('Sesi pengguna tidak ditemukan.');
-const blob=await this.compress(file,PHOTO_MAX_BYTES,2200,1400),url=await this.uploadBlob(this.coverPath(uid),blob),clean={src:url,x:Math.max(0,Math.min(100,Number.isFinite(Number(x))?Number(x):50)),y:Math.max(0,Math.min(100,Number.isFinite(Number(y))?Number(y):50))},p=phoneOf(currentSessionUser?.phone);
-this.cache.set(`cover:${p}`,clean);nativeSet.call(localStorage,this.coverPositionKey(p),JSON.stringify({x:clean.x,y:clean.y}));currentSessionUser.cover=clean.src;currentSessionUser.coverX=clean.x;currentSessionUser.coverY=clean.y;this.refreshCover();return clean;
+  const url=await this.writeNamedPhoto(file,this.coverFileName,2200,1400),clean={src:url,x:Math.max(0,Math.min(100,Number.isFinite(Number(x))?Number(x):50)),y:Math.max(0,Math.min(100,Number.isFinite(Number(y))?Number(y):50))},p=phoneOf(currentSessionUser?.phone);
+  this.cache.set(`cover:${p}`,clean);nativeSet.call(localStorage,this.coverPositionKey(p),JSON.stringify({x:clean.x,y:clean.y}));currentSessionUser.cover=clean.src;currentSessionUser.coverX=clean.x;currentSessionUser.coverY=clean.y;this.refreshCover();return clean;
 },
-async removeProfile(){const uid=String(currentSessionUser?.uid||auth.currentUser?.uid||'').trim();if(!uid)return;const {error}=await supabase.storage.from(SUPABASE_PHOTO_BUCKET).remove([this.profilePath(uid)]);if(error)throw error;const p=phoneOf(currentSessionUser?.phone);this.cache.set(`profile:${p}`,'');currentSessionUser.photo='';updateUserAvatarUI();},
-async removeCover(){const uid=String(currentSessionUser?.uid||auth.currentUser?.uid||'').trim();if(!uid)return;const {error}=await supabase.storage.from(SUPABASE_PHOTO_BUCKET).remove([this.coverPath(uid)]);if(error)throw error;const p=phoneOf(currentSessionUser?.phone);this.cache.set(`cover:${p}`,null);nativeRemove.call(localStorage,this.coverPositionKey(p));currentSessionUser.cover='';currentSessionUser.coverX=50;currentSessionUser.coverY=50;this.refreshCover();},
+async removeNamedPhoto(fileName){const root=await this.folderRoot();try{const handle=await root.getFileHandle(fileName,{create:false});await handle.remove();}catch(error){if(error?.name!=='NotFoundError')throw error;}const key=fileName.toLowerCase(),old=this.objectUrls.get(key);if(old){try{URL.revokeObjectURL(old)}catch(_){}}this.objectUrls.delete(key);},
+async removeProfile(){await this.removeNamedPhoto(this.profileFileName);const p=phoneOf(currentSessionUser?.phone);this.cache.set(`profile:${p}`,'');currentSessionUser.photo='';updateUserAvatarUI();},
+async removeCover(){await this.removeNamedPhoto(this.coverFileName);const p=phoneOf(currentSessionUser?.phone);this.cache.set(`cover:${p}`,null);nativeRemove.call(localStorage,this.coverPositionKey(p));currentSessionUser.cover='';currentSessionUser.coverX=50;currentSessionUser.coverY=50;this.refreshCover();},
 coverUi:null,
 initCover(){
-if(this.coverUi)return;const input=document.getElementById('shop-cover-input'),frame=document.getElementById('foto-sampul-toko'),image=document.getElementById('shop-cover-image'),placeholder=document.getElementById('shop-cover-placeholder'),save=document.getElementById('shop-cover-save'),hint=document.getElementById('shop-cover-edit-hint');if(!input||!frame||!image||!placeholder||!save)return;
-const state={x:50,y:50,drag:false,saved:true,startX:0,startY:0,startPX:50,startPY:50,pending:null,objectUrl:null};
-const render=(src,x=50,y=50,editing=false)=>{state.x=Math.max(0,Math.min(100,Number(x)||50));state.y=Math.max(0,Math.min(100,Number(y)||50));if(src){image.src=src;image.style.objectPosition=`${state.x}% ${state.y}%`;image.classList.remove('hidden');placeholder.classList.add('hidden')}else{image.removeAttribute('src');image.classList.add('hidden');placeholder.classList.remove('hidden')}state.saved=!editing;save.classList.toggle('hidden',!editing);hint?.classList.toggle('hidden',!editing);frame.classList.toggle('cursor-move',!!editing)};
-const startEdit=file=>{if(state.objectUrl){try{URL.revokeObjectURL(state.objectUrl)}catch{}}state.objectUrl=URL.createObjectURL(file);state.pending=file;render(state.objectUrl,50,50,true)};
-input.addEventListener('change',()=>{const file=input.files?.[0];input.value='';if(!file||!String(file.type||'').toLowerCase().startsWith('image/')){if(file)notify('Gagal','File harus berupa gambar yang didukung browser.','fa-solid fa-circle-xmark text-rose-600');return}startEdit(file)});
-frame.addEventListener('click',e=>{if(e.target.closest('#shop-cover-save')||!state.saved)return;input.click()});
-frame.addEventListener('pointerdown',e=>{if(state.saved||image.classList.contains('hidden')||e.target.closest('#shop-cover-save'))return;state.drag=true;state.startX=e.clientX;state.startY=e.clientY;state.startPX=state.x;state.startPY=state.y;frame.setPointerCapture?.(e.pointerId);e.preventDefault()});
-frame.addEventListener('pointermove',e=>{if(!state.drag)return;const rect=frame.getBoundingClientRect();state.x=Math.max(0,Math.min(100,state.startPX-((e.clientX-state.startX)/Math.max(1,rect.width))*100));state.y=Math.max(0,Math.min(100,state.startPY-((e.clientY-state.startY)/Math.max(1,rect.height))*100));image.style.objectPosition=`${state.x}% ${state.y}%`});
-const stop=()=>{state.drag=false};frame.addEventListener('pointerup',stop);frame.addEventListener('pointercancel',stop);frame.addEventListener('lostpointercapture',stop);
-save.addEventListener('click',async e=>{e.preventDefault();e.stopPropagation();if(!state.pending||save.dataset.saving==='1')return;save.disabled=true;save.dataset.saving='1';save.textContent='Menyimpan...';try{await this.saveCover(state.pending,state.x,state.y);state.pending=null;if(state.objectUrl){try{URL.revokeObjectURL(state.objectUrl)}catch{}state.objectUrl=null}state.saved=true;this.refreshCover();notify('Berhasil','Foto sampul toko disimpan di Supabase Storage.','fa-solid fa-circle-check text-emerald-600')}catch(err){notify('Gagal',err?.message||'Foto sampul toko gagal disimpan.','fa-solid fa-circle-xmark text-rose-600')}finally{save.disabled=false;save.dataset.saving='';save.textContent='Simpan'}});
-this.coverUi={input,frame,image,placeholder,save,hint,state,render};this.refreshCover();
+  if(this.coverUi)return;const input=document.getElementById('shop-cover-input'),frame=document.getElementById('foto-sampul-toko'),image=document.getElementById('shop-cover-image'),placeholder=document.getElementById('shop-cover-placeholder'),save=document.getElementById('shop-cover-save'),hint=document.getElementById('shop-cover-edit-hint');if(!input||!frame||!image||!placeholder||!save)return;
+  const state={x:50,y:50,drag:false,saved:true,startX:0,startY:0,startPX:50,startPY:50,pending:null,objectUrl:null};
+  const render=(src,x=50,y=50,editing=false)=>{state.x=Math.max(0,Math.min(100,Number(x)||50));state.y=Math.max(0,Math.min(100,Number(y)||50));if(src){image.src=src;image.style.objectPosition=`${state.x}% ${state.y}%`;image.classList.remove('hidden');placeholder.classList.add('hidden')}else{image.removeAttribute('src');image.classList.add('hidden');placeholder.classList.remove('hidden')}state.saved=!editing;save.classList.toggle('hidden',!editing);hint?.classList.toggle('hidden',!editing);frame.classList.toggle('cursor-move',!!editing)};
+  const startEdit=file=>{if(state.objectUrl){try{URL.revokeObjectURL(state.objectUrl)}catch(_){}}state.objectUrl=URL.createObjectURL(file);state.pending=file;render(state.objectUrl,50,50,true)};
+  input.addEventListener('change',()=>{const file=input.files?.[0];input.value='';if(!file||!String(file.type||'').toLowerCase().startsWith('image/')){if(file)notify('Gagal','File harus berupa gambar yang didukung browser.','fa-solid fa-circle-xmark text-rose-600');return}startEdit(file)});
+  frame.addEventListener('click',e=>{if(e.target.closest('#shop-cover-save')||!state.saved)return;input.click()});
+  frame.addEventListener('pointerdown',e=>{if(state.saved||image.classList.contains('hidden')||e.target.closest('#shop-cover-save'))return;state.drag=true;state.startX=e.clientX;state.startY=e.clientY;state.startPX=state.x;state.startPY=state.y;frame.setPointerCapture?.(e.pointerId);e.preventDefault()});
+  frame.addEventListener('pointermove',e=>{if(!state.drag)return;const rect=frame.getBoundingClientRect();state.x=Math.max(0,Math.min(100,state.startPX-((e.clientX-state.startX)/Math.max(1,rect.width))*100));state.y=Math.max(0,Math.min(100,state.startPY-((e.clientY-state.startY)/Math.max(1,rect.height))*100));image.style.objectPosition=`${state.x}% ${state.y}%`});
+  const stop=()=>{state.drag=false};frame.addEventListener('pointerup',stop);frame.addEventListener('pointercancel',stop);frame.addEventListener('lostpointercapture',stop);
+  save.addEventListener('click',async e=>{e.preventDefault();e.stopPropagation();if(!state.pending||save.dataset.saving==='1')return;save.disabled=true;save.dataset.saving='1';save.textContent='Menyimpan...';try{await this.saveCover(state.pending,state.x,state.y);state.pending=null;if(state.objectUrl){try{URL.revokeObjectURL(state.objectUrl)}catch{}state.objectUrl=null}state.saved=true;this.refreshCover();notify('Berhasil','Foto sampul toko disimpan ke folder yang dipilih.','fa-solid fa-circle-check text-emerald-600')}catch(err){notify('Gagal',err?.message||'Foto sampul toko gagal disimpan.','fa-solid fa-circle-xmark text-rose-600')}finally{save.disabled=false;save.dataset.saving='';save.textContent='Simpan'}});
+  this.coverUi={input,frame,image,placeholder,save,hint,state,render};this.refreshCover();
 },
 refreshCover(){const ui=this.coverUi;if(!ui||ui.state.pending)return;const p=phoneOf(currentSessionUser?.phone);const data=p?this.readCover(p):null;ui.render(data?.src||'',data?.x??50,data?.y??50,false)}
 };
 window.__rekapinyuPhotoStore=photoStore;
 window.compressImageTo100KB=(file,maxBytes=PHOTO_MAX_BYTES,maxWidth=2400,maxHeight=1600)=>photoStore.compress(file,maxBytes,maxWidth,maxHeight);
-window.__rekapinyuSaveProfilePhoto=async()=>{const inp=document.getElementById('input-new-photo'),file=inp?.files?.[0];if(!file){showModal('Gagal','Silakan pilih foto terlebih dahulu.','fa-solid fa-circle-exclamation text-rose-600');return false}const btn=document.getElementById('save-profile-btn');if(btn){btn.disabled=true;btn.dataset.saving='1';btn.textContent='Menyimpan...'}try{await photoStore.saveProfile(file);closeProfileModal();showModal('Berhasil','Foto profil disimpan di Supabase Storage.','fa-solid fa-circle-check text-emerald-600');return true}catch(err){showModal('Gagal',err?.message||'Foto profil gagal disimpan.','fa-solid fa-circle-xmark text-rose-600');return false}finally{if(btn){btn.disabled=false;btn.dataset.saving='';btn.textContent='Simpan'}}};
+window.__rekapinyuSaveProfilePhoto=async()=>{const inp=document.getElementById('input-new-photo'),file=inp?.files?.[0];if(!file){showModal('Gagal','Silakan pilih foto terlebih dahulu.','fa-solid fa-circle-exclamation text-rose-600');return false}const btn=document.getElementById('save-profile-btn');if(btn){btn.disabled=true;btn.dataset.saving='1';btn.textContent='Menyimpan...'}try{await photoStore.saveProfile(file);closeProfileModal();showModal('Berhasil','Foto profil disimpan ke folder yang dipilih.','fa-solid fa-circle-check text-emerald-600');return true}catch(err){showModal('Gagal',err?.message||'Foto profil gagal disimpan.','fa-solid fa-circle-xmark text-rose-600');return false}finally{if(btn){btn.disabled=false;btn.dataset.saving='';btn.textContent='Simpan'}}};
 window.refreshShopCoverPhoto=()=>photoStore.refreshCover();
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>photoStore.initCover(),{once:true});else photoStore.initCover();
 
@@ -10437,7 +9944,7 @@ window.__rekapinyuSettingData=normalizeSetting({...docs.setting,invoiceCounter:N
 
 firestoreDataHydrated=true;
 await photoStore.hydrate(p);loadUserData();
-try{await window.__rekapinyuLoadLocalRekap?.()}catch(e){console.warn("Rekapinyu: JSON harian tidak dapat dimuat otomatis.",e)}
+try{await window.__rekapinyuLoadLocalRekap?.()}catch(e){console.warn("Rekapinyu: data Firestore tidak dapat dimuat otomatis.",e)}
 try{window.__rekapinyuReloadSettingsUI?.()}catch{}
 try{updateUserAvatarUI?.()}catch{}
 try{redraw()}catch{}
@@ -10738,6 +10245,7 @@ Pengeluaran:toRows(d.Pengeluaran),
 Kasbon:toRows(d.Kasbon)
 };
 window.__rekapinyuFirestoreRekapLoaded=true;
+try{window.__rekapinyuLoadLocalRekap?.().catch(()=>{});}catch(_){}
 }finally{applyingFirestoreRealtime=false}
 /* Mobile History selalu diperbarui dari snapshot Rekap.InputData.
        Dokumen yang belum ada diperlakukan sebagai data kosong, bukan menghentikan jalur listener. */
@@ -11252,8 +10760,7 @@ let photoScanTimer=null;
 const objectUrls=new Map();
 
 function money(n){return 'Rp '+(Number(n)||0).toLocaleString('id-ID')}
-// Katalog Desktop dibaca dari data listener Firestore di memori aplikasi.
-// File JSON di subfolder Produk Kasir hanya salinan/backup; tidak dipakai untuk memuat katalog.
+// Katalog Desktop dibaca dan disimpan melalui Firestore. Foto dibaca dari folder pilihan.
 function read(){return Array.isArray(window.__rekapinyuProdukKasirData)?window.__rekapinyuProdukKasirData:[];}
 function uid(){return String(Date.now())+'_'+Math.random().toString(36).slice(2,8)}
 function norm(v){return String(v??'').trim().toLowerCase().replace(/\s+/g,' ')}
@@ -11429,101 +10936,34 @@ function normalizeProduct(p){
     if(/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i.test(name))name=`Toko ${name}`;
     return name;
   }
-  async function getDocumentsRootForAutoCreate(preselectedDirectory){
-    /* Pilih folder target yang SUDAH ADA. Tidak membuat folder induk toko. */
-    if(preselectedDirectory){
-      if(!(await requestDirectoryPermission(preselectedDirectory)))throw new Error('Izin akses folder ditolak.');
-      return {root:preselectedDirectory,shopFolder:preselectedDirectory};
-    }
-    if(!('showDirectoryPicker' in window))throw new Error('Browser ini belum mendukung akses folder perangkat. Gunakan Chrome/Edge terbaru di desktop/tablet.');
-    const picked=await window.showDirectoryPicker({mode:'readwrite',id:'rekapinyu-shop-root-picker',startIn:'documents'});
-    if(!picked)throw new Error('Akses folder dibatalkan.');
-    if(!(await requestDirectoryPermission(picked)))throw new Error('Izin akses folder ditolak.');
-    return {root:picked,shopFolder:picked};
-  }
-
   async function selectPhotoDirectory(preselectedDirectory){
     const owner=photoOwnerKey();
     if(!owner)throw new Error('Sesi pengguna belum tersedia. Silakan tunggu sampai akun selesai dimuat.');
-    const shopName=safeFolderName(currentShopName());
-    if(!shopName)throw new Error('Nama Toko belum tersedia. Folder belum dapat dibuat.');
-
-    const target=await getDocumentsRootForAutoCreate(preselectedDirectory);
-    /* Folder yang dipilih pengguna dipakai langsung sebagai root.
-       Jangan membuat folder induk baru, jangan membuat folder bernama toko,
-       dan jangan membuat subfolder bernama sama dengan nama toko. */
-    const shopFolder=target?.root||target?.shopFolder||null;
-    if(!shopFolder)throw new Error('Pilih folder yang sudah ada untuk menyimpan data.');
+    if(!('showDirectoryPicker' in window)&&!preselectedDirectory)throw new Error('Browser ini belum mendukung akses folder perangkat. Gunakan Chrome/Edge terbaru di desktop.');
+    const shopFolder=preselectedDirectory||await window.showDirectoryPicker({mode:'readwrite',id:'rekapinyu-shop-root-picker',startIn:'documents'});
+    if(!shopFolder)throw new Error('Pemilihan folder dibatalkan.');
     if(!(await requestDirectoryPermission(shopFolder)))throw new Error('Izin akses folder yang dipilih ditolak.');
+    photoDirectoryOwnerKey=owner;photoDirectoryHandle=shopFolder;
+    try{await idbSet(shopFolder);await idbSetFolderName(shopFolder.name);}catch(error){throw new Error('Folder dipilih, tetapi penyimpanan akses folder gagal: '+(error?.message||error));}
     try{await idbSetParentRoot(null)}catch(_){ }
-
-    /* Subfolder standar SELALU dibuat otomatis di dalam folder target toko. */
-    const required=['Produk Kasir','Transaksi Kasir','Input Data','Kasbon','Pengeluaran'];
-    try{
-      window.__rekapinyuAllowFolderCreate=true;
-      for(const name of required){
-        let sub=null;
-        try{sub=await shopFolder.getDirectoryHandle(name,{create:false});}
-        catch(_){
-          /* Buat subfolder wajib secara eksplisit. Gunakan implementasi asli
-             bila pengaman direktori menolak opsi create dari wrapper lama. */
-          try{sub=await shopFolder.getDirectoryHandle(name,{create:true});}
-          catch(createError){
-            const originalGet=window.__rekapinyuOriginalGetDirectoryHandle;
-            if(typeof originalGet==='function') sub=await originalGet.call(shopFolder,name,{create:true});
-            else throw createError;
-          }
-        }
-        if(!sub)throw new Error(`Subfolder ${name} gagal dibuat.`);
-        /* Verifikasi folder benar-benar ada sebelum melanjutkan. */
-        const verified=await shopFolder.getDirectoryHandle(name,{create:false});
-        if(!(await requestDirectoryPermission(verified)))throw new Error(`Izin akses folder ${name} ditolak.`);
-      }
-    }finally{window.__rekapinyuAllowFolderCreate=false;}
-
-    photoDirectoryOwnerKey=owner;
-    photoDirectoryHandle=shopFolder;
-    try{await idbSet(shopFolder)}catch(_){ }
-    try{await idbSetFolderName(shopFolder.name)}catch(_){ } try{await updateKasirFolderTarget(shopFolder.name)}catch(folderCloudError){console.warn("Nama FolderTarget belum berhasil diperbarui di Firestore:",folderCloudError);throw new Error("Folder sudah dipilih, tetapi nama folder gagal disimpan ke Firestore. Periksa koneksi lalu pilih folder kembali.")}
+    try{await updateKasirFolderTarget(shopFolder.name)}catch(error){console.warn('Nama FolderTarget belum berhasil diperbarui di Firestore:',error);throw new Error('Folder sudah dipilih, tetapi nama folder gagal disimpan ke Firestore. Periksa koneksi lalu pilih folder kembali.');}
     try{localStorage.setItem('rekapinyu_produk_kasir_folder_label_v1',shopFolder.name)}catch(_){ }
     await updateFolderStatus();
-    /* Tombol Buat Folder memuat foto dari subfolder Produk Kasir.
-       Data produk tetap mengikuti Firestore dan tetap diperbarui ke JSON,
-       tanpa membaca isi JSON lama dari folder saat tombol ini diklik. */
     try{await scanTargetFolderPhotos();await refreshRenderedPhotos()}catch(_){ }
-    let firestoreMerged=false;
-    try{firestoreMerged=await window.__rekapinyuApplyProdukKasirFirestoreToInventory?.(window.__rekapinyuProdukKasirFirestoreData)}catch(error){console.warn('Produk Firestore belum berhasil diterapkan setelah folder dipilih:',error)}
-    if(!firestoreMerged&&window.__rekapinyuProdukKasirFirestoreReady===true){
-      try{await syncProdukKasirJson(products)}catch(error){console.warn('JSON Produk Kasir belum berhasil diperbarui dari Firestore:',error)}
-    }
+    try{await window.__rekapinyuPhotoStore?.hydrate?.(currentSessionUser?.phone)}catch(error){console.warn('Foto profil/sampul belum berhasil dimuat dari folder pilihan:',error)}
+    try{window.__rekapinyuApplyProdukKasirFirestoreToInventory?.(window.__rekapinyuProdukKasirFirestoreData)}catch(error){console.warn('Produk Firestore belum berhasil diterapkan setelah folder dipilih:',error)}
+    try{window.__initKasirViews?.()}catch(_){ }
     return shopFolder;
   }
 
   async function requirePhotoDirectory(){
     const dir=await getPhotoDirectoryQuiet();
     if(dir)return dir;
-    throw new Error('Folder toko belum dibuat. Klik "Buat Folder" terlebih dahulu.');
+    throw new Error('Pilih folder penyimpanan terlebih dahulu melalui tombol Pilih Folder.');
   }
 
   async function getPhotoDirectoryQuiet(){
-    const owner=photoOwnerKey();
-    if(!owner)return null;
-    if(photoDirectoryOwnerKey!==owner){
-      photoDirectoryHandle=null;
-      photoDirectoryOwnerKey=owner;
-    }
-    let root=photoDirectoryHandle;
-    if(root){
-      try{if((await root.queryPermission({mode:'readwrite'}))!=='granted')root=null;}catch(_){root=null;}
-    }
-    if(!root){
-      try{const stored=await idbGet(); if(stored && (await stored.queryPermission({mode:'readwrite'}))==='granted')root=stored;}catch(_){ }
-    }
-    if(!root)return null;
-    photoDirectoryHandle=root;
-    photoDirectoryOwnerKey=owner;
-    try{return await root.getDirectoryHandle('Produk Kasir',{create:false});}
-    catch(_){return null;}
+    return await getDataRootDirectory();
   }
 
   /* FOLDER ACCESS — READ EXISTING ONLY
@@ -11588,61 +11028,42 @@ function normalizeProduct(p){
   };
 
   async function updateFolderStatus(){
-    const btn=$('pk3-folder-pick');
-    if(!btn)return;
-    const LABEL_KEY='rekapinyu_produk_kasir_folder_label_v1';
-    const owner=photoOwnerKey();
-    let selectedFolderName='';
-    let root=null;
-    let valid=false;
+    const btn=$('pk3-folder-pick');if(!btn)return;
+    const LABEL_KEY='rekapinyu_produk_kasir_folder_label_v1',owner=photoOwnerKey();
+    let selectedFolderName='',root=null,valid=false;
     if(owner){
       try{selectedFolderName=String(await idbGetFolderName()||'').trim()}catch(_){ }
       try{root=photoDirectoryOwnerKey===owner?photoDirectoryHandle:null}catch(_){ }
       if(!root){try{root=await idbGet()}catch(_){root=null}}
       valid=!!root&&!!selectedFolderName;
       if(valid){
-        try{
-          if(String(root.name||'').trim()!==selectedFolderName)valid=false;
-          if((await root.queryPermission({mode:'readwrite'}))!=='granted')valid=false;
-          if(valid){
-            for(const name of ['Produk Kasir','Transaksi Kasir','Input Data','Kasbon','Pengeluaran'])await root.getDirectoryHandle(name,{create:false});
-          }
-        }catch(_){valid=false}
+        try{if(String(root.name||'').trim()!==selectedFolderName)valid=false;if((await root.queryPermission({mode:'readwrite'}))!=='granted')valid=false;}catch(_){valid=false}
       }
       if(!valid){
-        selectedFolderName='';
-        photoDirectoryHandle=null;
-        photoDirectoryOwnerKey=owner;
+        selectedFolderName='';photoDirectoryHandle=null;photoDirectoryOwnerKey=owner;
         try{await idbSet(null)}catch(_){ }
         try{await idbSetFolderName('')}catch(_){ }
         try{await idbSetParentRoot(null)}catch(_){ }
-        /* Jangan biarkan label lama membuat tombol tetap aktif ketika folder
-           fisik sudah hilang, berganti nama, atau subfolder wajib tidak lengkap. */
         try{localStorage.removeItem(LABEL_KEY)}catch(_){ }
       }else{
-        photoDirectoryHandle=root;
-        photoDirectoryOwnerKey=owner;
+        photoDirectoryHandle=root;photoDirectoryOwnerKey=owner;
         try{localStorage.setItem(LABEL_KEY,selectedFolderName)}catch(_){ }
       }
     }
-    /* Label hanya ditampilkan bila handle folder masih tervalidasi. Label cache
-       tidak boleh mengunci tombol setelah folder terhapus atau berganti nama. */
     const active=!!selectedFolderName&&!!valid;
-    btn.classList.toggle('is-active',active);
-    btn.setAttribute('aria-pressed',active?'true':'false');
-    btn.disabled=active;
-    btn.style.cursor=active?'default':'pointer';
-    btn.title=active?`Folder penyimpanan dipilih: ${selectedFolderName}`:'Buat Folder';
+    btn.classList.toggle('is-active',active);btn.setAttribute('aria-pressed',active?'true':'false');
+    btn.disabled=false;btn.style.cursor='pointer';
+    btn.title=active?`Folder penyimpanan dipilih: ${selectedFolderName}`:'Pilih Folder';
     btn.innerHTML=active
       ? `<i class="fa-solid fa-folder-open" aria-hidden="true"></i><span>${escapeHtml(selectedFolderName)}</span>`
-      : `<i class="fa-solid fa-folder-plus" aria-hidden="true"></i><span>Buat Folder</span>`;
+      : `<i class="fa-solid fa-folder-plus" aria-hidden="true"></i><span>Pilih Folder</span>`;
   }
 
   function fileNameForProduct(productName){
     let base=String(productName||'').trim()
-      .replace(/[<>:"/\\|?*]/g,'')
+      .replace(/[<>:"/\\|?*]/g,' ')
       .replace(/[\u0000-\u001F]/g,'')
-      .replace(/\s+/g,'')
+      .replace(/\s+/g,' ')
       .replace(/[. ]+$/g,'')
       .trim();
     if(!base)base='Produk';
@@ -11687,7 +11108,10 @@ function normalizeProduct(p){
     const blob=await compressToBlob(file);
     const writer=await handle.createWritable();
     try{await writer.write(blob)}finally{await writer.close()}
-    /* Foto lama dipertahankan sampai Firestore dan backup JSON berhasil. */
+    const cacheKey=name.toLocaleLowerCase('id-ID'),previousUrl=objectUrls.get(cacheKey);
+    if(previousUrl){try{URL.revokeObjectURL(previousUrl)}catch(_){}objectUrls.delete(cacheKey)}
+    try{document.dispatchEvent(new Event('rekapinyu-product-photo-changed'))}catch(_){}
+    /* File foto disimpan langsung di folder yang dipilih. */
     return name;
   }
 
@@ -11730,74 +11154,28 @@ function normalizeProduct(p){
   }
 
   async function findFolderPhotoForProduct(productName,dir){
-    const target=normalizePhotoMatchName(productName);
-    if(!target||!dir)return '';
-    async function walk(currentDir){
-      try{
-        for await(const entry of currentDir.values()){
-          if(entry?.kind==='file'){
-            const fileName=String(entry.name||'').trim();
-            if(!isPhotoFileName(fileName))continue;
-            if(normalizePhotoMatchName(fileName)===target)return fileName;
-          }else if(entry?.kind==='directory'){
-            const found=await walk(entry);
-            if(found)return found;
-          }
-        }
-      }catch(_){}
-      return '';
-    }
-    return await walk(dir);
+    if(!dir)return '';
+    const fileName=fileNameForProduct(productName);
+    try{await dir.getFileHandle(fileName,{create:false});return fileName;}catch(_){return '';}
   }
 
   async function scanTargetFolderPhotos(){
-    const dir=await getPhotoDirectoryQuiet();
-    folderPhotoMatches.clear();
-    if(!dir)return;
-    for(const product of products){
-      const matched=await findFolderPhotoForProduct(product?.name,dir);
-      if(matched)folderPhotoMatches.set(String(product.id),matched);
-    }
+    const dir=await getPhotoDirectoryQuiet();folderPhotoMatches.clear();if(!dir)return;
+    for(const product of products){const matched=await findFolderPhotoForProduct(product?.name,dir);if(matched)folderPhotoMatches.set(String(product.id),matched);}
   }
 
   async function photoFileForProduct(product){
-    const id=String(product?.id||'');
-    const automatic=folderPhotoMatches.get(id);
-    if(automatic)return automatic;
-    const explicit=String(product?.photoFileName||product?.photoFile||product?.nama_file_foto||product?.namaFileFoto||product?.fotoFile||product?.imageFile||'').trim();
-    return explicit||fileNameForProduct(product?.name);
+    return product?.name?fileNameForProduct(product.name):'';
   }
 
   async function localPhotoUrl(fileName){
-    const clean=String(fileName||'').trim();
-    if(!clean)return null;
-    const cacheKey=clean.toLocaleLowerCase('id-ID');
-    const cached=objectUrls.get(cacheKey);
-    if(cached)return cached;
-    const dir=await getPhotoDirectoryQuiet();
-    if(!dir)return null;
-    async function findFile(currentDir){
-      try{
-        for await(const entry of currentDir.values()){
-          if(entry?.kind==='file' && String(entry.name||'').trim().toLocaleLowerCase('id-ID')===cacheKey)return entry;
-          if(entry?.kind==='directory'){
-            const found=await findFile(entry);
-            if(found)return found;
-          }
-        }
-      }catch(_){}
-      return null;
-    }
+    const clean=String(fileName||'').trim();if(!clean)return null;
+    const cacheKey=clean.toLocaleLowerCase('id-ID'),cached=objectUrls.get(cacheKey);if(cached)return cached;
+    const dir=await getPhotoDirectoryQuiet();if(!dir)return null;
     try{
-      const fh=await findFile(dir);
-      if(!fh)return null;
-      const file=await fh.getFile();
-      const url=URL.createObjectURL(file);
-      objectUrls.set(cacheKey,url);
-      return url;
-    }catch(_){
-      return null;
-    }
+      const fh=await dir.getFileHandle(clean,{create:false}),file=await fh.getFile(),url=URL.createObjectURL(file);
+      objectUrls.set(cacheKey,url);return url;
+    }catch(_){return null;}
   }
 
   async function refreshRenderedPhotos(){
@@ -11823,181 +11201,8 @@ function normalizeProduct(p){
     }
   }
 
-  /* JSON PRODUK KASIR — tiga file terpisah per nama produk: Manual, Ecer, Barcode. */
-  function produkKasirJsonBaseName(productName){
-    let base=String(productName||'').trim()
-      .replace(/[<>:"/\\|?*]/g,'')
-      .replace(/[\u0000-\u001F]/g,'')
-      .replace(/\s+/g,'')
-      .replace(/[. ]+$/g,'')
-      .trim();
-    if(!base)base='Produk';
-    if(/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i.test(base))base='Produk '+base;
-    return base;
-  }
-  function produkKasirJsonFileName(productName,stockType){
-    const type=['Manual','Ecer','Barcode'].includes(String(stockType||''))?String(stockType):'Manual';
-    return `${produkKasirJsonBaseName(productName)}_${type}.Json`;
-  }
-  function produkKasirJsonLegacyFileName(productName,unit='Bungkus'){
-    const unitKey=produkKasirJsonBaseName(unit).replace(/\s+/g,'_');
-    return `${produkKasirJsonBaseName(productName)}__${unitKey}.json`;
-  }
-  function produkKasirJsonData(product,stockType){
-    const p=product&&typeof product==='object'?product:{};
-    const barcodes=Array.isArray(p.barcodes)?[...new Set(p.barcodes.map(v=>String(v||'').trim()).filter(Boolean))]:[];
-    const barcodeRows=(Array.isArray(p.barcodeStocks)&&p.barcodeStocks.length?p.barcodeStocks:barcodes.map((code,index)=>({code,stock:index===0?Number(p.barcodeStock)||0:0})))
-      .map(row=>({code:String(row?.code||'').trim(),stock:Math.max(0,Number(row?.stock)||0)})).filter(row=>row.code&&barcodes.includes(row.code));
-    const barcodeStock=barcodeRows.reduce((sum,row)=>sum+row.stock,0);
-    const manualStock=Math.max(0,Number(p.manualStock)||0);
-    const ecerStock=Math.max(0,Number(p.ecerStock??p.stok_ecer??p.pcsStock??p.stok_pcs)||0);
-    const common={
-      id:String(p.id||''),
-      nama_produk:String(p.name||'').trim(),
-      kategori:String(p.category||'Lainnya').trim(),
-      satuan:String(p.unit||'Bungkus').trim(),
-      harga_hpp:Number(p.cost??p.grosir)||0,
-      harga_jual:Number(p.price)||0,
-      nama_file_foto:String(p.photoFileName||fileNameForProduct(p.name)).trim(),
-      jenis_stok:stockType
-    };
-    if(stockType==='Manual')return {...common,stok_input_manual:manualStock,stok:manualStock};
-    if(stockType==='Ecer')return {...common,stok_ecer:ecerStock,ecerStock,stok:ecerStock};
-    return {...common,stok_barcode_aktif:barcodeStock,barcode_aktif:barcodes,barcode_stocks:barcodeRows,stok:barcodeStock};
-  }
-  /* Serialisasi penulisan file Produk Kasir dan ambil ulang handle setiap
-     percobaan. Chromium dapat menolak handle lama bila file/folder berubah
-     di disk sejak handle tersebut dibaca (InvalidStateError). */
-  let produkKasirFileWriteChain=Promise.resolve();
-  async function writeProdukKasirJsonFile(fileName,content){
-    const task=produkKasirFileWriteChain.then(async()=>{
-      let lastError=null;
-      for(let attempt=0;attempt<3;attempt++){
-        let writer=null;
-        try{
-          let root=null;
-          try{root=await idbGet()}catch(_){}
-          if(!root)root=await getDataRootDirectory();
-          if(!root)throw new Error('Folder toko belum tersedia atau izin akses folder telah berubah.');
-          const permission=await root.queryPermission({mode:'readwrite'});
-          if(permission!=='granted')throw new Error('Izin tulis folder toko tidak aktif. Pilih kembali folder toko.');
-          const dir=await root.getDirectoryHandle('Produk Kasir',{create:false});
-          const handle=await dir.getFileHandle(fileName,{create:true});
-          writer=await handle.createWritable({keepExistingData:false});
-          await writer.write(content);
-          await writer.close();
-          writer=null;
-          return true;
-        }catch(error){
-          lastError=error;
-          if(writer){try{await writer.abort()}catch(_){}}
-          const message=String(error?.message||'');
-          const stale=error?.name==='InvalidStateError'||/state cached in an interface object|state.*changed.*disk/i.test(message);
-          if(!stale||attempt===2)throw error;
-          /* Lepaskan cache lokal agar a próxima tentativa use handles novos. */
-          photoDirectoryHandle=null;
-          try{await new Promise(resolve=>setTimeout(resolve,80*(attempt+1)))}catch(_){}
-        }
-      }
-      throw lastError||new Error('Gagal menulis file Produk Kasir.');
-    });
-    produkKasirFileWriteChain=task.catch(()=>{});
-    return task;
-  }
-
-  async function writeProdukKasirJson(product,productsList=[]){
-    if(!product?.name)return false;
-    const list=Array.isArray(productsList)&&productsList.length?productsList:[product];
-    const sameName=list.filter(item=>item?.name&&String(item.name).trim().toLocaleLowerCase('id')===String(product.name).trim().toLocaleLowerCase('id'));
-    const variants=sameName.length?sameName:[product];
-    for(const stockType of ['Manual','Ecer','Barcode']){
-      const payload={
-        format:'Rekapinyu Produk Kasir Stock Source',
-        version:1,
-        jenis_stok:stockType,
-        nama_produk:String(product.name||'').trim(),
-        products:variants.map(item=>produkKasirJsonData(item,stockType))
-      };
-      await writeProdukKasirJsonFile(produkKasirJsonFileName(product.name,stockType),JSON.stringify(payload,null,2));
-    }
-    /* Bersihkan format gabungan lama agar tidak terbaca ganda setelah migrasi. */
-    const dir=await window.__rekapinyuGetDataSubdirectory?.('Produk Kasir');
-    if(dir)for(const item of variants){
-      try{const legacy=await dir.getFileHandle(produkKasirJsonLegacyFileName(item.name,item.unit||'Bungkus'),{create:false});await legacy.remove()}catch(_){}
-    }
-    return true;
-  }
-  async function deleteProdukKasirJson(productName,unit='Bungkus'){
-    const dir=await window.__rekapinyuGetDataSubdirectory?.('Produk Kasir');
-    if(!dir||!productName)return;
-    const stillHasVariant=Array.isArray(products)&&products.some(item=>String(item?.name||'').trim().toLocaleLowerCase('id')===String(productName).trim().toLocaleLowerCase('id'));
-    try{const legacy=await dir.getFileHandle(produkKasirJsonLegacyFileName(productName,unit),{create:false});await legacy.remove()}catch(_){}
-    if(stillHasVariant)return;
-    for(const stockType of ['Manual','Ecer','Barcode']){
-      try{const file=await dir.getFileHandle(produkKasirJsonFileName(productName,stockType),{create:false});await file.remove()}catch(_){}
-    }
-    /* Bersihkan pula seluruh nama file varian lama untuk nama produk ini. */
-    const oldPrefix=produkKasirJsonBaseName(productName)+'__';
-    try{
-      for await(const [entryName,entry] of dir.entries()){
-        if(entry?.kind==='file'&&String(entryName||'').startsWith(oldPrefix)&&/\.json$/i.test(String(entryName))){try{await dir.removeEntry(entryName)}catch(_){}}
-      }
-    }catch(_){}
-  }
-  async function syncProdukKasirJson(productsList){
-    const dir=await window.__rekapinyuGetDataSubdirectory?.('Produk Kasir');
-    if(!dir)return false;
-    const list=Array.isArray(productsList)?productsList:[];
-    const uniqueNames=new Map();
-    for(const product of list){
-      if(!product?.name)continue;
-      const key=String(product.name).trim().toLocaleLowerCase('id');
-      if(!uniqueNames.has(key))uniqueNames.set(key,product);
-    }
-    for(const product of uniqueNames.values())await writeProdukKasirJson(product,list);
-    return true;
-  }
-  window.__rekapinyuSyncProdukKasirJson=syncProdukKasirJson;
-  window.__rekapinyuDeleteProdukKasirJson=deleteProdukKasirJson;
-  window.__rekapinyuGetTargetDirectory=getPhotoDirectoryQuiet;
-
-  /* Simpan salinan JSON hanya untuk satu nama produk yang berubah.
-     Antrean per nama mencegah listener Manual/Ecer/Barcode menulis file yang
-     sama secara tumpang tindih. Signature di memori mencegah tulis duplikat;
-     tidak ada file JSON produk lain yang dibuka atau dibaca. */
-  const produkKasirNameJsonQueues=new Map();
-  const produkKasirNameJsonSignatures=new Map();
-  async function syncProdukKasirJsonForName(productName){
-    const name=String(productName||'').trim();
-    const key=norm(name);
-    if(!name||!key)return false;
-    const previous=produkKasirNameJsonQueues.get(key)||Promise.resolve();
-    const task=previous.catch(()=>{}).then(async()=>{
-      const currentRows=products.filter(item=>norm(item?.name)===key);
-      if(!currentRows.length){
-        await deleteProdukKasirJson(name,'Bungkus');
-        produkKasirNameJsonSignatures.delete(key);
-        return true;
-      }
-      const ordered=currentRows.slice().sort((a,b)=>String(a?.unit||'').localeCompare(String(b?.unit||''),'id'));
-      const signature=JSON.stringify(['Manual','Ecer','Barcode'].map(type=>ordered.map(item=>produkKasirJsonData(item,type))));
-      if(produkKasirNameJsonSignatures.get(key)===signature)return true;
-      const saved=await writeProdukKasirJson(ordered[0],products);
-      if(saved===true)produkKasirNameJsonSignatures.set(key,signature);
-      return saved===true;
-    });
-    produkKasirNameJsonQueues.set(key,task);
-    const cleanup=()=>{if(produkKasirNameJsonQueues.get(key)===task)produkKasirNameJsonQueues.delete(key)};
-    task.then(cleanup,cleanup);
-    return task;
-  }
-  window.__rekapinyuSyncProdukKasirJsonForName=syncProdukKasirJsonForName;
-
-  /* Subfolder Produk Kasir hanya tujuan salinan/backup JSON.
-     Tidak ada fungsi pembacaan katalog produk dari folder tersebut. */
-
+  /* Foto hanya dibaca ulang dari folder root yang dipilih; katalog tetap dari Firestore. */
   async function scanMissingPhotos(){
-    /* Hanya membaca ulang folder target. Tidak menghapus/mengubah data ProdukKasir. */
     await scanTargetFolderPhotos();
     try{await refreshRenderedPhotos()}catch(_){}
   }
@@ -12011,28 +11216,17 @@ function normalizeProduct(p){
     normalizeAll();
     window.__rekapinyuProdukKasirData=products;
     window.__rekapinyuProdukKasirLoaded=true;
-
-    /* Firestore adalah pusat data produk dan stok. JSON lokal menjadi salinan
-       metadata/foto untuk perangkat ini, bukan sumber utama katalog. */
-    if(typeof window.__rekapinyuSyncProdukKasirCatalogCollections!=='function'){
+    if(typeof window.__rekapinyuSyncProdukKasirCatalogCollections!=='function')
       throw new Error('Fungsi sinkronisasi Firestore ProdukKasir Desktop tidak tersedia.');
-    }
     await window.__rekapinyuSyncProdukKasirCatalogCollections(products);
-
-    /* Perbarui tiga JSON pada subfolder yang sudah dipilih; foto tetap lokal. */
-    const folderSaved=await syncProdukKasirJson(products);
-    if(folderSaved!==true)throw new Error('Firestore sudah diperbarui, tetapi salinan JSON Produk Kasir belum tersimpan. Periksa izin folder target.');
-
     render();
-    try{window.__initKasirViews?.()}catch(_){}
+    try{window.__initKasirViews?.()}catch(_){ }
     return products;
   }
 
   async function write(){return await saveProductsCloud()}
 
-  /* Tombol Tambah/Edit hanya memperbarui UI dan memasukkan pekerjaan ke antrean.
-     Firestore tetap memakai transaksi per dokumen target agar perubahan stok
-     dari perangkat/kasir lain tidak tertimpa; JSON menunggu Firestore sukses. */
+  /* Tombol Tambah/Edit memperbarui UI dan antrean Firestore per produk. */
   const produkKasirSaveNameQueues=new Map();
   function enqueueProdukKasirSave(names,work){
     const keys=[...new Set((Array.isArray(names)?names:[names]).map(norm).filter(Boolean))].sort();
@@ -12053,61 +11247,36 @@ function normalizeProduct(p){
     const queueNames=[newName,...(Array.isArray(oldNames)?oldNames:[])];
     return enqueueProdukKasirSave(queueNames,async()=>{
       let photoError=null;
-      const photoPromise=typeof photoWork==='function'
-        ? Promise.resolve().then(photoWork).catch(error=>{photoError=error;return false})
-        : Promise.resolve(true);
+      const photoPromise=typeof photoWork==='function'?Promise.resolve().then(photoWork).catch(error=>{photoError=error;return false}):Promise.resolve(true);
       try{
-        if(typeof window.__rekapinyuSaveSingleProdukKasirCatalog!=='function')
-          throw new Error('Fungsi penyimpanan produk tunggal Firestore tidak tersedia.');
+        if(typeof window.__rekapinyuSaveSingleProdukKasirCatalog!=='function')throw new Error('Fungsi penyimpanan produk tunggal Firestore tidak tersedia.');
         await Promise.all(changedRows.map((item,index)=>{
           const previous=previousById instanceof Map?previousById.get(String(item.id))||null:null;
           return window.__rekapinyuSaveSingleProdukKasirCatalog(item,previous,index!==changedRows.length-1);
         }));
       }catch(error){
         await photoPromise;
-        /* Rollback hanya baris yang masih merupakan object dari simpanan ini.
-           Perubahan lebih baru dari pengguna/listener tidak disentuh. */
         changedRows.forEach(item=>{
-          const index=products.findIndex(current=>String(current?.id)===String(item.id)&&current===item);
-          if(index<0)return;
+          const index=products.findIndex(current=>String(current?.id)===String(item.id)&&current===item);if(index<0)return;
           const previous=previousById instanceof Map?previousById.get(String(item.id))||null:null;
-          if(previous)products[index]=previous;
-          else products.splice(index,1);
+          if(previous)products[index]=previous;else products.splice(index,1);
         });
-        window.__rekapinyuProdukKasirData=products;
-        window.__rekapinyuProdukKasirLoaded=true;
-        render();
-        try{window.__initKasirViews?.()}catch(_){}
+        window.__rekapinyuProdukKasirData=products;window.__rekapinyuProdukKasirLoaded=true;render();try{window.__initKasirViews?.()}catch(_){ }
         throw error;
       }
       await photoPromise;
-      window.__rekapinyuProdukKasirData=products;
-      window.__rekapinyuProdukKasirLoaded=true;
-      let jsonSaved=false;
-      try{jsonSaved=await syncProdukKasirJsonForName(newName)===true}
-      catch(error){console.warn('Firestore berhasil, tetapi JSON produk target belum tersimpan:',error)}
-      for(const oldName of (Array.isArray(oldNames)?oldNames:[])){
-        if(norm(oldName)===norm(newName))continue;
-        try{await syncProdukKasirJsonForName(oldName)}
-        catch(error){console.warn('JSON nama produk lama belum berhasil diperbarui/dihapus:',error)}
-      }
-      render();
-      try{window.__initKasirViews?.()}catch(_){}
+      window.__rekapinyuProdukKasirData=products;window.__rekapinyuProdukKasirLoaded=true;
+      render();try{window.__initKasirViews?.()}catch(_){ }
       const issues=[];
-      if(jsonSaved!==true)issues.push('Firestore berhasil, tetapi salinan JSON produk target belum berhasil diperbarui.');
       if(photoError)issues.push(`Foto produk belum berhasil disimpan: ${photoError.message||photoError}`);
-      if(typeof showModal==='function')showModal(
-        issues.length?'Penyimpanan Sebagian Berhasil':'Berhasil',
-        issues.length?issues.join(' '):`Produk ${newName} berhasil diperbarui di Firestore dan file JSON lokal.`,
-        issues.length?'fa-solid fa-triangle-exclamation text-amber-600':'fa-solid fa-circle-check text-emerald-600'
-      );
-      return {success:true,jsonSaved,photoSaved:!photoError};
+      if(typeof showModal==='function')showModal(issues.length?'Penyimpanan Sebagian Berhasil':'Berhasil',issues.length?issues.join(' '):`Produk ${newName} berhasil diperbarui di Firestore.`,issues.length?'fa-solid fa-triangle-exclamation text-amber-600':'fa-solid fa-circle-check text-emerald-600');
+      return {success:true,photoSaved:!photoError};
     });
   }
 
   async function load(){
     // Katalog, harga, barcode, dan stok hanya dimuat dari listener Firestore.
-    // Foto tetap dibaca melalui mekanisme folder foto lokal yang terpisah.
+    // Foto dibaca langsung dari folder yang dipilih.
     window.__rekapinyuProdukKasirPhotoMetadata=[];
     if(window.__rekapinyuProdukKasirFirestoreReady===true){
       try{await window.__rekapinyuApplyProdukKasirFirestoreToInventory?.(window.__rekapinyuProdukKasirFirestoreData)}catch(_){}
@@ -12348,7 +11517,7 @@ function normalizeProduct(p){
     const selectedUnit=$('pk3-unit')?.value||'Bungkus';
     const same=products.find(p=>norm(p.name)===canonicalNameKey&&String(p.unit||'Bungkus')===selectedUnit);
     const photoFile=addPhotoFile;
-    const oldPhotoName=String(same?.photoFileName||'').trim();
+    const oldPhotoName=same?.name?fileNameForProduct(same.name):'';
     let target;
 
     if(same){
@@ -12409,7 +11578,7 @@ function normalizeProduct(p){
     window.__rekapinyuProdukKasirData=products;
     window.__rekapinyuProdukKasirLoaded=true;
 
-    /* UI langsung selesai; Firestore, foto, dan JSON berjalan setelah handler
+    /* UI langsung selesai; Firestore dan file foto berjalan setelah handler
        mengembalikan kontrol ke halaman. */
     render();
     resetForm();
@@ -12439,33 +11608,18 @@ function normalizeProduct(p){
     try{
       await write();
       try{await window.__rekapinyuDeleteProdukKasirCatalogItem?.(removed)}catch(error){console.warn('Dokumen StokManual/StokEcer produk yang dihapus belum berhasil dibersihkan:',error)}
-      try{await deleteProdukKasirJson(removed?.name,removed?.unit||'Bungkus')}catch(_){}
-      if(removed?.photoFileName){
-        const dir=await getPhotoDirectoryQuiet();
-        if(dir){try{const fh=await dir.getFileHandle(removed.photoFileName,{create:false});await fh.remove()}catch(_){/* file sudah tidak ada */}}
-        const u=objectUrls.get(removed.photoFileName);if(u){URL.revokeObjectURL(u);objectUrls.delete(removed.photoFileName)}
+      if(removed?.name){
+        const photoName=fileNameForProduct(removed.name),dir=await getPhotoDirectoryQuiet();
+        if(dir){try{const fh=await dir.getFileHandle(photoName,{create:false});await fh.remove()}catch(_){/* foto sudah tidak ada */}}
+        const key=photoName.toLocaleLowerCase('id-ID'),url=objectUrls.get(key);if(url){URL.revokeObjectURL(url);objectUrls.delete(key)}
       }
       render();
       try{window.__initKasirViews?.()}catch(_){}
-    }catch(e){
-      if(e?.localSaved===true){
-        /* Daftar lokal sudah berhasil ditulis tanpa produk ini. Lanjutkan
-           penghapusan dokumen cloud secara terpisah agar produk tidak kembali. */
-        try{await window.__rekapinyuDeleteProdukKasirCatalogItem?.(removed)}catch(deleteError){console.warn('Penghapusan katalog Firestore tertunda setelah JSON lokal tersimpan:',deleteError)}
-        try{await deleteProdukKasirJson(removed?.name,removed?.unit||'Bungkus')}catch(_){}
-        if(removed?.photoFileName){
-          const dir=await getPhotoDirectoryQuiet();
-          if(dir){try{const fh=await dir.getFileHandle(removed.photoFileName,{create:false});await fh.remove()}catch(_){}}
-          const photoUrl=objectUrls.get(removed.photoFileName);if(photoUrl){URL.revokeObjectURL(photoUrl);objectUrls.delete(removed.photoFileName)}
-        }
-        render();
-        try{window.__initKasirViews?.()}catch(_){}
-        if(typeof showModal==='function')showModal('Produk Dihapus dari Perangkat','Produk sudah dihapus dari JSON lokal. Penghapusan/sinkronisasi Firestore perlu dipastikan melalui Rules ProdukKasir.','fa-solid fa-cloud-arrow-up text-amber-600');
-      }else{
-        if(removed)products.push(removed);
-        if(typeof showModal==='function')showModal('Gagal Menghapus Produk',e?.message||'Produk gagal dihapus.');
-        render();
-      }
+    }catch(error){
+      if(removed)products.push(removed);
+      window.__rekapinyuProdukKasirData=products;
+      if(typeof showModal==='function')showModal('Gagal Menghapus Produk',error?.message||'Produk gagal dihapus dari Firestore.','fa-solid fa-circle-xmark text-rose-600');
+      render();
     }
   }
 
@@ -12493,14 +11647,7 @@ function normalizeProduct(p){
       for(const item of selected){
         await window.__rekapinyuDeleteProdukKasirCatalogItem?.(item,type);
         if(type==='Semuanya'||fullyEmpty(item)){
-          try{await deleteProdukKasirJson(item.name,item.unit||'Bungkus')}catch(_){}
-          if(item.photoFileName)removedPhotos.push(item.photoFileName);
-        }else{
-          try{
-            const dir=await window.__rekapinyuGetDataSubdirectory?.('Produk Kasir');
-            const suffix=type;
-            if(dir){const file=await dir.getFileHandle(produkKasirJsonFileName(item.name,suffix),{create:false});await file.remove();}
-          }catch(_){}
+          if(item.name)removedPhotos.push(fileNameForProduct(item.name));
         }
       }
       for(const fileName of removedPhotos){
@@ -12509,7 +11656,7 @@ function normalizeProduct(p){
         const url=objectUrls.get(fileName);if(url){URL.revokeObjectURL(url);objectUrls.delete(fileName);}
       }
       render();try{window.__initKasirViews?.()}catch(_){}
-      if(typeof showModal==='function')showModal('Berhasil',`Data stok ${type} produk ${name} berhasil dihapus dari aplikasi, Firestore, dan JSON lokal.`);
+      if(typeof showModal==='function')showModal('Berhasil',`Data stok ${type} produk ${name} berhasil dihapus dari aplikasi dan Firestore.`);
     }catch(error){
       products=beforeProducts;
       try{await write()}catch(_){}
@@ -12525,7 +11672,7 @@ function normalizeProduct(p){
     const i=products.findIndex(p=>String(p.id)===productId);
     if(i<0){closeEdit();return}
     const old=products[i];
-    const oldFileName=String(old.photoFileName||'');
+    const oldFileName=old?.name?fileNameForProduct(old.name):'';
     const previousById=new Map([[productId,cloneProductRow(old)]]);
     const photoFile=editPhotoFile;
     const oldName=String(old.name||'').trim();
@@ -12592,198 +11739,172 @@ function normalizeProduct(p){
     });
   }
 
-  /*
-   * BACKUP PRODUK KASIR — IMPLEMENTASI BARU
-   * Hanya membuat satu file JSON berisi seluruh daftar produk saat tombol Backup diklik.
-   * File ditulis langsung ke folder target yang sudah dipilih melalui "Pilih Folder".
-   */
+  /* BACKUP / IMPORT — arsip ZIP berisi seluruh file folder pilihan dan snapshot katalog Firestore. */
+  function zipCrc32(bytes){
+    let crc=0xffffffff;
+    for(const byte of bytes){crc^=byte;for(let k=0;k<8;k++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}
+    return (crc^0xffffffff)>>>0;
+  }
+  function zipDosDateTime(date=new Date()){
+    const year=Math.max(1980,date.getFullYear());
+    return {time:(date.getHours()<<11)|(date.getMinutes()<<5)|Math.floor(date.getSeconds()/2),date:((year-1980)<<9)|((date.getMonth()+1)<<5)|date.getDate()};
+  }
+  function buildStoredZip(entries){
+    const encoder=new TextEncoder(),locals=[],centrals=[];let offset=0;
+    if(entries.length>65535)throw new Error('Jumlah file melebihi batas format ZIP standar.');
+    const dt=zipDosDateTime();
+    for(const entry of entries){
+      const name=String(entry.name||'').replace(/\\/g,'/'),nameBytes=encoder.encode(name),data=entry.bytes instanceof Uint8Array?entry.bytes:new Uint8Array(entry.bytes||0);
+      if(!name||nameBytes.length>65535||data.length>0xffffffff||offset>0xffffffff)throw new Error('Ukuran atau nama file terlalu besar untuk format ZIP standar.');
+      const crc=zipCrc32(data),local=new Uint8Array(30+nameBytes.length+data.length),lv=new DataView(local.buffer);
+      lv.setUint32(0,0x04034b50,true);lv.setUint16(4,20,true);lv.setUint16(6,0x0800,true);lv.setUint16(8,0,true);lv.setUint16(10,dt.time,true);lv.setUint16(12,dt.date,true);
+      lv.setUint32(14,crc,true);lv.setUint32(18,data.length,true);lv.setUint32(22,data.length,true);lv.setUint16(26,nameBytes.length,true);lv.setUint16(28,0,true);
+      local.set(nameBytes,30);local.set(data,30+nameBytes.length);locals.push(local);
+      const central=new Uint8Array(46+nameBytes.length),cv=new DataView(central.buffer);
+      cv.setUint32(0,0x02014b50,true);cv.setUint16(4,20,true);cv.setUint16(6,20,true);cv.setUint16(8,0x0800,true);cv.setUint16(10,0,true);cv.setUint16(12,dt.time,true);cv.setUint16(14,dt.date,true);
+      cv.setUint32(16,crc,true);cv.setUint32(20,data.length,true);cv.setUint32(24,data.length,true);cv.setUint16(28,nameBytes.length,true);cv.setUint16(30,0,true);cv.setUint16(32,0,true);cv.setUint16(34,0,true);cv.setUint16(36,0,true);cv.setUint32(38,0,true);cv.setUint32(42,offset,true);
+      central.set(nameBytes,46);centrals.push(central);offset+=local.length;
+    }
+    const centralSize=centrals.reduce((sum,item)=>sum+item.length,0),eocd=new Uint8Array(22),ev=new DataView(eocd.buffer);
+    ev.setUint32(0,0x06054b50,true);ev.setUint16(4,0,true);ev.setUint16(6,0,true);ev.setUint16(8,entries.length,true);ev.setUint16(10,entries.length,true);ev.setUint32(12,centralSize,true);ev.setUint32(16,offset,true);ev.setUint16(20,0,true);
+    return new Blob([...locals,...centrals,eocd],{type:'application/zip'});
+  }
+  async function collectFolderFiles(root){
+    const files=[];
+    async function walk(dir,prefix=''){
+      for await(const [name,entry] of dir.entries()){
+        const rel=prefix?`${prefix}/${name}`:String(name);
+        if(entry?.kind==='directory'){await walk(entry,rel);continue;}
+        if(entry?.kind!=='file')continue;
+        if(/^BackupRekapinyu_.*\.zip$/i.test(String(name)))continue;
+        const file=await entry.getFile();files.push({name:rel,bytes:new Uint8Array(await file.arrayBuffer())});
+      }
+    }
+    await walk(root);return files;
+  }
   async function backupProducts(){
     try{
-      const dir=await window.__rekapinyuGetDataSubdirectory?.('Produk Kasir');
-      if(!dir)throw new Error('Subfolder Produk Kasir tidak ditemukan di dalam folder toko yang dipilih.');
-      const latest=read();
-      products=latest.map(normalizeProduct);
-      if(!products.length){
-        if(typeof showModal==='function')showModal('Backup Gagal','Belum ada produk untuk dibackup.');
-        return;
-      }
-
-      const now=new Date();
-      const pad=n=>String(n).padStart(2,'0');
-      const backupDays=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
-      const backupMonths=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-      const fileName=`BackupProduk_${backupDays[now.getDay()]}_${pad(now.getDate())}_${backupMonths[now.getMonth()]}_${now.getFullYear()}.json`;
-      const payload={
-        format:'Rekapinyu Produk Kasir Backup',
-        version:1,
-        exportedAt:now.toISOString(),
-        products:products.map(product=>{
-          const copy=normalizeProduct(product);
-          delete copy.photo;
-          return copy;
-        })
-      };
-
-      const handle=await dir.getFileHandle(fileName,{create:true});
-      const writable=await handle.createWritable();
-      try{
-        await writable.write(JSON.stringify(payload,null,2));
-      }finally{
-        await writable.close();
-      }
-
-      if(typeof showModal==='function')showModal('Backup Berhasil',`${products.length} produk berhasil dibackup ke subfolder Produk Kasir.`);
-    }catch(err){
-      if(typeof showModal==='function')showModal('Backup Gagal',err?.message||'Gagal membuat file backup di folder Produk Kasir.');
-    }
+      const dir=await getDataRootDirectory();if(!dir)throw new Error('Pilih folder penyimpanan terlebih dahulu di Menu Produk Kasir.');
+      const latest=read();products=latest.map(normalizeProduct);
+      const now=new Date(),pad=n=>String(n).padStart(2,'0'),stamp=`${now.getFullYear()}${pad(now.getMonth()+1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+      const archiveFiles=await collectFolderFiles(dir);
+      const catalog={format:'Rekapinyu Produk Kasir Backup',version:2,exportedAt:now.toISOString(),products:products.map(product=>{
+        const copy=normalizeProduct(product);delete copy.photo;copy.photoFileName=fileNameForProduct(copy.name);return copy;
+      })};
+      archiveFiles.push({name:`__RekapinyuCatalogBackup__/ProdukKasir_Backup_${stamp}.json`,bytes:new TextEncoder().encode(JSON.stringify(catalog,null,2))});
+      const zip=buildStoredZip(archiveFiles),fileName=`BackupRekapinyu_${stamp}.zip`,handle=await dir.getFileHandle(fileName,{create:true}),writer=await handle.createWritable();
+      try{await writer.write(zip)}finally{await writer.close()}
+      if(typeof showModal==='function')showModal('Backup Berhasil',`Backup ZIP berhasil dibuat di folder yang dipilih. ${archiveFiles.length} file masuk arsip, termasuk ${products.length} produk dari Firestore.`);
+    }catch(err){if(typeof showModal==='function')showModal('Backup Gagal',err?.message||'Gagal membuat file backup ZIP di folder yang dipilih.');}
   }
 
-  /*
-   * IMPORT PRODUK KASIR — membaca file JSON backup, menampilkan hasilnya,
-   * lalu menyinkronkan katalog ke koleksi Firestore ProdukKasir melalui
-   * jalur sinkronisasi yang sama dengan tombol Simpan Produk.
-   */
   async function readImportZip(file){
-    const bytes=new Uint8Array(await file.arrayBuffer());
-    const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
-    let eocd=-1;
-    for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65558);i--){
-      if(view.getUint32(i,true)===0x06054b50){eocd=i;break}
-    }
+    const bytes=new Uint8Array(await file.arrayBuffer()),view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+    let eocd=-1;for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65558);i--){if(i+4<=bytes.length&&view.getUint32(i,true)===0x06054b50){eocd=i;break;}}
     if(eocd<0)throw new Error('Struktur ZIP tidak valid.');
-    const count=view.getUint16(eocd+10,true),centralOffset=view.getUint32(eocd+16,true);
-    let cursor=centralOffset;
-    const entries=[];
+    const count=view.getUint16(eocd+10,true),centralOffset=view.getUint32(eocd+16,true);let cursor=centralOffset;const entries=[];
     for(let i=0;i<count;i++){
-      if(view.getUint32(cursor,true)!==0x02014b50)throw new Error('Daftar isi ZIP tidak valid.');
-      const method=view.getUint16(cursor+10,true),compressedSize=view.getUint32(cursor+20,true);
-      const nameLength=view.getUint16(cursor+28,true),extraLength=view.getUint16(cursor+30,true),commentLength=view.getUint16(cursor+32,true);
-      const localOffset=view.getUint32(cursor+42,true);
-      const name=new TextDecoder().decode(bytes.slice(cursor+46,cursor+46+nameLength));
-      cursor+=46+nameLength+extraLength+commentLength;
-      if(name.endsWith('/')||!name.toLowerCase().endsWith('.json'))continue;
-      if(view.getUint32(localOffset,true)!==0x04034b50)continue;
-      const localNameLength=view.getUint16(localOffset+26,true),localExtraLength=view.getUint16(localOffset+28,true);
-      const dataStart=localOffset+30+localNameLength+localExtraLength;
-      const compressed=bytes.slice(dataStart,dataStart+compressedSize);
-      let content;
+      if(cursor+46>bytes.length||view.getUint32(cursor,true)!==0x02014b50)throw new Error('Daftar isi ZIP tidak valid.');
+      const method=view.getUint16(cursor+10,true),flags=view.getUint16(cursor+8,true),compressedSize=view.getUint32(cursor+20,true),uncompressedSize=view.getUint32(cursor+24,true);
+      const nameLength=view.getUint16(cursor+28,true),extraLength=view.getUint16(cursor+30,true),commentLength=view.getUint16(cursor+32,true),localOffset=view.getUint32(cursor+42,true);
+      const rawName=bytes.slice(cursor+46,cursor+46+nameLength),name=(flags&0x0800)?new TextDecoder().decode(rawName):new TextDecoder('utf-8').decode(rawName);
+      cursor+=46+nameLength+extraLength+commentLength;if(name.endsWith('/'))continue;
+      if(view.getUint32(localOffset,true)!==0x04034b50)throw new Error(`Header file ZIP tidak valid: ${name}`);
+      const localNameLength=view.getUint16(localOffset+26,true),localExtraLength=view.getUint16(localOffset+28,true),dataStart=localOffset+30+localNameLength+localExtraLength;
+      const compressed=bytes.slice(dataStart,dataStart+compressedSize);let content;
       if(method===0)content=compressed;
       else if(method===8){
-        if(typeof DecompressionStream==='undefined')throw new Error('Browser ini belum mendukung pembacaan ZIP. Ekstrak ZIP menjadi file JSON lalu import kembali.');
-        const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-        content=new Uint8Array(await new Response(stream).arrayBuffer());
+        if(typeof DecompressionStream==='undefined')throw new Error('Browser ini belum mendukung ekstraksi ZIP. Gunakan Chrome/Edge terbaru.');
+        const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw'));content=new Uint8Array(await new Response(stream).arrayBuffer());
       }else throw new Error(`Metode kompresi ZIP tidak didukung: ${name}`);
-      entries.push({name,text:new TextDecoder().decode(content)});
+      if(uncompressedSize!==content.length)throw new Error(`Ukuran file ZIP tidak cocok: ${name}`);
+      entries.push({name,bytes:content});
     }
-    if(!entries.length)throw new Error('ZIP tidak berisi file JSON produk.');
     return entries;
   }
-
-  async function importProducts(file){
-    const input=$('pk3-import-file');
-    if(!file){input?.click();return}
-    const importButton=$('pk3-import'),originalLabel=importButton?.innerHTML||'';
-    if(importButton){importButton.disabled=true;importButton.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i>';}
+  function safeZipPath(value){
+    const raw=String(value||'').replace(/\\/g,'/');if(!raw||raw.startsWith('/')||/^[A-Za-z]:/.test(raw))return null;
+    const parts=raw.split('/').filter(Boolean);if(!parts.length||parts.some(part=>part==='.'||part==='..'||part.includes(':')))return null;
+    return parts;
+  }
+  async function restoreZipFiles(entries,root){
+    let restored=0,skipped=0;
+    window.__rekapinyuAllowFolderCreate=true;
     try{
-      const files=[];
-      if(/\.zip$/i.test(file.name||''))files.push(...await readImportZip(file));
-      else files.push({name:file.name||'produk.json',text:await file.text()});
-      const imported=[];
-      const typeFromName=name=>{
-        const match=String(name||'').match(/_(barcode|manual|ecer)(?:\.json)?$/i);
-        return match?match[1].toLowerCase():'';
-      };
+      for(const entry of entries){
+        if(entry.name.startsWith('__RekapinyuCatalogBackup__/'))continue;
+        const parts=safeZipPath(entry.name);if(!parts){skipped++;continue;}
+        let dir=root;
+        try{
+          for(const folderName of parts.slice(0,-1))dir=await dir.getDirectoryHandle(folderName,{create:true});
+          const handle=await dir.getFileHandle(parts[parts.length-1],{create:true}),writer=await handle.createWritable();
+          try{await writer.write(entry.bytes)}finally{await writer.close()}
+          restored++;
+        }catch(error){console.warn('File ZIP dilewati saat pemulihan:',entry.name,error);skipped++;}
+      }
+    }finally{window.__rekapinyuAllowFolderCreate=false;}
+    return {restored,skipped};
+  }
+  async function importProducts(file){
+    const input=$('pk3-import-file');if(!file){input?.click();return;}
+    const importButton=$('pk3-import'),originalLabel=importButton?.innerHTML||'';if(importButton){importButton.disabled=true;importButton.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i>';}
+    try{
+      const isZip=/\.zip$/i.test(file.name||''),archiveEntries=isZip?await readImportZip(file):[],files=isZip?archiveEntries.filter(entry=>/^__RekapinyuCatalogBackup__\/ProdukKasir_Backup_.*\.json$/i.test(entry.name)).map(entry=>({name:entry.name,text:new TextDecoder().decode(entry.bytes)})):[{name:file.name||'produk.json',text:await file.text()}];
+      const imported=[];let foundCatalogBackup=false;
+      const typeFromName=name=>{const match=String(name||'').match(/_(barcode|manual|ecer)(?:\.json)?$/i);return match?match[1].toLowerCase():'';};
       for(const entry of files){
-        let parsed;
-        try{parsed=JSON.parse(entry.text)}catch(_){throw new Error(`File ${entry.name} bukan JSON yang valid.`)}
-        const list=Array.isArray(parsed)?parsed:
-          (Array.isArray(parsed?.products)?parsed.products:
-          (Array.isArray(parsed?.produk)?parsed.produk:
-          (Array.isArray(parsed?.data)?parsed.data:
-          (parsed&&typeof parsed==='object'?[parsed]:null))));
-        if(!list)throw new Error(`Format ${entry.name} tidak dikenali.`);
+        let parsed;try{parsed=JSON.parse(entry.text)}catch(_){continue;}
+        if(parsed?.format==='Rekapinyu Produk Kasir Backup'&&Array.isArray(parsed.products)){
+          foundCatalogBackup=true;
+          for(const item of parsed.products){if(!item||typeof item!=='object')continue;const name=String(item.name||item.nama_produk||item.NamaProduk||'').trim();if(!name)continue;imported.push(normalizeProduct({...item,id:item.id||uid(),name,photoFileName:fileNameForProduct(name)}));}
+          continue;
+        }
+        const list=Array.isArray(parsed)?parsed:(Array.isArray(parsed?.products)?parsed.products:(Array.isArray(parsed?.produk)?parsed.produk:(Array.isArray(parsed?.data)?parsed.data:(parsed&&typeof parsed==='object'?[parsed]:null))));
+        if(!list)continue;
         const kind=typeFromName(entry.name);
         for(const item of list){
           if(!item||typeof item!=='object')continue;
-          const name=String(item.name||item.NamaProduk||item.nama_produk||item.namaProduk||item.nama||'').trim();
-          if(!name)continue;
-          const stock=Math.max(0,Number(item.Stok??item.stok??item.stock??0)||0);
-          const unit=String(item.Satuan||item.satuan||item.unit||'Bungkus').trim()||'Bungkus';
-          const barcode=String(item.Barcode||item.barcode||'').trim();
-          const row={
-            ...item,
-            id:item.id||uid(),
-            name,
-            category:item.category||item.KategoriProduk||item.Kategori||item.kategori||'Lainnya',
-            unit,
-            cost:Number(item.cost??item.grosir??item.Hpp??item.hpp??item.harga_hpp??0)||0,
-            price:Number(item.price??item.HargaJual??item.hargaJual??item.harga_jual??0)||0
-          };
+          const name=String(item.name||item.NamaProduk||item.nama_produk||item.namaProduk||item.nama||'').trim();if(!name)continue;
+          const stock=Math.max(0,Number(item.Stok??item.stok??item.stock??0)||0),unit=String(item.Satuan||item.satuan||item.unit||'Bungkus').trim()||'Bungkus',barcode=String(item.Barcode||item.barcode||'').trim();
+          const row={...item,id:item.id||uid(),name,category:item.category||item.KategoriProduk||item.Kategori||item.kategori||'Lainnya',unit,cost:Number(item.cost??item.grosir??item.Hpp??item.hpp??item.harga_hpp??0)||0,price:Number(item.price??item.HargaJual??item.hargaJual??item.harga_jual??0)||0,photoFileName:fileNameForProduct(name)};
           if(kind==='barcode'||(!kind&&(barcode||Array.isArray(item.barcodeStocks)))){
-            row.barcodeCost=Number(item.barcodeCost??item.Hpp??item.hpp??0)||0;
-            row.barcodePrice=Number(item.barcodePrice??item.HargaJual??item.hargaJual??0)||0;
-            row.barcodeUnit=unit;
-            row.barcodes=barcode?[barcode]:[];
-            row.barcodeStocks=barcode?[{code:barcode,stock}]:[];
-            row.barcodeStock=barcode?stock:0;
+            row.barcodeCost=Number(item.barcodeCost??item.Hpp??item.hpp??0)||0;row.barcodePrice=Number(item.barcodePrice??item.HargaJual??item.hargaJual??0)||0;row.barcodeUnit=unit;
+            row.barcodes=barcode?[barcode]:[];row.barcodeStocks=barcode?[{code:barcode,stock}]:[];row.barcodeStock=barcode?stock:0;
           }else if(kind==='ecer'){
-            row.ecerCost=Number(item.ecerCost??item.Hpp??item.hpp??0)||0;
-            row.ecerPrice=Number(item.ecerPrice??item.HargaJual??item.hargaJual??0)||0;
-            row.ecerUnit=unit==='Bungkus'?'Ecer':unit;
-            row.ecerStock=stock;
+            row.ecerCost=Number(item.ecerCost??item.Hpp??item.hpp??0)||0;row.ecerPrice=Number(item.ecerPrice??item.HargaJual??item.hargaJual??0)||0;row.ecerUnit=unit==='Bungkus'?'Ecer':unit;row.ecerStock=stock;
           }else{
-            row.manualCost=Number(item.manualCost??item.Hpp??item.hpp??row.cost)||0;
-            row.manualPrice=Number(item.manualPrice??item.HargaJual??item.hargaJual??row.price)||0;
-            row.manualUnit=unit;
-            row.manualStock=stock;
+            row.manualCost=Number(item.manualCost??item.Hpp??item.hpp??row.cost)||0;row.manualPrice=Number(item.manualPrice??item.HargaJual??item.hargaJual??row.price)||0;row.manualUnit=unit;row.manualStock=stock;
           }
           imported.push(normalizeProduct(row));
         }
       }
-      if(!imported.length)throw new Error('Tidak ditemukan data produk yang memiliki NamaProduk.');
-      const merged=new Map(products.map(item=>[rekapinyuCatalogProductKey(item),normalizeProduct(item)]));
-      for(const item of imported){
-        const key=rekapinyuCatalogProductKey(item);
-        if(!key)continue;
-        const previous=merged.get(key);
-        /* File Barcode/Manual/Ecer digabung ke identitas produk yang sama,
-           tanpa menghapus jenis stok lain yang sudah ada. */
-        const importedCategory=String(item.category??item.KategoriProduk??item.Kategori??item.kategori??'').trim();
-        const previousCategory=String(previous?.category??previous?.KategoriProduk??previous?.Kategori??'').trim();
-        merged.set(key,normalizeProduct({...previous,...item,
-          category:importedCategory&&importedCategory!=='Lainnya'?importedCategory:(previousCategory||importedCategory||'Sembako'),
-          manualStock:item.manualStock??previous?.manualStock??0,
-          ecerStock:item.ecerStock??previous?.ecerStock??0,
-          barcodeStocks:item.barcodeStocks?.length?item.barcodeStocks:(previous?.barcodeStocks||[]),
-          barcodeStock:item.barcodeStocks?.length?item.barcodeStock:(previous?.barcodeStock||0),
-          manualCost:item.manualCost??previous?.manualCost,
-          manualPrice:item.manualPrice??previous?.manualPrice,
-          ecerCost:item.ecerCost??previous?.ecerCost,
-          ecerPrice:item.ecerPrice??previous?.ecerPrice,
-          barcodeCost:item.barcodeCost??previous?.barcodeCost,
-          barcodePrice:item.barcodePrice??previous?.barcodePrice
-        }));
+      let restoreResult={restored:0,skipped:0};
+      if(isZip){
+        const root=await getDataRootDirectory();if(!root)throw new Error('Pilih folder tujuan terlebih dahulu di Menu Produk Kasir sebelum mengimpor ZIP.');
+        restoreResult=await restoreZipFiles(archiveEntries,root);
       }
-      const nextProducts=[...merged.values()];
-      if(typeof window.__rekapinyuSyncProdukKasirCatalogCollections!=='function')
-        throw new Error('Fungsi sinkronisasi Firestore ProdukKasir belum tersedia.');
-      // Import adalah operasi massal: commit batch katalog langsung ke Firestore.
-      await window.__rekapinyuSyncProdukKasirCatalogCollections(nextProducts);
-      products=nextProducts.map(normalizeProduct);
-      window.__rekapinyuProdukKasirData=products;
-      window.__rekapinyuProdukKasirLoaded=true;
-      render();
-      try{window.__initKasirViews?.()}catch(_){}
-      let jsonCopySaved=false;
-      try{jsonCopySaved=await syncProdukKasirJson(products)===true;}catch(error){console.warn('Firestore import berhasil, tetapi salinan JSON lokal belum diperbarui:',error)}
-      const noBarcode=imported.filter(item=>item.barcodeStock===0&&/barcode/i.test(files.map(f=>f.name).join(''))).length;
-      if(typeof showModal==='function')showModal('Import Berhasil',`${imported.length} data produk dari ${files.length} file langsung disimpan ke Firestore ProdukKasir.${jsonCopySaved?' Salinan JSON lokal juga diperbarui.':' Salinan JSON lokal belum diperbarui; data utama tetap berada di Firestore.'}${noBarcode?' File Barcode yang kolom Barcode-nya kosong tetap diimpor sebagai produk, tetapi stok barcode tidak dapat dibuat tanpa kode barcode.':''}`);
-    }catch(err){
-      if(typeof showModal==='function')showModal('Import Gagal',err?.message||'File JSON produk gagal diimpor.');
-    }finally{
-      if(importButton){importButton.disabled=false;importButton.innerHTML=originalLabel}
-      if(input)input.value='';
-    }
+      if(imported.length){
+        const merged=new Map(products.map(item=>[rekapinyuCatalogProductKey(item),normalizeProduct(item)]));
+        for(const item of imported){
+          const key=rekapinyuCatalogProductKey(item);if(!key)continue;const previous=merged.get(key);
+          const fullRow=foundCatalogBackup;
+          if(fullRow){merged.set(key,normalizeProduct({...previous,...item,photoFileName:fileNameForProduct(item.name)}));continue;}
+          const importedCategory=String(item.category??item.KategoriProduk??item.Kategori??item.kategori??'').trim(),previousCategory=String(previous?.category??previous?.KategoriProduk??previous?.Kategori??'').trim();
+          merged.set(key,normalizeProduct({...previous,...item,category:importedCategory&&importedCategory!=='Lainnya'?importedCategory:(previousCategory||importedCategory||'Sembako'),manualStock:item.manualStock??previous?.manualStock??0,ecerStock:item.ecerStock??previous?.ecerStock??0,barcodeStocks:item.barcodeStocks?.length?item.barcodeStocks:(previous?.barcodeStocks||[]),barcodeStock:item.barcodeStocks?.length?item.barcodeStock:(previous?.barcodeStock||0),manualCost:item.manualCost??previous?.manualCost,manualPrice:item.manualPrice??previous?.manualPrice,ecerCost:item.ecerCost??previous?.ecerCost,ecerPrice:item.ecerPrice??previous?.ecerPrice,barcodeCost:item.barcodeCost??previous?.barcodeCost,barcodePrice:item.barcodePrice??previous?.barcodePrice}));
+        }
+        const nextProducts=[...merged.values()];
+        if(typeof window.__rekapinyuSyncProdukKasirCatalogCollections!=='function')throw new Error('Fungsi sinkronisasi Firestore ProdukKasir belum tersedia.');
+        await window.__rekapinyuSyncProdukKasirCatalogCollections(nextProducts);
+        products=nextProducts.map(normalizeProduct);window.__rekapinyuProdukKasirData=products;window.__rekapinyuProdukKasirLoaded=true;render();try{window.__initKasirViews?.()}catch(_){ }
+      }
+      if(!imported.length&&!restoreResult.restored&&!foundCatalogBackup)throw new Error('ZIP/file tidak berisi snapshot produk yang dikenali atau file yang dapat dipulihkan.');
+      let message=imported.length?`${imported.length} data produk berhasil diimpor ke Firestore.`:(foundCatalogBackup?'Snapshot katalog ditemukan, tetapi tidak berisi produk.':'Tidak ada snapshot produk pada arsip.');
+      if(isZip)message+=` ${restoreResult.restored} file dipulihkan ke folder yang dipilih${restoreResult.skipped?`, ${restoreResult.skipped} file dilewati`:''}.`;
+      if(typeof showModal==='function')showModal('Import Berhasil',message);
+      try{await scanTargetFolderPhotos();await refreshRenderedPhotos()}catch(_){ }
+      try{await window.__rekapinyuPhotoStore?.hydrate?.(currentSessionUser?.phone)}catch(_){ }
+    }catch(err){if(typeof showModal==='function')showModal('Import Gagal',err?.message||'File backup gagal diimpor.');}
+    finally{if(importButton){importButton.disabled=false;importButton.innerHTML=originalLabel;}if(input)input.value='';}
   }
 
   function bind(){
@@ -12939,7 +12060,7 @@ function normalizeProduct(p){
         await updateFolderStatus();
       }catch(err){
         if(err?.name!=='AbortError' && typeof showModal==='function'){
-          showModal('Folder Produk Kasir',err?.message||'Folder toko belum dapat dibuat.');
+          showModal('Folder Produk Kasir',err?.message||'Folder penyimpanan belum dapat dipilih.');
         }
       }finally{
         if(btn)btn.disabled=!!btn.classList.contains('is-active');
@@ -12967,8 +12088,7 @@ function normalizeProduct(p){
     $('pk3-import-file')?.addEventListener('change',e=>importProducts(e.target.files?.[0]));
     document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('pk3-edit-modal')?.hidden)closeEdit()});
     updateFolderStatus();
-    /* Pantau status folder agar tombol kembali ke Buat Folder jika target
-       dihapus/diganti nama atau subfolder wajib tidak lagi tersedia. */
+    /* Pantau status folder pilihan; foto hanya dibaca dari folder tersebut. */
     if(!window.__rekapinyuPk3FolderStatusTimer){
       window.__rekapinyuPk3FolderStatusTimer=setInterval(()=>{
         if(document.getElementById('view-produk-kasir'))updateFolderStatus();
@@ -12985,16 +12105,9 @@ function normalizeProduct(p){
   /* Menu Kasir: foto dicari otomatis berdasarkan nama produk di subfolder
      Produk Kasir. Katalog/stok tetap berasal dari Firestore; folder hanya sumber foto. */
   window.__rekapinyuResolveProdukKasirPhotoForProduct=async function(product){
-    const explicit=String(product?.photoFileName||product?.photoFile||product?.nama_file_foto||product?.namaFileFoto||product?.fotoFile||product?.imageFile||'').trim();
-    if(explicit){
-      const explicitUrl=await localPhotoUrl(explicit);
-      if(explicitUrl)return explicitUrl;
-    }
-    const dir=await getPhotoDirectoryQuiet();
-    if(!dir)return null;
-    const matched=await findFolderPhotoForProduct(product?.name||product?.NamaProduk||product?.nama_produk,dir);
-    if(!matched)return null;
-    return await localPhotoUrl(matched);
+    const name=String(product?.name||product?.NamaProduk||product?.nama_produk||'').trim();
+    if(!name)return null;
+    return await localPhotoUrl(fileNameForProduct(name));
   };
   window.__rekapinyuGetProdukKasirPhotoUrl=function(fileName){
     const clean=String(fileName||'').trim();
@@ -13069,17 +12182,7 @@ function normalizeProduct(p){
     window.__rekapinyuProdukKasirData=products;
     window.__rekapinyuProdukKasirLoaded=true;
     if(changed)render();
-    /* Listener hanya menulis file untuk nama produk yang berubah di snapshot.
-       Snapshot katalog penuh tetap dipakai untuk tampilan realtime di memori,
-       tetapi file JSON produk lain tidak dibuka maupun ditulis ulang. */
-    const names=[...new Set((Array.isArray(changedNames)?changedNames:rows.map(item=>item?.name)).map(value=>String(value||'').trim()).filter(Boolean))];
-    for(const name of names){
-      try{
-        const saved=await window.__rekapinyuSyncProdukKasirJsonForName?.(name);
-        if(saved!==true)console.warn(`JSON Produk Kasir ${name} belum berhasil diperbarui dari Firestore.`);
-      }catch(error){console.warn(`Sinkronisasi JSON produk ${name} dari Firestore gagal:`,error)}
-    }
-    return changed;
+    return changed;    return changed;
   };
   document.addEventListener('rekapinyu-produk-kasir-firestore-updated',e=>window.__rekapinyuApplyProdukKasirFirestoreToInventory?.(e?.detail?.products,e?.detail?.changedNames));
   document.addEventListener('rekapinyu-produk-stok-realtime-updated',e=>{
@@ -13402,15 +12505,14 @@ function esc(v){return String(v??'').replace(/[&<>'\"]/g,c=>({'&':'&amp;','<':'&
   function confirmKasirUnknownBarcode(){if(!window.__rekapinyuKasirUnknownBarcodePending)return;window.__rekapinyuKasirUnknownBarcodePending=null;}
   function productSearchText(p){return `${p.name||''} ${p.category||''} ${productBarcodes(p).join(' ')}`.toLowerCase()}
   function kasirPhotoFileName(item){
-    const explicit=String(item?.photoFileName||item?.photoFile||item?.nama_file_foto||item?.namaFileFoto||item?.fotoFile||item?.imageFile||'').trim();
-    if(explicit)return explicit;
-    const name=String(item?.name||'').trim().replace(/[<>:"/\\|?*]/g,' ').replace(/[\u0000-\u001F]/g,' ').replace(/\s+/g,' ').replace(/[. ]+$/g,'').trim();
-return name?`${name}.jpg`:'';
-}
+    const name=String(item?.name||item?.NamaProduk||item?.nama_produk||'').trim().replace(/[<>:"/\\|?*]/g,' ').replace(/[\u0000-\u001F]/g,'').replace(/\s+/g,' ').replace(/[. ]+$/g,'').trim();
+    return name?`${name}.jpg`:'';
+  }
 /* Cache foto kasir: satu pencarian folder per identitas foto.
      Cache ini mencegah foto kembali ke placeholder setiap input pencarian berubah. */
 const kasirResolvedPhotoUrls=new Map();
 const kasirPhotoResolvePending=new Map();
+document.addEventListener('rekapinyu-product-photo-changed',()=>{kasirResolvedPhotoUrls.clear();kasirPhotoResolvePending.clear();});
 function kasirPhotoCacheKey(item){
 const name=String(item?.name||item?.NamaProduk||item?.nama_produk||'').trim().toLocaleLowerCase('id-ID');
 const explicit=String(item?.photoFileName||item?.photoFile||item?.nama_file_foto||item?.namaFileFoto||item?.fotoFile||item?.imageFile||'').trim().toLocaleLowerCase('id-ID');
@@ -13684,7 +12786,6 @@ product.manualStock=Math.max(0,stock-product.barcodes.length);
 product.stock=product.barcodes.length+product.manualStock;
 product.barcode=product.barcodes[0]||'';
 window.__rekapinyuProdukKasirData=kasirProducts;
-try{await window.__rekapinyuSyncProdukKasirJson?.(kasirProducts)}catch(e){console.warn('Rekapinyu: stok ProdukKasir JSON gagal disimpan.',e)}
 closeKasirStockZeroModal();
 renderKasirProducts();
 try{window.__rekapinyuRefreshProdukKasir?.(kasirProducts)}catch(e){}
@@ -13728,13 +12829,7 @@ if(Array.isArray(pendingTabs))applyRemoteScannerKasirTabs(pendingTabs);
 renderKasirTransactionTabs();renderKasirProducts();renderCart();renderTransactions();
 }
 
-/* JSON HARIAN TRANSAKSI KASIR + LAPORAN KASIR — satu file per tanggal di subfolder Transaksi Kasir, diperbarui otomatis setelah transaksi berhasil. */
-function kasirJsonDateInfo(timestamp){
-const d=new Date(Number(timestamp)||Date.now()),dd=String(d.getDate()).padStart(2,'0'),mm=String(d.getMonth()+1).padStart(2,'0'),yyyy=d.getFullYear();
-const days=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'],months=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-return {dateKey:`${yyyy}-${mm}-${dd}`,fileName:`Kasir_${days[d.getDay()]}_${dd}_${months[d.getMonth()]}_${yyyy}.json`};
-}
-function kasirTransactionTimestamp(tx){const id=Number(tx?.id);if(Number.isFinite(id)&&id>0)return id;const parsed=Date.parse(String(tx?.date||''));return Number.isFinite(parsed)?parsed:Date.now();}
+/* Transaksi Kasir, stok, dan laporan dibaca dari Firestore. */
 async function loadKasirTransactionsFromFolder(){
 // Nama fungsi dipertahankan untuk kompatibilitas internal; tidak membaca folder lokal.
 return Array.isArray(window.__rekapinyuTransaksiKasirFirestoreRows)
@@ -13748,28 +12843,6 @@ try{renderTransactions()}catch(_){}
 return tx;
 }
 window.__rekapinyuLoadKasirFolder=loadKasirFolderData;
-async function saveKasirHarianJson(transactionToGuarantee=null){
-const dir=await window.__rekapinyuGetDataSubdirectory?.('Transaksi Kasir'); if(!dir)return false;
-const now=Date.now(),info=kasirJsonDateInfo(now);
-const memoryTx=Array.isArray(kasirTransactions)?kasirTransactions:[];
-// Tidak membaca file JSON transaksi lama; gunakan cache transaksi Firestore.
-const fileTx=[];
-const candidates=[...fileTx,...memoryTx];
-if(transactionToGuarantee&&typeof transactionToGuarantee==='object')candidates.push(transactionToGuarantee);
-const seen=new Set(),merged=[];
-for(const item of candidates){
-const key=String(item?.id??'').trim()||JSON.stringify(item);
-if(seen.has(key))continue;
-seen.add(key);
-merged.push(item);
-}
-const daily=merged.filter(item=>kasirJsonDateInfo(kasirTransactionTimestamp(item)).dateKey===info.dateKey)
-.sort((a,b)=>kasirTransactionTimestamp(b)-kasirTransactionTimestamp(a));
-const d=new Date(now),payload={Hari:info.fileName.split('_')[1],Tanggal:String(d.getDate()).padStart(2,'0'),Bulan:['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'][d.getMonth()],Tahun:d.getFullYear(),TransaksiKasir:daily,LaporanKasir:daily};
-const handle=await dir.getFileHandle(info.fileName,{create:true});const writer=await handle.createWritable();try{await writer.write(JSON.stringify(payload,null,2));}finally{await writer.close();}return true;
-}
-window.__rekapinyuSaveKasirHarianJson=saveKasirHarianJson;
-
 async function saveKasirTransaction(paymentData){
 if(kasirScannerPaymentLockId){showModal('Pembayaran Diproses','Tunggu sampai penyimpanan transaksi sebelumnya selesai.','fa-solid fa-spinner text-emerald-600');return false;}
 const activeScannerTab=kasirTransactionTabs.find(tab=>String(tab.id)===String(kasirActiveTransactionTabId));
@@ -13845,8 +12918,6 @@ window.__rekapinyuProdukKasirData=kasirProducts;
 if(!Array.isArray(kasirTransactions))kasirTransactions=[];
 kasirTransactions=kasirTransactions.filter(row=>String(row?.id??row?.transactionId??'')!==id);kasirTransactions.push(transaction);
 window.__rekapinyuKasirTransactionsRealtime=kasirTransactions;
-try{const saved=await window.__rekapinyuSyncProdukKasirJson?.(kasirProducts);if(saved!==true)console.warn('Transaksi sudah aman di Firestore; salinan stok JSON lokal belum berhasil diperbarui.');}catch(error){console.warn('Salinan stok JSON lokal gagal diperbarui:',error);}
-try{await window.__rekapinyuSaveKasirHarianJson?.(transaction);}catch(error){console.warn('Salinan transaksi JSON lokal gagal diperbarui:',error);}
 try{await window.__rekapinyuSaveKasirTotalsCloud?.();}catch(error){console.warn('Ringkasan total Kasir belum tersinkron:',error);}
 try{document.dispatchEvent(new CustomEvent('rekapinyu-kasir-transaction-saved',{detail:{transaction}}));}catch{}
 try{document.dispatchEvent(new CustomEvent('rekapinyu-produk-stok-realtime-updated',{detail:{products:kasirProducts.map(product=>normalizeProduct(product))}}));}catch{}
@@ -15423,21 +14494,6 @@ return String(value??'').replace(/[&<>"']/g,char=>({
     return nested;
   }
 
-  async function currentKasirDirectory(){
-    if(typeof window.__rekapinyuGetProdukKasirSelectedFolder!=='function')throw new Error('Folder target Produk Kasir belum tersedia.');
-    const root=await window.__rekapinyuGetProdukKasirSelectedFolder();
-    if(!root)throw new Error('Folder target belum dipilih atau izinnya belum aktif. Pilih kembali folder di Menu Produk Kasir.');
-    try{
-      if(root.queryPermission&&await root.queryPermission({mode:'read'})!=='granted'){
-        if(root.requestPermission&&await root.requestPermission({mode:'readwrite'})!=='granted')throw new Error('Izin baca folder target belum diberikan. Pilih kembali folder di Menu Produk Kasir.');
-      }
-    }catch(error){
-      if(String(error?.message||'').includes('Izin baca'))throw error;
-    }
-    try{return await root.getDirectoryHandle('Transaksi Kasir',{create:false});}
-    catch(_){throw new Error('Subfolder Transaksi Kasir tidak ditemukan di dalam folder yang dipilih di Menu Produk Kasir.');}
-  }
-
   async function scanKasirJson(){
     // Nama fungsi dipertahankan untuk kompatibilitas; data transaksi diambil dari Firestore.
     // Jangan memakai variabel kasirTransactions dari IIFE lain karena tidak berada
@@ -15552,31 +14608,16 @@ return String(value??'').replace(/[&<>"']/g,char=>({
   }
   async function refreshFromJson(){
     if(renderBusy)return;
-    const list=document.getElementById('lk16-report-list');
-    const view=document.getElementById('view-laporan-kasir');
+    const list=document.getElementById('lk16-report-list'),view=document.getElementById('view-laporan-kasir');
     if(!list||!view||view.classList.contains('hidden'))return;
     renderBusy=true;
     try{
-      const root=await currentKasirDirectory();
-      const signature=String(root?.name||root?.kind||'')+'|'+String(root);
-      const rows=await scanKasirJson();
-      lastFolderSignature=signature;
-      renderReports(rows);
+      const rows=await scanKasirJson();lastFolderSignature='firestore';renderReports(rows);
     }catch(error){
-      const message=String(error?.message||'');
-      const expectedFolderState=
-        message.includes('Folder target Produk Kasir belum tersedia.') ||
-        message.includes('Folder target belum dipilih atau izinnya belum aktif.') ||
-        message.includes('Subfolder Transaksi Kasir tidak ditemukan di dalam folder yang dipilih di Menu Produk Kasir.') ||
-        message.includes('Izin baca folder target belum diberikan.');
-      /* Kondisi folder belum dipilih/siap bukan error aplikasi. Jangan memenuhi Console
-         dengan warning berulang; pesan tetap ditampilkan di area Laporan Kasir. */
-      if(!expectedFolderState)console.warn('Rekapinyu: Laporan Kasir gagal membaca JSON folder.',error);
-      list.innerHTML=`<div class="lk16-empty"><i class="fa-solid fa-folder-open"></i><strong>${esc(error?.message||'Folder Transaksi Kasir belum dapat dibaca.')}</strong><span>Pilih kembali folder target di Menu Produk Kasir agar Laporan Kasir dapat membaca file JSON.</span></div>`;
+      console.warn('Rekapinyu: Laporan Kasir gagal membaca data Firestore.',error);
+      list.innerHTML='<div class="lk16-empty"><i class="fa-solid fa-cloud-arrow-down"></i><strong>Data Laporan Kasir belum dapat dimuat dari Firestore.</strong><span>Periksa koneksi dan akses Firestore akun Anda.</span></div>';
       lastFolderSignature='';
-    }finally{
-      renderBusy=false;
-    }
+    }finally{renderBusy=false;}
   }
 
   function queueRefresh(){
@@ -15588,8 +14629,7 @@ return String(value??'').replace(/[&<>"']/g,char=>({
   function start(){
     queueRefresh();
     if(scanTimer)clearInterval(scanTimer);
-    /* Polling hanya untuk mendeteksi perubahan file/folder pada daftar transaksi JSON.
-       Omset/Profit tetap mengikuti nilai Firestore realtime. */
+    /* Penyegaran tampilan membaca ulang cache transaksi yang diperbarui listener Firestore. */
     scanTimer=setInterval(()=>{
       const view=document.getElementById('view-laporan-kasir');
       if(!view||view.classList.contains('hidden'))return;
@@ -15611,12 +14651,12 @@ return String(value??'').replace(/[&<>"']/g,char=>({
   
 <section class="rw-section"><h4>SETUP AWAL</h4><ol>
 <li>➤ Ketika Sudah Berhasil Mendaftar dan Login, Langkah Selanjutya</li>
-<li>➤ Masuk Ke Menu Produk Kasir dan Buat Folder Di Pojok Kanan Atas</li>
-<li>➤ Klik Buat Folder, dan akan diarahkan ke Browser Penyimpanan Komputer</li>
-<li>➤ Buat Nama Folder Sesuai Nama Toko Anda, Contoh Nama Folder TOKO INOYA</li>
-<li>➤ Akan otomatis membuat 5 subfolder: Produk Kasir, Transaksi Kasir, Input Data, Kasbon, dan Pengeluaran</li>
-<li>➤ Data Produk Kasir, Transaksi Kasir, Input Data, Kasbon, dan Pengeluaran disimpan ke subfolder masing-masing. Transaksi Kasir juga tetap disinkronkan ke Firestore.</li>
-<li>➤ Jika Data Produk Tehapus Di folder Yg Anda Buat, Maka secara Otomatis Menampilkan Data dari Database Online yg tersimpan, & Lakukan Backup Manual Kembali, di file yang terhapus</li>
+<li>➤ Masuk Ke Menu Produk Kasir lalu klik Pilih Folder di pojok kanan atas</li>
+<li>➤ Pilih folder yang sudah tersedia pada komputer Anda</li>
+<li>➤ Foto produk, foto sampul, dan foto profil dibaca langsung dari folder yang dipilih</li>
+<li>➤ Aplikasi tidak membuat subfolder atau file JSON data secara otomatis</li>
+<li>➤ Data produk, transaksi, Input Data, Pengeluaran, dan Kasbon menggunakan Firestore sebagai sumber data utama</li>
+<li>➤ Foto produk menggunakan nama produk, misalnya Kapal Api.jpg. Foto akun menggunakan foto profil.jpg dan foto sampul.jpg</li>
 <li>➤ Disaranakan Membuat Folder di Data : D komputer & Di Data: C komputer (tidak Disarankan)</li>
 </ol></section>
 <section class="rw-section"><h4>MENU KASIR</h4><ol>
@@ -15628,9 +14668,9 @@ return String(value??'').replace(/[&<>"']/g,char=>({
 <li>➤ Jika diperlukan, gunakan tombol Simpan & Cetak untuk menyimpan transaksi sekaligus mencetak struk pelanggan.</li>
 </ol></section>
 <section class="rw-section"><h4>MENU PRODUK KASIR</h4><ol>
-<li>➤ Icon Backup Warna Biru di pojok kanan bawah (Untuk Membackup Data Produk) Disarankan Rutin Membackup data Produk, Jika Menambahkan Produk baru.</li>
-<li>➤ Buat Folder Dikomputer Anda Beri Nama Backup Produk (File yg Sudah Dibackup Pindahkan Ke Folder Backup Tersebut, buat jaga Jaga)</li>
-<li>➤ Icon Import Warna Hijau di pojok Kanan Bawah (Untuk Mengimport/Memasukan Kembali Data yang sudah di Backup di Folder backup Produk)</li>
+<li>➤ Icon Backup membuat satu file ZIP berisi semua file pada folder pilihan dan snapshot seluruh produk dari Firestore.</li>
+<li>➤ File ZIP otomatis disimpan ke folder pilihan. Simpan salinan ZIP di lokasi lain sebagai cadangan.</li>
+<li>➤ Icon Import dapat membaca file ZIP, memulihkan file di dalamnya, dan mengimpor katalog produk kembali ke Firestore.</li>
 <li>➤ Usahakan Rajin / Rutin Membackup Data ketika Menambahkan Produk Baru.</li>
 <li>➤ Kehilangan data bukan Tanggung Jawab Developer, Developer Sudah Menghimbau.</li>
 </ol></section>
@@ -17418,42 +16458,21 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
     return String(productName||'').trim().replace(/[<>:"/\\|?*]/g,' ').replace(/[\u0000-\u001F]/g,' ').replace(/\s+/g,' ').replace(/[. ]+$/g,'').trim()+'.jpg';
 }
 async function getPhotoDirectory(){
-if(!photoDirectoryPromise){
-photoDirectoryPromise=(async()=>{
-const getFolder=window.__rekapinyuGetProdukKasirSelectedFolder;
-if(typeof getFolder!=='function')return null;
+if(!photoDirectoryPromise){photoDirectoryPromise=(async()=>{
+const getFolder=window.__rekapinyuGetProdukKasirSelectedFolder;if(typeof getFolder!=='function')return null;
 const root=await getFolder();if(!root)return null;
-try{
-if(root.queryPermission&&await root.queryPermission({mode:'read'})!=='granted'){
-if(!root.requestPermission||await root.requestPermission({mode:'read'})!=='granted')return null;
-}
-return await root.getDirectoryHandle('Produk Kasir',{create:false});
-}catch(_){return null;}
-})();
-}
+try{if(root.queryPermission&&await root.queryPermission({mode:'read'})!=='granted'){if(!root.requestPermission||await root.requestPermission({mode:'read'})!=='granted')return null;}return root;}catch(_){return null;}
+})();}
 return photoDirectoryPromise;
 }
 async function resolveProductPhoto(item){
-const direct=safePhotoUrl(item?.photo);
-if(direct)return direct;
-const filename=photoNameFor(item)||fallbackPhotoName(item?.name);
-if(!filename)return '';
+const name=String(item?.name||item?.namaProduk||item?.nama_produk||'').trim();if(!name)return '';
+const filename=name.replace(/[<>:"/\\|?*]/g,' ').replace(/[\u0000-\u001F]/g,'').replace(/\s+/g,' ').replace(/[. ]+$/g,'').trim()+'.jpg';
+if(!filename||filename==='.jpg')return '';
 if(photoUrls.has(filename))return photoUrls.get(filename);
 const dir=await getPhotoDirectory();if(!dir)return '';
-async function findFile(folder){
-try{
-for await(const [name,entry] of folder.entries()){
-if(entry?.kind==='file'&&String(name).toLowerCase()===filename.toLowerCase())return entry;
-if(entry?.kind==='directory'){const found=await findFile(entry);if(found)return found;}
-}
-}catch(_){}
-return null;
-}
-try{
-const handle=await findFile(dir);if(!handle){photoUrls.set(filename,'');return '';}
-const file=await handle.getFile(),url=URL.createObjectURL(file);
-photoUrls.set(filename,url);return url;
-}catch(_){photoUrls.set(filename,'');return '';}
+try{const handle=await dir.getFileHandle(filename,{create:false}),file=await handle.getFile(),url=URL.createObjectURL(file);photoUrls.set(filename,url);return url;}
+catch(_){photoUrls.set(filename,'');return '';}
 }
 function renderList(id,rows,mode){
 const el=document.getElementById(id);if(!el)return;
