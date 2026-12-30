@@ -9331,7 +9331,7 @@ return {success:true,count:writes.length,path:`Kasir/${owner}/ProdukKasir/${owne
 
 /* Simpan satu produk saja saat Edit; tidak membaca ulang seluruh koleksi.
    Mengurangi operasi Firestore dari seluruh katalog menjadi dokumen produk terkait. */
-window.__rekapinyuSaveSingleProdukKasirCatalog=async function(product,oldProduct=null){
+window.__rekapinyuSaveSingleProdukKasirCatalog=async function(product,oldProduct=null,skipCatalogSignal=false){
 const owner=String(auth.currentUser?.uid||'').trim();
 if(!owner)throw new Error('Sesi Firebase belum aktif; produk belum dapat disimpan.');
 const name=String(product?.name||product?.NamaProduk||'').trim();
@@ -9394,10 +9394,17 @@ const addRef=ref=>{if(ref?.path)refs.set(ref.path,ref);};
 const manualRef=doc(db,...root,'StokManual',key);
 const ecerRef=doc(db,...root,'StokEcer',key);
 addRef(manualRef);addRef(ecerRef);
-for(const code of new Set([...codes,...(sameProduct?oldCodes:[])])){
+/* Saat nama/satuan produk berubah, dokumen lama diketahui dari identitas
+   produk sebelumnya. Baca dan bersihkan dua ID lama ini secara langsung,
+   tanpa query seluruh koleksi StokManual/StokEcer. */
+const oldManualRef=oldProduct&&oldKey&&oldKey!==key?doc(db,...root,'StokManual',oldKey):null;
+const oldEcerRef=oldProduct&&oldKey&&oldKey!==key?doc(db,...root,'StokEcer',oldKey):null;
+addRef(oldManualRef);addRef(oldEcerRef);
+for(const code of new Set([...codes,...(oldProduct?oldCodes:[])])){
 if(code.includes('/'))throw new Error(`Barcode ${code} tidak valid karena mengandung karakter /.`);
 addRef(doc(db,...root,'StokBarcode',code));
 }
+const catalogParentRef=doc(db,'Kasir',owner,'ProdukKasir',owner);
 await runTransaction(db,async transaction=>{
 const refRows=[...refs.values()];
 const snapshots=await Promise.all(refRows.map(ref=>transaction.get(ref)));
@@ -9440,28 +9447,36 @@ if(hasPrevious&&desired!==previous)payload.Stok=desired;
 // Jangan membangkitkan kembali barcode yang sudah dihapus transaksi saat stoknya nol.
 if(snap?.exists()||!hasPrevious||desired!==previous)transaction.set(ref,payload,{merge:true});
 }
-if(sameProduct){
+if(oldProduct){
+const oldOwnerId=oldStableProductId||stableProductId;
+const oldOwnerName=String(oldProduct.name||name);
 for(const code of oldCodes){
 if(newBarcodeMap.has(code))continue;
 const ref=doc(db,...root,'StokBarcode',code),snap=byPath.get(ref.path);
 if(!snap?.exists())continue;
-if(!rekapinyuCatalogStockDocBelongsToProduct(snap.data()||{},snap.id,stableProductId,key,name))throw new Error(rekapinyuCatalogBarcodeConflictMessage(code,snap.data()||{},name));
+if(!rekapinyuCatalogStockDocBelongsToProduct(snap.data()||{},snap.id,oldOwnerId,oldKey||key,oldOwnerName))throw new Error(rekapinyuCatalogBarcodeConflictMessage(code,snap.data()||{},name));
 // Penghapusan kode barcode pada form edit adalah tindakan eksplisit.
 // Hapus dokumen saat ini tanpa bergantung pada stok baseline lama.
 transaction.delete(ref);
 }
+/* Jika nama/satuan berubah, bersihkan hanya dua dokumen lama milik produk
+   ini. Tidak ada getDocs/query seluruh koleksi setelah tombol Simpan. */
+for(const ref of [oldManualRef,oldEcerRef]){
+if(!ref)continue;
+const snap=byPath.get(ref.path);
+if(!snap?.exists())continue;
+if(!rekapinyuCatalogStockDocBelongsToProduct(snap.data()||{},snap.id,oldOwnerId,oldKey,oldOwnerName))continue;
+transaction.delete(ref);
 }
-});
-await rekapinyuCleanupDuplicateProductStockDocs(owner,[{...product,id:stableProductId,ProductId:stableProductId}]);
-if(oldProduct&&!sameProduct)await rekapinyuDeleteProdukKasirCatalogItem(oldProduct,'Semuanya');
-// Sinyal katalog diperbarui SETELAH seluruh dokumen stok hasil edit berhasil
-// dikomit. Mobile memakai dokumen induk ini untuk menarik ulang tiga koleksi
-// stok, sehingga tidak bergantung hanya pada timing listener subkoleksi.
-await setDoc(doc(db,'Kasir',owner,'ProdukKasir',owner),{
+}
+// Sinyal katalog untuk perangkat lain dikomit bersamaan dengan dokumen
+// produk terkait, bukan melalui penulisan Firestore kedua setelah transaksi.
+if(!skipCatalogSignal)transaction.set(catalogParentRef,{
 uid:owner,
 updatedAt:serverTimestamp(),
 stockSyncAt:serverTimestamp()
 },{merge:true});
+});
 return {success:true,count:codes.length+2};
 };;
 
@@ -12283,10 +12298,12 @@ function normalizeProduct(p){
       if(typeof window.__rekapinyuSaveSingleProdukKasirCatalog!=='function')
         throw new Error('Fungsi penyimpanan produk tunggal Firestore tidak tersedia.');
       const changedRows=products.filter(item=>norm(item?.name)===canonicalNameKey);
-      for(const item of changedRows){
+      await Promise.all(changedRows.map((item,index)=>{
         const previous=beforeProducts.find(old=>String(old.id)===String(item.id))||null;
-        await window.__rekapinyuSaveSingleProdukKasirCatalog(item,previous);
-      }
+        // Hanya satu transaksi mengirim sinyal katalog induk agar transaksi
+        // beberapa varian berjalan paralel tanpa saling mengunci dokumen induk.
+        return window.__rekapinyuSaveSingleProdukKasirCatalog(item,previous,index!==changedRows.length-1);
+      }));
       window.__rekapinyuProdukKasirData=products;
       window.__rekapinyuProdukKasirLoaded=true;
       let jsonCopySaved=false;
