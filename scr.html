@@ -1519,6 +1519,16 @@ function searchManagedProducts(){
   results.append(item);
  });
 }
+const MANAGER_UNIT_OPTIONS=['Bungkus','Renceng','Strip','Bendit','Pack','Pcs','Kaleng','Slop','Galon','Kg','Ons','Perempat','Box'];
+function updateManagerUnitOptions(){
+ const unit=$('managerUnit');if(!unit)return;
+ const source=$('managerStockSource').value;
+ const selected=source==='ecer'?'Pcs':String(unit.value||'Bungkus');
+ const options=source==='ecer'?['Pcs']:MANAGER_UNIT_OPTIONS;
+ unit.innerHTML='';
+ options.forEach(value=>{const option=document.createElement('option');option.value=value;option.textContent=value;unit.append(option)});
+ unit.value=options.includes(selected)?selected:options[0];
+}
 function updateManagerSourceOptions(row){
  const select=$('managerStockSource');if(!select)return;
  if(productManagerMode==='edit'&&row){
@@ -1526,7 +1536,7 @@ function updateManagerSourceOptions(row){
   select.innerHTML='';allowed.forEach(([value,label])=>{const option=document.createElement('option');option.value=value;option.textContent=label;select.append(option)});
   if(!allowed.length){['manual','ecer','barcode'].forEach(value=>{const option=document.createElement('option');option.value=value;option.textContent=sourceLabel(value);select.append(option)})}
  }else select.innerHTML='<option value="manual">Stok Manual</option><option value="ecer">Stok Ecer</option><option value="barcode">Stok Barcode</option>';
- updateManagerBarcodeField(row);
+ updateManagerUnitOptions();updateManagerBarcodeField(row);
 }
 function updateManagerBarcodeField(row){
  const source=$('managerStockSource').value,wrap=$('managerBarcodeWrap'),input=$('managerBarcode');
@@ -1552,7 +1562,7 @@ function openProductManager(mode){
  $('managerProductPickWrap').classList.add('hidden');
  $('managerProductSearchWrap').classList.toggle('hidden',mode!=='edit');
  $('managerProductSearch').value='';$('managerProductSearchResults').innerHTML='';$('managerProductSearchResults').classList.add('hidden');
- $('managerProductName').readOnly=mode==='edit';$('managerProductName').required=true;$('managerUnit').disabled=mode==='edit';
+ $('managerProductName').readOnly=false;$('managerProductName').required=true;$('managerUnit').disabled=false;
  $('managerStockSource').disabled=false;$('managerBarcode').disabled=false;
  $('saveManagedProduct').textContent=mode==='edit'?'SIMPAN PERUBAHAN':'SIMPAN PRODUK';
  $('managerProductPick').value='';$('managerProductName').value='';$('managerUnit').value='Bungkus';$('managerHpp').value='';$('managerPrice').value='';$('managerStock').value='';$('managerBarcode').value='';
@@ -1568,7 +1578,10 @@ async function saveManagedProduct(event){
  if(!Number.isFinite(hpp)||hpp<0||!Number.isFinite(price)||price<0||!Number.isInteger(stock)||stock<0){setProductManagerMessage('HPP, harga jual, dan stok harus berupa angka valid.','error');return}
  const key=catalogProductKey({name,unit});if(!key){setProductManagerMessage('Nama produk tidak valid.','error');return}
  const owner=String(auth.currentUser?.uid||'');if(!owner){setProductManagerMessage('Sesi akun toko tidak tersedia.','error');return}
- const collectionName=managerSourceCollection(source),documentId=source==='barcode'?barcode:key;
+ const collectionName=managerSourceCollection(source);
+ const selectedRow=productManagerMode==='edit'?managerProductByKey($('managerProductPick').value):null;
+ if(productManagerMode==='edit'&&!selectedRow){setProductManagerMessage('Pilih produk yang akan diedit terlebih dahulu.','error');return}
+ const documentId=productManagerMode==='edit'?(source==='barcode'?(selectedRow.barcodeStocks.find(item=>item.code===barcode)?.code||barcode):selectedRow.productKey):(source==='barcode'?barcode:key);
  const ref=doc(db,'Kasir',owner,'ProdukKasir',owner,collectionName,documentId);
  button.disabled=true;button.textContent='MENYIMPAN...';
  try{
@@ -1603,7 +1616,7 @@ function selectManagedProduct(){
  setProductManagerMessage('Data produk dimuat dari Firestore. Pilih jenis stok yang akan diedit.','success');
 }
 function managerSourceChanged(){
- const row=productManagerMode==='edit'?managerProductByKey($('managerProductPick').value):null;updateManagerBarcodeField(row);
+ const row=productManagerMode==='edit'?managerProductByKey($('managerProductPick').value):null;updateManagerUnitOptions();updateManagerBarcodeField(row);
  if(row){const source=$('managerStockSource').value;$('managerStock').value=String(source==='manual'?row.manualStock:source==='ecer'?row.ecerStock:(row.barcodeStocks[0]?.stock||0));if(source==='barcode')$('managerBarcode').value=row.barcodeStocks[0]?.code||'';}
 }
 
