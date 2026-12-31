@@ -856,11 +856,17 @@ function renderEmployeeDropdown(selectedName=''){
 }
 function installEmployeeListener(uid){
  if(unsubscribeEmployees){unsubscribeEmployees();unsubscribeEmployees=null;}
- unsubscribeEmployees=onSnapshot(kasirRef,snapshot=>{
-  const root=snapshot.exists()?snapshot.data()||{}:{},k=root.Karyawan&&typeof root.Karyawan==='object'?root.Karyawan:{},tab=k.TAB&&typeof k.TAB==='object'?k.TAB:{};
-  employeesTab=(Array.isArray(tab)?tab:Object.values(tab)).map(item=>String(typeof item==='string'?item:(item?.NamaKaryawan||item?.namaKaryawan||'')).trim()).filter(Boolean).sort((a,b)=>a.localeCompare(b,'id'));
+ const owner=String(uid||'').trim();
+ if(!owner){employeesTab=[];renderEmployeeDropdown(employeeName);return;}
+ // Selaras dengan desktop.html dan mobile.html:
+ // Kasir/{UID}/Karyawan/{UID}/TAB/{idKaryawan}
+ unsubscribeEmployees=onSnapshot(collection(db,'Kasir',owner,'Karyawan',owner,'TAB'),snapshot=>{
+  employeesTab=snapshot.docs.map(item=>{
+   const data=item.data()||{};
+   return String(data.NamaKaryawan||data.namaKaryawan||data.name||'').trim();
+  }).filter(Boolean).sort((a,b)=>a.localeCompare(b,'id'));
   renderEmployeeDropdown(employeeName);
- },error=>{console.error('Listener Karyawan gagal:',error);setMessage('Gagal membaca daftar karyawan: '+(error?.message||'periksa izin Firestore'),'error')});
+ },error=>{console.error('Listener Kasir/{UID}/Karyawan/{UID}/TAB gagal:',error);setMessage('Gagal membaca daftar karyawan: '+(error?.message||'periksa izin Firestore'),'error')});
 }
 function renderTabs(){
  const available=tabs.filter(tab=>statusOf(tab)==='kosong');
@@ -1570,7 +1576,15 @@ async function saveManagedProduct(event){
   if(productManagerMode==='add'&&existing.exists())throw new Error('Data stok produk ini sudah ada di Firestore. Gunakan EDIT PRODUK untuk mengubahnya.');
   if(productManagerMode==='edit'&&!existing.exists())throw new Error('Data produk tidak ditemukan lagi di Firestore. Muat ulang pilihan produk.');
   const existingData=existing.exists()?(existing.data()||{}):{};const scale=Number(existingData.HargaSkala)===1000?1000:1;
-  const data={NamaProduk:name,Satuan:unit,Hpp:hpp*scale,HargaJual:price*scale,HargaSkala:scale,Stok:stock,KategoriProduk:String(existingData.KategoriProduk||'Lainnya'),updatedAt:new Date().toISOString()};
+  const data={
+   NamaProduk:name,ProductId:String(existingData.ProductId||existingData.productId||key),
+   Satuan:unit,ProdukKey:key,
+   Hpp:hpp*scale,HargaJual:price*scale,HargaSkala:scale,HargaFormat:'RUPIAH',
+   Stok:stock,KategoriProduk:String(existingData.KategoriProduk||'Lainnya'),
+   updatedAt:new Date().toISOString()
+  };
+  const sourceFields={manual:['HppManual','HargaJualManual'],ecer:['HppEcer','HargaJualEcer'],barcode:['HppBarcode','HargaJualBarcode']}[source];
+  if(sourceFields){data[sourceFields[0]]=hpp*scale;data[sourceFields[1]]=price*scale;}
   if(source==='barcode')data.Barcode=barcode;
   if(productManagerMode==='add')data.createdAt=new Date().toISOString();
   await setDoc(ref,data,{merge:productManagerMode==='edit'});
