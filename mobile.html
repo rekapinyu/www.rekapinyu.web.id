@@ -4826,6 +4826,85 @@ async function loadProductEditPhotoFromCache(product){
 function productEditEcerStockValue(product){
  return Math.max(0,...['stockEcer','ecerStock','stokEcer','stok_ecer','pcsStock','stok_pcs','Stok Ecer','stok ecer','ecer'].map(key=>Math.max(0,Number(product?.[key])||0)));
 }
+
+async function refreshMobileEditProductStockFromFirestore(product){
+ const owner=String(auth.currentUser?.uid||'').trim();
+ if(!owner||!product)return product;
+ const root=['Kasir',owner,'ProdukKasir',owner];
+ const productKey=String(product.productKey||product.firestoreProductKey||'').trim();
+ const productId=String(product.ProductId||product.productId||product.id||'').trim();
+ const normalize=value=>String(value||'').normalize('NFKC').trim().replace(/\s+/g,' ').toLocaleLowerCase('id-ID');
+ const readSource=async(collectionName,source)=>{
+  const ref=collection(db,...root,collectionName);
+  let docs=[];
+  if(productKey){
+   try{const snap=await getDocs(query(ref,where('ProdukKey','==',productKey)));docs=snap.docs||[];}catch(error){console.warn('Pembacaan ProdukKey edit '+source+' gagal:',error);}
+  }
+  if(!docs.length&&productId){
+   try{const snap=await getDocs(query(ref,where('ProductId','==',productId)));docs=snap.docs||[];}catch(error){console.warn('Pembacaan ProductId edit '+source+' gagal:',error);}
+  }
+  if(!docs.length&&productKey){
+   try{const snap=await getDoc(doc(db,...root,collectionName,productKey));if(snap.exists())docs=[snap];}catch(error){console.warn('Pembacaan dokumen edit '+source+' gagal:',error);}
+  }
+  if(!docs.length){
+   const expectedName=normalize(product.name);
+   const expectedUnit=normalize(source==='manual'?(product.manualUnit||product.unit):source==='ecer'?(product.ecerUnit||'Pcs'):(product.barcodeUnit||product.unit));
+   if(expectedName){
+    try{
+     const snap=await getDocs(query(ref,where('NamaProduk','==',product.name)));
+     docs=(snap.docs||[]).filter(item=>{
+      const data=item.data()||{};
+      const dataId=String(data.ProductId||data.productId||'').trim();
+      const dataKey=String(data.ProdukKey||'').trim();
+      const dataUnit=normalize(data.Satuan||data.unit);
+      if(productId&&dataId)return dataId===productId;
+      if(productKey&&dataKey)return dataKey===productKey;
+      return normalize(data.NamaProduk||data.name)===expectedName&&(!expectedUnit||!dataUnit||dataUnit===expectedUnit);
+     });
+    }catch(error){console.warn('Pencarian nama produk edit '+source+' gagal:',error);}
+   }
+  }
+  return docs;
+ };
+ try{
+  const [manualDocs,ecerDocs,barcodeDocs]=await Promise.all([
+   readSource('StokManual','Manual'),
+   readSource('StokEcer','Ecer'),
+   readSource('StokBarcode','Barcode')
+  ]);
+  const first=docs=>docs.find(item=>{
+   const data=item.data()||{};
+   return !productKey||!data.ProdukKey||String(data.ProdukKey)===productKey;
+  })||docs[0]||null;
+  const manualDoc=first(manualDocs),ecerDoc=first(ecerDocs);
+  if(manualDoc){
+   const data=manualDoc.data()||{};
+   const stock=Math.max(0,Math.floor(Number(data.Stok??0)||0));
+   product.manualStock=product.stockManual=product.stokManual=product.StokManual=stock;
+   product.manualDocId=manualDoc.id;
+  }
+  if(ecerDoc){
+   const data=ecerDoc.data()||{};
+   const stock=Math.max(0,Math.floor(Number(data.Stok??0)||0));
+   product.ecerStock=product.stockEcer=product.stokEcer=product.pcsStock=stock;
+   product.ecerDocId=ecerDoc.id;
+  }
+  if(barcodeDocs.length){
+   product.barcodeStocks=barcodeDocs.map(item=>{
+    const data=item.data()||{};
+    return {code:String(data.Barcode||item.id||'').trim(),stock:Math.max(0,Math.floor(Number(data.Stok??0)||0))};
+   }).filter(item=>item.code);
+   product.barcodes=product.barcodeStocks.map(item=>item.code);
+   product.barcode=product.barcodes[0]||'';
+   product.barcodeStock=product.stockBarcode=product.stokBarcode=product.barcodeStocks.reduce((sum,item)=>sum+item.stock,0);
+  }
+  product.stock=Math.max(0,Number(product.manualStock)||0)+Math.max(0,Number(product.ecerStock)||0)+Math.max(0,Number(product.barcodeStock)||0);
+ }catch(error){
+  console.warn('Penyegaran stok form Edit Produk Mobile gagal; menggunakan data listener yang tersedia:',error);
+ }
+ return product;
+}
+
 function populateProductEditVariant(product){
  if(!product)return;
  editingProductId=product.id;editedPhotoDataUrl=null;
@@ -4867,16 +4946,18 @@ function populateProductEditVariant(product){
  if(!editInlinePhoto)loadProductEditPhotoFromCache(product).catch(error=>console.warn('Foto pratinjau edit produk gagal dimuat:',error));
  document.querySelector('#editProductStockTabs [data-stock-tab="barcode"]')?.click();
 }
-function openProductEdit(id){
+async function openProductEdit(id){
  // Edit produk bersumber dari Firestore; folder lokal hanya tujuan salinan JSON/foto.
  buildKasirProductGroups();
  const group=kasirProductGroups.get(String(id));
  let variants=group?group.variants.slice():[findProductById(id)].filter(Boolean);
  if(!variants.length){toast('Produk tidak ditemukan');return;}
- /* Pilih varian yang menyimpan stok Ecer paling besar sebagai tampilan awal.
-    Popup tidak lagi selalu mengambil varian pertama yang bisa bernilai nol;
-    pilihan satuan tetap dapat digunakan untuk berpindah ke varian lain. */
+ /* Pilih varian awal seperti sebelumnya, lalu segarkan dokumen stok langsung
+    dari ProdukKasir sebelum kotak edit diisi agar nilai hasil edit SCR tetap tampil. */
  const defaultVariant=variants.reduce((best,item)=>productEditEcerStockValue(item)>productEditEcerStockValue(best)?item:best,variants[0]);
+ await refreshMobileEditProductStockFromFirestore(defaultVariant);
+ const selectedIndex=variants.findIndex(item=>String(item.id)===String(defaultVariant.id));
+ if(selectedIndex>=0)variants[selectedIndex]=defaultVariant;
  populateProductEditVariant(defaultVariant);
  productEditModal.classList.add('is-open');productEditModal.setAttribute('aria-hidden','false');
  document.body.classList.add('product-edit-open');
