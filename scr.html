@@ -1141,7 +1141,7 @@ function rebuildProdukKasirCatalog(){
   row.barcodePrice=data.HargaJualBarcode!==undefined?catalogMoney(data,'HargaJualBarcode'):catalogMoney(data,'HargaJual');
   row.barcodeUnit=String(data.Satuan||data.barcodeUnit||row.unit);
   const code=String(data.Barcode||document.id||'').trim();if(!code)return;
-  const barcodeRow={code,stock:Math.max(0,Math.floor(Number(data.Stok??0)||0))};
+  const barcodeRow={code,docId:document.id,stock:Math.max(0,Math.floor(Number(data.Stok??0)||0))};
   row.barcodeStocks.push(barcodeRow);
   barcodeIndex.set(code,row);
  });
@@ -1591,16 +1591,44 @@ async function saveManagedProduct(event){
  const selectedRow=productManagerMode==='edit'?managerProductByKey($('managerProductPick').value):null;
  if(productManagerMode==='edit'&&!selectedRow){setProductManagerMessage('Pilih produk yang akan diedit terlebih dahulu.','error');return}
  const collectionName=managerSourceCollection(source);
+ const findSourceDocumentId=(sourceName,preferredId)=>{
+  const snapshot=produkKasirSnapshots[sourceName];
+  const documents=Array.isArray(snapshot?.docs)?snapshot.docs:[];
+  if(preferredId&&documents.some(item=>item.id===preferredId))return preferredId;
+  const sameProduct=documents.find(item=>{
+   const data=item.data()||{};
+   const sameName=String(data.NamaProduk||data.name||data.nama_produk||'').trim().toLocaleLowerCase('id')===String(selectedRow?.name||'').trim().toLocaleLowerCase('id');
+   const sameUnit=String(data.Satuan||data.unit||data.satuan||'Bungkus').trim().toLocaleLowerCase('id')===String(selectedRow?.unit||'Bungkus').trim().toLocaleLowerCase('id');
+   return sameName&&sameUnit;
+  });
+  return sameProduct?.id||preferredId||'';
+ };
+ const selectedBarcodeRow=productManagerMode==='edit'&&source==='barcode'
+  ?selectedRow.barcodeStocks.find(item=>item.code===barcode):null;
+ const barcodeSnapshotDocument=productManagerMode==='edit'&&source==='barcode'
+  ?(produkKasirSnapshots.barcode?.docs||[]).find(item=>String((item.data()||{}).Barcode||'').trim()===barcode||item.id===barcode):null;
  const documentId=productManagerMode==='edit'
-  ?(source==='barcode'?(selectedRow.barcodeStocks.find(item=>item.code===barcode)?.code||barcode):(source==='manual'?(selectedRow.manualDocId||selectedRow.productKey):(selectedRow.ecerDocId||selectedRow.productKey)))
+  ?(source==='barcode'
+    ?(selectedBarcodeRow?.docId||barcodeSnapshotDocument?.id||findSourceDocumentId('barcode',barcode)||barcode)
+    :source==='manual'
+      ?(findSourceDocumentId('manual',selectedRow.manualDocId)||selectedRow.manualDocId||selectedRow.productKey)
+      :(selectedRow.ecerDocId||selectedRow.productKey))
   :(source==='barcode'?barcode:key);
  const ref=doc(db,'Kasir',owner,'ProdukKasir',owner,collectionName,documentId);
  button.disabled=true;button.textContent='MENYIMPAN...';
  try{
-  const existing=await getDoc(ref);
-  if(productManagerMode==='add'&&existing.exists())throw new Error('Data stok produk ini sudah ada di Firestore. Gunakan EDIT PRODUK untuk mengubahnya.');
-  if(productManagerMode==='edit'&&!existing.exists())throw new Error('Data produk tidak ditemukan lagi di Firestore. Muat ulang pilihan produk.');
-  const existingData=existing.exists()?(existing.data()||{}):{};
+  let existingData={};
+  if(productManagerMode==='add'){
+   const existing=await getDoc(ref);
+   if(existing.exists())throw new Error('Data stok produk ini sudah ada di Firestore. Gunakan EDIT PRODUK untuk mengubahnya.');
+   existingData=existing.exists()?(existing.data()||{}):{};
+  }else{
+   const snapshotKey=source==='manual'?'manual':source==='ecer'?'ecer':'barcode';
+   const sourceDocs=Array.isArray(produkKasirSnapshots[snapshotKey]?.docs)?produkKasirSnapshots[snapshotKey].docs:[];
+   const sourceDocument=sourceDocs.find(item=>item.id===documentId);
+   if(!sourceDocument)throw new Error('Dokumen stok '+source+' tidak ditemukan pada listener ProdukKasir. Muat ulang produk lalu coba lagi.');
+   existingData=sourceDocument.data()||{};
+  }
   const scale=Number(existingData.HargaSkala)===1000?1000:1;
   const productId=String(existingData.ProductId||existingData.productId||selectedRow?.productId||selectedRow?.productKey||key);
   const category=String(existingData.KategoriProduk||selectedRow?.category||'Lainnya');
@@ -1618,9 +1646,9 @@ async function saveManagedProduct(event){
    // Perbarui nama, satuan, dan identitas produk pada semua dokumen stok yang sudah ada.
    // Nilai stok dan harga jenis stok lain tetap dipertahankan.
    const targets=[];
-   if(selectedRow.hasManual)targets.push({collection:'StokManual',id:selectedRow.manualDocId||selectedRow.productKey});
+   if(selectedRow.hasManual)targets.push({collection:'StokManual',id:findSourceDocumentId('manual',selectedRow.manualDocId)||selectedRow.manualDocId||selectedRow.productKey});
    if(selectedRow.hasEcer)targets.push({collection:'StokEcer',id:selectedRow.ecerDocId||selectedRow.productKey});
-   if(selectedRow.hasBarcode)selectedRow.barcodeStocks.forEach(item=>targets.push({collection:'StokBarcode',id:item.code}));
+   if(selectedRow.hasBarcode)selectedRow.barcodeStocks.forEach(item=>targets.push({collection:'StokBarcode',id:item.docId||item.code}));
    const activePath=collectionName+'/'+documentId;
    let activeWritten=false;
    for(const target of targets){
