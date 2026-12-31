@@ -1566,7 +1566,8 @@ function openProductManager(mode){
  $('managerStockSource').disabled=false;$('managerBarcode').disabled=false;
  $('saveManagedProduct').textContent=mode==='edit'?'SIMPAN PERUBAHAN':'SIMPAN PRODUK';
  $('managerProductPick').value='';$('managerProductName').value='';$('managerUnit').value='Bungkus';$('managerHpp').value='';$('managerPrice').value='';$('managerStock').value='';$('managerBarcode').value='';
- updateManagerSourceOptions(null);setProductManagerMessage(mode==='edit'?'Cari produk yang akan diedit.':'Isi data produk baru.');
+ managerSourceDrafts=Object.create(null);managerActiveSource=$('managerStockSource').value||'manual';
+ updateManagerSourceOptions(null);managerActiveSource=$('managerStockSource').value||'manual';setProductManagerMessage(mode==='edit'?'Cari produk yang akan diedit.':'Isi data produk baru.');
  if(mode==='edit'){refreshManagerProductChoices();if(!produkKasirReady)setProductManagerMessage('Sedang memuat data produk dari Firestore...')}
 }
 async function saveManagedProduct(event){
@@ -1610,14 +1611,54 @@ async function saveManagedProduct(event){
 function selectManagedProduct(){
  const row=managerProductByKey($('managerProductPick').value);if(!row){$('managerProductName').value='';return}
  $('managerProductName').value=row.name;$('managerUnit').value=row.unit;$('managerHpp').value=String(row.cost);$('managerPrice').value=String(row.price);
- updateManagerSourceOptions(row);const source=$('managerStockSource').value;
+ managerSourceDrafts=Object.create(null);
+ updateManagerSourceOptions(row);const source=$('managerStockSource').value;managerActiveSource=source;
  $('managerStock').value=String(source==='manual'?row.manualStock:source==='ecer'?row.ecerStock:(row.barcodeStocks[0]?.stock||0));
  if(source==='barcode')$('managerBarcode').value=row.barcodeStocks[0]?.code||'';
+ captureManagerSourceDraft(source);
  setProductManagerMessage('Data produk dimuat dari Firestore. Pilih jenis stok yang akan diedit.','success');
 }
+let managerSourceDrafts=Object.create(null);
+let managerActiveSource='manual';
+function captureManagerSourceDraft(source){
+ managerSourceDrafts[source]={
+  hpp:$('managerHpp').value,
+  price:$('managerPrice').value,
+  stock:$('managerStock').value,
+  unit:$('managerUnit').value
+ };
+}
+function restoreManagerSourceDraft(source,row){
+ const draft=managerSourceDrafts[source];
+ if(draft){
+  $('managerHpp').value=draft.hpp;
+  $('managerPrice').value=draft.price;
+  $('managerStock').value=draft.stock;
+  updateManagerUnitOptions();
+  if(source!=='ecer'&&draft.unit&&[...$('managerUnit').options].some(option=>option.value===draft.unit))$('managerUnit').value=draft.unit;
+  return;
+ }
+ updateManagerUnitOptions();
+ if(row){
+  $('managerHpp').value=String(row.cost??'');
+  $('managerPrice').value=String(row.price??'');
+  $('managerStock').value=String(source==='manual'?row.manualStock:source==='ecer'?row.ecerStock:(row.barcodeStocks[0]?.stock||0));
+  if(source==='ecer')$('managerUnit').value='Pcs';
+  else if(row.unit&&[...$('managerUnit').options].some(option=>option.value===row.unit))$('managerUnit').value=row.unit;
+  if(source==='barcode')$('managerBarcode').value=row.barcodeStocks[0]?.code||'';
+ }else{
+  $('managerHpp').value='';$('managerPrice').value='';$('managerStock').value='';
+  if(source==='ecer')$('managerUnit').value='Pcs';
+ }
+}
 function managerSourceChanged(){
- const row=productManagerMode==='edit'?managerProductByKey($('managerProductPick').value):null;updateManagerUnitOptions();updateManagerBarcodeField(row);
- if(row){const source=$('managerStockSource').value;$('managerStock').value=String(source==='manual'?row.manualStock:source==='ecer'?row.ecerStock:(row.barcodeStocks[0]?.stock||0));if(source==='barcode')$('managerBarcode').value=row.barcodeStocks[0]?.code||'';}
+ const previous=managerActiveSource;
+ if(previous)captureManagerSourceDraft(previous);
+ const source=$('managerStockSource').value;
+ const row=productManagerMode==='edit'?managerProductByKey($('managerProductPick').value):null;
+ managerActiveSource=source;
+ restoreManagerSourceDraft(source,row);
+ updateManagerBarcodeField(row);
 }
 
 function renderScannerHistory(){
