@@ -7678,11 +7678,11 @@ container.innerHTML = '<div class="col-span-full text-center py-12 bg-white roun
 return;
 }
 const doc = window.__rekapinyuSupabaseRekap || {};
-const raw = doc.InputData;
+const raw = doc.History;
 const rows = Array.isArray(raw) ? raw : (raw && typeof raw === 'object' ? Object.values(raw) : []);
 const validRows = rows.filter(row => row && typeof row === 'object' && !Array.isArray(row));
 if (!validRows.length) {
-container.innerHTML = '<div class="col-span-full text-center py-16 bg-white rounded-2xl shadow-sm border border-dashed border-slate-200 text-slate-400"><i class="fa-solid fa-clock-rotate-left text-4xl mb-3 text-slate-300"></i><p class="text-sm font-semibold">Belum ada data History di Supabase.</p><p class="text-xs mt-2">Data akan muncul otomatis setelah data InputData dari Supabase berhasil dibaca.</p></div>';
+container.innerHTML = '<div class="col-span-full text-center py-16 bg-white rounded-2xl shadow-sm border border-dashed border-slate-200 text-slate-400"><i class="fa-solid fa-clock-rotate-left text-4xl mb-3 text-slate-300"></i><p class="text-sm font-semibold">Belum ada data History di Supabase.</p><p class="text-xs mt-2">Data akan muncul otomatis setelah data History dari Supabase berhasil dibaca.</p></div>';
 return;
 }
 const months = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
@@ -7763,11 +7763,11 @@ const safe = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;
         };
 
         function getHistoryForDisplay() {
-            /* SUMBER TUNGGAL HISTORY: Rekap/{UID}.InputData dari Supabase.
+            /* SUMBER TUNGGAL HISTORY: tabel History Supabase dari Supabase.
                File JSON lokal hanya salinan/backup dan tidak pernah menjadi sumber tampilan. */
             if (window.__rekapinyuSupabaseRekapLoaded !== true) return [];
             const cloudDoc = window.__rekapinyuSupabaseRekap || {};
-            const raw = cloudDoc.InputData;
+            const raw = cloudDoc.History;
             const cloudRows = Array.isArray(raw) ? raw : (raw && typeof raw === 'object' ? Object.values(raw) : []);
             return cloudRows
                 .filter(item => item && typeof item === 'object' && !Array.isArray(item))
