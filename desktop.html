@@ -2900,12 +2900,13 @@ box-sizing:border-box!important;
 #history-io-floating{
 position:fixed;
 right:18px;
-top:89%;
-transform:translateY(-50%);
+top:auto;
+bottom:clamp(24px, 10vh, 96px);
+transform:none;
 z-index:45;
 display:none;
 flex-direction:column;
-gap:10px;
+gap:8px;
 align-items:center;
 }
 #history-io-floating button{
@@ -2931,6 +2932,11 @@ color:#16a34a;
 border-color:#bbf7d0!important;
 }
 
+#history-io-backup{
+background:#f0fdf4;
+color:#059669;
+border-color:#bbf7d0!important;
+}
 #history-io-import{
 background:#eff6ff;
 color:#2563eb;
@@ -8400,8 +8406,9 @@ if(window.matchMedia('(max-width:767px)').matches)home();
 
 <!-- REKAPIN HISTORY FILTER + IMPORT -->
 
-<div aria-label="Filter, Import dan Backup History" id="history-io-floating">
+<div aria-label="Filter, Backup dan Import History" id="history-io-floating">
 <button aria-label="Buka Filter History" id="history-filter-button" title="Filter History" type="button"><i class="fa-solid fa-filter"></i></button>
+<button aria-label="Backup seluruh History ke ZIP" id="history-io-backup" title="Backup seluruh History ke ZIP" type="button"><i class="fa-solid fa-file-zipper"></i></button>
 <button aria-label="Import History dari BackupHistory atau InputData JSON" id="history-io-import" title="Import History dari BackupHistory atau InputData JSON" type="button"><i class="fa-solid fa-file-import"></i></button>
 <input accept=".json,application/json" hidden id="history-io-import-file" type="file">
 </div>
@@ -8906,50 +8913,144 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
   }
 
   async function importLegacyFirestoreData(uid){
-    const owner=String(uid||currentUid()).trim();if(!owner||owner!==currentUid())throw new Error('UID login tidak cocok untuk migrasi data lama.');
-    const {data:marker,error:markerError}=await supabase.from('rekapinyu_migration_state').select('uid').eq('uid',owner).maybeSingle();
-    if(markerError)throw new Error('Status migrasi Supabase belum tersedia. Jalankan SQL migrasi database terlebih dahulu: '+markerError.message);
-    if(marker)return {skipped:true,uid:owner};
-    let count=0;const pending=[];
-    const addOp=(sourceData,destPath)=>{if(sourceData==null)return;const r=ref(destPath,'doc');pending.push(makeOperation(r,'set',sourceData,{merge:true}));count++;};
+    const owner=String(uid||currentUid()).trim();
+    if(!owner||owner!==currentUid())throw new Error('UID login tidak ditemukan atau tidak cocok untuk migrasi data lama.');
+    const {data:marker,error:markerError}=await supabase.from('rekapinyu_migration_state').select('uid,version,record_count').eq('uid',owner).maybeSingle();
+    if(markerError)throw new Error('Status migrasi Supabase tidak dapat dibaca: '+markerError.message);
+    // Versi 2 menjalankan pemeriksaan ulang khusus data yang BELUM ADA di Supabase.
+    // Record yang sudah ada tidak ditimpa oleh snapshot Firestore yang mungkin sudah lama.
+    if(marker&&Number(marker.version||0)>=2)return {skipped:true,uid:owner,version:2};
+
+    let count=0;const pending=[],queued=new Set(),failedSources=[];
+    const one=async q=>{const {data,error}=await q.maybeSingle();if(error)throw error;return data||null;};
+    const destinationExists=async(destPath,sourceData)=>{
+      const r=route(destPath,false);if(!r)throw new Error('Pemetaan tujuan migrasi belum tersedia: '+destPath.join('/'));
+      let row=null,q;
+      switch(r.kind){
+        case 'kasir':
+          row=await one(supabase.from('kasir').select('uid').eq('uid',r.uid));return !!row;
+        case 'productParent':
+          row=await one(supabase.from('kasir').select('data').eq('uid',r.uid));return !!(row?.data&&Object.prototype.hasOwnProperty.call(row.data,'__ProdukKasirParent'));
+        case 'manual':case 'ecer':case 'barcode':{
+          const table=r.table,key=String(r.key||'');
+          if(key){row=await one(supabase.from(table).select('id').eq('uid',r.uid).eq('legacy_id',key));if(row)return true;}
+          if(r.kind==='barcode'){
+            const barcode=String(sourceData?.Barcode||sourceData?.barcode||key||'');
+            if(barcode){row=await one(supabase.from(table).select('id').eq('uid',r.uid).eq('barcode',barcode));if(row)return true;}
+          }else{
+            const productKey=String(sourceData?.ProductId||sourceData?.productId||sourceData?.ProdukKey||sourceData?.ProductKey||(String(sourceData?.NamaProduk||sourceData?.name||'')+'::'+String(sourceData?.Satuan||'Bungkus')));
+            if(productKey){
+              const product=await one(supabase.from('produk').select('id').eq('uid',r.uid).eq('legacy_id',productKey));
+              if(product){row=await one(supabase.from(table).select('id').eq('uid',r.uid).eq('produk_id',product.id));if(row)return true;}
+            }
+          }
+          return false;
+        }
+        case 'transaction':
+          row=await one(supabase.from('transaksi').select('id').eq('uid',r.uid).eq('legacy_id',String(r.key||'')));return !!row;
+        case 'employeeRoot':
+          row=await one(supabase.from('karyawan').select('id').eq('uid',r.uid).eq('legacy_id','__root__'));return !!row;
+        case 'employee':
+          row=await one(supabase.from('karyawan').select('id').eq('uid',r.uid).eq('legacy_id',String(r.key||'')));return !!row;
+        case 'shift':case 'shiftConfig':
+          row=await one(supabase.from('shift').select('id').eq('uid',r.uid).eq('legacy_id',String(r.key||'')));return !!row;
+        case 'report':
+          row=await one(supabase.from('history').select('id').eq('uid',r.uid).eq('legacy_id',String(r.key||'')));return !!row;
+        case 'rekap':
+          row=await one(supabase.from('rekap_state').select('uid').eq('uid',r.uid));return !!row;
+        case 'activity':
+          row=await one(supabase.from('aktifitas').select('uid').eq('uid',r.uid));return !!row;
+        case 'setting':
+          row=await one(supabase.from('seting_struk').select('uid').eq('uid',r.uid));return !!row;
+        case 'community':
+          row=await one(supabase.from('komunitas').select('id').eq('doc_key',String(r.key||'')));return !!row;
+        case 'identity':
+          row=await one(supabase.from('komunitas_identitas').select('id').eq('uid',r.uid).eq('doc_key',String(r.key||'')));return !!row;
+        case 'banner':
+          row=await one(supabase.from('pengaturan_aplikasi').select('id').eq('uid',r.uid).eq('doc_key','BannerFrontend'));return !!row;
+        default: return false;
+      }
+    };
     const flush=async()=>{while(pending.length){const batch=pending.splice(0,60);await commitOps(batch);}};
-    const readDoc=async(sourcePath,destPath,optional=false)=>{try{const snap=await native.getDoc(native.doc(db,...sourcePath));if(snap.exists())addOp(snap.data()||{},destPath);}catch(e){if(!optional)throw e;console.warn('Impor dokumen lama opsional dilewati:',sourcePath.join('/'),e?.message||e);}};
-    const readCollection=async(sourcePath,destPathForId,optional=false)=>{try{const snap=await native.getDocs(native.collection(db,...sourcePath));for(const row of snap.docs)addOp(row.data()||{},destPathForId(row.id,row.data()||{}));}catch(e){if(!optional)throw e;console.warn('Impor koleksi lama opsional dilewati:',sourcePath.join('/'),e?.message||e);}};
+    const addIfMissing=async(sourceData,destPath)=>{
+      if(sourceData==null)return;
+      const key=destPath.join('/');if(queued.has(key))return;
+      if(await destinationExists(destPath,sourceData))return;
+      queued.add(key);pending.push(makeOperation(ref(destPath,'doc'),'set',sourceData,{merge:true}));count++;
+      if(pending.length>=60)await flush();
+    };
+    const recordFailure=(sourcePath,e)=>{
+      const label=sourcePath.join('/');failedSources.push(label);
+      console.warn('Migrasi Supabase belum dapat membaca '+label+':',e?.message||e);
+    };
+    const readDoc=async(sourcePath,destPath,optional=false)=>{
+      try{const snap=await native.getDoc(native.doc(db,...sourcePath));if(snap.exists())await addIfMissing(snap.data()||{},destPath);}
+      catch(e){recordFailure(sourcePath,e);if(!optional)throw e;}
+    };
+    const readCollection=async(sourcePath,destPathForId,optional=false)=>{
+      try{const snap=await native.getDocs(native.collection(db,...sourcePath));for(const row of snap.docs)await addIfMissing(row.data()||{},destPathForId(row.id,row.data()||{}));}
+      catch(e){recordFailure(sourcePath,e);if(!optional)throw e;}
+    };
+
     const root=['Kasir',owner];
-    // Pastikan parent UID dibuat lebih dulu walaupun akun belum memiliki data operasional.
-    addOp({},root);
-    // Bentuk final yang sedang dipakai mobile/desktop/scanner.
-    await readDoc(root,root);
-    await readDoc(['Kasir',owner,'ProdukKasir',owner],['Kasir',owner,'ProdukKasir',owner]);
-    for(const stock of ['StokManual','StokEcer','StokBarcode'])await readCollection(['Kasir',owner,'ProdukKasir',owner,stock],id=>['Kasir',owner,'ProdukKasir',owner,stock,id]);
-    await readCollection(['Kasir',owner,'TransaksiKasir'],id=>['Kasir',owner,'TransaksiKasir',id]);
-    await readDoc(['Kasir',owner,'Karyawan',owner],['Kasir',owner,'Karyawan',owner]);
-    await readCollection(['Kasir',owner,'Karyawan',owner,'TAB'],id=>['Kasir',owner,'Karyawan',owner,'TAB',id]);
-    await readCollection(['Kasir',owner,'Karyawan',owner,'SHIFT'],id=>['Kasir',owner,'Karyawan',owner,'SHIFT',id]);
-    await readDoc(['Kasir',owner,'SHIFT',owner],['Kasir',owner,'SHIFT',owner]);
-    await readCollection(['Kasir',owner,'LaporanKasir'],id=>['Kasir',owner,'LaporanKasir',id]);
-    await readDoc(['Rekap',owner],['Rekap',owner]);
-    await readDoc(['Aktifitas',owner],['Aktifitas',owner]);
-    await readDoc(['Seting',owner],['Seting',owner]);
-    // Struktur lama dipetakan ke skema Kasir final; data asal tidak dihapus.
+    // Kasir utama dan seluruh sumber stok terpisah.
+    await readDoc(root,root,true);
+    await readDoc(['Kasir',owner,'ProdukKasir',owner],['Kasir',owner,'ProdukKasir',owner],true);
+    for(const stock of ['StokManual','StokEcer','StokBarcode'])
+      await readCollection(['Kasir',owner,'ProdukKasir',owner,stock],id=>['Kasir',owner,'ProdukKasir',owner,stock,id],true);
+    await readCollection(['Kasir',owner,'TransaksiKasir'],id=>['Kasir',owner,'TransaksiKasir',id],true);
+    await readDoc(['Kasir',owner,'Karyawan',owner],['Kasir',owner,'Karyawan',owner],true);
+    await readCollection(['Kasir',owner,'Karyawan',owner,'TAB'],id=>['Kasir',owner,'Karyawan',owner,'TAB',id],true);
+    await readCollection(['Kasir',owner,'Karyawan',owner,'SHIFT'],id=>['Kasir',owner,'Karyawan',owner,'SHIFT',id],true);
+    await readDoc(['Kasir',owner,'SHIFT',owner],['Kasir',owner,'SHIFT',owner],true);
+    await readCollection(['Kasir',owner,'LaporanKasir'],id=>['Kasir',owner,'LaporanKasir',id],true);
+
+    // Sumber bentuk lama; hanya record tujuan yang belum ada yang disalin.
     await readDoc(['ProdukKasir',owner],['Kasir',owner,'ProdukKasir',owner],true);
-    for(const stock of ['StokManual','StokEcer','StokBarcode'])await readCollection(['ProdukKasir',owner,stock],id=>['Kasir',owner,'ProdukKasir',owner,stock,id],true);
+    for(const stock of ['StokManual','StokEcer','StokBarcode'])
+      await readCollection(['ProdukKasir',owner,stock],id=>['Kasir',owner,'ProdukKasir',owner,stock,id],true);
     await readCollection(['TransaksiKasir',owner,'Transaksi'],id=>['Kasir',owner,'TransaksiKasir',id],true);
     await readDoc(['Karyawan',owner],['Kasir',owner,'Karyawan',owner],true);
     await readCollection(['Karyawan',owner,'TAB'],id=>['Kasir',owner,'Karyawan',owner,'TAB',id],true);
     await readCollection(['Karyawan',owner,'SHIFT'],id=>['Kasir',owner,'Karyawan',owner,'SHIFT',id],true);
     await readDoc(['SHIFT',owner],['Kasir',owner,'SHIFT',owner],true);
-    const oldTab=await native.getDoc(native.doc(db,'TabKasir',owner)).catch(()=>null);if(oldTab?.exists())addOp({TabKasir:oldTab.data()||{}},root);
-    const nestedTab=await native.getDoc(native.doc(db,'Kasir',owner,'TabKasir',owner)).catch(()=>null);if(nestedTab?.exists())addOp({TabKasir:nestedTab.data()||{}},root);
-    // Salin identitas milik pengguna dan dokumen komunitas yang melibatkan pengguna.
+
+    // Tab Kasir bentuk lama/nested disimpan sebagai bagian dari dokumen Kasir.
+    for(const path of [['TabKasir',owner],['Kasir',owner,'TabKasir',owner]]){
+      try{const snap=await native.getDoc(native.doc(db,...path));if(snap.exists()){
+        const current=await one(supabase.from('kasir').select('tab_kasir_data').eq('uid',owner));
+        if(!current?.tab_kasir_data||Object.keys(current.tab_kasir_data).length===0){
+          const queueKey=root.join('/');
+          if(!queued.has(queueKey)){queued.add(queueKey);pending.push(makeOperation(ref(root,'doc'),'set',{TabKasir:snap.data()||{}},{merge:true}));count++;}
+        }
+      }}catch(e){recordFailure(path,e);}
+    }
+
+    // Rekap, aktivitas, seting, komunitas, dan banner.
+    await readDoc(['Rekap',owner],['Rekap',owner],true);
+    await readDoc(['Aktifitas',owner],['Aktifitas',owner],true);
+    await readDoc(['Seting',owner],['Seting',owner],true);
     await readDoc(['Komunitas',owner,'KomunitasIdentitas',owner],['Komunitas',owner,'KomunitasIdentitas',owner],true);
-    try{const identities=await native.getDocs(native.collection(db,'KomunitasIdentitas'));for(const row of identities.docs){const d=row.data()||{};if(String(d.UID||row.id)===owner)addOp(d,['Komunitas',owner,'KomunitasIdentitas',owner]);}}catch(e){console.warn('Impor direktori identitas lama dilewati:',e?.message||e)}
-    try{const posts=await native.getDocs(native.collection(db,'Komunitas'));for(const row of posts.docs){const d=row.data()||{},pub=d.PostinganPublik||{};if([d.UID,d.uid,d.PengirimUID,d.PenerimaUID,pub.UID].some(x=>String(x||'')===owner))addOp(d,['Komunitas',row.id]);}}catch(e){console.warn('Impor data Komunitas lama dilewati:',e?.message||e)}
+    try{
+      const identities=await native.getDocs(native.collection(db,'KomunitasIdentitas'));
+      for(const row of identities.docs){const d=row.data()||{};if(String(d.UID||row.id)===owner)await addIfMissing(d,['Komunitas',owner,'KomunitasIdentitas',row.id]);}
+    }catch(e){recordFailure(['KomunitasIdentitas'],e);}
+    try{
+      const posts=await native.getDocs(native.collection(db,'Komunitas'));
+      for(const row of posts.docs){const d=row.data()||{},pub=d.PostinganPublik||{};
+        if([d.UID,d.uid,d.PengirimUID,d.PenerimaUID,pub.UID].some(x=>String(x||'')===owner))await addIfMissing(d,['Komunitas',row.id]);
+      }
+    }catch(e){recordFailure(['Komunitas'],e);}
     await readDoc(['PengaturanAplikasi','BannerFrontend'],['PengaturanAplikasi','BannerFrontend'],true);
+
     await flush();
-    const {error:saveMarkerError}=await supabase.from('rekapinyu_migration_state').upsert({uid:owner,imported_at:new Date().toISOString(),record_count:count,version:1},{onConflict:'uid'});
-    if(saveMarkerError)throw new Error('Data sudah disalin tetapi penanda migrasi belum tersimpan; jalankan ulang nanti. '+saveMarkerError.message);
-    return {skipped:false,uid:owner,documentsCopied:count};
+    // Jika sumber tertentu tidak bisa dibaca, marker tetap versi lama sehingga login berikutnya mencoba lagi.
+    if(failedSources.length){
+      return {skipped:false,incomplete:true,uid:owner,documentsCopied:count,failedSources};
+    }
+    const {error:saveMarkerError}=await supabase.from('rekapinyu_migration_state').upsert({uid:owner,imported_at:new Date().toISOString(),record_count:count,version:2},{onConflict:'uid'});
+    if(saveMarkerError)throw new Error('Data sudah disalin, tetapi status pemulihan migrasi belum tersimpan: '+saveMarkerError.message);
+    return {skipped:false,incomplete:false,uid:owner,documentsCopied:count,version:2};
   }
 
   function nativeQueryConstraint(c){if(c.__constraint==='where')return native.where(c.field,c.op,c.value);if(c.__constraint==='orderBy')return native.orderBy(c.field,c.direction);if(c.__constraint==='limit')return native.limit(c.value);if(c.__constraint==='startAfter')return native.startAfter(c.value);return c;}
@@ -10320,7 +10421,7 @@ return {skipped:false,uid:owner,migratedOwners:[...ownerIds]};
 }
 async function hydrate(uid){
 const p=currentPhone();
-await rekapinyuDbBridge.importLegacyFirestoreData(uid);
+const migrationRepairResult=await rekapinyuDbBridge.importLegacyFirestoreData(uid);window.__RekapinyuMigrationRepairResult=migrationRepairResult;if(migrationRepairResult?.incomplete)console.warn('Migrasi Supabase belum lengkap; akan dicoba lagi saat login berikutnya:',migrationRepairResult.failedSources);else console.info('Pemeriksaan migrasi Supabase:',migrationRepairResult);
 const [pr,kr,rr,ar,sr]=[getPenggunaRef(uid,p),getKasirRef(uid,p),getRekapRef(uid,p),getAktifitasRef(uid,p),getSettingRef(uid,p)];
 const [ps,ks,rs,as,ss,os,fs]=await Promise.all([getDoc(pr),getDoc(kr),getDoc(rr),getDoc(ar),getDoc(sr),getDoc(kr),getDoc(kr)]);
 const docs={
@@ -10996,8 +11097,277 @@ showModal('Import Dinonaktifkan', 'Pembacaan file JSON lokal sudah dinonaktifkan
 return false;
 }
 
+const historyBackupMonths = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+const historyBackupPad = value => String(value).padStart(2, '0');
+
+function getHistoryBackupDate(record) {
+const pick = keys => {
+for (const key of keys) {
+const value = record?.[key];
+if (value !== undefined && value !== null && value !== '') return value;
+}
+return '';
+};
+let dateObject = null;
+const rawDate = pick(['date','Tanggal','tanggal','tanggalRekap','tgl','createdAt','CreatedAt','timestamp','Timestamp','tanggalWaktu','TanggalWaktu']);
+if (rawDate && typeof rawDate === 'object' && typeof rawDate.toDate === 'function') {
+try { dateObject = rawDate.toDate(); } catch (_) {}
+} else if (rawDate instanceof Date) {
+dateObject = rawDate;
+} else if (typeof rawDate === 'string') {
+const iso = rawDate.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+const dmy = rawDate.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+if (iso) dateObject = new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
+else if (dmy) dateObject = new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]));
+else {
+const parsed = new Date(rawDate);
+if (!Number.isNaN(parsed.getTime())) dateObject = parsed;
+}
+} else if (typeof rawDate === 'number' && Number.isFinite(rawDate)) {
+const milliseconds = rawDate > 100000000000 ? rawDate : rawDate > 1000000000 ? rawDate * 1000 : 0;
+if (milliseconds) dateObject = new Date(milliseconds);
+}
+
+let day = Number(pick(['day','Hari','hari','Rekap_hari','Tanggal','tanggalHari','dayOfMonth']));
+if ((!Number.isInteger(day) || day < 1 || day > 31) && typeof rawDate === 'number' && Number.isInteger(rawDate) && rawDate >= 1 && rawDate <= 31) day = rawDate;
+if ((!Number.isInteger(day) || day < 1 || day > 31) && typeof rawDate === 'string' && /^\d{1,2}$/.test(rawDate.trim()) && Number(rawDate) >= 1 && Number(rawDate) <= 31) day = Number(rawDate);
+if (!Number.isInteger(day) || day < 1 || day > 31) day = 0;
+let year = Number(pick(['year','Tahun','tahun','tahunRekap']));
+if (!Number.isInteger(year) || year < 1) year = 0;
+const rawMonthIndex = pick(['monthIndex','MonthIndex','bulanIndex','bulanKe']);
+let monthIndex = rawMonthIndex === '' ? -1 : Number(rawMonthIndex);
+if (!Number.isInteger(monthIndex) || monthIndex < 0 || monthIndex > 11) monthIndex = -1;
+const monthRaw = pick(['month','Bulan','bulan','namaBulan']);
+if (typeof monthRaw === 'string' && monthRaw.trim()) {
+const monthNameIndex = historyBackupMonths.findIndex(name => name.toLowerCase() === monthRaw.trim().toLowerCase());
+if (monthNameIndex >= 0) monthIndex = monthNameIndex;
+else if (/^\d{1,2}$/.test(monthRaw.trim())) {
+const numericMonth = Number(monthRaw.trim());
+if (numericMonth >= 1 && numericMonth <= 12) monthIndex = numericMonth - 1;
+}
+} else if (typeof monthRaw === 'number' && monthRaw >= 1 && monthRaw <= 12) {
+monthIndex = monthRaw - 1;
+}
+if (dateObject && !Number.isNaN(dateObject.getTime())) {
+if (!day) day = dateObject.getDate();
+if (!year) year = dateObject.getFullYear();
+if (monthIndex < 0) monthIndex = dateObject.getMonth();
+}
+const valid = !!(day && monthIndex >= 0 && year);
+const timestamp = valid ? new Date(year, monthIndex, day).getTime() : Number.MAX_SAFE_INTEGER;
+return { day, monthIndex, month: monthIndex >= 0 ? historyBackupMonths[monthIndex] : '', year, valid, timestamp };
+}
+
+function historyBackupCrc32(bytes) {
+let crc = 0xffffffff;
+for (const byte of bytes) {
+crc ^= byte;
+for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+}
+return (crc ^ 0xffffffff) >>> 0;
+}
+
+function buildHistoryBackupZip(entries) {
+const encoder = new TextEncoder();
+const localParts = [];
+const centralParts = [];
+let offset = 0;
+if (entries.length > 65535) throw new Error('Jumlah file backup melebihi batas format ZIP standar.');
+const now = new Date();
+const dosYear = Math.max(1980, now.getFullYear());
+const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | Math.floor(now.getSeconds() / 2);
+const dosDate = ((dosYear - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+for (const entry of entries) {
+const name = String(entry.name || '').replace(/\\/g, '/');
+const nameBytes = encoder.encode(name);
+const data = entry.bytes instanceof Uint8Array ? entry.bytes : new Uint8Array(entry.bytes || 0);
+if (!name || nameBytes.length > 65535 || data.length > 0xffffffff || offset > 0xffffffff) throw new Error('Ukuran atau nama file backup terlalu besar untuk format ZIP standar.');
+const crc = historyBackupCrc32(data);
+const local = new Uint8Array(30 + nameBytes.length + data.length);
+const localView = new DataView(local.buffer);
+localView.setUint32(0, 0x04034b50, true);
+localView.setUint16(4, 20, true);
+localView.setUint16(6, 0x0800, true);
+localView.setUint16(8, 0, true);
+localView.setUint16(10, dosTime, true);
+localView.setUint16(12, dosDate, true);
+localView.setUint32(14, crc, true);
+localView.setUint32(18, data.length, true);
+localView.setUint32(22, data.length, true);
+localView.setUint16(26, nameBytes.length, true);
+localView.setUint16(28, 0, true);
+local.set(nameBytes, 30);
+local.set(data, 30 + nameBytes.length);
+localParts.push(local);
+
+const central = new Uint8Array(46 + nameBytes.length);
+const centralView = new DataView(central.buffer);
+centralView.setUint32(0, 0x02014b50, true);
+centralView.setUint16(4, 20, true);
+centralView.setUint16(6, 20, true);
+centralView.setUint16(8, 0x0800, true);
+centralView.setUint16(10, 0, true);
+centralView.setUint16(12, dosTime, true);
+centralView.setUint16(14, dosDate, true);
+centralView.setUint32(16, crc, true);
+centralView.setUint32(20, data.length, true);
+centralView.setUint32(24, data.length, true);
+centralView.setUint16(28, nameBytes.length, true);
+centralView.setUint16(30, 0, true);
+centralView.setUint16(32, 0, true);
+centralView.setUint16(34, 0, true);
+centralView.setUint16(36, 0, true);
+centralView.setUint32(38, 0, true);
+centralView.setUint32(42, offset, true);
+central.set(nameBytes, 46);
+centralParts.push(central);
+offset += local.length;
+}
+const centralSize = centralParts.reduce((total, part) => total + part.length, 0);
+const end = new Uint8Array(22);
+const endView = new DataView(end.buffer);
+endView.setUint32(0, 0x06054b50, true);
+endView.setUint16(4, 0, true);
+endView.setUint16(6, 0, true);
+endView.setUint16(8, entries.length, true);
+endView.setUint16(10, entries.length, true);
+endView.setUint32(12, centralSize, true);
+endView.setUint32(16, offset, true);
+endView.setUint16(20, 0, true);
+return new Blob([...localParts, ...centralParts, end], { type: 'application/zip' });
+}
+
+function historyBackupJson(value) {
+return new TextEncoder().encode(JSON.stringify(value, (key, item) => {
+if (item && typeof item.toDate === 'function') {
+try { return item.toDate().toISOString(); } catch (_) {}
+}
+if (item instanceof Date) return item.toISOString();
+if (typeof item === 'bigint') return item.toString();
+return item;
+}, 2));
+}
+
+async function backupAllHistoryToZip() {
+const button = document.getElementById('history-io-backup');
+const originalMarkup = button?.innerHTML || '<i class="fa-solid fa-file-zipper"></i>';
+try {
+if (window.__rekapinyuFirestoreRekapLoaded !== true) throw new Error('History masih dimuat dari Firestore. Tunggu sampai data selesai dimuat, lalu ulangi Backup.');
+const cloud = window.__rekapinyuFirestoreRekap || {};
+const rawRows = Array.isArray(cloud.InputData) ? cloud.InputData : (cloud.InputData && typeof cloud.InputData === 'object' ? Object.values(cloud.InputData) : []);
+const rows = rawRows.filter(row => row && typeof row === 'object' && !Array.isArray(row));
+
+const getRoot = window.__rekapinyuGetDataRootDirectory;
+let directory = typeof getRoot === 'function' ? await getRoot() : null;
+if (!directory && typeof window.__rekapinyuGetProdukKasirSelectedFolder === 'function') {
+directory = await window.__rekapinyuGetProdukKasirSelectedFolder();
+}
+if (!directory) throw new Error('Folder penyimpanan belum dipilih atau izinnya belum aktif. Pilih kembali folder di menu Produk Kasir.');
+let permission = 'granted';
+try { permission = await directory.queryPermission({ mode: 'readwrite' }); } catch (_) { permission = 'prompt'; }
+if (permission !== 'granted' && typeof directory.requestPermission === 'function') {
+permission = await directory.requestPermission({ mode: 'readwrite' });
+}
+if (permission !== 'granted') throw new Error('Izin menulis ke folder yang dipilih belum diberikan. Pilih kembali folder melalui menu Produk Kasir.');
+
+const datedRows = rows.map((record, index) => ({ record, index, date: getHistoryBackupDate(record) }));
+datedRows.sort((a, b) => a.date.timestamp - b.date.timestamp || a.index - b.index);
+const groups = new Map();
+for (const item of datedRows) {
+const d = item.date;
+const key = d.valid ? `${d.year}-${historyBackupPad(d.monthIndex + 1)}-${historyBackupPad(d.day)}` : 'tanggal-tidak-diketahui';
+if (!groups.has(key)) groups.set(key, { date: d, records: [] });
+groups.get(key).records.push(item.record);
+}
+const zipEntries = [];
+const indexGroups = [];
+for (const [key, group] of groups) {
+const d = group.date;
+let path;
+let dateInfo;
+if (d.valid) {
+const yearFolder = String(d.year);
+const monthFolder = `${historyBackupPad(d.monthIndex + 1)}_${d.month}`;
+const dayFolder = historyBackupPad(d.day);
+const fileName = `History_${d.month}_${dayFolder}_${d.year}.json`;
+path = `History/${yearFolder}/${monthFolder}/${dayFolder}/${fileName}`;
+dateInfo = { year: d.year, month: d.month, day: d.day };
+} else {
+path = 'History/Tanggal_Tidak_Diketahui/History_Tanpa_Tanggal.json';
+dateInfo = { year: null, month: null, day: null };
+}
+zipEntries.push({
+name: path,
+bytes: historyBackupJson({ format: 'Rekapinyu History Backup', version: 1, date: dateInfo, totalRecords: group.records.length, records: group.records })
+});
+indexGroups.push({ date: dateInfo, totalRecords: group.records.length, file: path });
+}
+const exportedAt = new Date();
+zipEntries.unshift({
+name: 'History/INDEX_History.json',
+bytes: historyBackupJson({
+format: 'Rekapinyu History Backup',
+version: 1,
+source: 'Firestore Rekap/{UID}.InputData',
+exportedAt: exportedAt.toISOString(),
+totalRecords: rows.length,
+totalGroups: indexGroups.length,
+order: 'Tahun, Bulan, Tanggal (kronologis)',
+groups: indexGroups
+})
+});
+const zipBlob = buildHistoryBackupZip(zipEntries);
+const pad = historyBackupPad;
+const stamp = `${exportedAt.getFullYear()}${pad(exportedAt.getMonth() + 1)}${pad(exportedAt.getDate())}_${pad(exportedAt.getHours())}${pad(exportedAt.getMinutes())}${pad(exportedAt.getSeconds())}`;
+let fileName = `Backup_History_${stamp}.zip`;
+let suffix = 1;
+while (true) {
+try {
+await directory.getFileHandle(fileName, { create: false });
+fileName = `Backup_History_${stamp}_${suffix++}.zip`;
+} catch (_) { break; }
+}
+const fileHandle = await directory.getFileHandle(fileName, { create: true });
+const writer = await fileHandle.createWritable();
+try {
+await writer.write(zipBlob);
+await writer.close();
+} catch (writeError) {
+try { await writer.abort(); } catch (_) {}
+throw writeError;
+}
+if (typeof showModal === 'function') {
+showModal('Backup History Berhasil', `Seluruh History berhasil dibackup ke file ZIP di folder yang dipilih. Total ${rows.length.toLocaleString('id-ID')} data dalam ${indexGroups.length.toLocaleString('id-ID')} kelompok tanggal. Nama file: ${fileName}`);
+}
+} catch (error) {
+console.error('Backup seluruh History gagal:', error);
+if (typeof showModal === 'function') showModal('Backup History Gagal', error?.message || 'Gagal membuat ZIP History di folder yang dipilih.', 'fa-solid fa-circle-xmark text-rose-600');
+} finally {
+if (button) {
+button.disabled = false;
+button.dataset.backupBusy = '0';
+button.innerHTML = originalMarkup;
+}
+}
+}
+
 function bindHistoryIo() {
 bindHistoryFilter();
+
+const backupButton = document.getElementById('history-io-backup');
+if (backupButton && !backupButton.dataset.backupBound) {
+backupButton.dataset.backupBound = '1';
+backupButton.dataset.backupBusy = '0';
+backupButton.addEventListener('click', event => {
+event.preventDefault();
+event.stopPropagation();
+if (backupButton.dataset.backupBusy === '1') return;
+backupButton.dataset.backupBusy = '1';
+backupButton.disabled = true;
+backupButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+backupAllHistoryToZip();
+});
+}
 
 const importButton = document.getElementById('history-io-import');
 if (importButton && !importButton.dataset.finalHistoryImport) {
