@@ -3927,8 +3927,6 @@ animation:rkDesktopSkeletonPulse 1.45s ease-in-out infinite;
 .rk-desktop-skeleton-overlay .rk-skel-line.full{width:100%;height:30px}
 .rk-desktop-skeleton-overlay .rk-skel-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
 .rk-desktop-skeleton-overlay .rk-skel-box{height:34px}
-.rk-desktop-skeleton-overlay.rk-skel-history{gap:12px}
-.rk-desktop-skeleton-overlay.rk-skel-history .rk-skel-photo{display:none}
 .rk-desktop-skeleton-overlay.rk-skel-report .rk-skel-photo{height:42px}
 .rk-desktop-skeleton-host.rk-skeleton-loading>*:not(.rk-desktop-skeleton-overlay){visibility:hidden!important}
 @keyframes rkDesktopSkeletonPulse{0%,100%{opacity:.58}50%{opacity:1}}
@@ -16794,11 +16792,9 @@ if(summary) summary.focus();
 'use strict';
 if(window.__rekapinyuDesktopSkeletonV1)return;
 window.__rekapinyuDesktopSkeletonV1=true;
+/* Skeleton hanya tetap aktif pada Laporan Kasir. Lima menu di bawah
+   tidak lagi memakai skeleton versi lama maupun versi baru. */
 const selectors=[
- {root:'#history-grid',cards:':scope > *',kind:'history'},
- {root:'#kasbon-grid',cards:':scope > *',kind:'history'},
- {root:'#pengeluaran-grid',cards:':scope > *',kind:'history'},
- {root:'#report-grid',cards:':scope > *',kind:'report'},
  {root:'#view-laporan-kasir',cards:':scope article, :scope .card, :scope [class*="report-card"]',kind:'report'}
 ];
 let lastY=window.scrollY||0;
@@ -16814,12 +16810,14 @@ window.addEventListener('scroll',()=>{
 },{passive:true});
 const seen=new WeakSet();
 const timers=new WeakMap();
-/* Bersihkan sisa overlay skeleton lama pada dua menu yang dikecualikan. */
-function clearKasirMenuSkeleton(rootSelector){
+/* Bersihkan overlay/class skeleton lama pada Kasir, Produk Kasir,
+   History, Kasbon, Pengeluaran, Laporan Bulanan, dan Backup Otomatis. */
+function clearMenuSkeleton(rootSelector){
  const root=document.querySelector(rootSelector);
  if(!root)return;
  if(root.matches('.rk-desktop-skeleton-host,.rk-skeleton-loading')){
   root.classList.remove('rk-desktop-skeleton-host','rk-skeleton-loading');
+  root.style.removeProperty('position');
  }
  root.querySelectorAll('.rk-desktop-skeleton-overlay').forEach(node=>node.remove());
  root.querySelectorAll('.rk-desktop-skeleton-host,.rk-skeleton-loading').forEach(node=>{
@@ -16827,8 +16825,10 @@ function clearKasirMenuSkeleton(rootSelector){
   node.style.removeProperty('position');
  });
 }
-clearKasirMenuSkeleton('#kasir-product-grid');
-clearKasirMenuSkeleton('#pk3-grid');
+[
+ '#kasir-product-grid','#pk3-grid',
+ '#view-history','#view-kasbon','#view-pengeluaran','#view-report','#view-backup'
+].forEach(clearMenuSkeleton);
 function overlayFor(card,kind){
  const el=document.createElement('div');
  el.className='rk-desktop-skeleton-overlay rk-skel-'+kind;
