@@ -922,7 +922,7 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
     if(p[0]==='Kasir'&&p[2]==='Karyawan'&&p.length===4&&!collectionMode)return {table:'karyawan',kind:'employeeRoot',uid:p[1],keyCol:'legacy_id',key:'__root__'};
     if(p[0]==='Kasir'&&p[2]==='SHIFT')return {table:'shift',kind:'shiftConfig',uid:p[1],keyCol:'legacy_id',key:p[3]||'__config__',collectionMode};
     if(p[0]==='Kasir'&&p[2]==='LaporanKasir')return {table:'history',kind:'report',uid:p[1],keyCol:'legacy_id',key:p[3]||null,recordType:'laporan_kasir',collectionMode};
-    if(p[0]==='Rekap')return {table:'rekap_state',kind:'rekap',uid:p[1]||currentUid(),keyCol:'uid',key:p[1]||currentUid()};
+    if(p[0]==='Rekap'&&p.length===2)return {table:'input_data',kind:'rekap',uid:p[1]||currentUid(),keyCol:'uid',key:p[1]||currentUid(),collectionMode};
     if(p[0]==='Aktifitas')return {table:'aktifitas',kind:'activity',uid:p[1]||currentUid(),keyCol:'uid',key:p[1]||currentUid()};
     if(p[0]==='Seting')return {table:'seting_struk',kind:'setting',uid:p[1]||currentUid(),keyCol:'uid',key:p[1]||currentUid()};
     if(p[0]==='Komunitas'&&p.length===1&&collectionMode)return {table:'komunitas',kind:'community',uid:null,keyCol:null,key:null,collectionMode};
@@ -1071,9 +1071,48 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
     return reviveFirestoreValues({...((row.data)||{})});
   }
   async function findProductById(uid,id){if(!id)return null;const {data,error}=await supabase.from('produk').select('*').eq('uid',uid).eq('id',id).maybeSingle();if(error&&error.code!=='PGRST116')throw error;return data||null;}
+  async function loadNormalizedRekap(uid){
+    const owner=String(uid||currentUid()).trim();
+    if(!owner||owner!==currentUid())throw new Error('UID login tidak cocok untuk membaca rekap Supabase.');
+    const read=async(table,configure)=>{
+      let q=supabase.from(table).select('uid,legacy_id,data,sort_order,created_at'+(table==='history'?',record_type':'' )).eq('uid',owner);
+      if(configure)q=configure(q);
+      q=q.order('sort_order',{ascending:true,nullsFirst:false}).order('created_at',{ascending:true});
+      const {data,error}=await q;
+      if(error)throw new Error('Gagal membaca tabel '+table+': '+error.message);
+      return data||[];
+    };
+    const [inputRows,historyRows,expenseRows,loanRows,monthlyRows,backupRows,kasirResult]=await Promise.all([
+      read('input_data',q=>q.neq('legacy_id','__root__')),
+      read('history',q=>q.eq('record_type','history')),
+      read('pengeluaran',q=>q.neq('legacy_id','__root__')),
+      read('kasbon',q=>q.neq('legacy_id','__root__')),
+      read('pengeluaran_bulanan',q=>q.neq('legacy_id','__root__')),
+      read('backup_otomatis',q=>q.neq('legacy_id','__root__')),
+      supabase.from('kasir').select('data').eq('uid',owner).maybeSingle()
+    ]);
+    if(kasirResult.error&&kasirResult.error.code!=='PGRST116')throw new Error('Gagal membaca metadata kasir: '+kasirResult.error.message);
+    const meta=kasirResult.data?.data?.RekapMeta||{};
+    const result={
+      NamaToko:String(meta.NamaToko||''),
+      NomorHp:String(meta.NomorHp||''),
+      InputData:inputRows.map(row=>reviveFirestoreValues(clone(row.data||{}))),
+      History:historyRows.map(row=>reviveFirestoreValues(clone(row.data||{}))),
+      Pengeluaran:expenseRows.map(row=>reviveFirestoreValues(clone(row.data||{}))),
+      Kasbon:loanRows.map(row=>reviveFirestoreValues(clone(row.data||{}))),
+      PengeluaranBulanan:monthlyRows.map(row=>reviveFirestoreValues(clone(row.data||{}))),
+      BackupOtomatis:backupRows.map(row=>reviveFirestoreValues(clone(row.data||{})))
+    };
+    const hasData=Object.values(result).some(value=>Array.isArray(value)?value.length>0:String(value||'').length>0);
+    return hasData?result:null;
+  }
   async function getDoc(r){
     if(!isCompat(r))return native.getDoc(r);
     const p=r.segments,ri=route(p,false);if(!ri)throw new Error('Rute Firestore operasional belum dipetakan ke Supabase: '+r.path);
+    if(ri.kind==='rekap'){
+      const data=await loadNormalizedRekap(ri.uid);
+      return snapDoc(r,data);
+    }
     if(ri.kind==='productParent'){
       const got=await getDoc(ref(['Kasir',ri.uid],'doc'));
       const parentData=got.exists()?got.data()?.__ProdukKasirParent:null;
@@ -1146,8 +1185,16 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
   async function commitOps(ops){
     if(!ops.length)return;
     const uid=currentUid();if(!uid)throw new Error('Firebase UID tidak ditemukan; penyimpanan Supabase dibatalkan.');
-    const {error}=await supabase.rpc('rekapinyu_compat_apply_ops',{p_uid:uid,p_ops:ops});
-    if(error)throw new Error('Simpan ke Supabase gagal ['+(error.code||'SUPABASE')+']: '+(error.message||error.details||error.hint||'Periksa schema dan policy Supabase.'));
+    const rekapOps=ops.filter(op=>Array.isArray(op.path)&&op.path[0]==='Rekap'&&op.path.length===2);
+    const otherOps=ops.filter(op=>!rekapOps.includes(op));
+    if(rekapOps.length){
+      const {error}=await supabase.rpc('rekapinyu_apply_rekap_ops',{p_uid:uid,p_ops:rekapOps});
+      if(error)throw new Error('Simpan rekap ke tabel Supabase gagal ['+(error.code||'SUPABASE')+']: '+(error.message||error.details||error.hint||'Periksa schema dan policy.'));
+    }
+    if(otherOps.length){
+      const {error}=await supabase.rpc('rekapinyu_compat_apply_ops',{p_uid:uid,p_ops:otherOps});
+      if(error)throw new Error('Simpan ke Supabase gagal ['+(error.code||'SUPABASE')+']: '+(error.message||error.details||error.hint||'Periksa schema dan policy Supabase.'));
+    }
   }
   async function setDoc(r,data,options={}){
     if(!isCompat(r))return native.setDoc(r,convertSentinels(data,native),convertOptions(options,native));
@@ -1198,7 +1245,7 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
     if(typeof args[0]==='function'){next=args[0];error=args[1];}else{options=args[0]||{};next=args[1];error=args[2];}
     if(!isCompat(r))return native.onSnapshot(r,...args);
     const ri=route(r.segments,r.type==='collection');if(!ri){queueMicrotask(()=>error?.(new Error('Rute Supabase tidak dikenal: '+r.path)));return ()=>{};}
-    let stopped=false,channel=null,timer=null,last='',previousRows=[];
+    let stopped=false,channels=[],timer=null,last='',previousRows=[];
     const refresh=async()=>{if(stopped)return;try{
       let value;
       if(r.type==='doc')value=await getDoc(r);
@@ -1208,12 +1255,15 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
     }catch(e){if(!stopped)error?.(e);}};
     refresh();
     try{
-      channel=supabase.channel('rekapinyu-'+ri.table+'-'+Math.random().toString(36).slice(2));
-      const cfg={event:'*',schema:'public',table:ri.table};if(ri.uid)cfg.filter='uid=eq.'+ri.uid;
-      channel.on('postgres_changes',cfg,refresh).subscribe(()=>{});
+      const tables=ri.kind==='rekap'?['input_data','history','pengeluaran','kasbon','pengeluaran_bulanan','backup_otomatis','kasir']:[ri.table];
+      for(const table of tables){
+        const channel=supabase.channel('rekapinyu-'+table+'-'+Math.random().toString(36).slice(2));
+        const cfg={event:'*',schema:'public',table};if(ri.uid)cfg.filter='uid=eq.'+ri.uid;
+        channel.on('postgres_changes',cfg,refresh).subscribe(()=>{});channels.push(channel);
+      }
     }catch(e){console.warn('Supabase Realtime belum siap; polling dipakai:',e);}
     timer=setInterval(refresh,5000);
-    return ()=>{stopped=true;if(timer)clearInterval(timer);if(channel){try{supabase.removeChannel(channel)}catch{}}};
+    return ()=>{stopped=true;if(timer)clearInterval(timer);for(const channel of channels){try{supabase.removeChannel(channel)}catch{}}};
   }
 
   async function importLegacyFirestoreData(uid){
@@ -1223,7 +1273,7 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
     if(markerError)throw new Error('Status migrasi Supabase tidak dapat dibaca: '+markerError.message);
     // Versi 3 memeriksa ulang semua sumber dan melengkapi field yang belum ada.
     // Data terbaru yang sudah ada di Supabase dipertahankan.
-    if(marker&&Number(marker.version||0)>=3)return {skipped:true,uid:owner,version:3};
+    if(marker&&Number(marker.version||0)>=4)return {skipped:true,uid:owner,version:4};
 
     let count=0;const pending=[],queued=new Set(),failedSources=[];
     const one=async q=>{const {data,error}=await q.maybeSingle();if(error)throw error;return data||null;};
@@ -1261,7 +1311,7 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
         case 'report':
           row=await one(supabase.from('history').select('id').eq('uid',r.uid).eq('legacy_id',String(r.key||'')));return !!row;
         case 'rekap':
-          row=await one(supabase.from('rekap_state').select('uid').eq('uid',r.uid));return !!row;
+          row=await one(supabase.from('input_data').select('uid').eq('uid',r.uid).limit(1));return !!row;
         case 'activity':
           row=await one(supabase.from('aktifitas').select('uid').eq('uid',r.uid));return !!row;
         case 'setting':
@@ -1306,6 +1356,12 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
     const addIfMissing=async(sourceData,destPath)=>{
       if(sourceData==null)return;
       const canonical=normalizeOperationalPath(destPath,'doc');
+      if(canonical[0]==='Rekap'&&canonical.length===2){
+        const {error}=await supabase.rpc('rekapinyu_import_rekap_missing',{p_uid:owner,p_data:sourceData});
+        if(error)throw new Error('Impor Rekap lama ke tabel Supabase gagal: '+error.message);
+        count++;
+        return;
+      }
       const key=canonical.join('/');if(queued.has(key))return;
       const targetRef=ref(canonical,'doc');
       const current=await getDoc(targetRef);
@@ -1383,9 +1439,9 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
     if(failedSources.length){
       return {skipped:false,incomplete:true,uid:owner,documentsCopied:count,failedSources};
     }
-    const {error:saveMarkerError}=await supabase.from('rekapinyu_migration_state').upsert({uid:owner,imported_at:new Date().toISOString(),record_count:count,version:3},{onConflict:'uid'});
+    const {error:saveMarkerError}=await supabase.from('rekapinyu_migration_state').upsert({uid:owner,imported_at:new Date().toISOString(),record_count:count,version:4},{onConflict:'uid'});
     if(saveMarkerError)throw new Error('Data sudah disalin, tetapi status pemulihan migrasi belum tersimpan: '+saveMarkerError.message);
-    return {skipped:false,incomplete:false,uid:owner,documentsCopied:count,version:3};
+    return {skipped:false,incomplete:false,uid:owner,documentsCopied:count,version:4};
   }
 
   function nativeQueryConstraint(c){if(c.__constraint==='where')return native.where(c.field,c.op,c.value);if(c.__constraint==='orderBy')return native.orderBy(c.field,c.direction);if(c.__constraint==='limit')return native.limit(c.value);if(c.__constraint==='startAfter')return native.startAfter(c.value);return c;}
