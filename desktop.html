@@ -7936,7 +7936,7 @@ const safe = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;
         }
 
         /* Listener Supabase memperbarui History di desktop maupun tampilan mobile.
-           History selalu memakai Rekap/{UID}.InputData, tanpa fallback ke JSON lokal. */
+           History selalu memakai tabel History Supabase, tanpa fallback ke InputData atau JSON lokal. */
         window.__rekapinyuRefreshHistoryFromSupabase = function() {
             if (window.__rekapinyuSupabaseRekapLoaded !== true) {
                 const container = document.getElementById('history-grid');
@@ -7944,7 +7944,7 @@ const safe = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;
                 return;
             }
             const cloudDoc = window.__rekapinyuSupabaseRekap || {};
-            const raw = cloudDoc.InputData;
+            const raw = cloudDoc.History;
             const cloudRows = Array.isArray(raw) ? raw : (raw && typeof raw === 'object' ? Object.values(raw) : []);
             historyData = cloudRows.filter(item => item && typeof item === 'object' && !Array.isArray(item))
                 .map(item => ({...item, __historySource:'supabase'}))
@@ -8472,7 +8472,7 @@ const rows=value=>Array.isArray(value)?value:(value&&typeof value==='object'?Obj
 const sortNewest=(a,b)=>Number(b?.timestamp||b?.id||0)-Number(a?.timestamp||a?.id||0);
 function applySupabaseData(){
   const cloud=window.__rekapinyuSupabaseRekap||window.__rekapinyuLocalRekapData||{};
-  historyData=rows(cloud.InputData).filter(item=>item&&typeof item==='object'&&!Array.isArray(item)).map(item=>({...item,__historySource:'supabase'})).sort(sortNewest);
+  historyData=rows(cloud.History).filter(item=>item&&typeof item==='object'&&!Array.isArray(item)).map(item=>({...item,__historySource:'supabase'})).sort(sortNewest);
   pengeluaranData=rows(cloud.Pengeluaran).filter(item=>item&&typeof item==='object'&&!Array.isArray(item)).sort(sortNewest);
   kasbonData=rows(cloud.Kasbon).filter(item=>item&&typeof item==='object'&&!Array.isArray(item)).sort(sortNewest);
   window.__rekapinyuLocalHistoryFileKeys=new Set();
@@ -8500,7 +8500,7 @@ async function save(){
   const payload={
     NamaToko:String(currentSessionUser?.shopName||window.__rekapinyuSupabaseRekap?.NamaToko||''),
     NomorHp:String(currentSessionUser?.phone||window.__rekapinyuSupabaseRekap?.NomorHp||''),
-    InputData:rows(historyData),
+    History:rows(historyData),
     Pengeluaran:rows(pengeluaranData),
     Kasbon:rows(kasbonData)
   };
@@ -10243,7 +10243,7 @@ const incoming=exactRekapDoc(payload||currentRekapPayload());
      record lain pada tanggal yang sama. ID tetap menjadi identitas utama. */
 const existingCloud=exactRekapDoc(window.__rekapinyuSupabaseRekap||{});
 const localItems=Array.isArray(historyData)?historyData:[];
-const cloudBase=Array.isArray(existingCloud.InputData)?existingCloud.InputData:[];
+const cloudBase=Array.isArray(existingCloud.History)?existingCloud.History:[];
 const inputKey=item=>{
 const id=String(item?.id??item?.ID??'').trim();
 if(id)return 'id:'+id;
@@ -10254,10 +10254,10 @@ item?.time??item?.Waktu??'',item?.income??item?.Pendapatan??'',item?.expense??it
 };
 const mergedMap=new Map();
 for(const item of cloudBase)if(item&&typeof item==='object'&&!Array.isArray(item))mergedMap.set(inputKey(item),item);
-for(const item of (Array.isArray(incoming.InputData)?incoming.InputData:[]))if(item&&typeof item==='object'&&!Array.isArray(item))mergedMap.set(inputKey(item),item);
+for(const item of (Array.isArray(incoming.History)?incoming.History:[]))if(item&&typeof item==='object'&&!Array.isArray(item))mergedMap.set(inputKey(item),item);
 for(const item of localItems)if(item&&typeof item==='object'&&!Array.isArray(item))mergedMap.set(inputKey(item),item);
-const mergedInput=[...mergedMap.values()];
-const docData=exactRekapDoc({...incoming,InputData:mergedInput});
+const mergedHistory=[...mergedMap.values()];
+const docData=exactRekapDoc({...incoming,History:mergedHistory});
 window.__rekapinyuLocalRekapData=docData;
 return enqueue(()=>setDoc(r,docData));
 }
@@ -10675,13 +10675,14 @@ window.__rekapinyuSupabaseRekap={
 NamaToko:String(d.NamaToko||""),
 NomorHp:phoneOf(d.NomorHp||""),
 InputData:toRows(d.InputData),
+History:toRows(d.History),
 Pengeluaran:toRows(d.Pengeluaran),
 Kasbon:toRows(d.Kasbon)
 };
 window.__rekapinyuSupabaseRekapLoaded=true;
 try{window.__rekapinyuLoadLocalRekap?.().catch(()=>{});}catch(_){}
 }finally{applyingSupabaseRealtime=false}
-/* Mobile History selalu diperbarui dari snapshot Rekap.InputData.
+/* History selalu diperbarui dari tabel History Supabase.
        Dokumen yang belum ada diperlakukan sebagai data kosong, bukan menghentikan jalur listener. */
 if(window.matchMedia && window.matchMedia('(max-width: 767px)').matches){
 try{window.__rekapinyuRefreshHistoryFromSupabase?.()}catch(err){console.warn("Rekapinyu: refresh History mobile gagal.",err)}
