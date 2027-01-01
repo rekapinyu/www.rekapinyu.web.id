@@ -1933,10 +1933,10 @@ body.mobile-product-menu .mobile-product-data-tools{display:flex;}
 <section class="mobile-history-screen" id="mobileHistoryScreen" aria-label="History">
   <header class="mobile-history-header">
     <button type="button" id="mobileHistoryBackButton" aria-label="Kembali"><span class="material-symbols-rounded">arrow_back</span></button>
-    <div><h2>History</h2><p>Data dari Input Data • Firestore</p></div>
+    <div><h2>History</h2><p>Data dari Input Data • Supabase</p></div>
     <button type="button" id="mobileHistoryRefreshButton" aria-label="Muat ulang"><span class="material-symbols-rounded">refresh</span></button>
   </header>
-  <div class="mobile-history-list" id="mobileHistoryList"><div class="mobile-history-state">Memuat History dari Firestore...</div></div>
+  <div class="mobile-history-list" id="mobileHistoryList"><div class="mobile-history-state">Memuat History dari Supabase...</div></div>
 </section>
 
 <section class="rekapinyu-settings-screen" id="rekapinyuSettingsScreen" aria-label="Pengaturan">
@@ -2034,7 +2034,7 @@ body.mobile-product-menu .mobile-product-data-tools{display:flex;}
         <div class="profile-about-content">
           <p><strong>Rekapinyu</strong> adalah aplikasi pengelolaan toko yang membantu pemilik dan karyawan mencatat kegiatan operasional dalam satu tempat.</p>
           <p>Fitur aplikasi mencakup kasir dan transaksi, pengelolaan produk, barcode, stok Manual/Barcode/Pcs, laporan penjualan, input data, riwayat, laporan bulanan, kasbon, pengeluaran, serta pengaturan toko dan karyawan.</p>
-          <p>Data operasional akun disinkronkan dengan layanan Firestore. Foto produk, foto sampul, dan foto profil dibaca dari file pada folder target yang dipilih sesuai izin akses perangkat. Ketersediaan data sinkron mengikuti koneksi internet dan status layanan.</p>
+          <p>Data operasional akun disinkronkan dengan layanan Supabase. Foto produk, foto sampul, dan foto profil dibaca dari file pada folder target yang dipilih sesuai izin akses perangkat. Ketersediaan data sinkron mengikuti koneksi internet dan status layanan.</p>
           <p>Gunakan aplikasi sesuai hak akses akun. Admin mengelola pengaturan dan akses karyawan, sedangkan karyawan menggunakan menu yang diberikan oleh Admin.</p>
         </div>
       </details>
@@ -2043,7 +2043,7 @@ body.mobile-product-menu .mobile-product-data-tools{display:flex;}
         <div class="profile-about-content">
           <p><strong>Informasi yang dikelola.</strong> Aplikasi dapat mengelola nama pengguna, informasi toko, data produk, barcode, stok, transaksi, laporan, data karyawan, pengaturan, serta foto yang dipilih pengguna untuk menjalankan fitur aplikasi.</p>
           <p><strong>Penggunaan data.</strong> Informasi digunakan untuk autentikasi akun, menjalankan fungsi kasir, menghitung stok dan transaksi, menampilkan laporan, menyinkronkan data antarperangkat, serta menyediakan fitur sesuai hak akses.</p>
-          <p><strong>Penyimpanan.</strong> Data operasional disimpan dan disinkronkan melalui Firestore. Foto produk, foto sampul, dan foto profil disimpan sebagai file JPG langsung pada folder target yang dipilih. Data katalog dan stok produk menggunakan Firestore.</p>
+          <p><strong>Penyimpanan.</strong> Data operasional disimpan dan disinkronkan melalui Supabase. Foto produk, foto sampul, dan foto profil disimpan sebagai file JPG langsung pada folder target yang dipilih. Data katalog dan stok produk menggunakan Supabase.</p>
           <p><strong>Berbagi dan akses.</strong> Data akun hanya dapat diakses melalui akun dan hak akses yang berlaku. Jangan membagikan kata sandi atau memberikan akses perangkat kepada pihak yang tidak dipercaya. Aplikasi tidak meminta pengguna memasukkan kata sandi ke dalam kolom selain proses autentikasi resmi.</p>
           <p><strong>Keamanan dan kontrol.</strong> Jaga keamanan perangkat, akun, dan koneksi internet. Pengguna dapat memperbarui data melalui fitur aplikasi dan keluar dari akun setelah selesai menggunakan perangkat bersama.</p>
           <p><strong>Perubahan kebijakan.</strong> Kebijakan ini dapat diperbarui apabila fitur, layanan, atau ketentuan operasional berubah. Dengan menggunakan aplikasi, pengguna memahami pemrosesan data sebagaimana dijelaskan di sini.</p>
@@ -2145,7 +2145,7 @@ body.mobile-product-menu .mobile-product-data-tools{display:flex;}
         <article class="mobile-sales-card"><h3>⚡ Produk Terjual Cepat</h3><div id="mobileSalesFast" class="mobile-sales-list"><p>Memuat data penjualan...</p></div></article>
         <article class="mobile-sales-card"><h3>📦 Produk Banyak Terjual</h3><div id="mobileSalesQuantity" class="mobile-sales-list"><p>Memuat data penjualan...</p></div></article>
       </div>
-      <p class="mobile-sales-note">Data bersumber dari Firestore TransaksiKasir. Foto dibaca dari folder target yang dipilih.</p>
+      <p class="mobile-sales-note">Data bersumber dari Supabase Transaksi. Foto dibaca dari folder target yang dipilih.</p>
     </section>
    </main>
    <aside class="order cart-drawer-panel" id="cartDrawer">
@@ -2504,7 +2504,7 @@ function clearProductPhotoRuntimeCache(){
  }catch(error){console.warn('Cache RAM foto produk gagal dibersihkan:',error);}
 }
 function clearMobileProductRuntimeData(){
- // Kehilangan izin folder hanya memengaruhi foto lokal, bukan katalog Firestore,
+ // Kehilangan izin folder hanya memengaruhi foto lokal, bukan katalog Supabase,
  // isi keranjang, barcode, atau stok produk.
  try{clearProductCacheSnapshot();}catch(_){}
  try{clearProductPhotoRuntimeCache();}catch(_){}
@@ -2519,7 +2519,7 @@ function markProductFolderMissing(reason='folder-missing'){
  }
  clearMobileProductRuntimeData();
  updateProductFolderButton(null);
- console.info('[Produk Kasir Mobile] Folder foto/backup belum tersedia; katalog Firestore tetap aktif:',reason);
+ console.info('[Produk Kasir Mobile] Folder foto/backup belum tersedia; katalog Supabase tetap aktif:',reason);
 }
 function isProductStorageReady(){
  if(!phoneStorageMode||!productFolderReady||!phoneFolderConnected()){
@@ -2901,11 +2901,11 @@ async function waitForMobileProductCatalogSnapshot(ownerUid){
 }
 async function saveMobileProductCatalogImmediately(rows,previousRows=[]){
  const ownerUid=String(window.__rekapinyuMobileCatalogOwnerUid||'').trim();
- if(!ownerUid)throw new Error('Akun Firestore belum siap. Pastikan akun toko sudah tersambung sebelum menyimpan produk.');
+ if(!ownerUid)throw new Error('Sesi akun belum siap. Pastikan akun toko sudah tersambung sebelum menyimpan produk.');
  if(window.rekapinyuFirebaseReady)await window.rekapinyuFirebaseReady;
  if(String(window.__rekapinyuMobileCatalogOwnerUid||'').trim()!==ownerUid)throw new Error('Akun berubah sebelum penyimpanan dimulai. Silakan login ulang.');
  await waitForMobileProductCatalogSnapshot(ownerUid);
- if(typeof window.__rekapinyuSyncProdukKasirCatalogCollections!=='function')throw new Error('Fungsi sinkronisasi Firestore ProdukKasir belum siap.');
+ if(typeof window.__rekapinyuSyncProdukKasirCatalogCollections!=='function')throw new Error('Fungsi sinkronisasi Supabase ProdukKasir belum siap.');
  const changedRows=(Array.isArray(rows)?rows:[rows]).filter(row=>row&&typeof row==='object');
  if(!changedRows.length)return {success:true,count:0,photoFilesSaved:true};
  const previousById=new Map((Array.isArray(previousRows)?previousRows:[]).map(row=>[String(row?.id??''),row]));
@@ -2922,7 +2922,7 @@ async function saveMobileProductCatalogImmediately(rows,previousRows=[]){
   stockBaselineByKey,
   cleanupStaleBarcode:true
  });
- if(cloudResult?.success!==true)throw new Error('Firestore tidak mengonfirmasi penyimpanan stok produk.');
+ if(cloudResult?.success!==true)throw new Error('Supabase tidak mengonfirmasi penyimpanan stok produk.');
  if(String(window.__rekapinyuMobileCatalogOwnerUid||'').trim()!==ownerUid)throw new Error('Akun berubah setelah penyimpanan. Jangan lanjutkan ke backup akun lain.');
 
  // Jika nama/identitas produk berubah, hapus dokumen identitas lama hanya setelah dokumen baru berhasil disimpan.
@@ -2955,9 +2955,9 @@ async function saveMobileProductCatalogImmediately(rows,previousRows=[]){
    }
   }else if(changedRows.some(product=>/^data:image\//i.test(String(product?.photo||'')))){
    photoFilesSaved=false;
-   console.warn('Data produk tersimpan di Firestore, tetapi foto baru belum disimpan karena folder foto belum dipilih.');
+   console.warn('Data produk tersimpan di Supabase, tetapi foto baru belum disimpan karena folder foto belum dipilih.');
   }
- }catch(photoError){photoFilesSaved=false;console.warn('Data produk tersimpan di Firestore, tetapi sebagian foto gagal disimpan ke folder pilihan:',photoError);}
+ }catch(photoError){photoFilesSaved=false;console.warn('Data produk tersimpan di Supabase, tetapi sebagian foto gagal disimpan ke folder pilihan:',photoError);}
  persistProductCacheSnapshot();
  return {...cloudResult,success:true,photoFilesSaved};
 }
@@ -3078,7 +3078,7 @@ async function backupMobileProducts(){
   const authUid=String(window.rekapinyuFirebaseAuth?.currentUser?.uid||'').trim();
   const catalogUid=String(window.__rekapinyuMobileCatalogOwnerUid||'').trim();
   if(!authUid||catalogUid!==authUid)throw new Error('Akun produk belum siap. Login ulang atau tunggu sinkronisasi produk selesai.');
-  if(window.__rekapinyuProdukKasirFirestoreReady!==true)throw new Error('Data produk Firestore belum selesai dimuat. Coba backup kembali setelah produk tampil.');
+  if(window.__rekapinyuProdukKasirFirestoreReady!==true)throw new Error('Data produk Supabase belum selesai dimuat. Coba backup kembali setelah produk tampil.');
   if(!isProductStorageReady())throw new Error('Pilih Folder Target terlebih dahulu dan pastikan izin folder aktif.');
   const fs=getPhoneFS();
   // Arsip mencakup seluruh file pada folder pilihan, termasuk foto produk/profil/sampul.
@@ -3288,7 +3288,7 @@ async function importMobileProducts(file){
   }else{
    if(!itemCount)throw new Error('Tidak ditemukan data produk yang memiliki nama produk.');
    persistProductCacheSnapshot();renderProducts();renderCart();
-   toast(`${itemCount} produk backup JSON lama berhasil disimpan ke Firestore.`);
+   toast(`${itemCount} produk backup JSON lama berhasil disimpan ke Supabase.`);
   }
  }catch(error){
   console.error('Import produk Mobile gagal:',error);
@@ -3648,7 +3648,7 @@ function renderProducts(){
  rememberMountedProductPhotoImages(host);
  if(!products.length){
   if(window.__rekapinyuProdukKasirFirestoreReady!==true){host.innerHTML='<div class="rk-cashier-skeleton-list" aria-hidden="true">'+Array.from({length:5},()=>'<div class="rk-cashier-skeleton-card"><span class="rk-skeleton rk-cashier-skeleton-photo"></span><div class="rk-cashier-skeleton-content"><span class="rk-skeleton rk-cashier-skeleton-title"></span><span class="rk-skeleton rk-cashier-skeleton-subtitle"></span><div class="rk-cashier-skeleton-values"><span class="rk-skeleton"></span><span class="rk-skeleton"></span><span class="rk-skeleton"></span></div><span class="rk-skeleton rk-cashier-skeleton-price"></span></div></div>').join('')+'</div>';return;}
-  host.innerHTML='<div class="products-empty">Belum ada produk pada Firestore ProdukKasir.</div>';return;
+  host.innerHTML='<div class="products-empty">Belum ada produk pada Supabase ProdukKasir.</div>';return;
  }
  const groups=buildKasirProductGroups();
  let filtered=[];
@@ -4314,7 +4314,7 @@ function addPendingCartLine(productId){
  // yang benar, bukan selalu memakai varian pertama dengan nama produk sama.
  const group=kasirProductGroups.get(String(productId));
  const product=group?.variants?.find(item=>item&&item.id!==undefined)||findProductById(productId);
- if(!product){toast('Produk tidak tersedia dari katalog Firestore');return false;}
+ if(!product){toast('Produk tidak tersedia dari katalog Supabase');return false;}
  const key=getCartLineKey(product.id,'pending'),current=Math.max(0,Number(cart.get(key))||0);
  const meta=cartSources.get(key)||{productId:String(product.id),source:'pending',manual:0,barcode:0,ecer:0,usedBarcodes:[],unitLabel:'',unitPending:true};
  meta.productId=String(product.id);meta.groupId=group?String(group.id):'';meta.source='pending';meta.unitPending=true;meta.unitLabel='';
@@ -4353,7 +4353,7 @@ function selectCartUnit(key,value){
 function addToCart(id,source='manual',scannedBarcode='',selectedUnitLabel=''){
  if(mobileScannerActiveTabId&&mobileScannerActiveTabStatus==='proses'){toast('Tab masih dalam proses scan. Tunggu sampai karyawan menekan SELESAI SCAN.');return false;}
  const product=findProductById(id);
- if(!product){toast('Produk tidak tersedia pada katalog Firestore');return false;}
+ if(!product){toast('Produk tidak tersedia pada katalog Supabase');return false;}
  const code=String(scannedBarcode||'').trim();
  let selectedSource=code?'barcode':source;
  if(!code&&!selectedUnitLabel&&selectedSource==='manual'&&['Ecer','Pcs'].includes(String(product.unit||product.satuan||'').trim()))selectedSource='ecer';
@@ -4605,17 +4605,17 @@ async function processExternalBarcode(detail,source){
  }
  console.info(`[Rekapinyu Scanner ${source==='mobile'?'Mobile':'Desktop'}] Memproses barcode:`,code,detail?.id||'');
  if(window.__rekapinyuProdukKasirFirestoreReady!==true){
-  toast('Data katalog Firestore belum siap. Periksa koneksi akun.');
+  toast('Data katalog Supabase belum siap. Periksa koneksi akun.');
   return false;
  }
  if(!products.length){
-  toast('Belum ada produk pada katalog Firestore.');
+  toast('Belum ada produk pada katalog Supabase.');
   return false;
  }
  const product=findProductByBarcode(code);
  if(!product){
   console.warn('[Rekapinyu Scanner] Barcode diterima tetapi tidak ditemukan pada produk:',code);
-  toast(`Barcode ${code} diterima, tetapi tidak terdaftar pada katalog Firestore.`);
+  toast(`Barcode ${code} diterima, tetapi tidak terdaftar pada katalog Supabase.`);
   return false;
  }
  // Masukkan langsung melalui fungsi keranjang yang sudah ada.
@@ -4890,8 +4890,8 @@ async function saveManagedProduct(){
   document.dispatchEvent(new CustomEvent('rekapinyu-product-saved'));return true;
  }catch(error){
   products=previousProducts;try{await refreshProductsFromFolder(true,false);}catch(_){}renderProducts();
-  console.error('Gagal menyimpan produk utama ke Firestore ProdukKasir:',error);
-  toast(`Produk gagal disimpan ke Firestore: ${String(error?.message||'Periksa koneksi internet dan Firestore Rules.')}`);return false;
+  console.error('Gagal menyimpan produk utama ke Supabase ProdukKasir:',error);
+  toast(`Produk gagal disimpan ke Supabase: ${String(error?.message||'Periksa koneksi internet dan Firestore Rules.')}`);return false;
  }finally{if(saveButton){saveButton.disabled=false;if(!saved)saveButton.textContent='Simpan';else setTimeout(()=>{if(saveButton.textContent==='Tersimpan')saveButton.textContent='Simpan';},1200);}}
 }
 function addNewProductBarcodeRow(code='',stock=0){
@@ -5147,7 +5147,7 @@ document.getElementById('productEditForm').addEventListener('submit',async event
  Object.assign(product,{...typedPrices,name,category,unit,unitBarcode,unitManual,unitEcer,barcode:nextBarcodes[0]||'',barcodes:nextBarcodes,barcodeStocks:nextRows,barcodeStock:nextBarcodeTotal,cost:typedPrices['cost'+primaryType],price:typedPrices['price'+primaryType],stockManual,manualStock:stockManual,stockEcer,ecerStock:stockEcer,pcsStock:stockEcer,stockBarcode:nextBarcodeTotal,photo:editedPhotoDataUrl!==null?editedPhotoDataUrl:(product.photo||''),photoFile:product.photoFile||'',photoDataDirty:editedPhotoDataUrl!==null?true:!!product.photoDataDirty});
  let editSaveResult;
  try{editSaveResult=await writeEditedProductToFirestore(product,before);}
- catch(error){Object.assign(product,before);renderProducts();renderCart();toast(`Edit gagal disimpan ke Firestore: ${String(error?.message||'Periksa data produk.')}`);if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;}
+ catch(error){Object.assign(product,before);renderProducts();renderCart();toast(`Edit gagal disimpan ke Supabase: ${String(error?.message||'Periksa data produk.')}`);if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;}
  persistProductCacheSnapshot();closeProductEdit();renderProducts();renderCart();toast(`Perubahan produk ${name} berhasil disimpan langsung ke Firestore${editSaveResult?.photoFilesSaved===false?' Foto belum tersimpan karena folder target belum dipilih.':'.'}`);if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}
 });
 async function deleteManagedProduct(id,stockType='Semuanya'){
@@ -5182,7 +5182,7 @@ async function deleteManagedProduct(id,stockType='Semuanya'){
  }catch(error){
   products=beforeProducts;
   persistProductCacheSnapshot();renderProducts();renderCart();
-  toast(`Hapus ${type} gagal: ${String(error?.message||'Periksa koneksi Firestore.')}`);
+  toast(`Hapus ${type} gagal: ${String(error?.message||'Periksa koneksi Supabase.')}`);
  }
 }
 
@@ -5215,7 +5215,7 @@ async function chooseProductTargetFolder(){
   folderReadBusy=false;
       clearProductPhotoRuntimeCache();
   savePhoneFolderName(selectedName);
-   try{await window.__rekapinyuUpdateKasirFolderTarget?.(selectedName)}catch(folderCloudError){console.warn('Nama FolderTarget belum berhasil diperbarui di Firestore:',folderCloudError);throw new Error('Folder sudah dipilih, tetapi nama folder gagal disimpan ke Firestore. Periksa koneksi lalu pilih folder kembali.')} 
+   try{await window.__rekapinyuUpdateKasirFolderTarget?.(selectedName)}catch(folderCloudError){console.warn('Nama FolderTarget belum berhasil diperbarui di Supabase:',folderCloudError);throw new Error('Folder sudah dipilih, tetapi nama folder gagal disimpan ke Supabase. Periksa koneksi lalu pilih folder kembali.')} 
   try{localStorage.setItem(PHONE_FOLDER_WAS_SELECTED_KEY,'1');}catch(_){}
   updateProductFolderButton(targetDirectoryHandle);
   refreshPhotoPermissionControls();
@@ -5443,7 +5443,7 @@ if(scannerTabIdAtSale&&mobileScannerActiveTabStatus==='proses'){toast('Tunggu sa
 if(!cart.size){toast('Keranjang masih kosong');return false;}
 if([...cart.keys()].some(key=>{const meta=getCartLineMeta(key);return meta.unitPending||meta.source==='pending';})){toast('Pilih satuan Manual atau Pcs untuk semua produk di keranjang terlebih dahulu');return false;}
 if(requirePayment&&!document.getElementById('payment').value){toast('Pilih metode pembayaran terlebih dahulu');return false;}
-if(window.__rekapinyuProdukKasirFirestoreReady!==true){toast('Data produk Firestore belum siap. Periksa koneksi lalu coba kembali.');return false;}
+if(window.__rekapinyuProdukKasirFirestoreReady!==true){toast('Data produk Supabase belum siap. Periksa koneksi lalu coba kembali.');return false;}
 const cloneProduct=product=>({...product,barcodes:Array.isArray(product.barcodes)?[...product.barcodes]:[],barcodeStocks:Array.isArray(product.barcodeStocks)?product.barcodeStocks.map(row=>({...row})):[]});
 const updates=new Map(),stockOperations=[];
 const now=new Date(),dateKey=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
@@ -5528,7 +5528,7 @@ if(scannerTabIdAtSale){
 mobileScannerSaleLockId='';mobileScannerPendingTabs=null;
 const promo=document.getElementById('promo');if(promo)promo.value='';const payment=document.getElementById('payment');if(payment)payment.value='';
 renderProducts();renderCart();if(closeDrawer)closeCartDrawer();
-toast('Transaksi berhasil. Stok produk diperbarui di Firestore.');return true;
+toast('Transaksi berhasil. Stok produk diperbarui di Supabase.');return true;
 }
 
 // JSON dibaca saat menu dibuka dan saat aplikasi kembali aktif; tidak ada polling berulang.
@@ -5919,7 +5919,7 @@ function navigateMobileView(view) {
 window.__rekapinyuMobileHistoryRows = [];
 window.__rekapinyuRenderMobileHistory = function(){
   const list=document.getElementById('mobileHistoryList');if(!list)return;
-  if(window.__rekapinyuMobileHistoryLoaded!==true){list.innerHTML='<div class="mobile-history-state">Memuat History dari Firestore...</div>';return;}
+  if(window.__rekapinyuMobileHistoryLoaded!==true){list.innerHTML='<div class="mobile-history-state">Memuat History dari Supabase...</div>';return;}
   const rows=Array.isArray(window.__rekapinyuMobileHistoryRows)?window.__rekapinyuMobileHistoryRows:[];
   if(!rows.length){list.innerHTML='<div class="mobile-history-state">Belum ada data History. Data akan tampil setelah menu Input Data tersimpan ke Firestore.</div>';return;}
   const months=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
@@ -6268,17 +6268,41 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
     if(base&&isNativeRef(base))return type==='doc'?native.doc(base,...path):native.collection(base,...path);
     return type==='doc'?native.doc(db,...path):native.collection(db,...path);
   };
+  // Normalisasi path operasional lama ke satu path kanonis di Supabase.
+  // Hanya Pengguna dan rekapinyu_superadmins yang tetap memakai Firestore.
+  function normalizeOperationalPath(input,type){
+    const p=[...input].map(String), uidAt=i=>String(p[i]||currentUid()).trim();
+    const stockNames=['StokManual','StokEcer','StokBarcode'];
+    if(p[0]==='ProdukKasir'&&p.length>=2){
+      const uid=uidAt(1);
+      if(p.length===2)return ['Kasir',uid,'ProdukKasir',uid];
+      if(stockNames.includes(p[2]))return ['Kasir',uid,'ProdukKasir',uid,...p.slice(2)];
+    }
+    if(p[0]==='TransaksiKasir'&&p.length>=3&&p[2]==='Transaksi'){
+      return ['Kasir',uidAt(1),'TransaksiKasir',...p.slice(3)];
+    }
+    if(p[0]==='Karyawan'&&p.length>=2){
+      return ['Kasir',uidAt(1),'Karyawan',uidAt(1),...p.slice(2)];
+    }
+    if(p[0]==='SHIFT'&&p.length===2)return ['Kasir',uidAt(1),'SHIFT',uidAt(1)];
+    if(p[0]==='TabKasir'&&p.length===2)return ['Kasir',uidAt(1)];
+    if(p[0]==='KomunitasIdentitas'){
+      if(p.length===1)return ['Komunitas',currentUid(),'KomunitasIdentitas'];
+      if(p.length===2)return ['Komunitas',uidAt(1),'KomunitasIdentitas',p[1]];
+    }
+    return p;
+  }
   function collection(base,...parts){
-    const path=isCompat(base)?[...base.segments,...parts.map(String)]:isNativeRef(base)?[]:parts.map(String);
     if(isNativeRef(base))return native.collection(base,...parts);
+    const raw=isCompat(base)?[...base.segments,...parts.map(String)]:parts.map(String);
+    const path=normalizeOperationalPath(raw,'collection');
     if(nativeAccountPath(path))return native.collection(db,...path);
     return ref(path,'collection');
   }
   function doc(base,...parts){
-    let path;
-    if(isCompat(base))path=[...base.segments,...parts.map(String)];
-    else if(isNativeRef(base))return native.doc(base,...parts);
-    else path=parts.map(String);
+    if(isNativeRef(base))return native.doc(base,...parts);
+    const raw=isCompat(base)?[...base.segments,...parts.map(String)]:parts.map(String);
+    const path=normalizeOperationalPath(raw,'doc');
     if(nativeAccountPath(path))return native.doc(db,...path);
     return ref(path,'doc');
   }
@@ -6492,6 +6516,19 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
       const {data,error}=await q.maybeSingle();if(error&&error.code!=='PGRST116')throw error;
       return snapDoc(r,data?await rowToData(ri,data):null);
     }
+    // ID dokumen barcode lama pada beberapa versi bisa berbeda dari nilai kolom Barcode.
+    // Cari dengan kedua identitas agar edit/hapus/import tidak kehilangan record.
+    if(ri.kind==='barcode'&&ri.key){
+      const [legacyResult,barcodeResult]=await Promise.all([
+        supabase.from(ri.table).select('*').eq('uid',ri.uid).eq('legacy_id',ri.key).maybeSingle(),
+        supabase.from(ri.table).select('*').eq('uid',ri.uid).eq('barcode',ri.key).maybeSingle()
+      ]);
+      if(legacyResult.error&&legacyResult.error.code!=='PGRST116')throw legacyResult.error;
+      if(barcodeResult.error&&barcodeResult.error.code!=='PGRST116')throw barcodeResult.error;
+      const data=legacyResult.data||barcodeResult.data;
+      if(!data)return snapDoc(r,null);
+      return snapDoc(r,await rowToData(ri,data));
+    }
     let q=supabase.from(ri.table).select('*');
     if(ri.uid!==null&&ri.uid!==undefined)q=q.eq('uid',ri.uid);
     if(ri.key&&ri.keyCol)q=q.eq(ri.keyCol,ri.key);
@@ -6606,9 +6643,9 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
     if(!owner||owner!==currentUid())throw new Error('UID login tidak ditemukan atau tidak cocok untuk migrasi data lama.');
     const {data:marker,error:markerError}=await supabase.from('rekapinyu_migration_state').select('uid,version,record_count').eq('uid',owner).maybeSingle();
     if(markerError)throw new Error('Status migrasi Supabase tidak dapat dibaca: '+markerError.message);
-    // Versi 2 menjalankan pemeriksaan ulang khusus data yang BELUM ADA di Supabase.
-    // Record yang sudah ada tidak ditimpa oleh snapshot Firestore yang mungkin sudah lama.
-    if(marker&&Number(marker.version||0)>=2)return {skipped:true,uid:owner,version:2};
+    // Versi 3 memeriksa ulang semua sumber dan melengkapi field yang belum ada.
+    // Data terbaru yang sudah ada di Supabase dipertahankan.
+    if(marker&&Number(marker.version||0)>=3)return {skipped:true,uid:owner,version:3};
 
     let count=0;const pending=[],queued=new Set(),failedSources=[];
     const one=async q=>{const {data,error}=await q.maybeSingle();if(error)throw error;return data||null;};
@@ -6661,11 +6698,42 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
       }
     };
     const flush=async()=>{while(pending.length){const batch=pending.splice(0,60);await commitOps(batch);}};
+    // Isi record/field yang belum ada saja. Nilai yang sudah tersimpan di Supabase
+    // tidak ditimpa oleh snapshot Firestore lama.
+    const isPlainRecord=v=>!!v&&typeof v==='object'&&!Array.isArray(v)&&typeof v.toDate!=='function'&&typeof v.toMillis!=='function';
+    const cloneIncoming=v=>v==null?v:JSON.parse(JSON.stringify(v));
+    const targetIsEmpty=(target,incoming)=>{
+      if(target===undefined||target===null)return true;
+      if(typeof target==='string'&&target===''&&incoming!=='')return true;
+      if(typeof target==='number'&&target===0&&typeof incoming==='number'&&incoming!==0)return true;
+      if(target===false&&incoming===true)return true;
+      if(Array.isArray(target)&&target.length===0&&Array.isArray(incoming)&&incoming.length>0)return true;
+      if(isPlainRecord(target)&&Object.keys(target).length===0&&isPlainRecord(incoming)&&Object.keys(incoming).length>0)return true;
+      return false;
+    };
+    const missingOnly=(existing,incoming)=>{
+      if(isPlainRecord(incoming)){
+        if(targetIsEmpty(existing,incoming))return cloneIncoming(incoming);
+        if(!isPlainRecord(existing))return undefined;
+        const patch={};
+        for(const [field,value] of Object.entries(incoming)){
+          if(!Object.prototype.hasOwnProperty.call(existing,field)){patch[field]=cloneIncoming(value);continue;}
+          const child=missingOnly(existing[field],value);
+          if(child!==undefined)patch[field]=child;
+        }
+        return Object.keys(patch).length?patch:undefined;
+      }
+      return targetIsEmpty(existing,incoming)?cloneIncoming(incoming):undefined;
+    };
     const addIfMissing=async(sourceData,destPath)=>{
       if(sourceData==null)return;
-      const key=destPath.join('/');if(queued.has(key))return;
-      if(await destinationExists(destPath,sourceData))return;
-      queued.add(key);pending.push(makeOperation(ref(destPath,'doc'),'set',sourceData,{merge:true}));count++;
+      const canonical=normalizeOperationalPath(destPath,'doc');
+      const key=canonical.join('/');if(queued.has(key))return;
+      const targetRef=ref(canonical,'doc');
+      const current=await getDoc(targetRef);
+      const payload=current.exists()?missingOnly(current.data()||{},sourceData):cloneIncoming(sourceData);
+      if(payload===undefined||(isPlainRecord(payload)&&Object.keys(payload).length===0))return;
+      queued.add(key);pending.push(makeOperation(targetRef,'set',payload,{merge:true}));count++;
       if(pending.length>=60)await flush();
     };
     const recordFailure=(sourcePath,e)=>{
@@ -6737,9 +6805,9 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
     if(failedSources.length){
       return {skipped:false,incomplete:true,uid:owner,documentsCopied:count,failedSources};
     }
-    const {error:saveMarkerError}=await supabase.from('rekapinyu_migration_state').upsert({uid:owner,imported_at:new Date().toISOString(),record_count:count,version:2},{onConflict:'uid'});
+    const {error:saveMarkerError}=await supabase.from('rekapinyu_migration_state').upsert({uid:owner,imported_at:new Date().toISOString(),record_count:count,version:3},{onConflict:'uid'});
     if(saveMarkerError)throw new Error('Data sudah disalin, tetapi status pemulihan migrasi belum tersimpan: '+saveMarkerError.message);
-    return {skipped:false,incomplete:false,uid:owner,documentsCopied:count,version:2};
+    return {skipped:false,incomplete:false,uid:owner,documentsCopied:count,version:3};
   }
 
   function nativeQueryConstraint(c){if(c.__constraint==='where')return native.where(c.field,c.op,c.value);if(c.__constraint==='orderBy')return native.orderBy(c.field,c.direction);if(c.__constraint==='limit')return native.limit(c.value);if(c.__constraint==='startAfter')return native.startAfter(c.value);return c;}
@@ -6935,7 +7003,7 @@ const rekapinyuDbBridge=createRekapinyuSupabaseBridge({db,auth,native:nativeFire
   const toStock=value=>Math.max(0,Math.floor(Number(value)||0));
   const stockDecision=(kind,incoming,baseline,server,hasServerDoc,hasServerStockField,hasServerProduct,name)=>{
     const baselinePresent=baseline!==null&&baseline!==undefined;
-    // Dokumen stok per jenis dan field Stok wajib tersedia di Firestore.
+    // Dokumen stok per jenis dan field Stok wajib tersedia di Supabase.
     if(!hasServerDoc||!hasServerStockField)return true;
     if(!baselinePresent)return false;
     const previous=toStock(baseline),next=toStock(incoming);
@@ -7100,7 +7168,7 @@ const rekapinyuDbBridge=createRekapinyuSupabaseBridge({db,auth,native:nativeFire
           if(item.manualQty){
             const manualRef=doc(db,'Kasir',owner,'ProdukKasir',owner,'StokManual',item.key);
             const manualSnap=snapshotByPath.get(manualRef.path);
-            if(!manualSnap?.exists())throw new Error(`Dokumen stok Manual ${item.name} tidak ditemukan di Firestore.`);
+            if(!manualSnap?.exists())throw new Error(`Dokumen stok Manual ${item.name} tidak ditemukan di Supabase.`);
             const manualCurrent=Math.max(0,Math.floor(Number(manualSnap.data()?.Stok)||0));
             if(manualCurrent<item.manualQty)throw new Error(`Stok Manual ${item.name} di Firestore hanya ${manualCurrent}; transaksi membutuhkan ${item.manualQty}.`);
             result.manualStock=manualCurrent-item.manualQty;
@@ -7109,7 +7177,7 @@ const rekapinyuDbBridge=createRekapinyuSupabaseBridge({db,auth,native:nativeFire
           if(item.ecerQty){
             const ecerRef=doc(db,'Kasir',owner,'ProdukKasir',owner,'StokEcer',item.key);
             const ecerSnap=snapshotByPath.get(ecerRef.path);
-            if(!ecerSnap?.exists())throw new Error(`Dokumen stok Ecer ${item.name} tidak ditemukan di Firestore.`);
+            if(!ecerSnap?.exists())throw new Error(`Dokumen stok Ecer ${item.name} tidak ditemukan di Supabase.`);
             const ecerCurrent=Math.max(0,Math.floor(Number(ecerSnap.data()?.Stok)||0));
             if(ecerCurrent<item.ecerQty)throw new Error(`Stok Pcs ${item.name} di Firestore hanya ${ecerCurrent}; transaksi membutuhkan ${item.ecerQty}.`);
             result.ecerStock=ecerCurrent-item.ecerQty;
@@ -7118,7 +7186,7 @@ const rekapinyuDbBridge=createRekapinyuSupabaseBridge({db,auth,native:nativeFire
           if(item.barcodeCounts.size)result.barcodeChanges=[];
           for(const [code,usedQty] of item.barcodeCounts){
             const ref=doc(db,'Kasir',owner,'ProdukKasir',owner,'StokBarcode',code),snap=snapshotByPath.get(ref.path);
-            if(!snap?.exists())throw new Error(`Barcode ${code} tidak ditemukan lagi di Firestore.`);
+            if(!snap?.exists())throw new Error(`Barcode ${code} tidak ditemukan lagi di Supabase.`);
             const current=Math.max(0,Math.floor(Number(snap.data()?.Stok)||0));
             if(current<usedQty)throw new Error(`Stok barcode ${code} di Firestore hanya ${current}; transaksi membutuhkan ${usedQty}.`);
             const remaining=current-usedQty;
@@ -9913,7 +9981,7 @@ async function removeEmployee(id){if(!ownerUid||!id)return;const row=tabRows.fin
 async function saveShift(){if(!ownerUid)throw new Error('Akun Firebase belum siap.');const payload={SHIFT1:{NamaKaryawan:cleanName($('settingsEmployee1')?.value),JamMulai:$('settingsShift1Start')?.value||'06:00',JamSelesai:$('settingsShift1End')?.value||'14:00'},SHIFT2:{NamaKaryawan:cleanName($('settingsEmployee2')?.value),JamMulai:$('settingsShift2Start')?.value||'14:00',JamSelesai:$('settingsShift2End')?.value||'22:00'},ownerUid,updatedAt:serverTimestamp()};await setDoc(doc(db,'Kasir',ownerUid,'SHIFT',ownerUid),payload,{merge:true})}
 document.addEventListener('click',async event=>{
  const tab=event.target.closest('[data-mobile-settings-tab]');if(tab){const key=tab.dataset.mobileSettingsTab;document.querySelectorAll('[data-mobile-settings-tab]').forEach(x=>x.classList.toggle('is-active',x===tab));document.querySelectorAll('[data-mobile-settings-content]').forEach(x=>x.classList.toggle('is-active',x.dataset.mobileSettingsContent===key));if(key==='tab')renderList();return}
- if(event.target.closest('#mobileEmployeeSaveButton')){const button=$('mobileEmployeeSaveButton');if(button)button.disabled=true;try{await addEmployee();const f=$('settingsSaveFeedback');if(f)f.textContent='Nama karyawan berhasil disimpan ke Firestore dan tersinkron ke Desktop serta Scanner.'}catch(error){const f=$('settingsSaveFeedback');if(f)f.textContent=error.message||'Nama karyawan gagal disimpan.'}finally{if(button)button.disabled=false}return}
+ if(event.target.closest('#mobileEmployeeSaveButton')){const button=$('mobileEmployeeSaveButton');if(button)button.disabled=true;try{await addEmployee();const f=$('settingsSaveFeedback');if(f)f.textContent='Nama karyawan berhasil disimpan ke Supabase dan tersinkron ke Desktop serta Scanner.'}catch(error){const f=$('settingsSaveFeedback');if(f)f.textContent=error.message||'Nama karyawan gagal disimpan.'}finally{if(button)button.disabled=false}return}
  const remove=event.target.closest('[data-mobile-remove-employee]');if(remove){try{await removeEmployee(remove.dataset.mobileRemoveEmployee)}catch(error){const f=$('settingsSaveFeedback');if(f)f.textContent=error.message||'Nama karyawan gagal dihapus.'}return}
  if(event.target.closest('#settingsSaveButton')){try{await saveShift()}catch(error){const f=$('settingsSaveFeedback');if(f)f.textContent='Gagal menyimpan SHIFT ke Firestore: '+(error.message||error)}}
 });
