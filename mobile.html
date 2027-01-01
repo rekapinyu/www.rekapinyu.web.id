@@ -1845,6 +1845,29 @@ body.mobile-product-menu .mobile-product-data-tools{display:flex;}
  }
 
 </style>
+<style id="mobile-product-skeleton-initial-size-fix">
+@media screen and (max-width:1100px){
+ body.mobile-product-menu #products > .rk-cashier-skeleton-list{
+  display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important;
+  width:100%!important;min-width:0!important;padding:8px 0 132px!important;box-sizing:border-box!important;
+ }
+ body.mobile-product-menu #products > .rk-cashier-skeleton-list > .rk-cashier-skeleton-card{
+  display:grid!important;grid-template-columns:104px minmax(0,1fr)!important;align-items:center!important;
+  width:100%!important;min-width:0!important;min-height:154px!important;height:auto!important;
+  padding:12px!important;gap:12px!important;box-sizing:border-box!important;
+  border:1px solid #e1e6ee!important;border-radius:14px!important;background:#fff!important;
+  box-shadow:0 2px 7px rgba(23,35,54,.05)!important;overflow:hidden!important;
+ }
+ body.mobile-product-menu #products .rk-cashier-skeleton-photo{display:block!important;width:104px!important;height:128px!important;min-width:104px!important;border-radius:10px!important}
+ body.mobile-product-menu #products .rk-cashier-skeleton-content{display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:10px!important;width:100%!important;min-width:0!important}
+ body.mobile-product-menu #products .rk-cashier-skeleton-values{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;width:100%!important}
+ body.mobile-product-menu #products .rk-cashier-skeleton-values span{height:30px!important}
+}
+@media screen and (max-width:420px){
+ body.mobile-product-menu #products > .rk-cashier-skeleton-list > .rk-cashier-skeleton-card{grid-template-columns:96px minmax(0,1fr)!important;min-height:146px!important;padding:10px!important}
+ body.mobile-product-menu #products .rk-cashier-skeleton-photo{width:96px!important;min-width:96px!important;height:120px!important}
+}
+</style>
 
 </head>
 <body>
@@ -3678,7 +3701,7 @@ function renderProducts(){
    const displayCost=Number(displayProduct?.cost)||0;
    const options=kasirUnitSelectOptions(group.unitEntries);
    const profit=displayPrice-displayCost;
-   return `<article class="product rekapinyu-grid-card" data-product-card="${escapeHtml(group.id)}" data-product-search="${escapeHtml(String(group.name||'').toLocaleLowerCase('id-ID'))}">${productHasPhoto(photoProduct)?'<div class="rk-product-skeleton-overlay" aria-hidden="true"><span class="rk-skeleton rk-product-skeleton-photo"></span><span class="rk-skeleton rk-product-skeleton-line wide"></span><span class="rk-skeleton rk-product-skeleton-line mid"></span><span class="rk-skeleton rk-product-skeleton-block"></span><span class="rk-skeleton rk-product-skeleton-block"></span></div>':''}
+   return `<article class="product rekapinyu-grid-card" data-product-card="${escapeHtml(group.id)}" data-product-search="${escapeHtml(String(group.name||'').toLocaleLowerCase('id-ID'))}">
     <div class="rekapinyu-card-top"><div class="productpic">${productPhotoMarkup(photoProduct,group.name)}</div><div class="rekapinyu-card-title"><div class="productname" title="${escapeHtml(group.name)}">${escapeHtml(group.name)}</div><small>${escapeHtml(group.category||'')}</small></div></div>
     <label class="rekapinyu-unit-select"><span>SATUAN</span><select aria-label="Pilih satuan produk" data-product-unit="${escapeHtml(group.id)}">${options}</select></label>
     <div class="rekapinyu-stock-row"><div><span>MANUAL</span><b>${Math.floor(group.stockManual)}</b></div><div><span>BARCODE</span><b>${Math.floor(group.stockBarcode)}</b></div><div><span>PCS</span><b>${Math.floor(group.stockEcer)}</b></div></div>
