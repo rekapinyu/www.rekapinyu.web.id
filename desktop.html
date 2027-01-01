@@ -8633,38 +8633,58 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
     return {...base,constraints};
   }
   function route(path,collectionMode=false){
-    const p=path;
-    if(p[0]==='__collectionGroup__'&&p[1]==='KomunitasIdentitas')return {table:'komunitas_identitas',kind:'identity',uid:null,keyCol:'doc_key'};
-    if(p[0]==='Kasir'&&p.length===2&&!collectionMode)return {table:'kasir',kind:'kasir',uid:p[1],keyCol:'uid',key:p[1]};
-    if(p[0]==='Kasir'&&p[2]==='ProdukKasir'&&p.length===4&&!collectionMode)return {table:'kasir',kind:'productParent',uid:p[1],keyCol:'uid',key:p[1]};
-    if(p[0]==='Kasir'&&p[2]==='ProdukKasir'&&p.length>=5&&['StokManual','StokEcer','StokBarcode'].includes(p[4])){
-      const kind=p[4]==='StokManual'?'manual':p[4]==='StokEcer'?'ecer':'barcode';
-      return {table:kind==='manual'?'produk_manual':kind==='ecer'?'produk_ecer':'produk_barcode',kind,uid:p[1],keyCol:kind==='barcode'?'barcode':'legacy_id',key:p[5]||null,collectionMode};
+    const p=Array.isArray(path)?path.map(String):String(path||'').split('/').filter(Boolean);
+    const own=(uid,category,jsonPath,extra={})=>({kind:'bundle',uid:String(uid||currentUid()),category,jsonPath:jsonPath||[],basePath:p,collectionMode,...extra});
+    if(p[0]==='__collectionGroup__'&&p[1]==='KomunitasIdentitas')return {kind:'identityGroup',special:'identityGroup',uid:null,basePath:p,collectionMode:true};
+    if(p[0]==='Kasir'&&p.length===2)return own(p[1],'kasir',[]);
+    if(p[0]==='Kasir'&&p.length>=3){
+      const uid=p[1];
+      if(p[2]==='ProdukKasir'){
+        if(p.length===4)return own(uid,'produk',['Katalog']);
+        if(p.length>=5){const stock=p[4]==='StokBarcode'?'Barcode':p[4]==='StokEcer'?'Ecer':p[4]==='StokManual'?'Manual':null;if(stock)return own(uid,'produk',[stock,...(p.length>=6?[p[5]]:[])]);}
+      }
+      if(p[2]==='TransaksiKasir')return own(uid,'transaksi',['TransaksiKasir',...(p.length>=4?[p[3]]:[])]);
+      if(p[2]==='Karyawan'){
+        if(p.length===4)return own(uid,'kasir',['Karyawan','_root']);
+        if(p[4]==='TAB')return own(uid,'kasir',['Karyawan','TAB',...(p.length>=6?[p[5]]:[])]);
+        if(p[4]==='SHIFT')return own(uid,'kasir',['Karyawan','SHIFT',...(p.length>=6?[p[5]]:[])]);
+      }
+      if(p[2]==='SHIFT')return own(uid,'kasir',['SHIFT',...(p.length>=4?[p[3]]:[])]);
+      if(p[2]==='TabKasir')return own(uid,'kasir',['TabKasir',...(p.length>=4?[p[3]]:[])]);
+      if(p[2]==='LaporanKasir')return own(uid,'penjualan',['LaporanKasir',...(p.length>=4?[p[3]]:[])]);
     }
     if(p[0]==='ProdukKasir'&&p.length>=3){
-      const kind=/ecer/i.test(p[2])?'ecer':/barcode/i.test(p[2])?'barcode':'manual';
-      return {table:kind==='manual'?'produk_manual':kind==='ecer'?'produk_ecer':'produk_barcode',kind,uid:p[1]||currentUid(),keyCol:kind==='barcode'?'barcode':'legacy_id',key:p[3]||null,collectionMode};
+      const stock=/ecer/i.test(p[2])?'Ecer':/barcode/i.test(p[2])?'Barcode':'Manual';
+      return own(p[1]||currentUid(),'produk',[stock,...(p.length>=4?[p[3]]:[])]);
     }
-    if(p[0]==='Kasir'&&p[2]==='TransaksiKasir')return {table:'transaksi',kind:'transaction',uid:p[1],keyCol:'legacy_id',key:p[3]||null,collectionMode};
     if(p[0]==='TransaksiKasir'&&p.length>=3){
       const legacyCollection=p[2]==='Transaksi';
-      return {table:'transaksi',kind:'transaction',uid:p[1]||currentUid(),keyCol:'legacy_id',key:legacyCollection?(p[3]||null):(p[2]||null),collectionMode};
+      return own(p[1]||currentUid(),'transaksi',['TransaksiKasir',...(legacyCollection?(p.length>=4?[p[3]]:[]):[p[2]])]);
     }
-    if(p[0]==='Kasir'&&p[2]==='Karyawan'&&p.length>=5&&p[4]==='TAB')return {table:'karyawan',kind:'employee',uid:p[1],keyCol:'legacy_id',key:p[5]||null,collectionMode};
-    if(p[0]==='Kasir'&&p[2]==='Karyawan'&&p.length>=5&&p[4]==='SHIFT')return {table:'shift',kind:'shift',uid:p[1],keyCol:'legacy_id',key:p[5]||null,collectionMode};
-    if(p[0]==='Kasir'&&p[2]==='Karyawan'&&p.length===4&&!collectionMode)return {table:'karyawan',kind:'employeeRoot',uid:p[1],keyCol:'legacy_id',key:'__root__'};
-    if(p[0]==='Kasir'&&p[2]==='SHIFT')return {table:'shift',kind:'shiftConfig',uid:p[1],keyCol:'legacy_id',key:p[3]||'__config__',collectionMode};
-    if(p[0]==='Kasir'&&p[2]==='LaporanKasir')return {table:'history',kind:'report',uid:p[1],keyCol:'legacy_id',key:p[3]||null,recordType:'laporan_kasir',collectionMode};
-    if(p[0]==='Rekap'&&p.length===2)return {table:'input_data',kind:'rekap',uid:p[1]||currentUid(),keyCol:'uid',key:p[1]||currentUid(),collectionMode};
-    if(p[0]==='Aktifitas')return {table:'aktifitas',kind:'activity',uid:p[1]||currentUid(),keyCol:'uid',key:p[1]||currentUid()};
-    if(p[0]==='Seting')return {table:'seting_struk',kind:'setting',uid:p[1]||currentUid(),keyCol:'uid',key:p[1]||currentUid()};
-    if(p[0]==='Komunitas'&&p.length===1&&collectionMode)return {table:'komunitas',kind:'community',uid:null,keyCol:null,key:null,collectionMode};
-    if(p[0]==='Komunitas'&&p.length===3&&p[2]==='KomunitasIdentitas'&&collectionMode)return {table:'komunitas_identitas',kind:'identity',uid:null,keyCol:null,key:null,collectionMode};
-    if(p[0]==='Komunitas'&&p.length===4&&p[2]==='KomunitasIdentitas')return {table:'komunitas_identitas',kind:'identity',uid:p[1],keyCol:'doc_key',key:p[3]};
-    if(p[0]==='Komunitas'&&p.length===2)return {table:'komunitas',kind:'community',uid:null,keyCol:'doc_key',key:p[1]};
-    if(p[0]==='PengaturanAplikasi'&&p[1]==='BannerFrontend')return {table:'pengaturan_aplikasi',kind:'banner',uid:currentUid(),keyCol:'doc_key',key:'BannerFrontend'};
+    if(p[0]==='Karyawan'&&p.length>=2){
+      if(p.length===2)return own(p[1],'kasir',['Karyawan','_root']);
+      if(p[2]==='TAB')return own(p[1],'kasir',['Karyawan','TAB',...(p.length>=4?[p[3]]:[])]);
+      if(p[2]==='SHIFT')return own(p[1],'kasir',['Karyawan','SHIFT',...(p.length>=4?[p[3]]:[])]);
+    }
+    if(p[0]==='SHIFT'&&p.length>=2)return own(p[1],'kasir',['SHIFT',...(p.length>=3?[p[2]]:[])]);
+    if(p[0]==='TabKasir'&&p.length>=2)return own(p[1],'kasir',['TabKasir',...(p.length>=3?[p[2]]:[])]);
+    if(p[0]==='Rekap'&&p.length>=2)return own(p[1],'rekapitulasi',p.slice(2));
+    if(p[0]==='Aktifitas'&&p.length>=2)return own(p[1],'rekapitulasi',['Aktifitas',...p.slice(2)]);
+    if(p[0]==='Seting'&&p.length>=2){
+      const sub=p[2];
+      if(sub==='Struk')return own(p[1],'seting',['Struk',...p.slice(3)]);
+      if(sub==='Cetak')return own(p[1],'seting',['Cetak',...p.slice(3)]);
+      if(sub==='ScannerConnection')return own(p[1],'seting',['ScannerConnection',...p.slice(3)]);
+      return own(p[1],'seting',p.slice(2));
+    }
+    if(p[0]==='Komunitas'&&p.length===1&&collectionMode)return {kind:'bundle',special:'communityFeed',uid:null,category:'komunitas',jsonPath:['Postingan'],basePath:p,collectionMode:true};
+    if(p[0]==='Komunitas'&&p.length===2)return {kind:'bundle',special:'communityDoc',uid:null,writeUid:currentUid(),category:'komunitas',jsonPath:['Postingan',p[1]],docKey:p[1],basePath:p,collectionMode:false};
+    if(p[0]==='Komunitas'&&p.length===3&&p[2]==='KomunitasIdentitas'&&collectionMode)return own(p[1],'komunitas',['Identitas']);
+    if(p[0]==='Komunitas'&&p.length===4&&p[2]==='KomunitasIdentitas')return own(p[1],'komunitas',['Identitas',p[3]]);
+    if(p[0]==='PengaturanAplikasi'&&p[1]==='BannerFrontend')return own(currentUid(),'seting',['BannerFrontend']);
     return null;
   }
+
   const pathOf=r=>isCompat(r)?r.segments:asPath(r?.path);
   const getAt=(obj,path)=>String(path).split('.').reduce((a,k)=>a==null?undefined:a[k],obj);
   const scalar=v=>{
@@ -8746,160 +8766,78 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
     const lim=cs.find(c=>c.__constraint==='limit');if(lim&&Number.isFinite(lim.value)&&lim.value>=0)out=out.slice(0,lim.value);
     return out;
   }
-  async function selectRows(routeInfo){
-    const pageSize=1000,rows=[];let offset=0;
-    while(true){
-      let q=supabase.from(routeInfo.table).select('*');
-      if(routeInfo.uid!==null&&routeInfo.uid!==undefined)q=q.eq('uid',routeInfo.uid);
-      if(routeInfo.key&&routeInfo.keyCol)q=q.eq(routeInfo.keyCol,routeInfo.key);
-      if(routeInfo.recordType)q=q.eq('record_type',routeInfo.recordType);
-      if(routeInfo.kind==='employee')q=q.neq('legacy_id','__root__');
-      if(routeInfo.kind==='shift')q=q.neq('legacy_id','__config__');
-      const {data,error}=await q.range(offset,offset+pageSize-1);if(error)throw error;
-      rows.push(...(data||[]));if(!data||data.length<pageSize)break;offset+=pageSize;
-    }
-    const converted=[];
-    for(const row of rows){
-      const id=routeInfo.kind==='community'||routeInfo.kind==='identity'||routeInfo.kind==='banner'?String(row.doc_key||''):String(row.legacy_id||row.barcode||row.uid||'');
-      const fullRef=ref(pathForRow(routeInfo,id,row),'doc');
-      converted.push({ref:fullRef,data:await rowToData(routeInfo,row)});
-    }
-    return converted;
-  }
-  function pathForRow(r,id,row){
-    if(r.kind==='community')return ['Komunitas',id];
-    if(r.kind==='identity')return ['Komunitas',String(row.uid||''),'KomunitasIdentitas',id];
-    if(r.kind==='banner')return ['PengaturanAplikasi','BannerFrontend'];
-    if(r.kind==='manual'||r.kind==='ecer'||r.kind==='barcode')return ['Kasir',String(r.uid||''),'ProdukKasir',String(r.uid||''),r.kind==='manual'?'StokManual':r.kind==='ecer'?'StokEcer':'StokBarcode',id];
-    if(r.kind==='transaction')return ['Kasir',String(r.uid||''),'TransaksiKasir',id];
-    if(r.kind==='employee')return ['Kasir',String(r.uid||''),'Karyawan',String(r.uid||''),'TAB',id];
-    if(r.kind==='shift')return ['Kasir',String(r.uid||''),'Karyawan',String(r.uid||''),'SHIFT',id];
-    if(r.kind==='shiftConfig')return ['Kasir',String(r.uid||''),'SHIFT',id];
-    if(r.kind==='report')return ['Kasir',String(r.uid||''),'LaporanKasir',id];
-    if(r.kind==='employeeRoot')return ['Kasir',String(r.uid||''),'Karyawan',String(r.uid||'')];
-    if(r.kind==='productParent')return ['Kasir',String(r.uid||''),'ProdukKasir',String(r.uid||'')];
-    if(r.kind==='kasir')return ['Kasir',String(row.uid||r.uid||'')];
-    if(r.kind==='rekap')return ['Rekap',String(row.uid||r.uid||'')];
-    if(r.kind==='activity')return ['Aktifitas',String(row.uid||r.uid||'')];
-    if(r.kind==='setting')return ['Seting',String(row.uid||r.uid||'')];
-    return [r.kind||'unknown',id];
-  }
-  async function rowToData(r,row){
-    if(r.kind==='kasir')return reviveFirestoreValues({...((row.data)||{}),FolderTarget:row.folder_target||row.data?.FolderTarget||{},SHIFT:row.shift_data||row.data?.SHIFT||{},TabKasir:row.tab_kasir_data||row.data?.TabKasir||{},invoiceCounter:Number(row.invoice_counter??row.data?.invoiceCounter)||0,TotalOmsetKasir:Number(row.total_omset_kasir??row.data?.TotalOmsetKasir)||0,TotalProfitKasir:Number(row.total_profit_kasir??row.data?.TotalProfitKasir)||0});
-    if(r.kind==='productParent'||r.kind==='employeeRoot')return reviveFirestoreValues({...((row.data)||{}),uid:row.uid,updatedAt:row.updated_at||null});
-    if(['manual','ecer','barcode'].includes(r.kind)){
-      const data={...(row.data||{}),Stok:Number(row.stok)||0};
-      if(r.kind==='barcode')data.Barcode=row.barcode;
-      const product=await findProductById(row.uid,row.produk_id);
-      if(product){data.ProductId=product.legacy_id||product.id;data.NamaProduk=data.NamaProduk||product.nama_produk;data.Hpp=data.Hpp??product.hpp;data.HargaJual=data.HargaJual??product.harga_jual;data.KategoriProduk=data.KategoriProduk||product.kategori;}
-      return reviveFirestoreValues(data);
-    }
-    if(r.kind==='transaction')return reviveFirestoreValues({...((row.data)||{}),id:row.legacy_id||row.id});
-    if(['employee','shift','report','community','identity','banner'].includes(r.kind))return reviveFirestoreValues({...((row.data)||{})});
-    if(r.kind==='rekap'||r.kind==='activity')return reviveFirestoreValues({...((row.data)||{})});
-    if(r.kind==='setting'){
-      const {data:printer}=await supabase.from('seting_cetak').select('data').eq('uid',r.uid).maybeSingle();
-      return reviveFirestoreValues({...((row.data)||{}),...(printer?.data||{})});
-    }
-    return reviveFirestoreValues({...((row.data)||{})});
-  }
-  async function findProductById(uid,id){if(!id)return null;const {data,error}=await supabase.from('produk').select('*').eq('uid',uid).eq('id',id).maybeSingle();if(error&&error.code!=='PGRST116')throw error;return data||null;}
-  async function loadNormalizedRekap(uid){
+  async function readBundle(uid){
     const owner=String(uid||currentUid()).trim();
-    if(!owner||owner!==currentUid())throw new Error('UID login tidak cocok untuk membaca rekap Supabase.');
-    const read=async(table,configure)=>{
-      let q=supabase.from(table).select('uid,legacy_id,data,sort_order,created_at'+(table==='history'?',record_type':'' )).eq('uid',owner);
-      if(configure)q=configure(q);
-      q=q.order('sort_order',{ascending:true,nullsFirst:false}).order('created_at',{ascending:true});
-      const {data,error}=await q;
-      if(error)throw new Error('Gagal membaca tabel '+table+': '+error.message);
-      return data||[];
-    };
-    const [inputRows,historyRows,expenseRows,loanRows,monthlyRows,backupRows,kasirResult]=await Promise.all([
-      read('input_data',q=>q.neq('legacy_id','__root__')),
-      read('history',q=>q.eq('record_type','history')),
-      read('pengeluaran',q=>q.neq('legacy_id','__root__')),
-      read('kasbon',q=>q.neq('legacy_id','__root__')),
-      read('pengeluaran_bulanan',q=>q.neq('legacy_id','__root__')),
-      read('backup_otomatis',q=>q.neq('legacy_id','__root__')),
-      supabase.from('kasir').select('data').eq('uid',owner).maybeSingle()
-    ]);
-    if(kasirResult.error&&kasirResult.error.code!=='PGRST116')throw new Error('Gagal membaca metadata kasir: '+kasirResult.error.message);
-    const meta=kasirResult.data?.data?.RekapMeta||{};
-    const result={
-      NamaToko:String(meta.NamaToko||''),
-      NomorHp:String(meta.NomorHp||''),
-      InputData:inputRows.map(row=>reviveFirestoreValues(clone(row.data||{}))),
-      History:historyRows.map(row=>reviveFirestoreValues(clone(row.data||{}))),
-      Pengeluaran:expenseRows.map(row=>reviveFirestoreValues(clone(row.data||{}))),
-      Kasbon:loanRows.map(row=>reviveFirestoreValues(clone(row.data||{}))),
-      PengeluaranBulanan:monthlyRows.map(row=>reviveFirestoreValues(clone(row.data||{}))),
-      BackupOtomatis:backupRows.map(row=>reviveFirestoreValues(clone(row.data||{})))
-    };
-    const hasData=Object.values(result).some(value=>Array.isArray(value)?value.length>0:String(value||'').length>0);
-    return hasData?result:null;
+    if(!owner)throw new Error('Firebase UID tidak tersedia.');
+    if(owner!==currentUid())throw new Error('Akses bundle ditolak: UID bukan akun yang sedang login.');
+    const {data,error}=await supabase.from('akun_rekapinyu').select('uid,kasir,produk,transaksi,penjualan,rekapitulasi,seting,komunitas,updated_at').eq('uid',owner).maybeSingle();
+    if(error)throw new Error('Gagal membaca akun_rekapinyu: '+error.message);
+    return data||null;
   }
+  const jsonAt=(obj,path)=>{let v=obj;for(const k of (path||[])){if(v==null||typeof v!=='object')return undefined;v=v[k];}return v;};
+  async function selectRows(routeInfo){
+    if(routeInfo.special==='communityFeed'){
+      const {data,error}=await supabase.rpc('rekapinyu_bundle_community_feed');
+      if(error)throw error;
+      return (data||[]).map(row=>({ref:ref(['Komunitas',String(row.doc_key||'')],'doc'),data:row.data||{}}));
+    }
+    if(routeInfo.special==='identityGroup')return [];
+    const bundle=await readBundle(routeInfo.uid);
+    if(!bundle)return [];
+    const value=jsonAt(bundle[routeInfo.category],routeInfo.jsonPath);
+    const enrich=(data)=>{
+      const out=data&&typeof data==='object'?{...data}:{value:data};
+      if(routeInfo.category==='produk'&&['Barcode','Manual','Ecer'].includes(routeInfo.jsonPath?.[0])){
+        const key=String(out.ProductId||out.produk_id||out.ProdukId||'');
+        const catalog=bundle.produk?.Katalog||{};
+        const product=catalog[key]||Object.values(catalog).find(x=>String(x?._supabaseId||x?.id||x?.ProductId||'')===key)||null;
+        if(product){out.ProductId=product.id||out.ProductId;out.NamaProduk=out.NamaProduk||product.NamaProduk||product.nama_produk;out.Hpp=out.Hpp??product.Hpp??product.hpp;out.HargaJual=out.HargaJual??product.HargaJual??product.harga_jual;out.KategoriProduk=out.KategoriProduk||product.KategoriProduk||product.kategori;}
+      }
+      return out;
+    };
+    if(Array.isArray(value))return value.map((data,i)=>({ref:ref([...routeInfo.basePath,String(i)],'doc'),data:enrich(data)}));
+    if(!value||typeof value!=='object')return [];
+    return Object.entries(value).map(([id,data])=>({ref:ref([...routeInfo.basePath,String(id)],'doc'),data:enrich(data)}));
+  }
+
   async function getDoc(r){
     if(!isCompat(r))return native.getDoc(r);
-    const p=r.segments,ri=route(p,false);if(!ri)throw new Error('Rute Firestore operasional belum dipetakan ke Supabase: '+r.path);
-    if(ri.kind==='rekap'){
-      const data=await loadNormalizedRekap(ri.uid);
-      return snapDoc(r,data);
+    const ri=route(r.segments,false);if(!ri)throw new Error('Rute data belum dipetakan ke akun_rekapinyu: '+r.path);
+    if(ri.special==='communityDoc'){
+      const {data,error}=await supabase.rpc('rekapinyu_bundle_get_community_post',{p_doc_key:ri.docKey});
+      if(error)throw error;
+      const row=Array.isArray(data)?data[0]:data;
+      return snapDoc(r,row?.data||null);
     }
-    if(ri.kind==='productParent'){
-      const got=await getDoc(ref(['Kasir',ri.uid],'doc'));
-      const parentData=got.exists()?got.data()?.__ProdukKasirParent:null;
-      return snapDoc(r,parentData?reviveFirestoreValues(parentData):null);
+    if(ri.special)throw new Error('Rute ini merupakan koleksi, bukan dokumen: '+r.path);
+    const bundle=await readBundle(ri.uid);
+    let value=bundle?jsonAt(bundle[ri.category],ri.jsonPath):undefined;
+    if(value!==undefined&&ri.category==='produk'&&['Barcode','Manual','Ecer'].includes(ri.jsonPath?.[0])&&ri.jsonPath.length>=2&&value&&typeof value==='object'){
+      const key=String(value.ProductId||value.produk_id||value.ProdukId||'');
+      const catalog=bundle.produk?.Katalog||{};const product=catalog[key]||Object.values(catalog).find(x=>String(x?._supabaseId||x?.id||x?.ProductId||'')===key)||null;
+      if(product)value={...value,ProductId:product.id||value.ProductId,NamaProduk:value.NamaProduk||product.NamaProduk||product.nama_produk,Hpp:value.Hpp??product.Hpp??product.hpp,HargaJual:value.HargaJual??product.HargaJual??product.harga_jual,KategoriProduk:value.KategoriProduk||product.KategoriProduk||product.kategori};
     }
-    if(ri.kind==='employeeRoot'){
-      const {data,error}=await supabase.from('karyawan').select('*').eq('uid',ri.uid).eq('legacy_id','__root__').maybeSingle();
-      if(error&&error.code!=='PGRST116')throw error;
-      return snapDoc(r,data?await rowToData(ri,data):null);
+    if(value!==undefined&&ri.category==='seting'&&ri.jsonPath.length===0&&value&&typeof value==='object'){
+      value={...value,...(value.Struk||{}),...(value.Cetak||{}),ScannerConnection:value.ScannerConnection||{}};
     }
-    if(ri.kind==='setting'){
-      const {data,error}=await supabase.from('seting_struk').select('*').eq('uid',ri.uid).maybeSingle();if(error&&error.code!=='PGRST116')throw error;
-      return snapDoc(r,data?await rowToData(ri,data):null);
-    }
-    if(ri.kind==='community'){
-      let q=supabase.from(ri.table).select('*').eq('doc_key',ri.key).limit(1);
-      if(ri.kind==='community'&&ri.uid)q=q.eq('uid',ri.uid);
-      const {data,error}=await q.maybeSingle();if(error&&error.code!=='PGRST116')throw error;
-      return snapDoc(r,data?await rowToData(ri,data):null);
-    }
-    // ID dokumen barcode lama pada beberapa versi bisa berbeda dari nilai kolom Barcode.
-    // Cari dengan kedua identitas agar edit/hapus/import tidak kehilangan record.
-    if(ri.kind==='barcode'&&ri.key){
-      const [legacyResult,barcodeResult]=await Promise.all([
-        supabase.from(ri.table).select('*').eq('uid',ri.uid).eq('legacy_id',ri.key).maybeSingle(),
-        supabase.from(ri.table).select('*').eq('uid',ri.uid).eq('barcode',ri.key).maybeSingle()
-      ]);
-      if(legacyResult.error&&legacyResult.error.code!=='PGRST116')throw legacyResult.error;
-      if(barcodeResult.error&&barcodeResult.error.code!=='PGRST116')throw barcodeResult.error;
-      const data=legacyResult.data||barcodeResult.data;
-      if(!data)return snapDoc(r,null);
-      return snapDoc(r,await rowToData(ri,data));
-    }
-    let q=supabase.from(ri.table).select('*');
-    if(ri.uid!==null&&ri.uid!==undefined)q=q.eq('uid',ri.uid);
-    if(ri.key&&ri.keyCol)q=q.eq(ri.keyCol,ri.key);
-    const {data,error}=await q.maybeSingle();if(error&&error.code!=='PGRST116')throw error;
-    if(!data)return snapDoc(r,null);
-    return snapDoc(r,await rowToData(ri,data));
+    return snapDoc(r,value===undefined?null:value);
   }
+
   async function getDocs(qr){
     if(!isCompat(qr))return native.getDocs(qr);
     const base=qr.segments?qr:ref(qr.path.split('/'),'collection');
-    const ri=route(base.segments,true);if(!ri)throw new Error('Koleksi Firestore operasional belum dipetakan ke Supabase: '+base.path);
-    if(ri.kind==='identity'&&base.segments[0]==='__collectionGroup__'){
+    const ri=route(base.segments,true);if(!ri)throw new Error('Koleksi belum dipetakan ke akun_rekapinyu: '+base.path);
+    if(ri.special==='identityGroup'){
       const phoneConstraint=(qr.constraints||[]).find(c=>c.__constraint==='where'&&c.field==='NomorHp'&&c.op==='==');
-      if(!phoneConstraint)throw new Error('Pencarian direktori komunitas harus menggunakan nomor HP yang spesifik.');
-      const {data,error}=await supabase.rpc('rekapinyu_find_community_identity',{p_phone:String(phoneConstraint.value||'')});
+      if(!phoneConstraint)throw new Error('Pencarian identitas komunitas harus menggunakan nomor HP tertentu.');
+      const {data,error}=await supabase.rpc('rekapinyu_bundle_find_identity',{p_phone:String(phoneConstraint.value||'')});
       if(error)throw error;
       const rows=(data||[]).map(row=>({ref:ref(['Komunitas',String(row.uid||''),'KomunitasIdentitas',String(row.doc_key||'')],'doc'),data:row.data||{}}));
       return snapQuery(buildQueryRows(rows,qr));
     }
     const rows=await selectRows(ri);return snapQuery(buildQueryRows(rows,qr));
   }
+
   function mergePayload(oldData,payload,options={}){
     const deletes=[];const clean=cleanPayload(payload,'',deletes);
     let next=options.merge?deepMerge(oldData||{},clean||{}):clean||{};
@@ -8918,17 +8856,18 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
   async function commitOps(ops){
     if(!ops.length)return;
     const uid=currentUid();if(!uid)throw new Error('Firebase UID tidak ditemukan; penyimpanan Supabase dibatalkan.');
-    const rekapOps=ops.filter(op=>Array.isArray(op.path)&&op.path[0]==='Rekap'&&op.path.length===2);
-    const otherOps=ops.filter(op=>!rekapOps.includes(op));
-    if(rekapOps.length){
-      const {error}=await supabase.rpc('rekapinyu_apply_rekap_ops',{p_uid:uid,p_ops:rekapOps});
-      if(error)throw new Error('Simpan rekap ke tabel Supabase gagal ['+(error.code||'SUPABASE')+']: '+(error.message||error.details||error.hint||'Periksa schema dan policy.'));
-    }
-    if(otherOps.length){
-      const {error}=await supabase.rpc('rekapinyu_compat_apply_ops',{p_uid:uid,p_ops:otherOps});
-      if(error)throw new Error('Simpan ke Supabase gagal ['+(error.code||'SUPABASE')+']: '+(error.message||error.details||error.hint||'Periksa schema dan policy Supabase.'));
-    }
+    const mapped=ops.map(op=>{
+      const ri=route(op.path,false);
+      if(!ri||!ri.category)throw new Error('Jalur penyimpanan tidak dikenal: '+(op.path||[]).join('/'));
+      if(ri.special==='communityDoc')ri.uid=ri.writeUid;
+      if(String(ri.uid||'')!==uid)throw new Error('UID jalur data tidak sama dengan UID sesi login.');
+      return {...op,category:ri.category,json_path:ri.jsonPath};
+    });
+    const {data,error}=await supabase.rpc('rekapinyu_bundle_apply_ops',{p_uid:uid,p_ops:mapped});
+    if(error)throw new Error('Simpan ke akun_rekapinyu gagal ['+(error.code||'SUPABASE')+']: '+(error.message||error.details||error.hint||'Periksa SQL bundle.'));
+    return data;
   }
+
   async function setDoc(r,data,options={}){
     if(!isCompat(r))return native.setDoc(r,convertSentinels(data,native),convertOptions(options,native));
     await commitOps([makeOperation(r,'set',data,options)]);
@@ -8978,203 +8917,83 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
     if(typeof args[0]==='function'){next=args[0];error=args[1];}else{options=args[0]||{};next=args[1];error=args[2];}
     if(!isCompat(r))return native.onSnapshot(r,...args);
     const ri=route(r.segments,r.type==='collection');if(!ri){queueMicrotask(()=>error?.(new Error('Rute Supabase tidak dikenal: '+r.path)));return ()=>{};}
-    let stopped=false,channels=[],timer=null,last='',previousRows=[];
+    let stopped=false,channel=null,timer=null,last='',previousRows=[];
     const refresh=async()=>{if(stopped)return;try{
       let value;
       if(r.type==='doc')value=await getDoc(r);
-      else{const rows=buildQueryRows(await selectRows(ri),r);value=snapQuery(rows,previousRows);previousRows=rows;}
+      else{const rows=await selectRows(ri);value=snapQuery(buildQueryRows(rows,r),previousRows);previousRows=rows;}
       const sig=JSON.stringify(r.type==='doc'?(value.exists()?value.data():null):value.docs.map(d=>[d.id,d.data()]));
       if(sig!==last){last=sig;next?.(value);}
     }catch(e){if(!stopped)error?.(e);}};
     refresh();
     try{
-      const tables=ri.kind==='rekap'?['input_data','history','pengeluaran','kasbon','pengeluaran_bulanan','backup_otomatis','kasir']:[ri.table];
-      for(const table of tables){
-        const channel=supabase.channel('rekapinyu-'+table+'-'+Math.random().toString(36).slice(2));
-        const cfg={event:'*',schema:'public',table};if(ri.uid)cfg.filter='uid=eq.'+ri.uid;
-        channel.on('postgres_changes',cfg,refresh).subscribe(()=>{});channels.push(channel);
-      }
-    }catch(e){console.warn('Supabase Realtime belum siap; polling dipakai:',e);}
-    timer=setInterval(refresh,5000);
-    return ()=>{stopped=true;if(timer)clearInterval(timer);for(const channel of channels){try{supabase.removeChannel(channel)}catch{}}};
+      channel=supabase.channel('rekapinyu-akun-'+(ri.uid||'public')+'-'+Math.random().toString(36).slice(2));
+      const cfg={event:'*',schema:'public',table:'akun_rekapinyu'};if(ri.uid)cfg.filter='uid=eq.'+ri.uid;
+      channel.on('postgres_changes',cfg,refresh).subscribe(()=>{});
+    }catch(e){console.warn('Realtime akun_rekapinyu belum siap; polling dipakai:',e);}
+    timer=setInterval(refresh,4000);
+    return ()=>{stopped=true;if(timer)clearInterval(timer);if(channel){try{supabase.removeChannel(channel)}catch{}}};
   }
 
   async function importLegacyFirestoreData(uid){
     const owner=String(uid||currentUid()).trim();
-    if(!owner||owner!==currentUid())throw new Error('UID login tidak ditemukan atau tidak cocok untuk migrasi data lama.');
-    const {data:marker,error:markerError}=await supabase.from('rekapinyu_migration_state').select('uid,version,record_count').eq('uid',owner).maybeSingle();
-    if(markerError)throw new Error('Status migrasi Supabase tidak dapat dibaca: '+markerError.message);
-    // Versi 3 memeriksa ulang semua sumber dan melengkapi field yang belum ada.
-    // Data terbaru yang sudah ada di Supabase dipertahankan.
-    if(marker&&Number(marker.version||0)>=4)return {skipped:true,uid:owner,version:4};
+    if(!owner||owner!==currentUid())throw new Error('UID login tidak cocok untuk migrasi data lama.');
+    const bundle=await readBundle(owner);
+    const marker=bundle?.seting?._migration;
+    if(marker&&Number(marker.version||0)>=5)return {skipped:true,uid:owner,version:5};
 
-    let count=0;const pending=[],queued=new Set(),failedSources=[];
-    const one=async q=>{const {data,error}=await q.maybeSingle();if(error)throw error;return data||null;};
-    const destinationExists=async(destPath,sourceData)=>{
-      const r=route(destPath,false);if(!r)throw new Error('Pemetaan tujuan migrasi belum tersedia: '+destPath.join('/'));
-      let row=null,q;
-      switch(r.kind){
-        case 'kasir':
-          row=await one(supabase.from('kasir').select('uid').eq('uid',r.uid));return !!row;
-        case 'productParent':
-          row=await one(supabase.from('kasir').select('data').eq('uid',r.uid));return !!(row?.data&&Object.prototype.hasOwnProperty.call(row.data,'__ProdukKasirParent'));
-        case 'manual':case 'ecer':case 'barcode':{
-          const table=r.table,key=String(r.key||'');
-          if(key){row=await one(supabase.from(table).select('id').eq('uid',r.uid).eq('legacy_id',key));if(row)return true;}
-          if(r.kind==='barcode'){
-            const barcode=String(sourceData?.Barcode||sourceData?.barcode||key||'');
-            if(barcode){row=await one(supabase.from(table).select('id').eq('uid',r.uid).eq('barcode',barcode));if(row)return true;}
-          }else{
-            const productKey=String(sourceData?.ProductId||sourceData?.productId||sourceData?.ProdukKey||sourceData?.ProductKey||(String(sourceData?.NamaProduk||sourceData?.name||'')+'::'+String(sourceData?.Satuan||'Bungkus')));
-            if(productKey){
-              const product=await one(supabase.from('produk').select('id').eq('uid',r.uid).eq('legacy_id',productKey));
-              if(product){row=await one(supabase.from(table).select('id').eq('uid',r.uid).eq('produk_id',product.id));if(row)return true;}
-            }
-          }
-          return false;
-        }
-        case 'transaction':
-          row=await one(supabase.from('transaksi').select('id').eq('uid',r.uid).eq('legacy_id',String(r.key||'')));return !!row;
-        case 'employeeRoot':
-          row=await one(supabase.from('karyawan').select('id').eq('uid',r.uid).eq('legacy_id','__root__'));return !!row;
-        case 'employee':
-          row=await one(supabase.from('karyawan').select('id').eq('uid',r.uid).eq('legacy_id',String(r.key||'')));return !!row;
-        case 'shift':case 'shiftConfig':
-          row=await one(supabase.from('shift').select('id').eq('uid',r.uid).eq('legacy_id',String(r.key||'')));return !!row;
-        case 'report':
-          row=await one(supabase.from('history').select('id').eq('uid',r.uid).eq('legacy_id',String(r.key||'')));return !!row;
-        case 'rekap':
-          row=await one(supabase.from('input_data').select('uid').eq('uid',r.uid).limit(1));return !!row;
-        case 'activity':
-          row=await one(supabase.from('aktifitas').select('uid').eq('uid',r.uid));return !!row;
-        case 'setting':
-          row=await one(supabase.from('seting_struk').select('uid').eq('uid',r.uid));return !!row;
-        case 'community':
-          row=await one(supabase.from('komunitas').select('id').eq('doc_key',String(r.key||'')));return !!row;
-        case 'identity':
-          row=await one(supabase.from('komunitas_identitas').select('id').eq('uid',r.uid).eq('doc_key',String(r.key||'')));return !!row;
-        case 'banner':
-          row=await one(supabase.from('pengaturan_aplikasi').select('id').eq('uid',r.uid).eq('doc_key','BannerFrontend'));return !!row;
-        default: return false;
-      }
-    };
-    const flush=async()=>{while(pending.length){const batch=pending.splice(0,60);await commitOps(batch);}};
-    // Isi record/field yang belum ada saja. Nilai yang sudah tersimpan di Supabase
-    // tidak ditimpa oleh snapshot Firestore lama.
-    const isPlainRecord=v=>!!v&&typeof v==='object'&&!Array.isArray(v)&&typeof v.toDate!=='function'&&typeof v.toMillis!=='function';
-    const cloneIncoming=v=>v==null?v:JSON.parse(JSON.stringify(v));
-    const targetIsEmpty=(target,incoming)=>{
-      if(target===undefined||target===null)return true;
-      if(typeof target==='string'&&target===''&&incoming!=='')return true;
-      if(typeof target==='number'&&target===0&&typeof incoming==='number'&&incoming!==0)return true;
-      if(target===false&&incoming===true)return true;
-      if(Array.isArray(target)&&target.length===0&&Array.isArray(incoming)&&incoming.length>0)return true;
-      if(isPlainRecord(target)&&Object.keys(target).length===0&&isPlainRecord(incoming)&&Object.keys(incoming).length>0)return true;
-      return false;
-    };
-    const missingOnly=(existing,incoming)=>{
-      if(isPlainRecord(incoming)){
-        if(targetIsEmpty(existing,incoming))return cloneIncoming(incoming);
-        if(!isPlainRecord(existing))return undefined;
-        const patch={};
-        for(const [field,value] of Object.entries(incoming)){
-          if(!Object.prototype.hasOwnProperty.call(existing,field)){patch[field]=cloneIncoming(value);continue;}
-          const child=missingOnly(existing[field],value);
-          if(child!==undefined)patch[field]=child;
-        }
-        return Object.keys(patch).length?patch:undefined;
-      }
-      return targetIsEmpty(existing,incoming)?cloneIncoming(incoming):undefined;
-    };
-    const addIfMissing=async(sourceData,destPath)=>{
+    let count=0;const pending=[];const failures=[];
+    const addOp=(sourceData,destPath)=>{
       if(sourceData==null)return;
-      const canonical=normalizeOperationalPath(destPath,'doc');
-      if(canonical[0]==='Rekap'&&canonical.length===2){
-        const {error}=await supabase.rpc('rekapinyu_import_rekap_missing',{p_uid:owner,p_data:sourceData});
-        if(error)throw new Error('Impor Rekap lama ke tabel Supabase gagal: '+error.message);
-        count++;
-        return;
-      }
-      const key=canonical.join('/');if(queued.has(key))return;
-      const targetRef=ref(canonical,'doc');
-      const current=await getDoc(targetRef);
-      const payload=current.exists()?missingOnly(current.data()||{},sourceData):cloneIncoming(sourceData);
-      if(payload===undefined||(isPlainRecord(payload)&&Object.keys(payload).length===0))return;
-      queued.add(key);pending.push(makeOperation(targetRef,'set',payload,{merge:true}));count++;
-      if(pending.length>=60)await flush();
+      const op=makeOperation(ref(destPath,'doc'),'set',sourceData,{merge:true});
+      op.missing_only=true;
+      pending.push(op);count++;
     };
-    const recordFailure=(sourcePath,e)=>{
-      const label=sourcePath.join('/');failedSources.push(label);
-      console.warn('Migrasi Supabase belum dapat membaca '+label+':',e?.message||e);
-    };
+    const flush=async()=>{while(pending.length){const batch=pending.splice(0,40);await commitOps(batch);}};
     const readDoc=async(sourcePath,destPath,optional=false)=>{
-      try{const snap=await native.getDoc(native.doc(db,...sourcePath));if(snap.exists())await addIfMissing(snap.data()||{},destPath);}
-      catch(e){recordFailure(sourcePath,e);if(!optional)throw e;}
+      try{const snap=await native.getDoc(native.doc(db,...sourcePath));if(snap.exists())addOp(snap.data()||{},destPath);}
+      catch(e){if(!optional)throw e;failures.push(sourcePath.join('/'));console.warn('Impor dokumen opsional belum berhasil:',sourcePath.join('/'),e?.message||e);}
     };
-    const readCollection=async(sourcePath,destPathForId,optional=false)=>{
-      try{const snap=await native.getDocs(native.collection(db,...sourcePath));for(const row of snap.docs)await addIfMissing(row.data()||{},destPathForId(row.id,row.data()||{}));}
-      catch(e){recordFailure(sourcePath,e);if(!optional)throw e;}
+    const readCollection=async(sourcePath,destPathForId,optional=false,filterFn=null)=>{
+      try{const snap=await native.getDocs(native.collection(db,...sourcePath));for(const row of snap.docs){const data=row.data()||{};if(!filterFn||filterFn(row.id,data))addOp(data,destPathForId(row.id,data));}}
+      catch(e){if(!optional)throw e;failures.push(sourcePath.join('/'));console.warn('Impor koleksi opsional belum berhasil:',sourcePath.join('/'),e?.message||e);}
     };
-
     const root=['Kasir',owner];
-    // Kasir utama dan seluruh sumber stok terpisah.
-    await readDoc(root,root,true);
-    await readDoc(['Kasir',owner,'ProdukKasir',owner],['Kasir',owner,'ProdukKasir',owner],true);
-    for(const stock of ['StokManual','StokEcer','StokBarcode'])
-      await readCollection(['Kasir',owner,'ProdukKasir',owner,stock],id=>['Kasir',owner,'ProdukKasir',owner,stock,id],true);
-    await readCollection(['Kasir',owner,'TransaksiKasir'],id=>['Kasir',owner,'TransaksiKasir',id],true);
-    await readDoc(['Kasir',owner,'Karyawan',owner],['Kasir',owner,'Karyawan',owner],true);
-    await readCollection(['Kasir',owner,'Karyawan',owner,'TAB'],id=>['Kasir',owner,'Karyawan',owner,'TAB',id],true);
-    await readCollection(['Kasir',owner,'Karyawan',owner,'SHIFT'],id=>['Kasir',owner,'Karyawan',owner,'SHIFT',id],true);
-    await readDoc(['Kasir',owner,'SHIFT',owner],['Kasir',owner,'SHIFT',owner],true);
-    await readCollection(['Kasir',owner,'LaporanKasir'],id=>['Kasir',owner,'LaporanKasir',id],true);
-
-    // Sumber bentuk lama; hanya record tujuan yang belum ada yang disalin.
-    await readDoc(['ProdukKasir',owner],['Kasir',owner,'ProdukKasir',owner],true);
-    for(const stock of ['StokManual','StokEcer','StokBarcode'])
-      await readCollection(['ProdukKasir',owner,stock],id=>['Kasir',owner,'ProdukKasir',owner,stock,id],true);
-    await readCollection(['TransaksiKasir',owner,'Transaksi'],id=>['Kasir',owner,'TransaksiKasir',id],true);
-    await readDoc(['Karyawan',owner],['Kasir',owner,'Karyawan',owner],true);
-    await readCollection(['Karyawan',owner,'TAB'],id=>['Kasir',owner,'Karyawan',owner,'TAB',id],true);
-    await readCollection(['Karyawan',owner,'SHIFT'],id=>['Kasir',owner,'Karyawan',owner,'SHIFT',id],true);
-    await readDoc(['SHIFT',owner],['Kasir',owner,'SHIFT',owner],true);
-
-    // Tab Kasir bentuk lama/nested disimpan sebagai bagian dari dokumen Kasir.
-    for(const path of [['TabKasir',owner],['Kasir',owner,'TabKasir',owner]]){
-      try{const snap=await native.getDoc(native.doc(db,...path));if(snap.exists()){
-        const current=await one(supabase.from('kasir').select('tab_kasir_data').eq('uid',owner));
-        if(!current?.tab_kasir_data||Object.keys(current.tab_kasir_data).length===0){
-          const queueKey=root.join('/');
-          if(!queued.has(queueKey)){queued.add(queueKey);pending.push(makeOperation(ref(root,'doc'),'set',{TabKasir:snap.data()||{}},{merge:true}));count++;}
-        }
-      }}catch(e){recordFailure(path,e);}
-    }
-
-    // Rekap, aktivitas, seting, komunitas, dan banner.
-    await readDoc(['Rekap',owner],['Rekap',owner],true);
+    addOp({},root);
+    await readDoc(root,root);
+    await readDoc(['Kasir',owner,'ProdukKasir',owner],['Kasir',owner,'ProdukKasir',owner]);
+    for(const stock of ['StokManual','StokEcer','StokBarcode'])await readCollection(['Kasir',owner,'ProdukKasir',owner,stock],id=>['Kasir',owner,'ProdukKasir',owner,stock,id]);
+    await readCollection(['Kasir',owner,'TransaksiKasir'],id=>['Kasir',owner,'TransaksiKasir',id]);
+    await readDoc(['Kasir',owner,'Karyawan',owner],['Kasir',owner,'Karyawan',owner]);
+    await readCollection(['Kasir',owner,'Karyawan',owner,'TAB'],id=>['Kasir',owner,'Karyawan',owner,'TAB',id]);
+    await readCollection(['Kasir',owner,'Karyawan',owner,'SHIFT'],id=>['Kasir',owner,'Karyawan',owner,'SHIFT',id]);
+    await readCollection(['Kasir',owner,'SHIFT'],id=>['Kasir',owner,'SHIFT',id]);
+    await readCollection(['Kasir',owner,'LaporanKasir'],id=>['Kasir',owner,'LaporanKasir',id]);
+    await readDoc(['Rekap',owner],['Rekap',owner]);
     await readDoc(['Aktifitas',owner],['Aktifitas',owner],true);
     await readDoc(['Seting',owner],['Seting',owner],true);
+    // Bentuk koleksi lama yang masih mungkin digunakan akun sebelum struktur final.
+    await readDoc(['ProdukKasir',owner],['Kasir',owner,'ProdukKasir',owner],true);
+    for(const stock of ['StokManual','StokEcer','StokBarcode'])await readCollection(['ProdukKasir',owner,stock],id=>['ProdukKasir',owner,stock,id],true);
+    await readCollection(['TransaksiKasir',owner,'Transaksi'],id=>['TransaksiKasir',owner,'Transaksi',id],true);
+    await readDoc(['Karyawan',owner],['Karyawan',owner],true);
+    await readCollection(['Karyawan',owner,'TAB'],id=>['Karyawan',owner,'TAB',id],true);
+    await readCollection(['Karyawan',owner,'SHIFT'],id=>['Karyawan',owner,'SHIFT',id],true);
+    await readDoc(['SHIFT',owner],['SHIFT',owner],true);
+    const oldTab=await native.getDoc(native.doc(db,'TabKasir',owner)).catch(()=>null);if(oldTab?.exists())addOp({TabKasir:oldTab.data()||{}},root);
+    const nestedTab=await native.getDoc(native.doc(db,'Kasir',owner,'TabKasir',owner)).catch(()=>null);if(nestedTab?.exists())addOp(nestedTab.data()||{},['Kasir',owner,'TabKasir',owner]);
     await readDoc(['Komunitas',owner,'KomunitasIdentitas',owner],['Komunitas',owner,'KomunitasIdentitas',owner],true);
-    try{
-      const identities=await native.getDocs(native.collection(db,'KomunitasIdentitas'));
-      for(const row of identities.docs){const d=row.data()||{};if(String(d.UID||row.id)===owner)await addIfMissing(d,['Komunitas',owner,'KomunitasIdentitas',row.id]);}
-    }catch(e){recordFailure(['KomunitasIdentitas'],e);}
-    try{
-      const posts=await native.getDocs(native.collection(db,'Komunitas'));
-      for(const row of posts.docs){const d=row.data()||{},pub=d.PostinganPublik||{};
-        if([d.UID,d.uid,d.PengirimUID,d.PenerimaUID,pub.UID].some(x=>String(x||'')===owner))await addIfMissing(d,['Komunitas',row.id]);
-      }
-    }catch(e){recordFailure(['Komunitas'],e);}
+    await readCollection(['KomunitasIdentitas'],id=>['Komunitas',owner,'KomunitasIdentitas',id],true,(id,d)=>String(d.UID||id)===owner);
+    await readCollection(['Komunitas'],id=>['Komunitas',id],true,(id,d)=>[d.UID,d.uid,d.PengirimUID,d.PenerimaUID,d.PostinganPublik?.UID].some(x=>String(x||'')===owner));
     await readDoc(['PengaturanAplikasi','BannerFrontend'],['PengaturanAplikasi','BannerFrontend'],true);
-
     await flush();
-    // Jika sumber tertentu tidak bisa dibaca, marker tetap versi lama sehingga login berikutnya mencoba lagi.
-    if(failedSources.length){
-      return {skipped:false,incomplete:true,uid:owner,documentsCopied:count,failedSources};
+    if(failures.length){
+      return {skipped:false,incomplete:true,uid:owner,documentsCopied:count,version:5,warningSources:failures};
     }
-    const {error:saveMarkerError}=await supabase.from('rekapinyu_migration_state').upsert({uid:owner,imported_at:new Date().toISOString(),record_count:count,version:4},{onConflict:'uid'});
-    if(saveMarkerError)throw new Error('Data sudah disalin, tetapi status pemulihan migrasi belum tersimpan: '+saveMarkerError.message);
-    return {skipped:false,incomplete:false,uid:owner,documentsCopied:count,version:4};
+    const mark={version:5,imported_at:new Date().toISOString(),record_count:count};
+    const {error}=await supabase.rpc('rekapinyu_bundle_apply_ops',{p_uid:owner,p_ops:[{op:'set',category:'seting',json_path:['_migration'],data:mark,merge:true,delete_fields:[]}]});
+    if(error)throw new Error('Data telah disalin tetapi penanda impor belum tersimpan: '+error.message);
+    return {skipped:false,incomplete:false,uid:owner,documentsCopied:count,version:5,warningSources:[]};
   }
 
   function nativeQueryConstraint(c){if(c.__constraint==='where')return native.where(c.field,c.op,c.value);if(c.__constraint==='orderBy')return native.orderBy(c.field,c.direction);if(c.__constraint==='limit')return native.limit(c.value);if(c.__constraint==='startAfter')return native.startAfter(c.value);return c;}
