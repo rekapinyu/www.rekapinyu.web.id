@@ -1845,6 +1845,38 @@ body.mobile-product-menu .mobile-product-data-tools{display:flex;}
  }
 
 </style>
+<style id="mobile-unified-scroll-skeleton-size">
+@media screen and (max-width:1100px){
+ body.mobile-cashier-menu #products > .mobile-cashier-scroll-skeleton,
+ body.mobile-product-menu #products > .mobile-cashier-scroll-skeleton{
+  display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-auto-rows:max-content!important;
+  gap:12px!important;width:100%!important;min-width:0!important;margin:0!important;
+  padding:8px 0 12px!important;box-sizing:border-box!important;grid-column:1/-1!important;
+ }
+ body.mobile-cashier-menu #products > .mobile-cashier-scroll-skeleton > .rk-cashier-skeleton-card,
+ body.mobile-product-menu #products > .mobile-cashier-scroll-skeleton > .rk-cashier-skeleton-card{
+  display:grid!important;grid-template-columns:104px minmax(0,1fr)!important;align-items:center!important;
+  width:100%!important;min-width:0!important;min-height:146px!important;height:auto!important;
+  margin:0!important;padding:10px!important;gap:12px!important;box-sizing:border-box!important;
+  border:1px solid #e1e6ee!important;border-radius:14px!important;background:#fff!important;
+  box-shadow:0 2px 7px rgba(23,35,54,.05)!important;overflow:hidden!important;
+ }
+ body.mobile-cashier-menu #products .mobile-cashier-scroll-skeleton .rk-cashier-skeleton-photo,
+ body.mobile-product-menu #products .mobile-cashier-scroll-skeleton .rk-cashier-skeleton-photo{
+  display:block!important;width:96px!important;min-width:96px!important;height:120px!important;border-radius:10px!important;
+ }
+ body.mobile-cashier-menu #products .mobile-cashier-scroll-skeleton .rk-cashier-skeleton-content,
+ body.mobile-product-menu #products .mobile-cashier-scroll-skeleton .rk-cashier-skeleton-content{
+  display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:9px!important;width:100%!important;min-width:0!important;
+ }
+ body.mobile-cashier-menu #products .mobile-cashier-scroll-skeleton .rk-cashier-skeleton-values,
+ body.mobile-product-menu #products .mobile-cashier-scroll-skeleton .rk-cashier-skeleton-values{
+  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;width:100%!important;
+ }
+ body.mobile-cashier-menu #products .mobile-cashier-scroll-skeleton .rk-cashier-skeleton-values span,
+ body.mobile-product-menu #products .mobile-cashier-scroll-skeleton .rk-cashier-skeleton-values span{height:30px!important}
+}
+</style>
 <style id="mobile-product-skeleton-initial-size-fix">
 @media screen and (max-width:1100px){
  body.mobile-product-menu #products > .rk-cashier-skeleton-list{
@@ -3658,8 +3690,9 @@ function updateProductCardUnitPrice(select){
  if(priceNode)priceNode.textContent=money(variant?kasirUnitPrice(variant,selection.source,'price'):0);
 }
 
-/* Paging visual Kasir: setiap 20 produk, skeleton kartu rapi muncul
-   hanya ketika pengguna menggulir ke bawah. Menu Produk Kasir tidak disentuh. */
+/* Paging skeleton tunggal untuk menu Kasir dan Produk Kasir.
+   Batch 20 produk berikutnya dibuka setelah skeleton rapi tampil 3 detik,
+   hanya saat arah scroll ke bawah. */
 let mobileCashierProductScrollState = null;
 function resetMobileCashierProductScrollPaging(host, enabled){
  if(mobileCashierProductScrollState?.root && mobileCashierProductScrollState.handler){
@@ -3668,7 +3701,7 @@ function resetMobileCashierProductScrollPaging(host, enabled){
  if(mobileCashierProductScrollState?.timer)clearTimeout(mobileCashierProductScrollState.timer);
  mobileCashierProductScrollState=null;
  if(!enabled||!host)return;
- const cards=[...host.querySelectorAll(':scope > [data-product-card]')];
+ const cards=[...host.querySelectorAll(':scope > [data-product-card]')].filter(card=>!card.hidden&&card.getAttribute('aria-hidden')!=='true');
  if(cards.length<=20)return;
  const root=host.closest('.main')||window;
  const state={host,root,cards,shown:20,lastScroll:root===window?(window.scrollY||0):(root.scrollTop||0),busy:false,timer:null,handler:null};
@@ -3767,7 +3800,7 @@ function renderProducts(){
  }
  if(!isInventoryMenu)filterMobileCashierProductCards(document.getElementById('mobileSearch')?.value||document.getElementById('search')?.value||'');
  activateProductPhotoLoading(host);
- resetMobileCashierProductScrollPaging(host,!isInventoryMenu&&isMobileView);
+ resetMobileCashierProductScrollPaging(host,isMobileView);
  // Dropdown kartu hanya menampilkan PILIH; satuan transaksi dipilih di keranjang.
 
  host.querySelectorAll('[data-product-unit]').forEach(select=>select.onchange=()=>updateProductCardUnitPrice(select));
