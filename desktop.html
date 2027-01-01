@@ -4735,9 +4735,9 @@ bind();
 <!-- PATCH: FILE MANAGER FOLDER TARGET, hanya area Atur Folder -->
 <div id="rk-folder-manager" class="rk-folder-manager" hidden>
   <div class="rk-folder-dialog">
-    <div class="rk-folder-head"><div><strong>Atur Folder</strong><span>Folder pilihan untuk foto produk, foto profil, foto sampul, dan file backup ZIP</span></div><button type="button" id="rk-folder-close" aria-label="Tutup"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="rk-folder-head"><div><strong>Atur Folder</strong><span>Folder pilihan untuk foto produk dan file backup ZIP</span></div><button type="button" id="rk-folder-close" aria-label="Tutup"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="rk-folder-toolbar"><button type="button" id="rk-folder-open-doc"><i class="fa-solid fa-folder-open"></i> Buka Dokumen</button><span id="rk-folder-current">Belum ada folder Dokumen yang dibuka</span></div>
-    <div id="rk-folder-tree" class="rk-folder-tree"><div class="rk-folder-empty"><i class="fa-solid fa-folder-tree"></i><span>Pilih folder utama. Aplikasi membaca foto produk, foto profil, dan foto sampul langsung dari folder ini. Data produk dan transaksi tetap disimpan di Firestore.</span></div></div>
+    <div id="rk-folder-tree" class="rk-folder-tree"><div class="rk-folder-empty"><i class="fa-solid fa-folder-tree"></i><span>Pilih folder utama untuk foto produk dan file backup ZIP. Foto profil dan foto sampul disimpan di penyimpanan lokal browser. Data produk dan transaksi tetap disimpan di Firestore.</span></div></div>
   </div>
 </div>
 <!-- VIEW PRODUK KASIR -->
@@ -6725,10 +6725,9 @@ if (span) span.className = active ? 'text-[11px] font-semibold' : 'text-[11px] f
 }
 window.__rekapinyuUpdateHistoryIo?.();
 window.__rekapinyuUpdateKasbonFilterIo?.();
-/* HISTORY: setiap kali menu dibuka, baca ulang seluruh Rekap_Hari_*.json
-               langsung dari folder target Produk Kasir. Tidak memakai cache/localStorage. */
+/* HISTORY: setiap kali menu dibuka, muat ulang data dari Firestore. Tidak membaca file JSON lokal. */
 if (tab === 'history' && typeof window.__rekapinyuLoadLocalRekap === 'function') {
-window.__rekapinyuLoadLocalRekap().catch(err => console.warn('Rekapinyu: History gagal membaca folder target.', err));
+window.__rekapinyuLoadLocalRekap().catch(err => console.warn('Rekapinyu: History gagal dimuat dari Firestore.', err));
 }
 document.getElementById(`view-${tab}`).classList.remove('hidden');
 if (tab === 'activity') {
@@ -7111,7 +7110,7 @@ modal.classList.remove('hidden');
 function closeEditModal() {
 document.getElementById('edit-modal')?.classList.add('hidden');
 }
-async function syncEditedHistoryItemToJson(item, oldInfo) {
+async function syncEditedHistoryItemToFirestore(item, oldInfo) {
 if (!item || typeof item !== 'object') return false;
 const id = String(item.id ?? '');
 const index = Array.isArray(historyData) ? historyData.findIndex(row => String(row?.id ?? '') === id) : -1;
@@ -7134,7 +7133,7 @@ return true;
 
 async function saveEditedHistoryAndRefresh(item, oldInfo) {
 try {
-const saved = await syncEditedHistoryItemToJson(item, oldInfo);
+const saved = await syncEditedHistoryItemToFirestore(item, oldInfo);
 if (!saved) return false;
 
 /* Setelah perubahan berhasil disimpan, muat ulang data dari Firestore. */
@@ -9491,23 +9490,39 @@ return list[index>=0?index:0];
 const PHOTO_MAX_BYTES=102400;
 const photoStore={
 cache:new Map(),
-objectUrls:new Map(),
 profileKey:p=>`finance_profile_photo_${phoneOf(p)}`,
 coverKey:p=>`finance_shop_cover_${phoneOf(p)}`,
-profileFileName:'foto profil.jpg',
-coverFileName:'foto sampul.jpg',
-readProfile(p){const v=this.cache.get(`profile:${phoneOf(p)}`);return v?String(v):'';},
 coverPositionKey:p=>`finance_shop_cover_position_${phoneOf(p)}`,
+readProfile(p){
+  try{return String(localStorage.getItem(this.profileKey(p))||'');}catch(_){return '';}
+},
 readCover(p){
-  const phone=phoneOf(p),v=this.cache.get(`cover:${phone}`);
-  if(v&&typeof v==='object')return {src:String(v.src||''),x:Number.isFinite(Number(v.x))?Number(v.x):50,y:Number.isFinite(Number(v.y))?Number(v.y):50};
-  try{const saved=JSON.parse(localStorage.getItem(this.coverPositionKey(phone))||'null');if(saved&&typeof saved==='object')return {src:'',x:Math.max(0,Math.min(100,Number(saved.x)||50)),y:Math.max(0,Math.min(100,Number(saved.y)||50))};}catch(_){}
+  try{
+    const raw=String(localStorage.getItem(this.coverKey(p))||'');
+    if(raw){
+      try{
+        const saved=JSON.parse(raw);
+        if(saved&&typeof saved==='object'&&saved.src){
+          return {src:String(saved.src),x:Math.max(0,Math.min(100,Number(saved.x)||50)),y:Math.max(0,Math.min(100,Number(saved.y)||50))};
+        }
+      }catch(_){
+        if(/^data:image\//i.test(raw))return {src:raw,x:50,y:50};
+      }
+    }
+  }catch(_){}
+  try{
+    const saved=JSON.parse(localStorage.getItem(this.coverPositionKey(p))||'null');
+    if(saved&&typeof saved==='object')return {src:'',x:Math.max(0,Math.min(100,Number(saved.x)||50)),y:Math.max(0,Math.min(100,Number(saved.y)||50))};
+  }catch(_){}
   return null;
 },
 dataUrlBytes(data){const b=String(data||'').split(',')[1]||'',pad=(b.match(/=*$/)||[''])[0].length;return Math.max(0,Math.floor((b.length*3)/4)-pad);},
 dataUrlToBlob(data){
   const raw=String(data||'');const m=raw.match(/^data:([^;,]+)?(?:;base64)?,(.*)$/s);if(!m)throw new Error('Format foto tidak valid.');
   const mime=m[1]||'image/jpeg',bin=atob(m[2]||''),bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return new Blob([bytes],{type:mime});
+},
+async blobToDataUrl(blob){
+  return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error('Foto tidak dapat disiapkan untuk penyimpanan lokal.'));reader.onload=()=>resolve(String(reader.result||''));reader.readAsDataURL(blob);});
 },
 async compress(file,maxBytes=PHOTO_MAX_BYTES,maxWidth=2400,maxHeight=1600){
   if(!file||!String(file.type||'').toLowerCase().startsWith('image/'))throw new Error('File harus berupa gambar yang didukung browser.');
@@ -9524,49 +9539,38 @@ async compress(file,maxBytes=PHOTO_MAX_BYTES,maxWidth=2400,maxHeight=1600){
   if(last&&this.dataUrlBytes(last)<=maxBytes)return this.dataUrlToBlob(last);
   throw new Error('Gambar tidak dapat dikompres hingga 100 KB.');
 },
-async folderRoot(){
-  const getter=window.__rekapinyuGetDataRootDirectory||window.__rekapinyuGetProdukKasirSelectedFolder;
-  if(typeof getter!=='function')throw new Error('Folder penyimpanan belum tersedia. Pilih folder pada Menu Produk Kasir terlebih dahulu.');
-  const root=await getter();if(!root)throw new Error('Pilih folder pada Menu Produk Kasir terlebih dahulu.');
-  try{if(await root.queryPermission({mode:'readwrite'})!=='granted'&&(!root.requestPermission||await root.requestPermission({mode:'readwrite'})!=='granted'))throw new Error('Izin folder belum diberikan. Pilih kembali folder pada Menu Produk Kasir.');}catch(error){if(error?.message)throw error;throw new Error('Izin akses folder tidak tersedia. Pilih kembali folder pada Menu Produk Kasir.');}
-  return root;
-},
-async makeObjectUrl(fileName){
-  const key=String(fileName||'').toLowerCase();const previous=this.objectUrls.get(key);if(previous){try{URL.revokeObjectURL(previous)}catch(_){}}
-  const root=await this.folderRoot();let handle;try{handle=await root.getFileHandle(fileName,{create:false});}catch(_){this.objectUrls.delete(key);return '';}
-  const url=URL.createObjectURL(await handle.getFile());this.objectUrls.set(key,url);return url;
-},
 async hydrate(p){
   if(!currentSessionUser)return;
-  const phone=phoneOf(p||currentSessionUser.phone);let profileUrl='',coverUrl='';
-  try{profileUrl=await this.makeObjectUrl(this.profileFileName);coverUrl=await this.makeObjectUrl(this.coverFileName);}
-  catch(error){console.warn('Foto akun belum dapat dibaca dari folder yang dipilih.',error);}
-  const saved=this.readCover(phone)||{};const coverData=coverUrl?{src:coverUrl,x:saved.x??50,y:saved.y??50}:null;
-  this.cache.set(`profile:${phone}`,profileUrl);this.cache.set(`cover:${phone}`,coverData);
-  Object.defineProperty(currentSessionUser,'photo',{value:profileUrl,writable:true,configurable:true,enumerable:false});
-  Object.defineProperty(currentSessionUser,'cover',{value:coverData?.src||'',writable:true,configurable:true,enumerable:false});
-  Object.defineProperty(currentSessionUser,'coverX',{value:Number(coverData?.x)||50,writable:true,configurable:true,enumerable:false});
-  Object.defineProperty(currentSessionUser,'coverY',{value:Number(coverData?.y)||50,writable:true,configurable:true,enumerable:false});
-  try{updateUserAvatarUI?.()}catch(_){}try{this.refreshCover()}catch(_){}
-},
-async writeNamedPhoto(file,fileName,maxWidth,maxHeight){
-  const root=await this.folderRoot(),blob=await this.compress(file,PHOTO_MAX_BYTES,maxWidth,maxHeight);
-  const handle=await root.getFileHandle(fileName,{create:true}),writer=await handle.createWritable();
-  try{await writer.write(blob)}finally{await writer.close()}
-  const key=fileName.toLowerCase(),old=this.objectUrls.get(key);if(old){try{URL.revokeObjectURL(old)}catch(_){}}
-  const url=URL.createObjectURL(blob);this.objectUrls.set(key,url);return url;
+  const phone=phoneOf(p||currentSessionUser.phone),profileData=this.readProfile(phone),coverData=this.readCover(phone)||null;
+  this.cache.set(`profile:${phone}`,profileData);this.cache.set(`cover:${phone}`,coverData);
+  currentSessionUser.photo=profileData;
+  currentSessionUser.cover=coverData?.src||'';
+  currentSessionUser.coverX=Number(coverData?.x)||50;
+  currentSessionUser.coverY=Number(coverData?.y)||50;
+  try{updateUserAvatarUI?.()}catch(_){}
+  try{this.refreshCover()}catch(_){}
 },
 async saveProfile(file){
-  const url=await this.writeNamedPhoto(file,this.profileFileName,1800,1800),p=phoneOf(currentSessionUser?.phone);
-  this.cache.set(`profile:${p}`,url);currentSessionUser.photo=url;updateUserAvatarUI();return url;
+  const phone=phoneOf(currentSessionUser?.phone);if(!phone)throw new Error('Sesi akun tidak ditemukan. Silakan masuk kembali.');
+  const blob=await this.compress(file,PHOTO_MAX_BYTES,1800,1800),dataUrl=await this.blobToDataUrl(blob);
+  try{localStorage.setItem(this.profileKey(phone),dataUrl);}catch(_){throw new Error('Penyimpanan lokal browser penuh atau tidak tersedia. Hapus sebagian data browser lalu coba kembali.');}
+  this.cache.set(`profile:${phone}`,dataUrl);currentSessionUser.photo=dataUrl;updateUserAvatarUI();return dataUrl;
 },
 async saveCover(file,x=50,y=50){
-  const url=await this.writeNamedPhoto(file,this.coverFileName,2200,1400),clean={src:url,x:Math.max(0,Math.min(100,Number.isFinite(Number(x))?Number(x):50)),y:Math.max(0,Math.min(100,Number.isFinite(Number(y))?Number(y):50))},p=phoneOf(currentSessionUser?.phone);
-  this.cache.set(`cover:${p}`,clean);nativeSet.call(localStorage,this.coverPositionKey(p),JSON.stringify({x:clean.x,y:clean.y}));currentSessionUser.cover=clean.src;currentSessionUser.coverX=clean.x;currentSessionUser.coverY=clean.y;this.refreshCover();return clean;
+  const phone=phoneOf(currentSessionUser?.phone);if(!phone)throw new Error('Sesi akun tidak ditemukan. Silakan masuk kembali.');
+  const blob=await this.compress(file,PHOTO_MAX_BYTES,2200,1400),src=await this.blobToDataUrl(blob);
+  const clean={src,x:Math.max(0,Math.min(100,Number.isFinite(Number(x))?Number(x):50)),y:Math.max(0,Math.min(100,Number.isFinite(Number(y))?Number(y):50))};
+  try{localStorage.setItem(this.coverKey(phone),JSON.stringify(clean));}catch(_){throw new Error('Penyimpanan lokal browser penuh atau tidak tersedia. Hapus sebagian data browser lalu coba kembali.');}
+  this.cache.set(`cover:${phone}`,clean);currentSessionUser.cover=clean.src;currentSessionUser.coverX=clean.x;currentSessionUser.coverY=clean.y;this.refreshCover();return clean;
 },
-async removeNamedPhoto(fileName){const root=await this.folderRoot();try{const handle=await root.getFileHandle(fileName,{create:false});await handle.remove();}catch(error){if(error?.name!=='NotFoundError')throw error;}const key=fileName.toLowerCase(),old=this.objectUrls.get(key);if(old){try{URL.revokeObjectURL(old)}catch(_){}}this.objectUrls.delete(key);},
-async removeProfile(){await this.removeNamedPhoto(this.profileFileName);const p=phoneOf(currentSessionUser?.phone);this.cache.set(`profile:${p}`,'');currentSessionUser.photo='';updateUserAvatarUI();},
-async removeCover(){await this.removeNamedPhoto(this.coverFileName);const p=phoneOf(currentSessionUser?.phone);this.cache.set(`cover:${p}`,null);nativeRemove.call(localStorage,this.coverPositionKey(p));currentSessionUser.cover='';currentSessionUser.coverX=50;currentSessionUser.coverY=50;this.refreshCover();},
+async removeProfile(){
+  const phone=phoneOf(currentSessionUser?.phone);try{localStorage.removeItem(this.profileKey(phone));}catch(_){}
+  this.cache.set(`profile:${phone}`,'');if(currentSessionUser)currentSessionUser.photo='';updateUserAvatarUI();
+},
+async removeCover(){
+  const phone=phoneOf(currentSessionUser?.phone);try{localStorage.removeItem(this.coverKey(phone));localStorage.removeItem(this.coverPositionKey(phone));}catch(_){}
+  this.cache.set(`cover:${phone}`,null);if(currentSessionUser){currentSessionUser.cover='';currentSessionUser.coverX=50;currentSessionUser.coverY=50;}this.refreshCover();
+},
 coverUi:null,
 initCover(){
   if(this.coverUi)return;const input=document.getElementById('shop-cover-input'),frame=document.getElementById('foto-sampul-toko'),image=document.getElementById('shop-cover-image'),placeholder=document.getElementById('shop-cover-placeholder'),save=document.getElementById('shop-cover-save'),hint=document.getElementById('shop-cover-edit-hint');if(!input||!frame||!image||!placeholder||!save)return;
@@ -9578,14 +9582,14 @@ initCover(){
   frame.addEventListener('pointerdown',e=>{if(state.saved||image.classList.contains('hidden')||e.target.closest('#shop-cover-save'))return;state.drag=true;state.startX=e.clientX;state.startY=e.clientY;state.startPX=state.x;state.startPY=state.y;frame.setPointerCapture?.(e.pointerId);e.preventDefault()});
   frame.addEventListener('pointermove',e=>{if(!state.drag)return;const rect=frame.getBoundingClientRect();state.x=Math.max(0,Math.min(100,state.startPX-((e.clientX-state.startX)/Math.max(1,rect.width))*100));state.y=Math.max(0,Math.min(100,state.startPY-((e.clientY-state.startY)/Math.max(1,rect.height))*100));image.style.objectPosition=`${state.x}% ${state.y}%`});
   const stop=()=>{state.drag=false};frame.addEventListener('pointerup',stop);frame.addEventListener('pointercancel',stop);frame.addEventListener('lostpointercapture',stop);
-  save.addEventListener('click',async e=>{e.preventDefault();e.stopPropagation();if(!state.pending||save.dataset.saving==='1')return;save.disabled=true;save.dataset.saving='1';save.textContent='Menyimpan...';try{await this.saveCover(state.pending,state.x,state.y);state.pending=null;if(state.objectUrl){try{URL.revokeObjectURL(state.objectUrl)}catch{}state.objectUrl=null}state.saved=true;this.refreshCover();notify('Berhasil','Foto sampul toko disimpan ke folder yang dipilih.','fa-solid fa-circle-check text-emerald-600')}catch(err){notify('Gagal',err?.message||'Foto sampul toko gagal disimpan.','fa-solid fa-circle-xmark text-rose-600')}finally{save.disabled=false;save.dataset.saving='';save.textContent='Simpan'}});
+  save.addEventListener('click',async e=>{e.preventDefault();e.stopPropagation();if(!state.pending||save.dataset.saving==='1')return;save.disabled=true;save.dataset.saving='1';save.textContent='Menyimpan...';try{await this.saveCover(state.pending,state.x,state.y);state.pending=null;if(state.objectUrl){try{URL.revokeObjectURL(state.objectUrl)}catch{}state.objectUrl=null}state.saved=true;this.refreshCover();notify('Berhasil','Foto sampul disimpan di penyimpanan lokal browser.','fa-solid fa-circle-check text-emerald-600')}catch(err){notify('Gagal',err?.message||'Foto sampul gagal disimpan.','fa-solid fa-circle-xmark text-rose-600')}finally{save.disabled=false;save.dataset.saving='';save.textContent='Simpan'}});
   this.coverUi={input,frame,image,placeholder,save,hint,state,render};this.refreshCover();
 },
 refreshCover(){const ui=this.coverUi;if(!ui||ui.state.pending)return;const p=phoneOf(currentSessionUser?.phone);const data=p?this.readCover(p):null;ui.render(data?.src||'',data?.x??50,data?.y??50,false)}
 };
 window.__rekapinyuPhotoStore=photoStore;
 window.compressImageTo100KB=(file,maxBytes=PHOTO_MAX_BYTES,maxWidth=2400,maxHeight=1600)=>photoStore.compress(file,maxBytes,maxWidth,maxHeight);
-window.__rekapinyuSaveProfilePhoto=async()=>{const inp=document.getElementById('input-new-photo'),file=inp?.files?.[0];if(!file){showModal('Gagal','Silakan pilih foto terlebih dahulu.','fa-solid fa-circle-exclamation text-rose-600');return false}const btn=document.getElementById('save-profile-btn');if(btn){btn.disabled=true;btn.dataset.saving='1';btn.textContent='Menyimpan...'}try{await photoStore.saveProfile(file);closeProfileModal();showModal('Berhasil','Foto profil disimpan ke folder yang dipilih.','fa-solid fa-circle-check text-emerald-600');return true}catch(err){showModal('Gagal',err?.message||'Foto profil gagal disimpan.','fa-solid fa-circle-xmark text-rose-600');return false}finally{if(btn){btn.disabled=false;btn.dataset.saving='';btn.textContent='Simpan'}}};
+window.__rekapinyuSaveProfilePhoto=async()=>{const inp=document.getElementById('input-new-photo'),file=inp?.files?.[0];if(!file){showModal('Gagal','Silakan pilih foto terlebih dahulu.','fa-solid fa-circle-exclamation text-rose-600');return false}const btn=document.getElementById('save-profile-btn');if(btn){btn.disabled=true;btn.dataset.saving='1';btn.textContent='Menyimpan...'}try{await photoStore.saveProfile(file);closeProfileModal();showModal('Berhasil','Foto profil disimpan di penyimpanan lokal browser.','fa-solid fa-circle-check text-emerald-600');return true}catch(err){showModal('Gagal',err?.message||'Foto profil gagal disimpan.','fa-solid fa-circle-xmark text-rose-600');return false}finally{if(btn){btn.disabled=false;btn.dataset.saving='';btn.textContent='Simpan'}}};
 window.refreshShopCoverPhoto=()=>photoStore.refreshCover();
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>photoStore.initCover(),{once:true});else photoStore.initCover();
 
@@ -10157,7 +10161,7 @@ showModal("Keluar","Menyelesaikan penyimpanan terakhir...","fa-solid fa-spinner 
 
 // Simpan lokal dan cloud tetap dicoba, tetapi masing-masing tidak boleh menggantung logout.
 const localResult=await waitForLogoutTask(
-()=>window.__rekapinyuSaveLocalRekap?.(),1800,'penyimpanan lokal'
+()=>window.__rekapinyuSaveLocalRekap?.(),1800,'penyimpanan data Firestore'
 );
 if(localResult.error)log("penyimpanan lokal saat logout gagal",localResult.error);
 
@@ -10983,7 +10987,6 @@ function normalizeProduct(p){
     try{localStorage.setItem('rekapinyu_produk_kasir_folder_label_v1',shopFolder.name)}catch(_){ }
     await updateFolderStatus();
     try{await scanTargetFolderPhotos();await refreshRenderedPhotos()}catch(_){ }
-    try{await window.__rekapinyuPhotoStore?.hydrate?.(currentSessionUser?.phone)}catch(error){console.warn('Foto profil/sampul belum berhasil dimuat dari folder pilihan:',error)}
     try{window.__rekapinyuApplyProdukKasirFirestoreToInventory?.(window.__rekapinyuProdukKasirFirestoreData)}catch(error){console.warn('Produk Firestore belum berhasil diterapkan setelah folder dipilih:',error)}
     try{window.__initKasirViews?.()}catch(_){ }
     return shopFolder;
@@ -12199,7 +12202,7 @@ function normalizeProduct(p){
       const btn=$('pk3-edit-form')?.querySelector('button[type="submit"]');
       if(btn?.disabled){e.preventDefault();return}
       /* Jangan menahan tombol/menampilkan spinner sambil menunggu jaringan.
-         saveEdit memperbarui UI langsung dan menyerahkan Firestore/JSON ke antrean latar belakang. */
+         saveEdit memperbarui UI langsung dan menyerahkan penyimpanan data ke Firestore melalui antrean latar belakang. */
       saveEdit(e).catch(error=>{
         if(typeof showModal==='function')showModal('Gagal Menyimpan Produk ke Firestore',error?.message||'Perubahan produk gagal disimpan.');
       });
@@ -14786,10 +14789,10 @@ return String(value??'').replace(/[&<>"']/g,char=>({
 <li>➤ Ketika Sudah Berhasil Mendaftar dan Login, Langkah Selanjutya</li>
 <li>➤ Masuk Ke Menu Produk Kasir lalu klik Pilih Folder di pojok kanan atas</li>
 <li>➤ Pilih folder yang sudah tersedia pada komputer Anda</li>
-<li>➤ Foto produk, foto sampul, dan foto profil dibaca langsung dari folder yang dipilih</li>
+<li>➤ Foto produk dibaca dari folder yang dipilih; foto profil dan foto sampul disimpan di penyimpanan lokal browser</li>
 <li>➤ Aplikasi tidak membuat subfolder atau file JSON data secara otomatis</li>
 <li>➤ Data produk, transaksi, Input Data, Pengeluaran, dan Kasbon menggunakan Firestore sebagai sumber data utama</li>
-<li>➤ Foto produk menggunakan nama produk, misalnya Kapal Api.jpg. Foto akun menggunakan foto profil.jpg dan foto sampul.jpg</li>
+<li>➤ Foto produk menggunakan nama produk, misalnya Kapal Api.jpg. Foto profil dan foto sampul tersimpan secara lokal pada browser</li>
 <li>➤ Disaranakan Membuat Folder di Data : D komputer & Di Data: C komputer (tidak Disarankan)</li>
 </ol></section>
 <section class="rw-section"><h4>MENU KASIR</h4><ol>
@@ -14858,13 +14861,16 @@ async function requestDirectoryPermission(handle){try{if((await handle.queryPerm
 function esc(v){return String(v??'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[m]||m))}
   async function readNode(dir,depth){
     const rows=[];
+    const hiddenOperationalFolders=new Set(['Transaksi Kasir','Input Data','Kasbon','Pengeluaran','History','Backup Otomatis']);
     for await(const [name,entry] of dir.entries()){
       if(depth===1){
-        if(entry?.kind==='directory' && ['Produk Kasir','Transaksi Kasir','Input Data','Kasbon','Pengeluaran'].includes(name)) rows.push({name,kind:'directory',entry});
+        /* Folder lokal operasional disembunyikan; data tersebut menggunakan Firestore. */
+        if(entry?.kind==='directory' && name==='Produk Kasir') rows.push({name,kind:'directory',entry});
       }else if(entry?.kind==='directory'){
-        rows.push({name,kind:'directory',entry});
+        if(!hiddenOperationalFolders.has(String(name)))rows.push({name,kind:'directory',entry});
       }else if(entry?.kind==='file'){
-        rows.push({name,kind:'file',entry});
+        /* File JSON operasional lama tidak ditampilkan di pengelola folder desktop. */
+        if(!/\.json$/i.test(String(name)))rows.push({name,kind:'file',entry});
       }
     }
     rows.sort((a,b)=>a.kind===b.kind?a.name.localeCompare(b.name,'id'):a.kind==='directory'?-1:1);
