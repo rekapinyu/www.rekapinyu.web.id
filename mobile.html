@@ -3657,6 +3657,62 @@ function updateProductCardUnitPrice(select){
  const priceNode=select.closest('[data-product-card]')?.querySelector('[data-product-unit-price]');
  if(priceNode)priceNode.textContent=money(variant?kasirUnitPrice(variant,selection.source,'price'):0);
 }
+
+/* Paging visual Kasir: setiap 20 produk, skeleton kartu rapi muncul
+   hanya ketika pengguna menggulir ke bawah. Menu Produk Kasir tidak disentuh. */
+let mobileCashierProductScrollState = null;
+function resetMobileCashierProductScrollPaging(host, enabled){
+ if(mobileCashierProductScrollState?.root && mobileCashierProductScrollState.handler){
+  mobileCashierProductScrollState.root.removeEventListener('scroll',mobileCashierProductScrollState.handler);
+ }
+ if(mobileCashierProductScrollState?.timer)clearTimeout(mobileCashierProductScrollState.timer);
+ mobileCashierProductScrollState=null;
+ if(!enabled||!host)return;
+ const cards=[...host.querySelectorAll(':scope > [data-product-card]')];
+ if(cards.length<=20)return;
+ const root=host.closest('.main')||window;
+ const state={host,root,cards,shown:20,lastScroll:root===window?(window.scrollY||0):(root.scrollTop||0),busy:false,timer:null,handler:null};
+ const hideCard=card=>{card.style.setProperty('display','none','important');card.hidden=true;card.setAttribute('aria-hidden','true');};
+ const showCard=card=>{card.style.removeProperty('display');card.hidden=false;card.setAttribute('aria-hidden','false');};
+ cards.forEach((card,index)=>{if(index<20)showCard(card);else hideCard(card);});
+ const makeSkeleton=()=>`<div class="rk-cashier-skeleton-list mobile-cashier-scroll-skeleton" aria-hidden="true">${Array.from({length:3},()=>'<div class="rk-cashier-skeleton-card"><span class="rk-skeleton rk-cashier-skeleton-photo"></span><div class="rk-cashier-skeleton-content"><span class="rk-skeleton rk-cashier-skeleton-title"></span><span class="rk-skeleton rk-cashier-skeleton-subtitle"></span><div class="rk-cashier-skeleton-values"><span class="rk-skeleton"></span><span class="rk-skeleton"></span><span class="rk-skeleton"></span></div><span class="rk-skeleton rk-cashier-skeleton-price"></span></div></div>').join('')}</div>`;
+ const loadNext=()=>{
+  if(state.busy||state.shown>=state.cards.length)return;
+  state.busy=true;
+  const skeleton=document.createElement('div');
+  skeleton.innerHTML=makeSkeleton();
+  const placeholder=skeleton.firstElementChild;
+  host.appendChild(placeholder);
+  state.timer=setTimeout(()=>{
+   if(mobileCashierProductScrollState!==state)return;
+   placeholder.remove();
+   const end=Math.min(state.shown+20,state.cards.length);
+   for(let i=state.shown;i<end;i++)showCard(state.cards[i]);
+   state.shown=end;
+   state.busy=false;
+   activateProductPhotoLoading(host);
+   if(state.shown>=state.cards.length){
+    state.root.removeEventListener('scroll',state.handler);
+    state.handler=null;
+   }
+  },650);
+ };
+ state.handler=()=>{
+  if(state.busy||state.shown>=state.cards.length)return;
+  const current=state.root===window?(window.scrollY||document.documentElement.scrollTop||0):(state.root.scrollTop||0);
+  const movingDown=current>state.lastScroll;
+  state.lastScroll=current;
+  if(!movingDown)return;
+  const lastVisible=state.cards[Math.max(0,state.shown-1)];
+  if(!lastVisible)return;
+  const rect=lastVisible.getBoundingClientRect();
+  const viewportBottom=state.root===window?window.innerHeight:state.root.getBoundingClientRect().bottom;
+  if(rect.bottom<=viewportBottom+260)loadNext();
+ };
+ mobileCashierProductScrollState=state;
+ state.root.addEventListener('scroll',state.handler,{passive:true});
+}
+
 function renderProducts(){
  const isMobileView=window.matchMedia('(max-width: 1100px)').matches;
  const isInventoryMenu=currentMobileMenu==='produk'&&isMobileView;
@@ -3711,6 +3767,7 @@ function renderProducts(){
  }
  if(!isInventoryMenu)filterMobileCashierProductCards(document.getElementById('mobileSearch')?.value||document.getElementById('search')?.value||'');
  activateProductPhotoLoading(host);
+ resetMobileCashierProductScrollPaging(host,!isInventoryMenu&&isMobileView);
  // Dropdown kartu hanya menampilkan PILIH; satuan transaksi dipilih di keranjang.
 
  host.querySelectorAll('[data-product-unit]').forEach(select=>select.onchange=()=>updateProductCardUnitPrice(select));
@@ -5957,7 +6014,7 @@ window.__rekapinyuRenderMobileHistory = function(){
     const dateKey=r=>{const m=months.findIndex(x=>x.toLowerCase()===String(pick(r.item,['month','Bulan','bulan'])).toLowerCase());return new Date(Number(pick(r.item,['year','Tahun','tahun']))||2000,m>=0?m:0,Number(pick(r.item,['date','Tanggal','tanggal','tgl']))||1).getTime()};return dateKey(b)-dateKey(a)||b.index-a.index;
   });
   const pageSize=10;
-  const cardHtml=r=>`<article class="mobile-history-card"><div class="mobile-history-card-head"><div><div class="mobile-history-card-date">${esc(r.dateText)}</div><div class="mobile-history-card-id">ID: #${esc(r.id)}</div></div><span class="mobile-history-cloud">FIRESTORE</span></div><div class="mobile-history-values"><div class="mobile-history-value income"><small>Pendapatan</small><strong>${esc(rupiah(r.income))}</strong></div><div class="mobile-history-value"><small>Total Belanja</small><strong>${esc(rupiah(r.expense))}</strong></div><div class="mobile-history-value cashout"><small>Pengeluaran</small><strong>${esc(rupiah(r.cashout))}</strong></div><div class="mobile-history-value profit"><small>Profit</small><strong>${esc(rupiah(r.profit))}</strong></div></div></article>`;
+  const cardHtml=r=>`<article class="mobile-history-card"><div class="mobile-history-card-head"><div><div class="mobile-history-card-date">${esc(r.dateText)}</div><div class="mobile-history-card-id">ID: #${esc(r.id)}</div></div><span class="mobile-history-cloud">SUPABASE</span></div><div class="mobile-history-values"><div class="mobile-history-value income"><small>Pendapatan</small><strong>${esc(rupiah(r.income))}</strong></div><div class="mobile-history-value"><small>Total Belanja</small><strong>${esc(rupiah(r.expense))}</strong></div><div class="mobile-history-value cashout"><small>Pengeluaran</small><strong>${esc(rupiah(r.cashout))}</strong></div><div class="mobile-history-value profit"><small>Profit</small><strong>${esc(rupiah(r.profit))}</strong></div></div></article>`;
   const skeletonHtml=()=>`<div class="mobile-history-skeleton-card" aria-hidden="true"><div class="rk-skeleton mobile-history-skeleton-line long"></div><div class="rk-skeleton mobile-history-skeleton-line short"></div><div class="mobile-history-skeleton-grid"><span class="rk-skeleton"></span><span class="rk-skeleton"></span><span class="rk-skeleton"></span><span class="rk-skeleton"></span></div></div>`;
   const previous=window.__rekapinyuMobileHistoryPaging;
   if(previous?.list===list&&previous.scrollHandler)list.removeEventListener('scroll',previous.scrollHandler);
