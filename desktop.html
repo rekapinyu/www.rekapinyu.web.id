@@ -3927,13 +3927,9 @@ animation:rkDesktopSkeletonPulse 1.45s ease-in-out infinite;
 .rk-desktop-skeleton-overlay .rk-skel-line.full{width:100%;height:30px}
 .rk-desktop-skeleton-overlay .rk-skel-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
 .rk-desktop-skeleton-overlay .rk-skel-box{height:34px}
-.rk-desktop-skeleton-overlay.rk-skel-product{padding:10px}
-.rk-desktop-skeleton-overlay.rk-skel-product .rk-skel-photo{height:clamp(82px,10vw,138px)}
 .rk-desktop-skeleton-overlay.rk-skel-history{gap:12px}
 .rk-desktop-skeleton-overlay.rk-skel-history .rk-skel-photo{display:none}
 .rk-desktop-skeleton-overlay.rk-skel-report .rk-skel-photo{height:42px}
-.rk-desktop-skeleton-overlay.rk-skel-kasir .rk-skel-photo{height:clamp(78px,8vw,116px)}
-.rk-desktop-skeleton-overlay.rk-skel-kasir .rk-skel-row{grid-template-columns:repeat(3,minmax(0,1fr))}
 .rk-desktop-skeleton-host.rk-skeleton-loading>*:not(.rk-desktop-skeleton-overlay){visibility:hidden!important}
 @keyframes rkDesktopSkeletonPulse{0%,100%{opacity:.58}50%{opacity:1}}
 @keyframes rkDesktopSkeletonFade{from{opacity:0}to{opacity:1}}
@@ -16793,8 +16789,6 @@ if(summary) summary.focus();
 if(window.__rekapinyuDesktopSkeletonV1)return;
 window.__rekapinyuDesktopSkeletonV1=true;
 const selectors=[
- {root:'#kasir-product-grid',cards:'.kasir-product-card',kind:'kasir'},
- {root:'#pk3-grid',cards:'.pk3-card',kind:'product'},
  {root:'#history-grid',cards:':scope > *',kind:'history'},
  {root:'#kasbon-grid',cards:':scope > *',kind:'history'},
  {root:'#pengeluaran-grid',cards:':scope > *',kind:'history'},
@@ -16814,6 +16808,21 @@ window.addEventListener('scroll',()=>{
 },{passive:true});
 const seen=new WeakSet();
 const timers=new WeakMap();
+/* Bersihkan sisa overlay skeleton lama pada dua menu yang dikecualikan. */
+function clearKasirMenuSkeleton(rootSelector){
+ const root=document.querySelector(rootSelector);
+ if(!root)return;
+ if(root.matches('.rk-desktop-skeleton-host,.rk-skeleton-loading')){
+  root.classList.remove('rk-desktop-skeleton-host','rk-skeleton-loading');
+ }
+ root.querySelectorAll('.rk-desktop-skeleton-overlay').forEach(node=>node.remove());
+ root.querySelectorAll('.rk-desktop-skeleton-host,.rk-skeleton-loading').forEach(node=>{
+  node.classList.remove('rk-desktop-skeleton-host','rk-skeleton-loading');
+  node.style.removeProperty('position');
+ });
+}
+clearKasirMenuSkeleton('#kasir-product-grid');
+clearKasirMenuSkeleton('#pk3-grid');
 function overlayFor(card,kind){
  const el=document.createElement('div');
  el.className='rk-desktop-skeleton-overlay rk-skel-'+kind;
