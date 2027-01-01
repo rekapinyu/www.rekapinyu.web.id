@@ -9528,16 +9528,28 @@ async compress(file,maxBytes=PHOTO_MAX_BYTES,maxWidth=2400,maxHeight=1600){
   if(last&&this.dataUrlBytes(last)<=maxBytes)return this.dataUrlToBlob(last);
   throw new Error('Gambar tidak dapat dikompres hingga 100 KB.');
 },
-async folderRoot(){
-  const getter=window.__rekapinyuGetDataRootDirectory||window.__rekapinyuGetProdukKasirSelectedFolder;
-  if(typeof getter!=='function')throw new Error('Folder penyimpanan belum tersedia. Pilih folder pada Menu Produk Kasir terlebih dahulu.');
-  const root=await getter();if(!root)throw new Error('Pilih folder pada Menu Produk Kasir terlebih dahulu.');
-  try{if(await root.queryPermission({mode:'readwrite'})!=='granted'&&(!root.requestPermission||await root.requestPermission({mode:'readwrite'})!=='granted'))throw new Error('Izin folder belum diberikan. Pilih kembali folder pada Menu Produk Kasir.');}catch(error){if(error?.message)throw error;throw new Error('Izin akses folder tidak tersedia. Pilih kembali folder pada Menu Produk Kasir.');}
+async folderRoot(readOnly=false){
+  /* Untuk membaca foto akun, gunakan handle folder pilihan dengan izin baca.
+     Jalur tulis tetap meminta izin readwrite seperti sebelumnya. */
+  const selectedGetter=window.__rekapinyuGetProdukKasirSelectedFolder;
+  const rootGetter=window.__rekapinyuGetDataRootDirectory;
+  let root=null;
+  try{if(typeof selectedGetter==='function')root=await selectedGetter();}catch(_){root=null;}
+  if(!root&&typeof rootGetter==='function'){
+    try{root=await rootGetter();}catch(_){root=null;}
+  }
+  if(!root)throw new Error('Pilih folder pada Menu Produk Kasir terlebih dahulu.');
+  const mode=readOnly?'read':'readwrite';
+  try{
+    let permission=await root.queryPermission({mode});
+    if(permission!=='granted'&&root.requestPermission)permission=await root.requestPermission({mode});
+    if(permission!=='granted')throw new Error('Izin folder belum diberikan. Pilih kembali folder pada Menu Produk Kasir.');
+  }catch(error){if(error?.message)throw error;throw new Error('Izin akses folder tidak tersedia. Pilih kembali folder pada Menu Produk Kasir.');}
   return root;
 },
 async makeObjectUrl(fileName){
   const key=String(fileName||'').toLowerCase();const previous=this.objectUrls.get(key);if(previous){try{URL.revokeObjectURL(previous)}catch(_){}}
-  const root=await this.folderRoot();let handle;try{handle=await root.getFileHandle(fileName,{create:false});}catch(_){this.objectUrls.delete(key);return '';}
+  const root=await this.folderRoot(true);let handle;try{handle=await root.getFileHandle(fileName,{create:false});}catch(_){this.objectUrls.delete(key);return '';}
   const url=URL.createObjectURL(await handle.getFile());this.objectUrls.set(key,url);return url;
 },
 async hydrate(p){
@@ -16792,29 +16804,26 @@ if(summary) summary.focus();
 'use strict';
 if(window.__rekapinyuDesktopSkeletonV1)return;
 window.__rekapinyuDesktopSkeletonV1=true;
-const selectors=[
- {root:'#kasir-product-grid',cards:'.kasir-product-card',kind:'kasir'},
- {root:'#pk3-grid',cards:'.pk3-card',kind:'product'},
- {root:'#history-grid',cards:':scope > *',kind:'history'},
- {root:'#kasbon-grid',cards:':scope > *',kind:'history'},
- {root:'#pengeluaran-grid',cards:':scope > *',kind:'history'},
- {root:'#report-grid',cards:':scope > *',kind:'report'},
- {root:'#view-laporan-kasir',cards:':scope article, :scope .card, :scope [class*="report-card"]',kind:'report'}
+
+/* Reset setiap buka hanya untuk lima menu yang diminta. */
+const configs=[
+ {tab:'history',root:'#history-grid',cards:':scope > *',kind:'history'},
+ {tab:'kasbon',root:'#kasbon-grid',cards:':scope > *',kind:'history'},
+ {tab:'pengeluaran',root:'#pengeluaran-grid',cards:':scope > *',kind:'history'},
+ {tab:'report',root:'#report-grid',cards:':scope > *',kind:'report'},
+ {tab:'backup',root:'#backup-grid',cards:':scope > *',kind:'history'}
 ];
-let lastY=window.scrollY||0;
-let scrollDirection='initial';
-let initialPhase=true;
-window.addEventListener('scroll',()=>{
- const y=window.scrollY||0;
- if(y>lastY+1){
-  scrollDirection='down';
-  if(typeof processRoot==='function')selectors.forEach(config=>processRoot(config,false));
- }else if(y<lastY-1)scrollDirection='up';
- lastY=y;
-},{passive:true});
-const seen=new WeakSet();
-const timers=new WeakMap();
-function overlayFor(card,kind){
+/* Skeleton Laporan Kasir dipertahankan dengan perilaku lama (sekali saat pertama dibuka). */
+const legacyReport={tab:'laporan-kasir',root:'#view-laporan-kasir',cards:':scope article, :scope .card, :scope [class*="report-card"]',kind:'report'};
+const configByTab=new Map(configs.map(item=>[item.tab,item]));
+const scrollHost=document.querySelector('main');
+let activeTab='';
+let lastScrollTop=scrollHost?scrollHost.scrollTop:(window.scrollY||0);
+const seenByTab=new Map([...configs,legacyReport].map(item=>[item.tab,new WeakSet()]));
+const timers=new Map();
+let legacyReportLoaded=false;
+
+function overlayFor(kind){
  const el=document.createElement('div');
  el.className='rk-desktop-skeleton-overlay rk-skel-'+kind;
  el.setAttribute('aria-hidden','true');
@@ -16822,20 +16831,45 @@ function overlayFor(card,kind){
  const line=document.createElement('span');line.className='rk-skel-line';el.appendChild(line);
  const short=document.createElement('span');short.className='rk-skel-line short';el.appendChild(short);
  const row=document.createElement('span');row.className='rk-skel-row';
- for(let i=0;i<3;i++){const box=document.createElement('span');box.className='rk-skel-box';row.appendChild(box)}
+ for(let i=0;i<3;i++){const box=document.createElement('span');box.className='rk-skel-box';row.appendChild(box);}
  el.appendChild(row);
- if(kind==='history'||kind==='report'){photo.style.display='none';}
+ if(kind==='history'||kind==='report')photo.style.display='none';
  return el;
 }
-function showSkeleton(card,kind){
- if(!(card instanceof HTMLElement)||seen.has(card))return;
- seen.add(card);
+
+function clearSkeletons(root){
+ if(!root)return;
+ root.querySelectorAll('.rk-desktop-skeleton-overlay').forEach(overlay=>{
+  const card=overlay.parentElement;
+  const timer=card?timers.get(card):null;
+  if(timer)clearTimeout(timer);
+  if(card){timers.delete(card);card.classList.remove('rk-skeleton-loading','rk-desktop-skeleton-host');}
+  overlay.remove();
+ });
+ root.querySelectorAll('.rk-skeleton-loading').forEach(card=>{
+  const timer=timers.get(card);if(timer)clearTimeout(timer);
+  timers.delete(card);card.classList.remove('rk-skeleton-loading','rk-desktop-skeleton-host');
+ });
+}
+
+function isInVisibleScrollArea(card){
+ const rect=card.getBoundingClientRect();
+ const hostRect=scrollHost?scrollHost.getBoundingClientRect():null;
+ const top=hostRect?Math.max(0,hostRect.top):0;
+ const bottom=hostRect?Math.min(window.innerHeight,hostRect.bottom):window.innerHeight;
+ return rect.bottom>top&&rect.top<bottom;
+}
+
+function showSkeleton(card,kind,tab){
+ const seen=seenByTab.get(tab);
+ if(!(card instanceof HTMLElement)||!seen||seen.has(card))return;
  if(card.classList.contains('hidden')||card.offsetWidth===0)return;
+ seen.add(card);
  const style=getComputedStyle(card);
  if(style.position==='static')card.style.position='relative';
  card.classList.add('rk-desktop-skeleton-host','rk-skeleton-loading');
- const overlay=overlayFor(card,kind);
- card.appendChild(overlay);
+ const overlay=overlayFor(kind);card.appendChild(overlay);
+ const previousTimer=timers.get(card);if(previousTimer)clearTimeout(previousTimer);
  const timer=setTimeout(()=>{
   overlay.remove();
   card.classList.remove('rk-skeleton-loading','rk-desktop-skeleton-host');
@@ -16843,44 +16877,74 @@ function showSkeleton(card,kind){
  },3000);
  timers.set(card,timer);
 }
-function processRoot(config,initial){
- const root=document.querySelector(config.root);
- if(!root)return;
+
+function processRoot(config){
+ if(!config||activeTab!==config.tab)return;
+ const root=document.querySelector(config.root);if(!root)return;
  let cards=[];
- try{cards=Array.from(root.querySelectorAll(config.cards));}catch(_){}
- cards.forEach(card=>{
-  if(seen.has(card))return;
-  if(!(initial||scrollDirection==='down'))return;
-  const rect=card.getBoundingClientRect();
-  if(rect.bottom<=0||rect.top>=window.innerHeight)return;
-  showSkeleton(card,config.kind);
- });
+ try{cards=Array.from(root.querySelectorAll(config.cards));}catch(_){return;}
+ cards.forEach(card=>{if(isInVisibleScrollArea(card))showSkeleton(card,config.kind,config.tab);});
 }
-function start(){
- const activeView=document.querySelector('#view-kasir:not(.hidden),#view-produk-kasir:not(.hidden),#view-history:not(.hidden),#view-kasbon:not(.hidden),#view-pengeluaran:not(.hidden),#view-report:not(.hidden),#view-laporan-kasir:not(.hidden)');
- selectors.forEach(config=>{
+
+function activateMenu(tab){
+ const previousConfig=configByTab.get(activeTab);
+ if(previousConfig)clearSkeletons(document.querySelector(previousConfig.root));
+ const config=configByTab.get(String(tab||''));
+ activeTab=config?config.tab:(tab==='laporan-kasir'?'laporan-kasir':'');
+ if(config){
   const root=document.querySelector(config.root);
-  if(!root)return;
-  const isActive=!!activeView && root.closest('section')===activeView;
-  const firstVisibleLoad=isActive && root.dataset.rkSkeletonFirstLoad!=='1';
-  if(firstVisibleLoad)root.dataset.rkSkeletonFirstLoad='1';
-  processRoot(config,firstVisibleLoad);
-  if(root.dataset.rkSkeletonObserved==='1')return;
-  root.dataset.rkSkeletonObserved='1';
-  const mo=new MutationObserver(()=>{
-   const isActive=!root.closest('.hidden') && (root.offsetWidth>0);
-   if(!isActive)return;
-   const firstVisibleLoad=root.dataset.rkSkeletonFirstLoad!=='1';
-   if(firstVisibleLoad)root.dataset.rkSkeletonFirstLoad='1';
-   processRoot(config,firstVisibleLoad || initialPhase);
-  });
-  mo.observe(root,{childList:true,subtree:true});
- });
- initialPhase=false;
+  clearSkeletons(root);
+  seenByTab.set(config.tab,new WeakSet());
+  lastScrollTop=scrollHost?scrollHost.scrollTop:(window.scrollY||0);
+  /* Mulai ulang setiap kali menu target dibuka, setelah layout selesai ditampilkan. */
+  requestAnimationFrame(()=>requestAnimationFrame(()=>processRoot(config)));
+  return;
+ }
+ if(tab==='laporan-kasir'&&!legacyReportLoaded){
+  legacyReportLoaded=true;
+  lastScrollTop=scrollHost?scrollHost.scrollTop:(window.scrollY||0);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>processRoot(legacyReport)));
+ }
 }
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
-const viewObserver=new MutationObserver(()=>start());
-document.querySelectorAll('[id^="view-"]').forEach(view=>viewObserver.observe(view,{attributes:true,attributeFilter:['class']}));
+
+/* Kartu yang datang belakangan tetap mendapat skeleton saat menu terkait aktif. */
+[...configs,legacyReport].forEach(config=>{
+ const root=document.querySelector(config.root);if(!root)return;
+ const observer=new MutationObserver(()=>{
+  if(activeTab!==config.tab)return;
+  processRoot(config);
+ });
+ observer.observe(root,{childList:true,subtree:true});
+});
+
+function handleDownwardScroll(){
+ const next=scrollHost?scrollHost.scrollTop:(window.scrollY||0);
+ if(next>lastScrollTop+1&&activeTab){
+  const config=configByTab.get(activeTab)||(activeTab==='laporan-kasir'?legacyReport:null);
+  if(config)processRoot(config);
+ }
+ /* Scroll ke atas tidak memulai skeleton. */
+ lastScrollTop=next;
+}
+if(scrollHost)scrollHost.addEventListener('scroll',handleDownwardScroll,{passive:true});
+else window.addEventListener('scroll',handleDownwardScroll,{passive:true});
+
+const originalSwitchTab=window.switchTab;
+if(typeof originalSwitchTab==='function'&&!originalSwitchTab.__rkSkeletonHook){
+ const skeletonSwitchTab=function(tab){
+  const result=originalSwitchTab.apply(this,arguments);
+  activateMenu(tab);
+  return result;
+ };
+ skeletonSwitchTab.__rkSkeletonHook=true;
+ window.switchTab=skeletonSwitchTab;
+}
+
+/* Dukung keadaan saat halaman dimuat langsung pada salah satu menu terkait. */
+const initialCore=document.querySelector('#view-history:not(.hidden),#view-kasbon:not(.hidden),#view-pengeluaran:not(.hidden),#view-report:not(.hidden),#view-backup:not(.hidden)');
+if(initialCore)activateMenu(initialCore.id.replace(/^view-/,'').replace(/^report$/,'report'));
+const initialLegacy=document.querySelector('#view-laporan-kasir:not(.hidden)');
+if(initialLegacy){legacyReportLoaded=true;activeTab='laporan-kasir';requestAnimationFrame(()=>processRoot(legacyReport));}
 })();
 </script>
 
