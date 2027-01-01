@@ -1880,12 +1880,13 @@ body.mobile-product-menu .mobile-product-data-tools{display:flex;}
 <style id="mobile-product-skeleton-initial-size-fix">
 @media screen and (max-width:1100px){
  body.mobile-product-menu #products > .rk-cashier-skeleton-list{
-  display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important;
-  width:100%!important;min-width:0!important;padding:8px 0 132px!important;box-sizing:border-box!important;
+  display:grid!important;grid-column:1 / -1!important;grid-template-columns:minmax(0,1fr)!important;
+  grid-auto-rows:max-content!important;gap:12px!important;width:100%!important;max-width:100%!important;
+  min-width:0!important;margin:0!important;padding:8px 0 132px!important;box-sizing:border-box!important;
  }
  body.mobile-product-menu #products > .rk-cashier-skeleton-list > .rk-cashier-skeleton-card{
-  display:grid!important;grid-template-columns:104px minmax(0,1fr)!important;align-items:center!important;
-  width:100%!important;min-width:0!important;min-height:154px!important;height:auto!important;
+  display:grid!important;grid-column:1 / -1!important;grid-template-columns:104px minmax(0,1fr)!important;align-items:center!important;
+  width:100%!important;max-width:100%!important;min-width:0!important;min-height:154px!important;height:auto!important;
   padding:12px!important;gap:12px!important;box-sizing:border-box!important;
   border:1px solid #e1e6ee!important;border-radius:14px!important;background:#fff!important;
   box-shadow:0 2px 7px rgba(23,35,54,.05)!important;overflow:hidden!important;
@@ -3708,7 +3709,7 @@ function resetMobileCashierProductScrollPaging(host, enabled){
  const hideCard=card=>{card.style.setProperty('display','none','important');card.hidden=true;card.setAttribute('aria-hidden','true');};
  const showCard=card=>{card.style.removeProperty('display');card.hidden=false;card.setAttribute('aria-hidden','false');};
  cards.forEach((card,index)=>{if(index<20)showCard(card);else hideCard(card);});
- const makeSkeleton=()=>`<div class="rk-cashier-skeleton-list mobile-cashier-scroll-skeleton" aria-hidden="true">${Array.from({length:3},()=>'<div class="rk-cashier-skeleton-card"><span class="rk-skeleton rk-cashier-skeleton-photo"></span><div class="rk-cashier-skeleton-content"><span class="rk-skeleton rk-cashier-skeleton-title"></span><span class="rk-skeleton rk-cashier-skeleton-subtitle"></span><div class="rk-cashier-skeleton-values"><span class="rk-skeleton"></span><span class="rk-skeleton"></span><span class="rk-skeleton"></span></div><span class="rk-skeleton rk-cashier-skeleton-price"></span></div></div>').join('')}</div>`;
+ const makeSkeleton=()=>`<div class="rk-cashier-skeleton-list mobile-cashier-scroll-skeleton" aria-hidden="true">${Array.from({length:20},()=>'<div class="rk-cashier-skeleton-card"><span class="rk-skeleton rk-cashier-skeleton-photo"></span><div class="rk-cashier-skeleton-content"><span class="rk-skeleton rk-cashier-skeleton-title"></span><span class="rk-skeleton rk-cashier-skeleton-subtitle"></span><div class="rk-cashier-skeleton-values"><span class="rk-skeleton"></span><span class="rk-skeleton"></span><span class="rk-skeleton"></span></div><span class="rk-skeleton rk-cashier-skeleton-price"></span></div></div>').join('')}</div>`;
  const loadNext=()=>{
   if(state.busy||state.shown>=state.cards.length)return;
   state.busy=true;
