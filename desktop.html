@@ -2936,6 +2936,11 @@ background:#eff6ff;
 color:#2563eb;
 border-color:#bfdbfe;
 }
+#history-io-backup{
+background:#f0fdf4;
+color:#15803d;
+border-color:#bbf7d0;
+}
 #history-filter-popup{
 position:fixed;
 left:50%;
@@ -8402,7 +8407,7 @@ if(window.matchMedia('(max-width:767px)').matches)home();
 
 <div aria-label="Filter, Import dan Backup History" id="history-io-floating">
 <button aria-label="Buka Filter History" id="history-filter-button" title="Filter History" type="button"><i class="fa-solid fa-filter"></i></button>
-<button aria-label="Import History dari BackupHistory atau InputData JSON" id="history-io-import" title="Import History dari BackupHistory atau InputData JSON" type="button"><i class="fa-solid fa-file-import"></i></button>
+<button aria-label="Backup semua History ke ZIP" id="history-io-backup" title="Backup semua History ke ZIP" type="button"><i class="fa-solid fa-file-zipper"></i></button> <button aria-label="Import History dari BackupHistory atau InputData JSON" id="history-io-import" title="Import History dari BackupHistory atau InputData JSON" type="button"><i class="fa-solid fa-file-import"></i></button>
 <input accept=".json,application/json" hidden id="history-io-import-file" type="file">
 </div>
 <div aria-hidden="true" id="history-filter-popup">
@@ -8757,12 +8762,12 @@ getDocs(collection(db,...catalogRoot,'StokBarcode'))
 const serverByKey=new Map(),serverBarcodeByCode=new Map();
 const ensureServer=(data,id='',kind='')=>{
 const key=rekapinyuCatalogDocumentKey(data,id);if(!key)return null;
-let row=serverByKey.get(key);if(!row){row={barcodeStocks:[],hasManual:false,hasEcer:false};serverByKey.set(key,row);}
-if(kind==='manual'){row.hasManual=true;row.manualStock=Math.max(0,Math.floor(Number(data?.Stok)||0));}
-if(kind==='ecer'){row.hasEcer=true;row.ecerStock=Math.max(0,Math.floor(Number(data?.Stok)||0));}
+let row=serverByKey.get(key);if(!row){row={barcodeStocks:[],hasManual:false,hasEcer:false,hasManualStockField:false,hasEcerStockField:false};serverByKey.set(key,row);}
+if(kind==='manual'){row.hasManual=true;row.hasManualStockField=Object.prototype.hasOwnProperty.call(data||{},'Stok');row.manualStock=Math.max(0,Math.floor(Number(data?.Stok)||0));}
+if(kind==='ecer'){row.hasEcer=true;row.hasEcerStockField=Object.prototype.hasOwnProperty.call(data||{},'Stok');row.ecerStock=Math.max(0,Math.floor(Number(data?.Stok)||0));}
 if(kind==='barcode'){
 const code=String(data?.Barcode||id||'').trim();
-if(code){const entry={code,stock:Math.max(0,Math.floor(Number(data?.Stok)||0)),key,productId:String(data?.ProductId||data?.productId||''),name:String(data?.NamaProduk||data?.name||''),data};row.barcodeStocks.push(entry);serverBarcodeByCode.set(code,entry);}
+if(code){const entry={code,stock:Math.max(0,Math.floor(Number(data?.Stok)||0)),hasStockField:Object.prototype.hasOwnProperty.call(data||{},'Stok'),key,productId:String(data?.ProductId||data?.productId||''),name:String(data?.NamaProduk||data?.name||''),data};row.barcodeStocks.push(entry);serverBarcodeByCode.set(code,entry);}
 }
 return row;
 };
@@ -8771,7 +8776,8 @@ ecerSnapshot.docs.forEach(item=>ensureServer(item.data()||{},item.id,'ecer'));
 barcodeSnapshot.docs.forEach(item=>ensureServer(item.data()||{},item.id,'barcode'));
 const realtimeByKey=new Map((Array.isArray(window.__rekapinyuProdukKasirFirestoreData)?window.__rekapinyuProdukKasirFirestoreData:[]).map(item=>[rekapinyuCatalogProductKey(item),item]));
 const writes=[],removedBarcodeRefs=[],expectedManual=[],expectedEcer=[],expectedBarcode=[];
-const stockDecision=(label,incoming,livePresent,liveValue,serverPresent,serverValue,serverProductPresent,name)=>{
+const stockDecision=(label,incoming,livePresent,liveValue,serverPresent,serverHasStockField,serverValue,serverProductPresent,name)=>{
+if(!serverPresent||!serverHasStockField)return true;
 if(!livePresent)return !serverProductPresent;
 const previous=Math.max(0,Math.floor(Number(liveValue)||0)),next=Math.max(0,Math.floor(Number(incoming)||0));
 if(next===previous)return false;
@@ -8812,8 +8818,8 @@ if(fields[source]){payload[fields[source][0]]=nominalHpp;payload[fields[source][
 return payload;
 };
 const manualRef=doc(db,...catalogRoot,'StokManual',key),ecerRef=doc(db,...catalogRoot,'StokEcer',key);
-const manualWrite=stockDecision('Manual',manualStock,!!live,live?.manualStock,!!server?.hasManual,server?.manualStock,!!server,name);
-const ecerWrite=stockDecision('Ecer',ecerStock,!!live,live?.ecerStock,!!server?.hasEcer,server?.ecerStock,!!server,name);
+const manualWrite=stockDecision('Manual',manualStock,!!live,live?.manualStock,!!server?.hasManual,!!server?.hasManualStockField,server?.manualStock,!!server,name);
+const ecerWrite=stockDecision('Ecer',ecerStock,!!live,live?.ecerStock,!!server?.hasEcer,!!server?.hasEcerStockField,server?.ecerStock,!!server,name);
 const manualPayload=sourceMeta('manual'),ecerPayload=sourceMeta('ecer');
 if(manualWrite){manualPayload.Stok=manualStock;expectedManual.push({id:key,stock:manualStock,name});}
 if(ecerWrite){ecerPayload.Stok=ecerStock;expectedEcer.push({id:key,stock:ecerStock,name});}
@@ -8828,14 +8834,16 @@ const payload=sourceMeta('barcode');payload.Barcode=code;
 let writeStock=false,skipDocument=false;
 if(serverCode&&!rekapinyuCatalogStockDocBelongsToProduct(serverCode.data,code,product.ProductId||product.productId||product.id,key,name))throw new Error(rekapinyuCatalogBarcodeConflictMessage(code,serverCode.data,name));
 if(liveHas){
-if(row.stock!==liveStock){
+if(serverCode&&!serverCode.hasStockField)writeStock=true;
+else if(row.stock!==liveStock){
 if(serverCode&&serverCode.stock===liveStock)writeStock=true;
 else if(!serverCode&&liveStock===0)writeStock=true;
 else if(serverCode&&serverCode.stock===row.stock)writeStock=false;
 else throw new Error(`Stok barcode ${code} berubah dari perangkat lain. Muat ulang sebelum mengubah stok.`);
 }else if(!serverCode)skipDocument=true;
 }else if(serverCode){
-skipDocument=true; // Barcode ini sudah tercatat untuk produk yang sama.
+if(!serverCode.hasStockField)writeStock=true;
+else skipDocument=true; // Barcode ini sudah tercatat untuk produk yang sama.
 }else{
 writeStock=true; // Barcode baru pada produk yang sudah tampil.
 }
@@ -8958,16 +8966,15 @@ const byPath=new Map(refRows.map((ref,index)=>[ref.path,snapshots[index]]));
 const applyProductStock=(ref,payload,desired,previous,hasPrevious,label)=>{
 const snap=byPath.get(ref.path);
 if(snap?.exists()){
-if(!rekapinyuCatalogStockDocBelongsToProduct(snap.data()||{},snap.id,stableProductId,key,name))throw new Error(`Data stok ${label} untuk ${name} sudah digunakan produk lain.`);
-// Edit stok yang benar-benar diubah pengguna adalah nilai target.
-// Bila stok tidak diubah (misalnya hanya edit harga), jangan menimpa
-// pengurangan stok terbaru yang mungkin masuk dari transaksi perangkat lain.
-if(hasPrevious&&desired!==previous)payload.Stok=desired;
-// Tanpa baseline lama, pertahankan stok cloud yang sudah ada.
+const existingData=snap.data()||{};
+if(!rekapinyuCatalogStockDocBelongsToProduct(existingData,snap.id,stableProductId,key,name))throw new Error(`Data stok ${label} untuk ${name} sudah digunakan produk lain.`);
+// Isi field Stok yang belum pernah dibuat. Jika sudah ada, pertahankan
+// hasil transaksi perangkat lain saat pengguna hanya mengedit metadata.
+if(!Object.prototype.hasOwnProperty.call(existingData,'Stok')||(hasPrevious&&desired!==previous))payload.Stok=desired;
 }else{
-// Dokumen belum ada: buat nilai baru hanya untuk produk baru atau
-// ketika pengguna memang mengubah nominal stok pada form edit.
-if(!hasPrevious||desired!==previous)payload.Stok=desired;
+// Dokumen baru wajib langsung memiliki nilai Stok, termasuk saat
+// identitas produk berubah tetapi angka stok tidak berubah.
+payload.Stok=desired;
 }
 transaction.set(ref,payload,{merge:true});
 };
@@ -8986,9 +8993,9 @@ if(!hasPrevious||desired!==previous)payload.Stok=desired;
 }else{
 const existingData=snap.data()||{};
 if(!rekapinyuCatalogStockDocBelongsToProduct(existingData,snap.id,stableProductId,key,name))throw new Error(rekapinyuCatalogBarcodeConflictMessage(code,existingData,name));
-// Hanya tulis stok barcode jika pengguna mengubah jumlahnya. Jika tidak,
-// pertahankan nilai Firestore terkini (termasuk hasil transaksi terbaru).
-if(hasPrevious&&desired!==previous)payload.Stok=desired;
+// Lengkapi field Stok bila belum ada. Jika sudah ada, hanya simpan
+// nominal baru ketika pengguna memang mengubah jumlah barcode.
+if(!Object.prototype.hasOwnProperty.call(existingData,'Stok')||(hasPrevious&&desired!==previous))payload.Stok=desired;
 }
 // Jangan membangkitkan kembali barcode yang sudah dihapus transaksi saat stoknya nol.
 if(snap?.exists()||!hasPrevious||desired!==previous)transaction.set(ref,payload,{merge:true});
@@ -10582,8 +10589,254 @@ showModal('Import Dinonaktifkan', 'Pembacaan file JSON lokal sudah dinonaktifkan
 return false;
 }
 
+const HISTORY_BACKUP_MONTHS = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+
+function historyBackupPick(row, keys) {
+for (const key of keys) {
+if (row && row[key] !== undefined && row[key] !== null && row[key] !== '') return row[key];
+}
+return '';
+}
+
+function historyBackupDateParts(row) {
+let dateObject = null;
+const rawDate = historyBackupPick(row, ['date','Tanggal','tanggal','tanggalRekap','tgl','createdAt','CreatedAt','timestamp','Timestamp','tanggalWaktu','TanggalWaktu']);
+try {
+if (rawDate instanceof Date) dateObject = rawDate;
+else if (rawDate && typeof rawDate.toDate === 'function') dateObject = rawDate.toDate();
+else if (rawDate && typeof rawDate === 'object' && Number.isFinite(Number(rawDate.seconds))) dateObject = new Date(Number(rawDate.seconds) * 1000);
+else if (typeof rawDate === 'number' && rawDate > 1000000000) dateObject = new Date(rawDate < 100000000000 ? rawDate * 1000 : rawDate);
+else if (typeof rawDate === 'string') {
+const value = rawDate.trim();
+let match = value.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+if (match) dateObject = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+else {
+match = value.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+if (match) dateObject = new Date(Number(match[3]), Number(match[2]) - 1, Number(match[1]));
+else if (/\d{4}[-/年]\d{1,2}/.test(value)) { const parsed = new Date(value); if (!Number.isNaN(parsed.getTime())) dateObject = parsed; }
+}
+}
+} catch (_) { dateObject = null; }
+
+let day = Number(historyBackupPick(row, ['day','Hari','hari','Rekap_hari','dayOfMonth','tanggalHari','tglAngka']));
+const storedMonthIndex = historyBackupPick(row, ['monthIndex','MonthIndex','bulanIndex','bulanKe']);
+let monthIndex = storedMonthIndex === '' ? -1 : Number(storedMonthIndex);
+if (typeof rawDate === 'number' && (!day || day < 1 || day > 31) && rawDate >= 1 && rawDate <= 31) day = rawDate;
+if (typeof rawDate === 'string' && /^\d{1,2}$/.test(rawDate.trim()) && (!day || day < 1 || day > 31)) day = Number(rawDate.trim());
+let monthValue = historyBackupPick(row, ['month','Bulan','bulan','namaBulan']);
+let year = Number(historyBackupPick(row, ['year','Tahun','tahun','tahunRekap']));
+if (dateObject instanceof Date && !Number.isNaN(dateObject.getTime())) {
+if (!day || day < 1 || day > 31) day = dateObject.getDate();
+if (!year || year < 1) year = dateObject.getFullYear();
+if (!Number.isInteger(monthIndex) || monthIndex < 0 || monthIndex > 11) monthIndex = dateObject.getMonth();
+}
+if ((typeof monthValue === 'string' && monthValue.trim()) || typeof monthValue === 'number') {
+const normalized = String(monthValue).trim().toLocaleLowerCase('id-ID');
+let found = HISTORY_BACKUP_MONTHS.findIndex(name => name.toLocaleLowerCase('id-ID') === normalized);
+if (found < 0) {
+const englishMonths = ['january','february','march','april','may','june','july','august','september','october','november','december'];
+found = englishMonths.indexOf(normalized);
+}
+if (found >= 0) monthIndex = found;
+else if (/^\d{1,2}$/.test(normalized) && Number(normalized) >= 1 && Number(normalized) <= 12) monthIndex = Number(normalized) - 1;
+}
+if ((!Number.isInteger(monthIndex) || monthIndex < 0 || monthIndex > 11) && dateObject instanceof Date && !Number.isNaN(dateObject.getTime())) monthIndex = dateObject.getMonth();
+const valid = Number.isInteger(day) && day >= 1 && day <= 31 && Number.isInteger(monthIndex) && monthIndex >= 0 && monthIndex <= 11 && Number.isInteger(year) && year >= 1;
+return valid ? {year, monthIndex, day, monthName:HISTORY_BACKUP_MONTHS[monthIndex], valid:true} : {year:0, monthIndex:99, day:0, monthName:'Tanpa_Tanggal', valid:false};
+}
+
+function historyBackupCrc32(bytes) {
+let crc = 0xffffffff;
+for (const byte of bytes) {
+crc ^= byte;
+for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+}
+return (crc ^ 0xffffffff) >>> 0;
+}
+
+function buildHistoryBackupZip(entries, date = new Date()) {
+const encoder = new TextEncoder();
+const localParts = [];
+const centralParts = [];
+let offset = 0;
+if (entries.length > 65535) throw new Error('Jumlah file History terlalu banyak untuk satu arsip ZIP standar.');
+const zipYear = Math.min(2107, Math.max(1980, date.getFullYear()));
+const dosTime = (date.getHours() << 11) | (date.getMinutes() << 5) | Math.floor(date.getSeconds() / 2);
+const dosDate = ((zipYear - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate();
+for (const entry of entries) {
+const name = String(entry.name || '').replace(/\\/g, '/');
+const nameBytes = encoder.encode(name);
+const dataBytes = entry.bytes instanceof Uint8Array ? entry.bytes : new Uint8Array(entry.bytes || 0);
+if (!name || nameBytes.length > 65535 || dataBytes.length > 0xffffffff || offset > 0xffffffff) throw new Error('Ukuran atau nama file History terlalu besar untuk format ZIP standar.');
+const crc = historyBackupCrc32(dataBytes);
+const local = new Uint8Array(30 + nameBytes.length + dataBytes.length);
+const localView = new DataView(local.buffer);
+localView.setUint32(0, 0x04034b50, true);
+localView.setUint16(4, 20, true);
+localView.setUint16(6, 0x0800, true);
+localView.setUint16(8, 0, true);
+localView.setUint16(10, dosTime, true);
+localView.setUint16(12, dosDate, true);
+localView.setUint32(14, crc, true);
+localView.setUint32(18, dataBytes.length, true);
+localView.setUint32(22, dataBytes.length, true);
+localView.setUint16(26, nameBytes.length, true);
+localView.setUint16(28, 0, true);
+local.set(nameBytes, 30);
+local.set(dataBytes, 30 + nameBytes.length);
+localParts.push(local);
+
+const central = new Uint8Array(46 + nameBytes.length);
+const centralView = new DataView(central.buffer);
+centralView.setUint32(0, 0x02014b50, true);
+centralView.setUint16(4, 20, true);
+centralView.setUint16(6, 20, true);
+centralView.setUint16(8, 0x0800, true);
+centralView.setUint16(10, 0, true);
+centralView.setUint16(12, dosTime, true);
+centralView.setUint16(14, dosDate, true);
+centralView.setUint32(16, crc, true);
+centralView.setUint32(20, dataBytes.length, true);
+centralView.setUint32(24, dataBytes.length, true);
+centralView.setUint16(28, nameBytes.length, true);
+centralView.setUint16(30, 0, true);
+centralView.setUint16(32, 0, true);
+centralView.setUint16(34, 0, true);
+centralView.setUint16(36, 0, true);
+centralView.setUint32(38, 0, true);
+centralView.setUint32(42, offset, true);
+central.set(nameBytes, 46);
+centralParts.push(central);
+offset += local.length;
+}
+const centralSize = centralParts.reduce((total, part) => total + part.length, 0);
+const end = new Uint8Array(22);
+const endView = new DataView(end.buffer);
+endView.setUint32(0, 0x06054b50, true);
+endView.setUint16(4, 0, true);
+endView.setUint16(6, 0, true);
+endView.setUint16(8, entries.length, true);
+endView.setUint16(10, entries.length, true);
+endView.setUint32(12, centralSize, true);
+endView.setUint32(16, offset, true);
+endView.setUint16(20, 0, true);
+return new Blob([...localParts, ...centralParts, end], {type:'application/zip'});
+}
+
+async function backupAllHistoryToZip(button) {
+if (button?.dataset.backupRunning === '1') return;
+if (button) {
+button.dataset.backupRunning = '1';
+button.disabled = true;
+button.dataset.originalHtml = button.innerHTML;
+button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+button.setAttribute('aria-busy', 'true');
+}
+try {
+if (typeof window.__rekapinyuLoadLocalRekap === 'function') await window.__rekapinyuLoadLocalRekap();
+if (window.__rekapinyuFirestoreRekapLoaded !== true) throw new Error('History belum selesai dimuat dari Firestore. Periksa koneksi internet lalu coba kembali.');
+const firestoreRekap = window.__rekapinyuFirestoreRekap || {};
+const rawRows = Array.isArray(firestoreRekap.InputData)
+? firestoreRekap.InputData
+: (firestoreRekap.InputData && typeof firestoreRekap.InputData === 'object' ? Object.values(firestoreRekap.InputData) : []);
+const records = rawRows
+.filter(row => row && typeof row === 'object' && !Array.isArray(row))
+.map((row, index) => ({row:{...row}, index, date:historyBackupDateParts(row)}));
+records.sort((a, b) => {
+const ad = a.date, bd = b.date;
+if (ad.valid !== bd.valid) return ad.valid ? -1 : 1;
+return (ad.year - bd.year) || (ad.monthIndex - bd.monthIndex) || (ad.day - bd.day) || (a.index - b.index);
+});
+
+const groups = new Map();
+const undated = [];
+for (const record of records) {
+if (!record.date.valid) { undated.push(record.row); continue; }
+const key = `${record.date.year}-${String(record.date.monthIndex + 1).padStart(2,'0')}-${String(record.date.day).padStart(2,'0')}`;
+if (!groups.has(key)) groups.set(key, {date:record.date, items:[]});
+groups.get(key).items.push(record.row);
+}
+const encoder = new TextEncoder();
+const exportedAt = new Date();
+const entries = [];
+const sortedGroups = [...groups.entries()].sort((a,b) => a[0].localeCompare(b[0]));
+for (const [, group] of sortedGroups) {
+const d = group.date;
+const yearText = String(d.year);
+const monthFolder = `${String(d.monthIndex + 1).padStart(2,'0')}_${d.monthName}`;
+const dayFolder = String(d.day).padStart(2,'0');
+const internalName = `History/${yearText}/${monthFolder}/${dayFolder}/History_${d.monthName}_${dayFolder}_${yearText}.json`;
+const payload = {
+format:'Rekapinyu History Backup',
+version:1,
+Tanggal:`${dayFolder} ${d.monthName} ${yearText}`,
+jumlahData:group.items.length,
+data:group.items
+};
+entries.push({name:internalName, bytes:encoder.encode(JSON.stringify(payload, null, 2))});
+}
+if (undated.length) {
+entries.push({name:'History/Tanpa_Tanggal/History_Tanpa_Tanggal.json', bytes:encoder.encode(JSON.stringify({format:'Rekapinyu History Backup',version:1,jumlahData:undated.length,data:undated}, null, 2))});
+}
+const index = {
+format:'Rekapinyu History Backup',
+version:1,
+exportedAt:exportedAt.toISOString(),
+source:'Firestore Rekap/{UID}.InputData',
+sortOrder:'Tahun / Bulan / Tanggal',
+totalHistory:records.length,
+totalTanggal:groups.size,
+tanpaTanggal:undated.length,
+daftarTanggal:sortedGroups.map(([, group]) => ({tanggal:`${String(group.date.day).padStart(2,'0')} ${group.date.monthName} ${group.date.year}`,jumlahData:group.items.length}))
+};
+entries.unshift({name:'History/INDEX_History.json', bytes:encoder.encode(JSON.stringify(index, null, 2))});
+if (!entries.length) entries.push({name:'History/INDEX_History.json', bytes:encoder.encode(JSON.stringify(index, null, 2))});
+
+const root = typeof window.__rekapinyuGetDataRootDirectory === 'function' ? await window.__rekapinyuGetDataRootDirectory() : null;
+if (!root) throw new Error('Folder penyimpanan belum dipilih atau izinnya belum aktif. Buka menu Produk Kasir dan pilih kembali folder target.');
+const pad = value => String(value).padStart(2, '0');
+const stamp = `${HISTORY_BACKUP_MONTHS[exportedAt.getMonth()]}_${pad(exportedAt.getDate())}_${exportedAt.getFullYear()}_${pad(exportedAt.getHours())}${pad(exportedAt.getMinutes())}${pad(exportedAt.getSeconds())}`;
+let fileName = `Backup_History_${stamp}.zip`;
+let suffix = 1;
+while (true) {
+try { await root.getFileHandle(fileName); fileName = `Backup_History_${stamp}_${suffix++}.zip`; }
+catch (_) { break; }
+}
+const zipBlob = buildHistoryBackupZip(entries, exportedAt);
+const fileHandle = await root.getFileHandle(fileName, {create:true});
+const writer = await fileHandle.createWritable();
+try { await writer.write(zipBlob); await writer.close(); }
+catch (writeError) { try { await writer.abort(); } catch (_) {} throw writeError; }
+if (typeof showModal === 'function') {
+showModal('Backup History Berhasil', `Semua ${records.length.toLocaleString('id-ID')} data History berhasil dibackup ke file ZIP: ${fileName}. Isi ZIP sudah diurutkan berdasarkan tahun, bulan, dan tanggal.` , 'fa-solid fa-circle-check text-emerald-600');
+}
+} catch (error) {
+console.warn('Rekapinyu: backup History ke ZIP gagal.', error);
+if (typeof showModal === 'function') showModal('Backup History Gagal', error?.message || 'Gagal membuat backup History ke ZIP.', 'fa-solid fa-circle-xmark text-rose-600');
+}
+finally {
+if (button) {
+button.disabled = false;
+button.innerHTML = button.dataset.originalHtml || '<i class="fa-solid fa-file-zipper"></i>';
+button.removeAttribute('aria-busy');
+delete button.dataset.backupRunning;
+delete button.dataset.originalHtml;
+}
+}
+}
+
 function bindHistoryIo() {
 bindHistoryFilter();
+
+const backupButton = document.getElementById('history-io-backup');
+if (backupButton && !backupButton.dataset.historyBackupBound) {
+backupButton.dataset.historyBackupBound = '1';
+backupButton.addEventListener('click', async event => {
+event.preventDefault();
+event.stopPropagation();
+await backupAllHistoryToZip(backupButton);
+});
+}
 
 const importButton = document.getElementById('history-io-import');
 if (importButton && !importButton.dataset.finalHistoryImport) {
@@ -11378,18 +11631,18 @@ function normalizeProduct(p){
     const normalize=value=>String(value||'').normalize('NFKC').trim().replace(/\s+/g,' ').toLocaleLowerCase('id');
     const readSource=async(collectionName,source)=>{
       const ref=collection(db,...root,collectionName);
-      let docs=[];
+      let docs=[];let readSucceeded=false,readFailed=false;
       if(productKey){
-        try{const snap=await getDocs(query(ref,where('ProdukKey','==',productKey)));docs=snap.docs||[];}catch(error){console.warn('Pembacaan ProdukKey edit '+source+' gagal:',error);}
+        try{const snap=await getDocs(query(ref,where('ProdukKey','==',productKey)));docs=snap.docs||[];readSucceeded=true;}catch(error){readFailed=true;console.warn('Pembacaan ProdukKey edit '+source+' gagal:',error);}
       }
       if(!docs.length&&productId){
         try{
           const snap=await getDocs(query(ref,where('ProductId','==',productId)));
-          docs=snap.docs||[];
-        }catch(error){console.warn('Pembacaan ProductId edit '+source+' gagal:',error);}
+          docs=snap.docs||[];readSucceeded=true;
+        }catch(error){readFailed=true;console.warn('Pembacaan ProductId edit '+source+' gagal:',error);}
       }
       if(!docs.length&&productKey){
-        try{const snap=await getDoc(doc(db,...root,collectionName,productKey));if(snap.exists())docs=[snap];}catch(error){console.warn('Pembacaan dokumen edit '+source+' gagal:',error);}
+        try{const snap=await getDoc(doc(db,...root,collectionName,productKey));if(snap.exists())docs=[snap];readSucceeded=true;}catch(error){readFailed=true;console.warn('Pembacaan dokumen edit '+source+' gagal:',error);}
       }
       if(!docs.length){
         const expectedName=normalize(product.name);
@@ -11406,35 +11659,34 @@ function normalizeProduct(p){
               if(productKey&&dataKey)return dataKey===productKey;
               return normalize(data.NamaProduk||data.name)===expectedName&&(!expectedUnit||!dataUnit||dataUnit===expectedUnit);
             });
-          }catch(error){console.warn('Pencarian nama produk saat edit '+source+' gagal:',error);}
+          }catch(error){readFailed=true;console.warn('Pencarian nama produk saat edit '+source+' gagal:',error);}
         }
       }
-      return docs;
+      return {docs,readSucceeded:readSucceeded&&!readFailed};
     };
     try{
-      const [manualDocs,ecerDocs,barcodeDocs]=await Promise.all([
+      const [manualResult,ecerResult,barcodeResult]=await Promise.all([
         readSource('StokManual','Manual'),
         readSource('StokEcer','Ecer'),
         readSource('StokBarcode','Barcode')
       ]);
+      const manualDocs=manualResult.docs,ecerDocs=ecerResult.docs,barcodeDocs=barcodeResult.docs;
       const first=docs=>docs.find(item=>{
         const data=item.data()||{};
         return !productKey||!data.ProdukKey||String(data.ProdukKey)===productKey;
       })||docs[0]||null;
       const manualDoc=first(manualDocs),ecerDoc=first(ecerDocs);
-      if(manualDoc){
-        const data=manualDoc.data()||{};
-        const stock=Math.max(0,Math.floor(Number(data.Stok??0)||0));
+      if(manualResult.readSucceeded){
+        const stock=manualDoc?Math.max(0,Math.floor(Number((manualDoc.data()||{}).Stok??0)||0)):0;
         product.manualStock=product.stockManual=product.stokManual=product.StokManual=stock;
-        product.manualDocId=manualDoc.id;
+        if(manualDoc)product.manualDocId=manualDoc.id;else delete product.manualDocId;
       }
-      if(ecerDoc){
-        const data=ecerDoc.data()||{};
-        const stock=Math.max(0,Math.floor(Number(data.Stok??0)||0));
+      if(ecerResult.readSucceeded){
+        const stock=ecerDoc?Math.max(0,Math.floor(Number((ecerDoc.data()||{}).Stok??0)||0)):0;
         product.ecerStock=product.stockEcer=product.stokEcer=product.pcsStock=stock;
-        product.ecerDocId=ecerDoc.id;
+        if(ecerDoc)product.ecerDocId=ecerDoc.id;else delete product.ecerDocId;
       }
-      if(barcodeDocs.length){
+      if(barcodeResult.readSucceeded){
         product.barcodeStocks=barcodeDocs.map(item=>{
           const data=item.data()||{};
           return {code:String(data.Barcode||item.id||'').trim(),stock:Math.max(0,Math.floor(Number(data.Stok??0)||0))};
