@@ -8820,7 +8820,7 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
       read('history',q=>q.eq('record_type','history')),
       read('pengeluaran',q=>q.neq('legacy_id','__root__')),
       read('kasbon',q=>q.neq('legacy_id','__root__')),
-      read('pengeluaran_bulanan',q=>q.neq('legacy_id','__root__')),
+      read('laporan_bulanan',q=>q.neq('legacy_id','__root__')),
       read('backup_otomatis',q=>q.neq('legacy_id','__root__')),
       supabase.from('kasir').select('data').eq('uid',owner).maybeSingle()
     ]);
@@ -8833,7 +8833,7 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
       History:historyRows.map(row=>reviveFirestoreValues(clone(row.data||{}))),
       Pengeluaran:expenseRows.map(row=>reviveFirestoreValues(clone(row.data||{}))),
       Kasbon:loanRows.map(row=>reviveFirestoreValues(clone(row.data||{}))),
-      PengeluaranBulanan:monthlyRows.map(row=>reviveFirestoreValues(clone(row.data||{}))),
+      LaporanBulanan:monthlyRows.map(row=>reviveFirestoreValues(clone(row.data||{}))),
       BackupOtomatis:backupRows.map(row=>reviveFirestoreValues(clone(row.data||{})))
     };
     const hasData=Object.values(result).some(value=>Array.isArray(value)?value.length>0:String(value||'').length>0);
@@ -8988,7 +8988,7 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
     }catch(e){if(!stopped)error?.(e);}};
     refresh();
     try{
-      const tables=ri.kind==='rekap'?['input_data','history','pengeluaran','kasbon','pengeluaran_bulanan','backup_otomatis','kasir']:[ri.table];
+      const tables=ri.kind==='rekap'?['input_data','history','pengeluaran','kasbon','laporan_bulanan','backup_otomatis','kasir']:[ri.table];
       for(const table of tables){
         const channel=supabase.channel('rekapinyu-'+table+'-'+Math.random().toString(36).slice(2));
         const cfg={event:'*',schema:'public',table};if(ri.uid)cfg.filter='uid=eq.'+ri.uid;
@@ -9006,7 +9006,7 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
     if(markerError)throw new Error('Status migrasi Supabase tidak dapat dibaca: '+markerError.message);
     // Versi 3 memeriksa ulang semua sumber dan melengkapi field yang belum ada.
     // Data terbaru yang sudah ada di Supabase dipertahankan.
-    if(marker&&Number(marker.version||0)>=4)return {skipped:true,uid:owner,version:4};
+    if(marker&&Number(marker.version||0)>=5)return {skipped:true,uid:owner,version:5};
 
     let count=0;const pending=[],queued=new Set(),failedSources=[];
     const one=async q=>{const {data,error}=await q.maybeSingle();if(error)throw error;return data||null;};
@@ -9172,9 +9172,9 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
     if(failedSources.length){
       return {skipped:false,incomplete:true,uid:owner,documentsCopied:count,failedSources};
     }
-    const {error:saveMarkerError}=await supabase.from('rekapinyu_migration_state').upsert({uid:owner,imported_at:new Date().toISOString(),record_count:count,version:4},{onConflict:'uid'});
+    const {error:saveMarkerError}=await supabase.from('rekapinyu_migration_state').upsert({uid:owner,imported_at:new Date().toISOString(),record_count:count,version:5},{onConflict:'uid'});
     if(saveMarkerError)throw new Error('Data sudah disalin, tetapi status pemulihan migrasi belum tersimpan: '+saveMarkerError.message);
-    return {skipped:false,incomplete:false,uid:owner,documentsCopied:count,version:4};
+    return {skipped:false,incomplete:false,uid:owner,documentsCopied:count,version:5};
   }
 
   function nativeQueryConstraint(c){if(c.__constraint==='where')return native.where(c.field,c.op,c.value);if(c.__constraint==='orderBy')return native.orderBy(c.field,c.direction);if(c.__constraint==='limit')return native.limit(c.value);if(c.__constraint==='startAfter')return native.startAfter(c.value);return c;}
@@ -10225,7 +10225,8 @@ NamaToko:String(source.NamaToko??currentSessionUser?.shopName??"").trim(),
 NomorHp:phoneOf(source.NomorHp??currentSessionUser?.phone??""),
 InputData:Array.isArray(source.InputData)?source.InputData:[],
 Pengeluaran:Array.isArray(source.Pengeluaran)?source.Pengeluaran:[],
-Kasbon:Array.isArray(source.Kasbon)?source.Kasbon:[]
+Kasbon:Array.isArray(source.Kasbon)?source.Kasbon:[],
+LaporanBulanan:Array.isArray(source.LaporanBulanan)?source.LaporanBulanan:undefined
 };
 }
 function exactKasirDoc(payload={}){
@@ -10327,7 +10328,10 @@ for(const item of cloudBase)if(item&&typeof item==='object'&&!Array.isArray(item
 for(const item of (Array.isArray(incoming.InputData)?incoming.InputData:[]))if(item&&typeof item==='object'&&!Array.isArray(item))mergedMap.set(inputKey(item),item);
 for(const item of localItems)if(item&&typeof item==='object'&&!Array.isArray(item))mergedMap.set(inputKey(item),item);
 const mergedInput=[...mergedMap.values()];
-const docData=exactRekapDoc({...incoming,InputData:mergedInput});
+const monthlyRows=typeof window.__rekapinyuBuildLaporanBulanan==='function'
+  ?window.__rekapinyuBuildLaporanBulanan(mergedInput).map((row,index)=>({...row,id:String(row?.id||`${Number(row?.year)||0}-${String((Number(row?.monthIndex)||0)+1).padStart(2,'0')}`)}))
+  :(Array.isArray(incoming.LaporanBulanan)?incoming.LaporanBulanan:[]);
+const docData=exactRekapDoc({...incoming,InputData:mergedInput,LaporanBulanan:monthlyRows});
 window.__rekapinyuLocalRekapData=docData;
 return enqueue(()=>setDoc(r,docData));
 }
