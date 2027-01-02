@@ -1770,6 +1770,11 @@ body.mobile-sales-menu .mobile-toolbar{display:none!important}
 .mobile-sales-photo img{width:100%;height:100%;object-fit:contain}.mobile-sales-info{flex:1;min-width:0}.mobile-sales-info strong{display:block;font-size:12px;color:#273449;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mobile-sales-info small{display:block;font-size:10px;color:#8792a4;margin-top:3px}.mobile-sales-value{font-size:11px;font-weight:800;color:#315bb5;white-space:nowrap}
 .mobile-sales-note{font-size:10px;color:#98a2b3;text-align:center;margin:14px 0}
 </style>
+<style id="mobile-delete-menu-card-style">
+#products .rekapinyu-grid-card{position:relative}
+#products .mobile-delete-stock-menu{box-sizing:border-box}
+#products .mobile-delete-stock-menu button:active{transform:scale(.98)}
+</style>
 <style id="mobile-product-data-tools-style">
 .mobile-product-data-tools{display:none;position:fixed;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 88px);z-index:1800;flex-direction:column;gap:10px;}
 body.mobile-product-menu .mobile-product-data-tools{display:flex;}
@@ -3707,7 +3712,7 @@ function renderProducts(){
    const photoProduct=variants.find(productHasPhoto)||variants[0];
    const options=kasirUnitSelectOptions(group.unitEntries);
    const profit=Number(group.price||0)-Number(group.cost||0);
-   const managementActions=`<div class="product-admin-actions"><button type="button" class="product-edit-btn" data-edit-product="${escapeHtml(group.id)}">Edit</button><button type="button" class="product-delete-btn">Hapus</button></div>`;
+   const managementActions=`<div class="product-admin-actions"><button type="button" class="product-edit-btn" data-edit-product="${escapeHtml(group.id)}">Edit</button><button type="button" class="product-delete-btn" data-delete-product="${escapeHtml(group.id)}">Hapus</button></div>`;
    return `<article class="product rekapinyu-grid-card" data-product-card="${escapeHtml(group.id)}" data-product-search="${escapeHtml(String(group.name||'').toLocaleLowerCase('id-ID'))}">${productHasPhoto(photoProduct)?'<div class="produk-kasir-photo-loading" aria-hidden="true"><span class="produk-kasir-photo-loading-main"></span><span class="produk-kasir-photo-loading-line"></span><span class="produk-kasir-photo-loading-line mid"></span><span class="produk-kasir-photo-loading-block"></span><span class="produk-kasir-photo-loading-block"></span></div>':''}
     <div class="rekapinyu-card-top"><div class="productpic">${productPhotoMarkup(photoProduct,group.name)}</div><div class="rekapinyu-card-title"><div class="productname" title="${escapeHtml(group.name)}">${escapeHtml(group.name)}</div><small>${escapeHtml(group.category||'')}</small></div></div>
     <label class="rekapinyu-unit-select"><span>SATUAN</span><select aria-label="Pilih satuan produk" data-product-unit="${escapeHtml(group.id)}">${options}</select></label>
@@ -3749,14 +3754,32 @@ function renderProducts(){
   const rawTarget=event.target;
   const target=rawTarget&&rawTarget.nodeType===1?rawTarget:rawTarget?.parentElement;
   if(!target||typeof target.closest!=='function')return;
-  const button=target.closest('#products .product-admin-actions button[data-edit-product]');
+  const button=target.closest('#products .product-admin-actions button[data-edit-product], #products .product-admin-actions button[data-delete-product]');
   if(!button)return;
   event.preventDefault();
   event.stopPropagation();
   if(typeof event.stopImmediatePropagation==='function')event.stopImmediatePropagation();
   if(button.disabled||button.getAttribute('aria-disabled')==='true')return;
   const editId=button.getAttribute('data-edit-product');
-  if(editId!==null&&editId!=='')openProductEdit(editId);
+  const deleteId=button.getAttribute('data-delete-product');
+  if(editId!==null&&editId!==''){
+   openProductEdit(editId);
+   return;
+  }
+  if(deleteId!==null&&deleteId!==''){
+   document.querySelectorAll('.mobile-delete-stock-menu').forEach(node=>node.remove());
+   const card=button.closest('[data-product-card]');
+   if(!card)return;
+   const menu=document.createElement('div');menu.className='mobile-delete-stock-menu';
+   menu.setAttribute('role','group');menu.setAttribute('aria-label','Pilihan jenis data produk');
+   menu.style.cssText='position:absolute;right:7px;bottom:42px;z-index:40;width:min(190px,calc(100% - 14px));padding:7px;border:1px solid #e2e8f0;border-radius:12px;background:#fff;box-shadow:0 10px 28px #0f172a26;display:grid;gap:5px;';
+   const choices=[['Barcode','barcode','Hapus Barcode','#fff1f2','#be123c'],['Manual','inventory_2','Hapus Manual','#eff6ff','#1d4ed8'],['Ecer','delete_sweep','Hapus Ecer','#fff7ed','#c2410c'],['Semuanya','delete_forever','Hapus Semuanya','#fee2e2','#991b1b']];
+   menu.innerHTML='<div style="font-size:10px;font-weight:800;color:#64748b;padding:3px 5px 5px">PILIH JENIS HAPUS</div>'+choices.map(([value,icon,label,bg,color])=>`<button type="button" data-delete-choice="${value}" style="display:flex;align-items:center;gap:8px;width:100%;min-height:34px;padding:6px 9px;border:0;border-radius:8px;background:${bg};color:${color};font-size:11px;font-weight:800;text-align:left"><span class="material-symbols-rounded" style="font-size:17px">delete</span>${label}</button>`).join('');
+   card.style.position='relative';
+   card.appendChild(menu);
+   const closeMenu=event=>{if(!menu.contains(event.target)&&event.target!==button){menu.remove();document.removeEventListener('pointerdown',closeMenu,true);}};
+   setTimeout(()=>document.addEventListener('pointerdown',closeMenu,true),0);
+  }
  },true);
 })();
 let lastMobileFirestoreCatalogSignature='';
