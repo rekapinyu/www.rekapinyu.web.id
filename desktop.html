@@ -9286,9 +9286,17 @@ await batch.commit();
 }
 window.__rekapinyuReadProdukRow=async function(owner,legacyId){
   const client=window.__rekapinyuSupabaseDataClient;
-  const {data,error}=await client.from('produk').select('*').eq('uid',owner).eq('legacy_id',String(legacyId)).maybeSingle();
-  if(error&&error.code!=='PGRST116')throw new Error('Gagal membaca produk Supabase: '+error.message);
-  return data||null;
+  if(!client?.from)throw new Error('Koneksi Supabase Produk belum tersedia.');
+  const key=String(legacyId??'').trim();
+  if(!key)throw new Error('ID produk tidak tersedia untuk pencarian Supabase.');
+  let result=await client.from('produk').select('*').eq('uid',String(owner)).eq('legacy_id',key).maybeSingle();
+  if(result.error&&result.error.code!=='PGRST116')throw new Error('Gagal membaca produk Supabase berdasarkan legacy_id: '+result.error.message);
+  if(result.data)return result.data;
+  /* Fallback untuk baris lama yang legacy_id-nya kosong/tidak terisi:
+     ID baris Supabase tetap dicoba, tetapi UID akun selalu wajib cocok. */
+  result=await client.from('produk').select('*').eq('uid',String(owner)).eq('id',key).maybeSingle();
+  if(result.error&&result.error.code!=='PGRST116')throw new Error('Gagal membaca produk Supabase berdasarkan id: '+result.error.message);
+  return result.data||null;
 }
 function rekapinyuProdukRowPayload(product,owner,legacyId){
   const name=String(product?.name||product?.NamaProduk||product?.nama_produk||'').trim();
@@ -9466,7 +9474,10 @@ window.__rekapinyuStartProdukKasirRealtime=async function(uid){
     const raw=row?.data&&typeof row.data==='object'&&!Array.isArray(row.data)?row.data:row||{};
     const name=String(raw.NamaProduk||raw.nama_produk||raw.namaProduk||raw.name||row?.nama_produk||'').trim();
     if(!name)return null;
-    const id=String(row?.id||raw.id||raw.ProductId||raw.productId||'');
+    /* ID baris Supabase dan legacy_id adalah dua identitas berbeda.
+       Simpan keduanya secara eksplisit agar CRUD mencari baris yang sama dengan listener. */
+    const legacyId=String(row?.legacy_id||raw.ProductId||raw.productId||raw.id||row?.id||'');
+    const id=String(row?.id||legacyId);
     const unit=String(raw.Satuan||raw.satuan||raw.unit||'Bungkus');
     const codes=Array.isArray(raw.barcodeStocks)?raw.barcodeStocks:
       Array.isArray(raw.barcodes)?raw.barcodes.map(code=>typeof code==='object'?code:{code,stock:0}):
@@ -9476,7 +9487,7 @@ window.__rekapinyuStartProdukKasirRealtime=async function(uid){
     const ecerStock=number(raw.ecerStock,raw.stockEcer,raw.stok_ecer,raw.StokEcer);
     const barcodeStock=barcodeStocks.length?barcodeStocks.reduce((sum,item)=>sum+item.stock,0):number(raw.barcodeStock,raw.stockBarcode,raw.stok_barcode,raw.StokBarcode);
     return {
-      ...raw,id,productId:String(raw.ProductId||raw.productId||id),productKey:String(raw.ProdukKey||raw.productKey||''),
+      ...raw,id,productId:legacyId,ProductId:legacyId,productKey:String(raw.ProdukKey||raw.productKey||''),
       name,category:String(raw.KategoriProduk||raw.Kategori||raw.kategori||raw.category||'Lainnya'),
       unit,cost:number(raw.HppManual,raw.Hpp,raw.hpp,raw.cost),
       price:number(raw.HargaJualManual,raw.HargaJual,raw.harga_jual,raw.price),
