@@ -531,6 +531,8 @@ body { min-height: 100%; }
 .product-edit-barcode-row .edit-barcode-remove { flex:0 0 27px; width:27px; height:27px; padding:0; border:1px solid #fecdd3; border-radius:6px; background:#fff1f2; color:#be123c; font-size:17px; line-height:1; }
 .product-edit-actions { position:sticky; bottom:0; display:flex; flex:0 0 auto; gap:8px; padding:9px 12px; border-top:1px solid #edf1f5; background:#fff; }
 .product-edit-actions button { flex:1 1 0; min-height:35px; border-radius:8px; font:600 11px/1.2 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; cursor:pointer; }
+.product-edit-delete { border:1px solid #fecaca; background:#fff1f2; color:#be123c; }
+.product-edit-delete:disabled { opacity:.55; cursor:not-allowed; }
 .product-edit-cancel { border:1px solid #cbd5e1; background:#f8fafc; color:#475569; }
 .product-edit-save { border:1px solid #2563eb; background:#2563eb; color:#fff; }
 .product-edit-save:hover { background:#1d4ed8; }
@@ -2218,7 +2220,7 @@ body.mobile-product-menu .mobile-product-data-tools{display:flex;}
     </section>
    </div>
   </form>
-  <div class="product-edit-actions"><button type="button" class="product-edit-cancel" id="productEditCancel">Batalkan</button><button type="submit" form="productEditForm" class="product-edit-save" id="productEditSave">Simpan Perubahan</button></div>
+  <div class="product-edit-actions"><button type="button" class="product-edit-delete" id="productEditDelete">Hapus Produk</button><button type="button" class="product-edit-cancel" id="productEditCancel">Batalkan</button><button type="submit" form="productEditForm" class="product-edit-save" id="productEditSave">Simpan Perubahan</button></div>
  </section>
 </div>
 <script>
@@ -2893,19 +2895,11 @@ async function saveMobileProductCatalogImmediately(rows,previousRows=[]){
  }
  // Promise ini baru selesai setelah commit Supabase dan sinyal katalog pasca-commit berhasil.
  const cloudResult=await window.__rekapinyuSyncProdukKasirCatalogCollections(changedRows,{
-  stockBaselineByKey,
-  cleanupStaleBarcode:true
+  stockBaselineByKey
  });
  if(cloudResult?.success!==true)throw new Error('Supabase tidak mengonfirmasi penyimpanan stok produk.');
  if(String(window.__rekapinyuMobileCatalogOwnerUid||'').trim()!==ownerUid)throw new Error('Akun berubah setelah penyimpanan. Jangan lanjutkan ke backup akun lain.');
 
- // Jika nama/identitas produk berubah, hapus dokumen identitas lama hanya setelah dokumen baru berhasil disimpan.
- for(const product of changedRows){
-  const previous=previousById.get(String(product.id??''));
-  if(previous&&mobileProductIdentity(previous)!==mobileProductIdentity(product)){
-   await window.__rekapinyuDeleteProdukKasirCatalogItem?.(previous,'Semuanya');
-  }
- }
  const changedKeys=new Set(changedRows.map(mobileProductIdentity));
  const removedKeys=new Set(changedRows.map(product=>previousById.get(String(product.id??'')))
   .filter(previous=>previous&& !changedKeys.has(mobileProductIdentity(previous)))
@@ -3790,7 +3784,7 @@ function renderProducts(){
    menu.innerHTML='<div style="font-size:10px;font-weight:800;color:#64748b;padding:3px 5px 5px">PILIH JENIS HAPUS</div>'+choices.map(([value,icon,label,bg,color])=>`<button type="button" data-delete-choice="${value}" style="display:flex;align-items:center;gap:8px;width:100%;min-height:34px;padding:6px 9px;border:0;border-radius:8px;background:${bg};color:${color};font-size:11px;font-weight:800;text-align:left"><span class="material-symbols-rounded" style="font-size:17px">delete</span>${label}</button>`).join('');
    card.style.position='relative';
    card.appendChild(menu);
-   menu.querySelectorAll('[data-delete-choice]').forEach(option=>option.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();const choice=option.dataset.deleteChoice;menu.remove();if(choice)deleteManagedProduct(deleteId,choice);}));
+   menu.querySelectorAll('[data-delete-choice]').forEach(option=>option.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();menu.remove();}));
    const closeMenu=event=>{if(!menu.contains(event.target)&&event.target!==button){menu.remove();document.removeEventListener('pointerdown',closeMenu,true);}};
    setTimeout(()=>document.addEventListener('pointerdown',closeMenu,true),0);
   }
@@ -5136,7 +5130,6 @@ function addEditProductBarcodeRow(code='',stock=0){
  row.innerHTML='<input class="edit-barcode-code" type="text" inputmode="numeric" autocomplete="off" aria-label="Kode barcode" placeholder="Masukkan barcode"><span class="edit-barcode-stock-label">Stok</span><input class="edit-barcode-qty" type="number" min="0" step="1" value="0" aria-label="Jumlah stok barcode" placeholder="0"><button type="button" class="edit-barcode-remove" aria-label="Hapus barcode">×</button>';
  row.querySelector('.edit-barcode-code').value=String(code||'');
  row.querySelector('.edit-barcode-qty').value=String(Math.max(0,Math.floor(Number(stock)||0)));
- row.querySelector('.edit-barcode-remove').addEventListener('click',()=>{row.remove();if(!wrap.children.length)addEditProductBarcodeRow();});
  wrap.appendChild(row);
 }
 document.getElementById('addEditProductBarcodeRow').addEventListener('click',()=>addEditProductBarcodeRow());
@@ -5206,42 +5199,6 @@ document.getElementById('productEditForm').addEventListener('submit',async event
  catch(error){Object.assign(product,before);renderProducts();renderCart();toast(`Edit gagal disimpan ke Supabase: ${String(error?.message||'Periksa data produk.')}`);if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}return;}
  persistProductCacheSnapshot();closeProductEdit();renderProducts();renderCart();toast(`Perubahan produk ${name} berhasil disimpan langsung ke Supabase${editSaveResult?.photoFilesSaved===false?' Foto belum tersimpan karena folder target belum dipilih.':'.'}`);if(saveButton){saveButton.disabled=false;saveButton.textContent='Simpan Perubahan';}
 });
-async function deleteManagedProduct(id,stockType='Semuanya'){
- buildKasirProductGroups();
- const group=kasirProductGroups.get(String(id));
- const selected=group?group.variants.slice():[findProductById(id)].filter(Boolean);
- if(!selected.length){toast('Produk tidak ditemukan');return;}
- const type=String(stockType||'Semuanya');
- const productName=String(selected[0].name||'');
- const beforeProducts=products.map(p=>({...p,barcodes:[...(p.barcodes||[])],barcodeStocks:(p.barcodeStocks||[]).map(row=>({...row}))}));
- try{
-  for(const product of selected){
-   if(type==='Barcode'||type==='Semuanya'){product.barcodes=[];product.barcodeStocks=[];product.barcodeStock=0;product.stockBarcode=0;product.barcode='';}
-   if(type==='Manual'||type==='Semuanya'){product.manualStock=0;product.stockManual=0;}
-   if(type==='Ecer'||type==='Semuanya'){product.ecerStock=0;product.stockEcer=0;product.pcsStock=0;}
-  }
-  const empty=product=>Math.max(0,Number(product.manualStock??product.stockManual)||0)===0&&Math.max(0,Number(product.ecerStock??product.stockEcer)||0)===0&&Math.max(0,Number(product.barcodeStock??product.stockBarcode)||0)===0&&!(Array.isArray(product.barcodeStocks)&&product.barcodeStocks.some(row=>Number(row.stock)>0));
-  const removed=selected.filter(empty),removedIds=new Set(removed.map(p=>String(p.id)));
-  products=products.filter(p=>!removedIds.has(String(p.id)));
-  for(const product of selected)await window.__rekapinyuDeleteProdukKasirCatalogItem?.(product,type);
-  const fs=getPhoneFS();
-  if(fs&&fs.hasAccess()){
-   for(const product of removed){
-    const sameNameStillExists=products.some(row=>String(row.name||'').trim().toLocaleLowerCase('id-ID')===String(product.name||'').trim().toLocaleLowerCase('id-ID'));
-    if(!sameNameStillExists){try{await deleteProductPhotoCacheBlob(productPhotoFileName(product),fs);}catch(_){}}
-   }
-  }
-  for(const key of [...cart.keys()])if(selected.some(p=>String(p.id)===String(getCartProductId(key)))){cart.delete(key);cartSources.delete(key);}
-  persistProductCacheSnapshot();
-  renderProducts();renderCart();
-  toast(`Stok ${type} produk ${productName} berhasil dihapus dari aplikasi dan Supabase.`);
- }catch(error){
-  products=beforeProducts;
-  persistProductCacheSnapshot();renderProducts();renderCart();
-  toast(`Hapus ${type} gagal: ${String(error?.message||'Periksa koneksi Supabase.')}`);
- }
-}
-
 window.addEventListener('keydown',event=>{if(event.key==='Escape'&&productEditModal.classList.contains('is-open'))closeProductEdit();});
 
 async function chooseProductTargetFolder(){
@@ -6896,58 +6853,6 @@ const rekapinyuDbBridge=createRekapinyuSupabaseBridge({db,auth,native:nativeFire
         await batch.commit();
       }
     }
-    async function deleteMobileCatalogDocuments(refsToDelete){
-      const unique=new Map();
-      (Array.isArray(refsToDelete)?refsToDelete:[]).forEach(ref=>{if(ref?.path)unique.set(ref.path,ref)});
-      const rows=[...unique.values()];
-      for(let offset=0;offset<rows.length;offset+=450){
-        const batch=writeBatch(db);
-        rows.slice(offset,offset+450).forEach(ref=>batch.delete(ref));
-        await batch.commit();
-      }
-    }
-    async function cleanupMobileDuplicateProductStockDocs(owner,products){
-      const uid=String(owner||'').trim(),root=['Kasir',uid,'ProdukKasir',uid],records=new Map();
-      for(const product of (Array.isArray(products)?products:[products])){
-        if(!product||typeof product!=='object')continue;
-        const key=rekapinyuMobileCatalogProductKey(product);
-        const productId=String(product.ProductId||product.productId||product.id||key).trim();
-        if(key&&productId)records.set(productId,key);
-      }
-      const staleRefs=[];
-      for(const [productId,currentKey] of records){
-        const [manualSnap,ecerSnap]=await Promise.all([
-          getDocs(query(collection(db,...root,'StokManual'),where('ProductId','==',productId))),
-          getDocs(query(collection(db,...root,'StokEcer'),where('ProductId','==',productId)))
-        ]);
-        for(const snapshot of [...manualSnap.docs,...ecerSnap.docs]){
-          if(snapshot.id!==currentKey)staleRefs.push(snapshot.ref);
-        }
-      }
-      if(staleRefs.length)await deleteMobileCatalogDocuments(staleRefs);
-    }
-    window.__rekapinyuDeleteProdukKasirCatalogItem=async function(product,stockType='Semuanya'){
-  const uid=String(auth.currentUser?.uid||'').trim();
-  if(!uid)throw new Error('Sesi Firebase belum aktif; katalog produk belum dapat dihapus.');
-  const key=rekapinyuMobileCatalogProductKey(product);
-  if(!key)throw new Error('Identitas produk tidak valid; data Supabase tidak dihapus.');
-  const type=String(stockType||'Semuanya').trim().toLowerCase();
-  if(!['manual','ecer','barcode','semuanya'].includes(type))throw new Error('Jenis stok untuk dihapus tidak dikenal.');
-  const deleteOwnedRows=async(table,column,value)=>{
-    const {error}=await supabase.from(table).delete().eq('uid',uid).eq(column,value);
-    if(error)throw new Error(`Hapus ${table} gagal [${error.code||'SUPABASE'}]: ${error.message||'Periksa policy dan koneksi Supabase.'}`);
-  };
-  if(type==='manual'||type==='semuanya')await deleteOwnedRows('produk_manual','legacy_id',key);
-  if(type==='ecer'||type==='semuanya')await deleteOwnedRows('produk_ecer','legacy_id',key);
-  if(type==='barcode'||type==='semuanya'){
-    const codes=[...new Set([...(Array.isArray(product?.barcodes)?product.barcodes:[]),...(Array.isArray(product?.barcodeStocks)?product.barcodeStocks.map(row=>row?.code||row?.barcode):[]),...(product?.barcode?[product.barcode]:[])].map(value=>String(value||'').trim()).filter(Boolean))];
-    if(codes.length){
-      const {error}=await supabase.from('produk_barcode').delete().eq('uid',uid).in('barcode',codes);
-      if(error)throw new Error(`Hapus barcode produk gagal [${error.code||'SUPABASE'}]: ${error.message||'Periksa policy dan koneksi Supabase.'}`);
-    }
-  }
-  return true;
-};
     window.__rekapinyuSyncProdukKasirCatalogCollections=async function(rows,options={}){
   if(!Array.isArray(rows))throw new Error('Data produk Mobile tidak valid.');
   let owner=String(auth.currentUser?.uid||'').trim();
@@ -6983,7 +6888,7 @@ const rekapinyuDbBridge=createRekapinyuSupabaseBridge({db,auth,native:nativeFire
   manualSnapshot.docs.forEach(item=>ensureServer(item.data()||{},item.id,'manual'));
   ecerSnapshot.docs.forEach(item=>ensureServer(item.data()||{},item.id,'ecer'));
   barcodeSnapshot.docs.forEach(item=>ensureServer(item.data()||{},item.id,'barcode'));
-  const writes=[],removedBarcodeRefs=[];
+  const writes=[];
   const toStock=value=>Math.max(0,Math.floor(Number(value)||0));
   const stockDecision=(kind,incoming,baseline,server,hasServerDoc,hasServerStockField,hasServerProduct,name)=>{
     const baselinePresent=baseline!==null&&baseline!==undefined;
@@ -7036,11 +6941,10 @@ const rekapinyuDbBridge=createRekapinyuSupabaseBridge({db,auth,native:nativeFire
     writes.push({ref:doc(db,...catalogRoot,'StokEcer',key),payload:ecerPayload});
 
     const baselineBarcodeMap=new Map((Array.isArray(baseline?.barcodeStocks)?baseline.barcodeStocks:[]).map(row=>[String(row?.code||row?.barcode||'').trim(),toStock(row?.stock??row?.Stok)]).filter(([code])=>code));
-    const activeCodes=new Set(),resolvedBarcodeRows=[];
+    const resolvedBarcodeRows=[];
     for(const row of barcodeRows){
       const code=String(row?.code||row?.barcode||'').trim();if(!code)continue;
       if(code.includes('/'))throw new Error(`Barcode ${code} tidak valid karena mengandung karakter /.`);
-      activeCodes.add(code);
       const desired=toStock(row?.stock??row?.Stok),baselineHas=baselineBarcodeMap.has(code),previous=baselineBarcodeMap.get(code)||0;
       const serverCode=serverBarcodeByCode.get(code);
       const payload={...metaFor('barcode'),Barcode:code};
@@ -7068,17 +6972,6 @@ const rekapinyuDbBridge=createRekapinyuSupabaseBridge({db,auth,native:nativeFire
       }
       if(!skipDocument){if(writeStock)payload.Stok=desired;writes.push({ref:doc(db,...catalogRoot,'StokBarcode',code),payload});resolvedBarcodeRows.push({code,stock:writeStock?desired:resolvedStock});}
     }
-    if(options.cleanupStaleBarcode!==false){
-      for(const [code,previous] of baselineBarcodeMap){
-        if(activeCodes.has(code))continue;
-        const serverCode=serverBarcodeByCode.get(code);
-        if(!serverCode)continue;
-        if(!mobileCatalogStockDocBelongsToProduct(serverCode.data,code,stableProductId,key,name))throw new Error(mobileCatalogBarcodeConflictMessage(code,serverCode.data,name));
-        // Kode yang dihapus dari form edit memang harus dihapus dari katalog,
-        // sekalipun jumlahnya sudah berubah setelah baseline lokal dibaca.
-        removedBarcodeRefs.push(doc(db,...catalogRoot,'StokBarcode',code));
-      }
-    }
     // Keep optimistic UI/cache aligned with Firestore when a remote transaction
     // has already changed stock but this metadata save did not own that change.
     const resolvedManual=manualWrite?manualStock:(server?.hasManual?toStock(server.manualStock):(baselineManual??manualStock));
@@ -7089,10 +6982,8 @@ const rekapinyuDbBridge=createRekapinyuSupabaseBridge({db,auth,native:nativeFire
     product.barcodeStock=resolvedBarcodeRows.reduce((sum,item)=>sum+item.stock,0);product.stockBarcode=product.barcodeStock;product.stokBarcode=product.barcodeStock;
     product.stock=resolvedManual+resolvedEcer+product.barcodeStock;
   }
-  if(!writes.length&&!removedBarcodeRefs.length)return {success:true,count:0,path:`ProdukKasir/${owner}`};
-  if(writes.length)await commitMobileCatalogWrites(writes);
-  if(removedBarcodeRefs.length)await deleteMobileCatalogDocuments(removedBarcodeRefs);
-  await cleanupMobileDuplicateProductStockDocs(owner,rows);
+  if(!writes.length)return {success:true,count:0,path:`ProdukKasir/${owner}`};
+  await commitMobileCatalogWrites(writes);
   await setDoc(doc(db,'Kasir',owner,'ProdukKasir',owner),{
     uid:owner,updatedAt:serverTimestamp(),stockSyncAt:serverTimestamp()
   },{merge:true});
