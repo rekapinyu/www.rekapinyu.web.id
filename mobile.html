@@ -6901,7 +6901,7 @@ const rekapinyuDbBridge=createRekapinyuSupabaseBridge({db,auth,native:nativeFire
   if(!owner)throw new Error('UID akun belum tersedia untuk menyimpan produk.');
   if(String(window.__rekapinyuMobileCatalogOwnerUid||owner)!==owner)throw new Error('Akun berubah sebelum penyimpanan produk dimulai.');
   const client=supabaseData;if(!client?.from)throw new Error('Koneksi Supabase tabel produk belum tersedia.');
-  const existingResult=await client.from('produk').select('id,uid,legacy_id,nama_produk,kategori,hpp,harga_jual,data,sort_order').eq('uid',owner);
+  const existingResult=await client.from('produk').select('id,uid,legacy_id,nama_produk,kategori,hpp,harga_jual,data').eq('uid',owner);
   if(existingResult.error)throw new Error('Gagal membaca katalog tabel produk Supabase: '+existingResult.error.message);
   const existingById=new Map((existingResult.data||[]).map(row=>[String(row.legacy_id||''),row]));
   const existingByKey=new Map();
@@ -6964,7 +6964,7 @@ const rekapinyuDbBridge=createRekapinyuSupabaseBridge({db,auth,native:nativeFire
       stock:manualStock+ecerStock+barcodeStock,updatedAt:new Date().toISOString()
     };
     if(/^data:image\//i.test(String(data.photo||'')))delete data.photo;
-    const payload={uid:owner,legacy_id:legacyId,nama_produk:name,kategori:data.category,hpp:manualCost,harga_jual:manualPrice,data,sort_order:Number(existing?.sort_order??index),updated_at:new Date().toISOString()};
+    const payload={uid:owner,legacy_id:legacyId,nama_produk:name,kategori:data.category,hpp:manualCost,harga_jual:manualPrice,data,updated_at:new Date().toISOString()};
     const saved=existing
       ?await client.from('produk').update(payload).eq('uid',owner).eq('id',existing.id).select('id,uid,legacy_id').maybeSingle()
       :await client.from('produk').insert(payload).select('id,uid,legacy_id').single();
