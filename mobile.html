@@ -528,7 +528,7 @@ body { min-height: 100%; }
 .product-edit-barcode-row input[type=text] { flex:1 1 auto; width:0; min-width:0; }
 .product-edit-barcode-row .edit-barcode-stock-label { flex:0 0 auto; color:#7b8492; font-size:9px; font-weight:650; }
 .product-edit-barcode-row input[type=number] { flex:0 0 62px; width:62px; }
-.product-edit-barcode-row .edit-barcode-remove { flex:0 0 27px; width:27px; height:27px; padding:0; border:1px solid #fecdd3; border-radius:6px; background:#fff1f2; color:#be123c; font-size:17px; line-height:1; }
+
 .product-edit-actions { position:sticky; bottom:0; display:flex; flex:0 0 auto; gap:8px; padding:9px 12px; border-top:1px solid #edf1f5; background:#fff; }
 .product-edit-actions button { flex:1 1 0; min-height:35px; border-radius:8px; font:600 11px/1.2 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; cursor:pointer; }
 .product-edit-delete { border:1px solid #fecaca; background:#fff1f2; color:#be123c; }
@@ -549,7 +549,7 @@ body { min-height: 100%; }
   .product-edit-barcode-panel { padding:7px; gap:5px; }
   .product-edit-barcode-row { gap:4px; padding:4px; }
   .product-edit-barcode-row input[type=number] { flex-basis:52px; width:52px; }
-  .product-edit-barcode-row .edit-barcode-remove { flex-basis:24px; width:24px; height:25px; }
+  
   .product-edit-actions { gap:6px; padding:7px 9px; }
   .product-edit-actions button { min-height:30px; font-size:10px; }
 }
@@ -1670,11 +1670,7 @@ body.mobile-product-menu .rekapinyu-grid-card .product-admin-actions button {pos
     height: 31px !important;
     font-size: 10px !important;
   }
-  #productEditModal .product-edit-barcode-row .edit-barcode-remove {
-    flex: 0 0 27px !important;
-    width: 27px !important;
-    height: 28px !important;
-  }
+  
   #productEditModal .product-edit-actions {
     position: fixed !important;
     left: 0 !important;
@@ -1773,11 +1769,6 @@ body.mobile-sales-menu .mobile-toolbar{display:none!important}
 .mobile-sales-row:first-child{border-top:0}.mobile-sales-photo{width:48px;height:48px;flex:0 0 48px;border-radius:11px;background:#f1f4f8;display:grid;place-items:center;overflow:hidden;color:#a0a9b8}
 .mobile-sales-photo img{width:100%;height:100%;object-fit:contain}.mobile-sales-info{flex:1;min-width:0}.mobile-sales-info strong{display:block;font-size:12px;color:#273449;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mobile-sales-info small{display:block;font-size:10px;color:#8792a4;margin-top:3px}.mobile-sales-value{font-size:11px;font-weight:800;color:#315bb5;white-space:nowrap}
 .mobile-sales-note{font-size:10px;color:#98a2b3;text-align:center;margin:14px 0}
-</style>
-<style id="mobile-delete-menu-card-style">
-#products .rekapinyu-grid-card{position:relative}
-#products .mobile-delete-stock-menu{box-sizing:border-box}
-#products .mobile-delete-stock-menu button:active{transform:scale(.98)}
 </style>
 <style id="mobile-product-data-tools-style">
 .mobile-product-data-tools{display:none;position:fixed;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 88px);z-index:1800;flex-direction:column;gap:10px;}
@@ -3716,7 +3707,7 @@ function renderProducts(){
    const photoProduct=variants.find(productHasPhoto)||variants[0];
    const options=kasirUnitSelectOptions(group.unitEntries);
    const profit=Number(group.price||0)-Number(group.cost||0);
-   const managementActions=`<div class="product-admin-actions"><button type="button" class="product-edit-btn" data-edit-product="${escapeHtml(group.id)}">Edit</button><button type="button" class="product-delete-btn" data-delete-product="${escapeHtml(group.id)}">Hapus</button></div>`;
+   const managementActions=`<div class="product-admin-actions"><button type="button" class="product-edit-btn" data-edit-product="${escapeHtml(group.id)}">Edit</button><button type="button" class="product-delete-btn">Hapus</button></div>`;
    return `<article class="product rekapinyu-grid-card" data-product-card="${escapeHtml(group.id)}" data-product-search="${escapeHtml(String(group.name||'').toLocaleLowerCase('id-ID'))}">${productHasPhoto(photoProduct)?'<div class="produk-kasir-photo-loading" aria-hidden="true"><span class="produk-kasir-photo-loading-main"></span><span class="produk-kasir-photo-loading-line"></span><span class="produk-kasir-photo-loading-line mid"></span><span class="produk-kasir-photo-loading-block"></span><span class="produk-kasir-photo-loading-block"></span></div>':''}
     <div class="rekapinyu-card-top"><div class="productpic">${productPhotoMarkup(photoProduct,group.name)}</div><div class="rekapinyu-card-title"><div class="productname" title="${escapeHtml(group.name)}">${escapeHtml(group.name)}</div><small>${escapeHtml(group.category||'')}</small></div></div>
     <label class="rekapinyu-unit-select"><span>SATUAN</span><select aria-label="Pilih satuan produk" data-product-unit="${escapeHtml(group.id)}">${options}</select></label>
@@ -3749,10 +3740,7 @@ function renderProducts(){
  host.querySelectorAll('[data-product-unit]').forEach(select=>select.onchange=()=>updateProductCardUnitPrice(select));
  // Aksi tambah keranjang ditangani satu kali oleh delegasi global di bawah.
 }
-/* Satu pengendali aksi Produk Kasir.
-   Semua kartu (termasuk kartu paling akhir dan kartu hasil render ulang)
-   memakai delegasi click pada document; tidak ada handler per-kartu,
-   pointerup ganda, atau pengikatan ulang setelah render. */
+/* Satu pengendali aksi Produk Kasir: hanya aksi Edit yang diikat. */
 (function bindProductManagerActionsOnce(){
  const key='__rekapinyuProductManagerActionsV2Bound';
  if(window[key])return;
@@ -3761,33 +3749,14 @@ function renderProducts(){
   const rawTarget=event.target;
   const target=rawTarget&&rawTarget.nodeType===1?rawTarget:rawTarget?.parentElement;
   if(!target||typeof target.closest!=='function')return;
-  const button=target.closest('#products .product-admin-actions button[data-edit-product], #products .product-admin-actions button[data-delete-product]');
+  const button=target.closest('#products .product-admin-actions button[data-edit-product]');
   if(!button)return;
   event.preventDefault();
   event.stopPropagation();
   if(typeof event.stopImmediatePropagation==='function')event.stopImmediatePropagation();
   if(button.disabled||button.getAttribute('aria-disabled')==='true')return;
   const editId=button.getAttribute('data-edit-product');
-  const deleteId=button.getAttribute('data-delete-product');
-  if(editId!==null&&editId!==''){
-   openProductEdit(editId);
-   return;
-  }
-  if(deleteId!==null&&deleteId!==''){
-   document.querySelectorAll('.mobile-delete-stock-menu').forEach(node=>node.remove());
-   const card=button.closest('[data-product-card]');
-   if(!card)return;
-   const menu=document.createElement('div');menu.className='mobile-delete-stock-menu';
-   menu.setAttribute('role','group');menu.setAttribute('aria-label','Pilihan hapus produk');
-   menu.style.cssText='position:absolute;right:7px;bottom:42px;z-index:40;width:min(190px,calc(100% - 14px));padding:7px;border:1px solid #e2e8f0;border-radius:12px;background:#fff;box-shadow:0 10px 28px #0f172a26;display:grid;gap:5px;';
-   const choices=[['Barcode','barcode','Hapus Barcode','#fff1f2','#be123c'],['Manual','inventory_2','Hapus Manual','#eff6ff','#1d4ed8'],['Ecer','delete_sweep','Hapus Pcs','#fff7ed','#c2410c'],['Semuanya','delete_forever','Hapus Semuanya','#fee2e2','#991b1b']];
-   menu.innerHTML='<div style="font-size:10px;font-weight:800;color:#64748b;padding:3px 5px 5px">PILIH JENIS HAPUS</div>'+choices.map(([value,icon,label,bg,color])=>`<button type="button" data-delete-choice="${value}" style="display:flex;align-items:center;gap:8px;width:100%;min-height:34px;padding:6px 9px;border:0;border-radius:8px;background:${bg};color:${color};font-size:11px;font-weight:800;text-align:left"><span class="material-symbols-rounded" style="font-size:17px">delete</span>${label}</button>`).join('');
-   card.style.position='relative';
-   card.appendChild(menu);
-   menu.querySelectorAll('[data-delete-choice]').forEach(option=>option.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();menu.remove();}));
-   const closeMenu=event=>{if(!menu.contains(event.target)&&event.target!==button){menu.remove();document.removeEventListener('pointerdown',closeMenu,true);}};
-   setTimeout(()=>document.addEventListener('pointerdown',closeMenu,true),0);
-  }
+  if(editId!==null&&editId!=='')openProductEdit(editId);
  },true);
 })();
 let lastMobileFirestoreCatalogSignature='';
@@ -4462,7 +4431,7 @@ function addToCart(id,source='manual',scannedBarcode='',selectedUnitLabel=''){
   if(!card)return;
 
   // Kontrol lain di dalam kartu tidak boleh menambahkan produk.
-  if(!addButton&&target.closest('button,select,input,textarea,a,[contenteditable="true"],.rekapinyu-unit-select,[data-edit-product],[data-delete-product]'))return;
+  if(!addButton&&target.closest('button,select,input,textarea,a,[contenteditable="true"],.rekapinyu-unit-select,[data-edit-product]'))return;
   if(addButton){
    event.preventDefault();
    event.stopPropagation();
@@ -5127,7 +5096,7 @@ function closeProductEdit(){
 function addEditProductBarcodeRow(code='',stock=0){
  const wrap=document.getElementById('editProductBarcodeRows');if(!wrap)return;
  const row=document.createElement('div');row.className='product-edit-barcode-row';
- row.innerHTML='<input class="edit-barcode-code" type="text" inputmode="numeric" autocomplete="off" aria-label="Kode barcode" placeholder="Masukkan barcode"><span class="edit-barcode-stock-label">Stok</span><input class="edit-barcode-qty" type="number" min="0" step="1" value="0" aria-label="Jumlah stok barcode" placeholder="0"><button type="button" class="edit-barcode-remove" aria-label="Hapus barcode">×</button>';
+ row.innerHTML='<input class="edit-barcode-code" type="text" inputmode="numeric" autocomplete="off" aria-label="Kode barcode" placeholder="Masukkan barcode"><span class="edit-barcode-stock-label">Stok</span><input class="edit-barcode-qty" type="number" min="0" step="1" value="0" aria-label="Jumlah stok barcode" placeholder="0">';
  row.querySelector('.edit-barcode-code').value=String(code||'');
  row.querySelector('.edit-barcode-qty').value=String(Math.max(0,Math.floor(Number(stock)||0)));
  wrap.appendChild(row);
@@ -5516,7 +5485,7 @@ if(result.manualStock!==undefined){updated.stockManual=result.manualStock;update
 if(result.ecerStock!==undefined){updated.stockEcer=result.ecerStock;updated.ecerStock=result.ecerStock;updated.pcsStock=result.ecerStock;updated.stokEcer=result.ecerStock;}
 if(Array.isArray(result.barcodeChanges)){
   const barcodeMap=new Map((Array.isArray(updated.barcodeStocks)?updated.barcodeStocks:[]).map(item=>[String(item.code||''),Math.max(0,Number(item.stock)||0)]));
-  result.barcodeChanges.forEach(item=>{const code=String(item.code||'');const stock=Math.max(0,Number(item.stock)||0);if(!code)return;if(stock>0)barcodeMap.set(code,stock);else barcodeMap.delete(code);});
+  result.barcodeChanges.forEach(item=>{const code=String(item.code||'');const stock=Math.max(0,Number(item.stock)||0);if(!code)return;barcodeMap.set(code,stock);});
   updated.barcodeStocks=[...barcodeMap.entries()].map(([code,stock])=>({code,stock}));
   updated.barcodes=updated.barcodeStocks.map(item=>item.code);updated.barcode=updated.barcodes[0]||'';
   updated.barcodeStock=updated.barcodeStocks.reduce((sum,item)=>sum+item.stock,0);updated.stockBarcode=updated.barcodeStock;updated.stokBarcode=updated.barcodeStock;
@@ -7066,8 +7035,7 @@ const rekapinyuDbBridge=createRekapinyuSupabaseBridge({db,auth,native:nativeFire
             if(current<usedQty)throw new Error(`Stok barcode ${code} di Supabase hanya ${current}; transaksi membutuhkan ${usedQty}.`);
             const remaining=current-usedQty;
             result.barcodeChanges.push({code,stock:remaining});
-            if(remaining>0)writes.push(()=>transaction.update(ref,{Stok:remaining,updatedAt:serverTimestamp()}));
-            else writes.push(()=>transaction.delete(ref));
+            writes.push(()=>transaction.update(ref,{Stok:remaining,updatedAt:serverTimestamp()}));
           }
         }
         writes.forEach(write=>write());
@@ -9982,7 +9950,7 @@ body.mobile-product-menu #productAddSheetMount .product-manager-toolbar #newProd
 .pm-barcode-row .pm-barcode-code,.product-edit-barcode-row .edit-barcode-code{flex:1 1 auto;width:0;min-width:0;height:38px!important;min-height:38px!important;padding:0 8px!important;border:1px solid #dfe5ec!important;border-radius:9px!important;background:#fff!important;color:#667085!important;font-size:12px!important}
 .pm-barcode-row .pm-barcode-stock-label,.product-edit-barcode-row .edit-barcode-stock-label{flex:0 0 auto;font-size:10px;font-weight:700;color:#7b8492}
 .pm-barcode-row .pm-barcode-qty,.product-edit-barcode-row .edit-barcode-qty{flex:0 0 76px;width:76px;min-width:76px;height:38px!important;min-height:38px!important;padding:0 7px!important;border:1px solid #cbd5e1!important;border-radius:8px!important;background:#fff!important;color:#172033!important;text-align:center!important;font-size:14px!important;font-weight:750!important}
-.pm-barcode-row .pm-barcode-remove,.product-edit-barcode-row .edit-barcode-remove{flex:0 0 28px;width:28px!important;min-width:28px!important;height:30px!important;min-height:30px!important;padding:0!important;border:1px solid #fee2e2!important;border-radius:7px!important;background:#fff!important;color:#dc2626!important;font-size:18px!important}
+.pm-barcode-row .pm-barcode-remove{flex:0 0 28px;width:28px!important;min-width:28px!important;height:30px!important;min-height:30px!important;padding:0!important;border:1px solid #fee2e2!important;border-radius:7px!important;background:#fff!important;color:#dc2626!important;font-size:18px!important}
 .pm-stock-single-row,.product-edit-stock-single-row{display:flex;align-items:center;gap:8px;min-width:0;min-height:76px;margin:5px 10px 10px;padding:7px;border:1px dashed #cbd5e1;border-radius:10px;background:#f8fafc;box-sizing:border-box}
 .pm-stock-single-row>strong,.product-edit-stock-single-row>strong{display:flex;align-items:center;justify-content:center;flex:1 1 auto;min-width:0;min-height:56px;padding:4px;border:1px solid #dce4ed;border-radius:9px;background:#fff;color:#687386;font-size:12px;font-weight:800;letter-spacing:.2px}
 .pm-stock-single-row>span,.product-edit-stock-single-row>span{flex:0 0 auto;color:#7b8492;font-size:10px;font-weight:700}
