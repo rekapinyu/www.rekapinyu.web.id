@@ -7571,7 +7571,8 @@ profit: profit
 
 historyData.unshift(newEntry);
 let inputDataSaved=false;
-if (currentSessionUser && currentSessionUser.phone) {
+const activeInputUid=String(window.auth?.currentUser?.uid||currentSessionUser?.uid||'').trim();
+if(activeInputUid){
 inputDataSaved=await window.__rekapinyuSaveInputDataFast?.(newEntry);
 }
 if(!inputDataSaved){
@@ -7789,15 +7790,19 @@ const safe = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;
         };
 
         function getHistoryForDisplay() {
-            /* SUMBER TUNGGAL HISTORY: tabel History Supabase dari Supabase.
-               File JSON lokal hanya salinan/backup dan tidak pernah menjadi sumber tampilan. */
+            /* SUMBER TUNGGAL HISTORY: tabel input_data Supabase.
+               Menu Input Data menyimpan record di input_data, bukan tabel history legacy. */
             if (window.__rekapinyuSupabaseRekapLoaded !== true) return [];
             const cloudDoc = window.__rekapinyuSupabaseRekap || {};
-            const raw = cloudDoc.History;
+            const raw = cloudDoc.InputData;
             const cloudRows = Array.isArray(raw) ? raw : (raw && typeof raw === 'object' ? Object.values(raw) : []);
             return cloudRows
                 .filter(item => item && typeof item === 'object' && !Array.isArray(item))
-                .map(item => ({...item, __historySource:'supabase'}))
+                .map(item => {
+                    const record = item.data && typeof item.data === 'object' && !Array.isArray(item.data) ? item.data : item;
+                    return {...record, id:String(record.id ?? record.ID ?? item.legacy_id ?? item.id ?? ''), __historySource:'supabase'};
+                })
+                .filter(item => String(item.id || '').trim())
                 .sort((a,b) => sortHistoryChronological(a,b));
         }
 
@@ -7970,10 +7975,16 @@ const safe = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;
                 return;
             }
             const cloudDoc = window.__rekapinyuSupabaseRekap || {};
-            const raw = cloudDoc.History;
+            // Sumber tunggal Menu History adalah tabel input_data Supabase.
+            // Jangan membaca tabel history legacy yang tidak menerima simpan Input Data.
+            const raw = cloudDoc.InputData;
             const cloudRows = Array.isArray(raw) ? raw : (raw && typeof raw === 'object' ? Object.values(raw) : []);
             historyData = cloudRows.filter(item => item && typeof item === 'object' && !Array.isArray(item))
-                .map(item => ({...item, __historySource:'supabase'}))
+                .map(item => {
+                    const record = item.data && typeof item.data === 'object' && !Array.isArray(item.data) ? item.data : item;
+                    return {...record, id:String(record.id ?? record.ID ?? item.legacy_id ?? item.id ?? ''), __historySource:'supabase'};
+                })
+                .filter(item => String(item.id || '').trim())
                 .sort((a,b) => sortHistoryChronological(a,b));
             try { populateHistoryFilters(); } catch (_) {}
             try { renderHistory(); } catch (err) { console.warn('Rekapinyu: render History Supabase gagal.', err); }
@@ -8572,6 +8583,7 @@ async function saveInputDataFast(entry){
     const base=window.__rekapinyuSupabaseRekap||{};
     window.__rekapinyuSupabaseRekap={...base,InputData:historyData.slice()};
     window.__rekapinyuLocalRekapData={...(window.__rekapinyuLocalRekapData||{}),InputData:historyData.slice()};
+    window.__rekapinyuSupabaseRekapLoaded=true;
     return true;
   }catch(error){console.warn('Rekapinyu: Input Data gagal disimpan langsung ke tabel input_data.',error);return false;}
 }
