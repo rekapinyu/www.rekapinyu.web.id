@@ -3630,6 +3630,18 @@ function activateStandaloneMobileProductPaging(host,menu){
  stopKasirMenuPaging();stopProdukKasirMenuPaging();
 }
 
+function renderMobileCashierSkeletons(){
+ return `<div class="mobile-cashier-skeleton-list" aria-label="Memuat produk">
+  ${Array.from({length:3},()=>`<div class="mobile-cashier-skeleton-card">
+   <div class="mobile-cashier-skeleton-photo mobile-cashier-shimmer"></div>
+   <div class="mobile-cashier-skeleton-info">
+    <div class="mobile-cashier-skeleton-line short mobile-cashier-shimmer"></div>
+    <div class="mobile-cashier-skeleton-line long mobile-cashier-shimmer"></div>
+    <div class="mobile-cashier-skeleton-grid">${Array.from({length:6},()=>'<span class="mobile-cashier-shimmer"></span>').join('')}</div>
+   </div>
+  </div>`).join('')}
+ </div>`;
+}
 function renderProducts(){
  const isMobileView=window.matchMedia('(max-width: 1100px)').matches;
  const isInventoryMenu=currentMobileMenu==='produk'&&isMobileView;
@@ -3639,7 +3651,11 @@ function renderProducts(){
  rememberMountedProductPhotoImages(host);
  if(!products.length){
   if(window.__rekapinyuProdukKasirSupabaseReady!==true){
-   if(isMobileView&&(currentMobileMenu==='kasir'||currentMobileMenu==='produk'))host.replaceChildren();
+   if(isMobileView&&currentMobileMenu==='kasir'){
+    host.innerHTML=renderMobileCashierSkeletons();
+   }else if(isMobileView&&currentMobileMenu==='produk'){
+    host.replaceChildren();
+   }
    return;
   }
   host.innerHTML='<div class="products-empty">Belum ada produk pada tabel Supabase produk.</div>';return;
@@ -3676,13 +3692,23 @@ function renderProducts(){
    const displayProduct=group.variants[0];
    const displayPrice=Number(displayProduct?.price)||0;
    const displayCost=Number(displayProduct?.cost)||0;
-   const options=kasirUnitSelectOptions(group.unitEntries);
-   const profit=displayPrice-displayCost;
-   return `<article class="product rekapinyu-grid-card" data-product-card="${escapeHtml(group.id)}" data-product-search="${escapeHtml(String(group.name||'').toLocaleLowerCase('id-ID'))}">
-    <div class="rekapinyu-card-top"><div class="productpic">${productPhotoMarkup(photoProduct,group.name)}</div><div class="rekapinyu-card-title"><div class="productname" title="${escapeHtml(group.name)}">${escapeHtml(group.name)}</div><small>${escapeHtml(group.category||'')}</small></div></div>
-    <label class="rekapinyu-unit-select"><span>SATUAN</span><select aria-label="Pilih satuan produk" data-product-unit="${escapeHtml(group.id)}">${options}</select></label>
-    <div class="rekapinyu-stock-row"><div><span>MANUAL</span><b>${Math.floor(group.stockManual)}</b></div><div><span>BARCODE</span><b>${Math.floor(group.stockBarcode)}</b></div><div><span>PCS</span><b>${Math.floor(group.stockEcer)}</b></div></div>
-    <div class="rekapinyu-value-box sell"><small>HARGA JUAL</small><b data-product-unit-price>${money(displayPrice)}</b></div>
+   const barcodeEntries=variants.flatMap(product=>getProductBarcodeRows(product).map(row=>({
+    stock:Math.max(0,Math.floor(Number(row.stock)||0)),
+    price:kasirUnitPrice(product,'barcode','price')
+   }))).slice(0,3);
+   while(barcodeEntries.length<3)barcodeEntries.push({stock:0,price:0});
+   const productId=String(displayProduct?.id??group.id);
+   return `<article class="product rekapinyu-grid-card mobile-cashier-product-card" data-product-card="${escapeHtml(group.id)}" data-product-search="${escapeHtml(String(group.name||'').toLocaleLowerCase('id-ID'))}">
+    <div class="rekapinyu-card-top">
+     <div class="productpic">${productPhotoMarkup(photoProduct,group.name)}</div>
+    </div>
+    <div class="mobile-cashier-product-details">
+     <div class="rekapinyu-card-title">
+      <div class="mobile-cashier-product-id">ID : ${escapeHtml(productId)}</div>
+      <div class="productname" title="${escapeHtml(group.name)}">${escapeHtml(group.name)}</div>
+     </div>
+     <div class="mobile-cashier-barcode-grid">${barcodeEntries.map(entry=>`<div class="mobile-cashier-info-cell"><span>BARCODE</span><b>${entry.stock}</b></div>`).join('')}${barcodeEntries.map(entry=>`<div class="mobile-cashier-info-cell"><span>RP</span><b>${money(entry.price)}</b></div>`).join('')}</div>
+    </div>
     <button class="add" data-add="${escapeHtml(group.id)}">＋ &nbsp;Tambah ke keranjang</button></article>`;
   }).join('');
  }
@@ -10091,5 +10117,136 @@ body.mobile-product-menu #productAddSheetMount .product-manager-toolbar .pm-stoc
  .profile-about-content p{margin:8px 0}
  .profile-about-content ol{margin:8px 0 0;padding-left:19px}
  .profile-about-content li{padding:3px 0}
+}
+</style>
+
+<style id="mobile-cashier-product-reference-design">
+@media screen and (orientation:portrait) and (max-width:1100px){
+ body.mobile-cashier-menu #products.products{
+  display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+  gap:16px!important;padding:2px 0 132px!important;
+ }
+ body.mobile-cashier-menu #products .mobile-cashier-product-card{
+  display:grid!important;grid-template-columns:minmax(0,27%) minmax(0,1fr)!important;
+  grid-template-rows:minmax(0,1fr)!important;column-gap:9px!important;
+  align-items:stretch!important;width:calc(100% - 20px)!important;
+  min-height:137px!important;height:137px!important;margin:0 10px!important;
+  padding:12px 9px!important;box-sizing:border-box!important;overflow:hidden!important;
+  border:1px solid #e5e8ec!important;border-radius:17px!important;
+  background:#fff!important;box-shadow:0 3px 12px #1720330a!important;
+ }
+ body.mobile-cashier-menu #products .mobile-cashier-product-card .rekapinyu-card-top{
+  display:contents!important;
+ }
+ body.mobile-cashier-menu #products .mobile-cashier-product-card .productpic{
+  grid-column:1!important;grid-row:1!important;position:relative!important;
+  display:block!important;width:100%!important;height:100%!important;
+  min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;
+  overflow:hidden!important;border:0!important;border-radius:10px!important;
+  background:#e9edf1!important;
+ }
+ body.mobile-cashier-menu #products .mobile-cashier-product-card .productpic img.product-photo-img{
+  position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
+  max-width:none!important;max-height:none!important;object-fit:cover!important;
+  border:0!important;border-radius:10px!important;
+ }
+ body.mobile-cashier-menu #products .mobile-cashier-product-card .product-placeholder-icon{
+  position:absolute!important;inset:0!important;display:grid!important;place-items:center!important;
+  background:#e9edf1!important;
+ }
+ body.mobile-cashier-menu #products .mobile-cashier-product-details{
+  grid-column:2!important;grid-row:1!important;display:flex!important;
+  flex-direction:column!important;justify-content:space-between!important;
+  min-width:0!important;min-height:0!important;overflow:hidden!important;
+ }
+ body.mobile-cashier-menu #products .mobile-cashier-product-card .rekapinyu-card-title{
+  display:flex!important;flex-direction:column!important;justify-content:flex-start!important;
+  gap:4px!important;width:100%!important;min-width:0!important;margin:0!important;
+  padding:4px 0 0!important;border:0!important;overflow:hidden!important;
+ }
+ body.mobile-cashier-menu #products .mobile-cashier-product-id,
+ body.mobile-cashier-menu #products .mobile-cashier-product-card .productname{
+  display:block!important;width:100%!important;min-width:0!important;
+  height:11px!important;margin:0!important;padding:0 7px!important;
+  box-sizing:border-box!important;border-radius:7px!important;
+  background:#e9edf1!important;color:#111!important;font-size:8px!important;
+  line-height:11px!important;font-weight:800!important;white-space:nowrap!important;
+  overflow:hidden!important;text-overflow:ellipsis!important;
+ }
+ body.mobile-cashier-menu #products .mobile-cashier-product-card .productname{
+  height:11px!important;font-size:9px!important;
+ }
+ body.mobile-cashier-menu #products .mobile-cashier-barcode-grid{
+  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  grid-template-rows:28px 28px!important;gap:4px!important;width:100%!important;
+  min-width:0!important;margin:0!important;padding:0!important;
+ }
+ body.mobile-cashier-menu #products .mobile-cashier-info-cell{
+  display:flex!important;flex-direction:column!important;align-items:center!important;
+  justify-content:center!important;gap:2px!important;min-width:0!important;
+  overflow:hidden!important;border:0!important;border-radius:9px!important;
+  background:#e9edf1!important;
+ }
+ body.mobile-cashier-menu #products .mobile-cashier-info-cell span{
+  color:#08090b!important;font-size:8px!important;line-height:1!important;font-weight:800!important;
+ }
+ body.mobile-cashier-menu #products .mobile-cashier-info-cell b{
+  max-width:100%!important;color:#e12635!important;font-size:9px!important;
+  line-height:1.1!important;font-weight:850!important;white-space:nowrap!important;
+  overflow:hidden!important;text-overflow:ellipsis!important;
+ }
+ body.mobile-cashier-menu #products .mobile-cashier-product-card>.add{display:none!important}
+ body.mobile-cashier-menu #products .mobile-cashier-skeleton-list{
+  display:grid!important;grid-template-columns:1fr!important;gap:16px!important;
+  width:100%!important;padding:2px 0 132px!important;box-sizing:border-box!important;
+ }
+ body.mobile-cashier-menu #products .mobile-cashier-skeleton-card{
+  display:grid!important;grid-template-columns:minmax(0,27%) minmax(0,1fr)!important;
+  gap:9px!important;align-items:stretch!important;width:calc(100% - 20px)!important;
+  height:137px!important;margin:0 10px!important;padding:12px 9px!important;
+  box-sizing:border-box!important;border:1px solid #e5e8ec!important;
+  border-radius:17px!important;background:#fff!important;
+  box-shadow:0 3px 12px #1720330a!important;
+ }
+ body.mobile-cashier-menu .mobile-cashier-shimmer{
+  position:relative!important;isolation:isolate!important;overflow:hidden!important;
+  background:#e8edf2!important;
+ }
+ body.mobile-cashier-menu .mobile-cashier-shimmer::after{
+  content:""!important;position:absolute!important;inset:0!important;z-index:1!important;
+  pointer-events:none!important;
+  background:linear-gradient(105deg,transparent 20%,#f8fafc 48%,transparent 76%)!important;
+  transform:translate3d(-115%,0,0)!important;
+  animation:mobileCashierIndependentShimmer 1.65s linear infinite!important;
+  will-change:transform!important;
+ }
+ body.mobile-cashier-menu .mobile-cashier-skeleton-photo{
+  display:block!important;width:100%!important;height:100%!important;
+  border-radius:10px!important;
+ }
+ body.mobile-cashier-menu .mobile-cashier-skeleton-info{
+  display:flex!important;flex-direction:column!important;gap:4px!important;
+  min-width:0!important;padding-top:4px!important;
+ }
+ body.mobile-cashier-menu .mobile-cashier-skeleton-line{
+  display:block!important;height:11px!important;border-radius:7px!important;
+  margin:0!important;
+ }
+ body.mobile-cashier-menu .mobile-cashier-skeleton-line.short{width:48%!important}
+ body.mobile-cashier-menu .mobile-cashier-skeleton-line.long{width:100%!important}
+ body.mobile-cashier-menu .mobile-cashier-skeleton-grid{
+  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  grid-template-rows:28px 28px!important;gap:4px!important;margin-top:auto!important;
+ }
+ body.mobile-cashier-menu .mobile-cashier-skeleton-grid span{
+  display:block!important;height:28px!important;border-radius:9px!important;
+ }
+ @keyframes mobileCashierIndependentShimmer{
+  0%{transform:translate3d(-115%,0,0)}
+  100%{transform:translate3d(115%,0,0)}
+ }
+ @media(prefers-reduced-motion:reduce){
+  body.mobile-cashier-menu #products .mobile-cashier-shimmer::after{animation:none!important}
+ }
 }
 </style>
