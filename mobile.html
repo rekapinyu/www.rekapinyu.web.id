@@ -9564,13 +9564,16 @@ const rekapinyuDbBridge=window.__RekapinyuSupabaseCompat;
 const {doc,collection,onSnapshot,setDoc,deleteDoc,writeBatch,serverTimestamp,getDoc}=rekapinyuDbBridge;
 const firebaseConfig={apiKey:'AIzaSyAyzAV68m4BRtwmn0iu2vDplZaJ9r_uQVk',authDomain:'rekapinyu.firebaseapp.com',databaseURL:'https://rekapinyu-default-rtdb.asia-southeast1.firebasedatabase.app',projectId:'rekapinyu',storageBucket:'rekapinyu.firebasestorage.app',messagingSenderId:'835450919713',appId:'1:835450919713:web:818f9f48c5b05330d67c60',measurementId:'G-4KSJC9ENH8'};
 const app=getApps().length?getApp():initializeApp(firebaseConfig),auth=getAuth(app),db=window.RekapinyuFirebase?.db,$=id=>document.getElementById(id);
-let ownerUid='',unsubTab=null,unsubShiftNames=null,unsubShiftConfig=null,unsubRekapHistory=null,tabRows=[],shiftRows=[];
+let ownerUid='',unsubTab=null,unsubShiftNames=null,unsubShiftConfig=null,unsubRekapHistory=null,historyInputDataPollTimer=null,tabRows=[],shiftRows=[];
 const cleanName=v=>String(v||'').trim().replace(/\s+/g,' '),norm=v=>cleanName(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('id-ID'),keyFor=v=>'emp_'+encodeURIComponent(norm(v)).replace(/%/g,'_').slice(0,180);
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function renderList(){const box=$('mobileEmployeeList');if(!box)return;box.innerHTML=tabRows.length?tabRows.map(row=>`<div class="mobile-employee-row"><span>${esc(row.name)}</span><button type="button" data-mobile-remove-employee="${esc(row.id)}" aria-label="Hapus ${esc(row.name)}">×</button></div>`).join(''):'<div class="mobile-employee-empty">Belum ada nama karyawan.</div>'}
 function renderShiftNames(){const list=$('mobileShiftEmployeeOptions');if(list)list.innerHTML=shiftRows.map(row=>`<option value="${esc(row.name)}"></option>`).join('')}
 function applyShiftConfig(data){if(!data)return;const a=data.SHIFT1||data.shift1||{},b=data.SHIFT2||data.shift2||{};const vals={settingsEmployee1:a.NamaKaryawan??a.employee??'',settingsShift1Start:a.JamMulai??a.start??'06:00',settingsShift1End:a.JamSelesai??a.end??'14:00',settingsEmployee2:b.NamaKaryawan??b.employee??'',settingsShift2Start:b.JamMulai??b.start??'14:00',settingsShift2End:b.JamSelesai??b.end??'22:00'};Object.entries(vals).forEach(([id,v])=>{const el=$(id);if(el)el.value=String(v||'')});try{window.saveRekapinyuKasirSettings?.()}catch{}}
-function listenOwner(uid){[unsubTab,unsubShiftNames,unsubShiftConfig,unsubRekapHistory].forEach(fn=>{try{fn?.()}catch{}});ownerUid=String(uid||'').trim();
+function listenOwner(uid){
+ [unsubTab,unsubShiftNames,unsubShiftConfig,unsubRekapHistory].forEach(fn=>{try{fn?.()}catch{}});
+ if(historyInputDataPollTimer){clearInterval(historyInputDataPollTimer);historyInputDataPollTimer=null;}
+ ownerUid=String(uid||'').trim();
  // Setiap pergantian akun langsung mengosongkan state History. Data hanya
  // diambil dari dokumen Rekap milik UID yang sedang terautentikasi.
  window.__rekapinyuMobileHistoryRows=[];
@@ -9593,7 +9596,10 @@ function listenOwner(uid){[unsubTab,unsubShiftNames,unsubShiftConfig,unsubRekapH
  const historyChannel=supabaseData.channel('mobile-history-input-data-'+historyOwnerUid)
   .on('postgres_changes',{event:'*',schema:'public',table:'input_data',filter:'uid=eq.'+historyOwnerUid},()=>refreshMobileHistoryDirect().catch(error=>console.error('Realtime History input_data Supabase gagal:',error)))
   .subscribe();
- unsubRekapHistory=()=>{try{supabaseData.removeChannel(historyChannel)}catch{}};
+ unsubRekapHistory=()=>{
+  try{supabaseData.removeChannel(historyChannel)}catch{}
+  if(historyInputDataPollTimer){clearInterval(historyInputDataPollTimer);historyInputDataPollTimer=null;}
+ };
  refreshMobileHistoryDirect().catch(error=>{
   if(ownerUid!==historyOwnerUid||String(auth.currentUser?.uid||'')!==historyOwnerUid)return;
   window.__rekapinyuMobileHistoryRows=[];window.__rekapinyuMobileHistoryLoaded=true;
@@ -9601,6 +9607,10 @@ function listenOwner(uid){[unsubTab,unsubShiftNames,unsubShiftConfig,unsubRekapH
   if(list)list.innerHTML='<div class="mobile-history-state">Supabase gagal dibaca. Periksa koneksi dan izin akses data History.</div>';
   console.error('Memuat History Mobile dari Supabase gagal:',error);
  });
+ // Fallback polling per UID, agar History tetap diperbarui bila Realtime Supabase belum aktif.
+ historyInputDataPollTimer=setInterval(()=>{
+  refreshMobileHistoryDirect().catch(error=>console.warn('Polling History input_data Supabase gagal:',error));
+ },5000);
  /* History Mobile: backup dan import langsung ke tabel Supabase per UID. */
 const mobileHistoryTables={History:'input_data',Kasbon:'kasbon',Pengeluaran:'pengeluaran',LaporanBulanan:'laporan_bulanan',BackupOtomatis:'backup_otomatis'};
 function mobileHistoryHash(value){let h=2166136261;for(let i=0;i<value.length;i++){h^=value.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(36);}
@@ -9717,6 +9727,13 @@ async function loadMobileHistoryFromSupabase(){
  window.__rekapinyuMobileHistoryLoaded=true;
  window.__rekapinyuRenderMobileHistory?.();
 }
+window.__rekapinyuRefreshMobileHistoryFromSupabase=loadMobileHistoryFromSupabase;
+// Ambil ulang input_data tepat saat pengguna membuka menu History.
+document.addEventListener('click',event=>{
+ if(event.target?.closest?.('[data-mobile-history-open]')){
+  setTimeout(()=>window.__rekapinyuRefreshMobileHistoryFromSupabase?.().catch(error=>console.error('Memuat History saat dibuka gagal:',error)),0);
+ }
+});
 const mobileHistoryBackupButton=document.getElementById('mobileHistoryBackupButton');
 const mobileHistoryImportButton=document.getElementById('mobileHistoryImportButton');
 const mobileHistoryImportFile=document.getElementById('mobileHistoryImportFile');
@@ -9738,7 +9755,7 @@ document.addEventListener('click',async event=>{
  const remove=event.target.closest('[data-mobile-remove-employee]');if(remove){try{await removeEmployee(remove.dataset.mobileRemoveEmployee)}catch(error){const f=$('settingsSaveFeedback');if(f)f.textContent=error.message||'Nama karyawan gagal dihapus.'}return}
  if(event.target.closest('#settingsSaveButton')){try{await saveShift()}catch(error){const f=$('settingsSaveFeedback');if(f)f.textContent='Gagal menyimpan SHIFT ke Supabase: '+(error.message||error)}}
 });
-onAuthStateChanged(auth,user=>{if(user?.uid)listenOwner(user.uid);else{[unsubTab,unsubShiftNames,unsubShiftConfig,unsubRekapHistory].forEach(fn=>{try{fn?.()}catch{}});unsubTab=unsubShiftNames=unsubShiftConfig=unsubRekapHistory=null;ownerUid='';tabRows=[];shiftRows=[];window.__rekapinyuMobileHistoryRows=[];window.__rekapinyuMobileHistoryLoaded=false;renderList();renderShiftNames();try{window.__rekapinyuRenderMobileHistory?.()}catch{}}});
+onAuthStateChanged(auth,user=>{if(user?.uid)listenOwner(user.uid);else{[unsubTab,unsubShiftNames,unsubShiftConfig,unsubRekapHistory].forEach(fn=>{try{fn?.()}catch{}});if(historyInputDataPollTimer){clearInterval(historyInputDataPollTimer);historyInputDataPollTimer=null;}unsubTab=unsubShiftNames=unsubShiftConfig=unsubRekapHistory=null;ownerUid='';tabRows=[];shiftRows=[];window.__rekapinyuMobileHistoryRows=[];window.__rekapinyuMobileHistoryLoaded=false;renderList();renderShiftNames();try{window.__rekapinyuRenderMobileHistory?.()}catch{}}});
 </script>
 
 <script id="mobile-product-stock-tab-controller">
