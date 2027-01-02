@@ -3221,8 +3221,9 @@ document.getElementById('mobileProductImportFile')?.addEventListener('change',ev
 async function writeEditedProductToSupabase(product,previousProduct=''){
  const previous=previousProduct&&typeof previousProduct==='object'?previousProduct:null;
  const result=await saveMobileProductCatalogImmediately([product],previous?[previous]:[]);
+ if(result?.success!==true||result?.verified!==true)throw new Error('Supabase belum mengonfirmasi operasi SELECT dan INSERT/UPDATE produk.');
  persistProductCacheSnapshot();
- return {supabaseSaved:true,pending:false,photoFilesSaved:result.photoFilesSaved!==false};
+ return {supabaseSaved:true,verified:true,pending:false,operation:Number(result.updated)>0?'update':'insert',photoFilesSaved:result.photoFilesSaved!==false};
 }
 function activateMobileProductFolderAccount(uid){
  const owner=String(uid||'').trim();
@@ -3707,7 +3708,7 @@ function renderProducts(){
       <div class="mobile-cashier-product-id">ID : ${escapeHtml(productId)}</div>
       <div class="mobile-cashier-product-name" title="${escapeHtml(group.name)}">${escapeHtml(group.name)}</div>
      </div>
-     <div class="mobile-cashier-barcode-grid">${cashierSourceEntries.map(entry=>`<div class="mobile-cashier-info-cell stock ${entry.source}"><span>${entry.label}</span><b>${entry.stock.toLocaleString('id-ID')}</b></div>`).join('')}${cashierSourceEntries.map(entry=>`<div class="mobile-cashier-info-cell price ${entry.source}"><b>${money(entry.price).replace(/^Rp\.?\s*/,'')}</b></div>`).join('')}</div>
+     <div class="mobile-cashier-barcode-grid">${cashierSourceEntries.map(entry=>`<div class="mobile-cashier-info-cell stock ${entry.source}"><span>${entry.label}</span><b>${String(Math.max(0,Math.floor(Number(entry.stock)||0)))}</b></div>`).join('')}${cashierSourceEntries.map(entry=>`<div class="mobile-cashier-info-cell price ${entry.source}"><b>${money(entry.price).replace(/^Rp\.?\s*/,'')}</b></div>`).join('')}</div>
     </div>
     <button class="add data-add="${escapeHtml(group.id)}">＋ &nbsp;Tambah ke keranjang</button></article>`;
   }).join('');
@@ -9579,14 +9580,18 @@ function listenOwner(uid){[unsubTab,unsubShiftNames,unsubShiftConfig,unsubRekapH
  const historyOwnerUid=ownerUid;
  const refreshMobileHistoryDirect=async()=>{
   if(ownerUid!==historyOwnerUid||String(auth.currentUser?.uid||'')!==historyOwnerUid)return;
-  const result=await supabaseData.from('history').select('uid,legacy_id,data,sort_order,created_at').eq('uid',historyOwnerUid).eq('record_type','history').order('sort_order',{ascending:true,nullsFirst:false}).order('created_at',{ascending:true});
-  if(result.error)throw new Error(result.error.message);
-  window.__rekapinyuMobileHistoryRows=(result.data||[]).map(row=>row.data).filter(row=>row&&typeof row==='object'&&!Array.isArray(row));
+  const crud=window.__rekapinyuMobileOperationalMenuCRUD?.input_data;
+  if(!crud)throw new Error('CRUD Supabase tabel input_data belum tersedia.');
+  const result=await crud.select(historyOwnerUid);
+  window.__rekapinyuMobileHistoryRows=(result||[]).map(row=>{
+   const data=row?.data&&typeof row.data==='object'&&!Array.isArray(row.data)?row.data:{};
+   return {...data,id:String(data.id??data.ID??row.legacy_id??row.id??'')};
+  }).filter(row=>String(row.id||'').trim());
   window.__rekapinyuMobileHistoryLoaded=true;
   try{window.__rekapinyuRenderMobileHistory?.()}catch(error){console.warn('Render History Mobile gagal:',error)}
  };
- const historyChannel=supabaseData.channel('mobile-history-'+historyOwnerUid)
-  .on('postgres_changes',{event:'*',schema:'public',table:'history',filter:'uid=eq.'+historyOwnerUid},()=>refreshMobileHistoryDirect().catch(error=>console.error('Realtime History Supabase gagal:',error)))
+ const historyChannel=supabaseData.channel('mobile-history-input-data-'+historyOwnerUid)
+  .on('postgres_changes',{event:'*',schema:'public',table:'input_data',filter:'uid=eq.'+historyOwnerUid},()=>refreshMobileHistoryDirect().catch(error=>console.error('Realtime History input_data Supabase gagal:',error)))
   .subscribe();
  unsubRekapHistory=()=>{try{supabaseData.removeChannel(historyChannel)}catch{}};
  refreshMobileHistoryDirect().catch(error=>{
@@ -9597,7 +9602,7 @@ function listenOwner(uid){[unsubTab,unsubShiftNames,unsubShiftConfig,unsubRekapH
   console.error('Memuat History Mobile dari Supabase gagal:',error);
  });
  /* History Mobile: backup dan import langsung ke tabel Supabase per UID. */
-const mobileHistoryTables={InputData:'input_data',History:'history',Kasbon:'kasbon',Pengeluaran:'pengeluaran',LaporanBulanan:'laporan_bulanan',BackupOtomatis:'backup_otomatis'};
+const mobileHistoryTables={History:'input_data',Kasbon:'kasbon',Pengeluaran:'pengeluaran',LaporanBulanan:'laporan_bulanan',BackupOtomatis:'backup_otomatis'};
 function mobileHistoryHash(value){let h=2166136261;for(let i=0;i<value.length;i++){h^=value.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(36);}
 function mobileHistoryCrc32(bytes){let c=0xffffffff;for(const b of bytes){c^=b;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^0xffffffff)>>>0;}
 function mobileHistoryZipStore(filename,text){
@@ -9628,25 +9633,89 @@ async function mobileHistoryBackup(){
  const blob=mobileHistoryZipStore('rekapinyu-history-'+owner+'.json',JSON.stringify(payload));const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Rekapinyu-History-'+new Date().toISOString().slice(0,10)+'.zip';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
 async function mobileHistoryImport(file){
- const owner=String(auth.currentUser?.uid||'').trim();if(!owner)throw new Error('Login kembali sebelum import History.');if(!file) return;
+ const owner=String(auth.currentUser?.uid||'').trim();if(!owner)throw new Error('Login kembali sebelum import History.');if(!file)return;
  let entries;if(/\.zip$/i.test(file.name||''))entries=await mobileHistoryReadZip(file);else entries=[{name:file.name||'history.json',text:await file.text()}];
  const collected={InputData:[],History:[],Kasbon:[],Pengeluaran:[],LaporanBulanan:[],BackupOtomatis:[]};
- const classify=(name,obj)=>{const n=String(name||'').toLowerCase();const key=Object.keys(collected).find(k=>n.includes(k.toLowerCase())||n.includes(mobileHistoryTables[k]));if(key)return key;const cats=obj?.categories||obj;let found=false;for(const k of Object.keys(collected)){if(Array.isArray(cats?.[k])){collected[k].push(...cats[k].map(x=>x?.data&&typeof x.data==='object'?x.data:x));found=true;}}if(!found&&obj&&typeof obj==='object'){for(const k of Object.keys(collected)){if(Array.isArray(obj[k]))collected[k].push(...obj[k]);}}};
- for(const entry of entries){let parsed;try{parsed=JSON.parse(entry.text)}catch{continue;}const cats=parsed?.categories||parsed;let hasCategory=false;for(const k of Object.keys(collected)){if(Array.isArray(cats?.[k])){collected[k].push(...cats[k].map(x=>x?.data&&typeof x.data==='object'?x.data:x));hasCategory=true;}}if(!hasCategory)classify(entry.name,parsed);}
- const total=Object.values(collected).reduce((a,b)=>a+b.length,0);if(!total)throw new Error('Tidak ditemukan data kategori History yang dikenali dalam file.');
+ const unpack=rows=>(Array.isArray(rows)?rows:[]).map(item=>item?.data&&typeof item.data==='object'&&!Array.isArray(item.data)?item.data:item).filter(item=>item&&typeof item==='object'&&!Array.isArray(item));
+ const pushCategory=(key,rows)=>{
+  const target=key==='InputData'?'History':key;
+  if(Object.prototype.hasOwnProperty.call(collected,target))collected[target].push(...unpack(rows));
+ };
+ const classify=(name,obj)=>{
+  const n=String(name||'').toLowerCase();
+  const key=n.includes('input_data')||n.includes('inputdata')||n.includes('history')?'History':Object.keys(mobileHistoryTables).find(k=>k!=='History'&&(n.includes(k.toLowerCase())||n.includes(String(mobileHistoryTables[k]).toLowerCase())));
+  if(!key)return false;
+  if(Array.isArray(obj))pushCategory(key,obj);else if(obj&&typeof obj==='object')pushCategory(key,[obj]);
+  return true;
+ };
+ for(const entry of entries){
+  let parsed;try{parsed=JSON.parse(entry.text)}catch{continue;}
+  const cats=parsed?.categories||parsed;let foundCategory=false;
+  for(const key of Object.keys(collected)){
+   if(Array.isArray(cats?.[key])){pushCategory(key,cats[key]);foundCategory=true;}
+  }
+  if(!foundCategory)classify(entry.name,parsed);
+ }
+ const total=Object.values(collected).reduce((sum,rows)=>sum+rows.length,0);
+ if(!total)throw new Error('Tidak ditemukan data kategori History yang dikenali dalam file.');
  const inserted={},skipped={};
  for(const [key,table] of Object.entries(mobileHistoryTables)){
-  const rows=collected[key];if(!rows.length){inserted[table]=0;skipped[table]=0;continue;}
-  const {data:last,error:lastErr}=await supabaseData.from(table).select('sort_order').eq('uid',owner).order('sort_order',{ascending:false}).limit(1).maybeSingle();if(lastErr)throw new Error('Gagal membaca urutan '+table+': '+lastErr.message);let order=Number(last?.sort_order)||0;const records=[];const seen=new Set();
-  rows.forEach((raw,index)=>{const data=raw&&typeof raw==='object'?raw:{};const stable=String(data.id??data.ID??data.legacy_id??data.legacyId??data.Tanggal??data.tanggal??data.date??mobileHistoryHash(JSON.stringify(data)));const legacyId=(key==='History'?'mobile-history:':'mobile-import:')+stable;if(seen.has(legacyId))return;seen.add(legacyId);const row={uid:owner,legacy_id:legacyId,data,sort_order:++order};if(key==='History')row.record_type='history';else if(key==='InputData'){}records.push(row);});
-  let count=0;for(let i=0;i<records.length;i+=200){const chunk=records.slice(i,i+200);const {data,error}=await supabaseData.from(table).upsert(chunk,{onConflict:'uid,legacy_id',ignoreDuplicates:true}).select('legacy_id');if(error)throw new Error('Import '+table+' gagal: '+error.message);count+=(data||[]).length;}
-  inserted[table]=count;skipped[table]=records.length-count;
+  let rows=key==='History'?[...collected.InputData,...collected.History]:collected[key];
+  if(!rows.length){inserted[table]=(inserted[table]||0);skipped[table]=(skipped[table]||0);continue;}
+  if(table==='input_data'){
+   const crud=window.__rekapinyuMobileOperationalMenuCRUD?.input_data;
+   if(!crud)throw new Error('CRUD Supabase tabel input_data belum tersedia.');
+   const existingRows=await crud.select(owner);
+   const existingById=new Map((existingRows||[]).map(row=>[String(row?.legacy_id||''),row]));
+   let order=(existingRows||[]).reduce((max,row)=>Math.max(max,Number(row?.sort_order)||0),-1);
+   const seen=new Set();let added=0,updated=0,unchanged=0;
+   for(const raw of rows){
+    const source=raw&&typeof raw==='object'?raw:{};
+    const stable=String(source.id??source.ID??source.legacy_id??source.legacyId??source.Tanggal??source.tanggal??source.date??mobileHistoryHash(JSON.stringify(source))).trim();
+    if(!stable||seen.has(stable))continue;seen.add(stable);
+    const data={...source};if(data.id===undefined&&data.ID===undefined)data.id=stable;
+    const old=existingById.get(stable);const nextOrder=old?Number(old.sort_order)||0:++order;
+    if(old&&JSON.stringify(old.data||{})===JSON.stringify(data)&&Number(old.sort_order||0)===nextOrder){unchanged++;continue;}
+    if(old){await crud.update(owner,stable,{data,sort_order:nextOrder});updated++;}
+    else{await crud.insert(owner,{uid:owner,legacy_id:stable,data,sort_order:nextOrder});added++;}
+   }
+   inserted[table]=(inserted[table]||0)+added+updated;
+   skipped[table]=(skipped[table]||0)+unchanged;
+   continue;
+  }
+  const {data:last,error:lastErr}=await supabaseData.from(table).select('sort_order').eq('uid',owner).order('sort_order',{ascending:false}).limit(1).maybeSingle();
+  if(lastErr)throw new Error('Gagal membaca urutan '+table+': '+lastErr.message);
+  let order=Number(last?.sort_order)||0;const records=[];const seen=new Set();
+  rows.forEach(raw=>{
+   const data=raw&&typeof raw==='object'?raw:{};
+   const stable=String(data.id??data.ID??data.legacy_id??data.legacyId??data.Tanggal??data.tanggal??data.date??mobileHistoryHash(JSON.stringify(data)));
+   const legacyId='mobile-import:'+stable;if(seen.has(legacyId))return;seen.add(legacyId);
+   records.push({uid:owner,legacy_id:legacyId,data,sort_order:++order});
+  });
+  let count=0;for(let i=0;i<records.length;i+=200){
+   const chunk=records.slice(i,i+200);
+   const {data,error}=await supabaseData.from(table).upsert(chunk,{onConflict:'uid,legacy_id',ignoreDuplicates:true}).select('legacy_id');
+   if(error)throw new Error('Import '+table+' gagal: '+error.message);count+=(data||[]).length;
+  }
+  inserted[table]=(inserted[table]||0)+count;
+  skipped[table]=(skipped[table]||0)+records.length-count;
  }
- if(window.__rekapinyuSupabaseRekapLoaded!==undefined){window.__rekapinyuSupabaseRekapLoaded=false;}window.__rekapinyuMobileHistoryLoaded=false;await loadMobileHistoryFromSupabase();
+ if(window.__rekapinyuSupabaseRekapLoaded!==undefined)window.__rekapinyuSupabaseRekapLoaded=false;
+ window.__rekapinyuMobileHistoryLoaded=false;
+ await loadMobileHistoryFromSupabase();
  return {inserted,skipped,total};
 }
 async function loadMobileHistoryFromSupabase(){
- const owner=String(auth.currentUser?.uid||'').trim();if(!owner)return;const {data,error}=await supabaseData.from('history').select('data,legacy_id,sort_order,created_at').eq('uid',owner).eq('record_type','history').order('sort_order',{ascending:true});if(error)throw new Error('Gagal memuat History Supabase: '+error.message);window.__rekapinyuMobileHistoryRows=(data||[]).map(row=>row.data||{});window.__rekapinyuMobileHistoryLoaded=true;window.__rekapinyuRenderMobileHistory?.();
+ const owner=String(auth.currentUser?.uid||'').trim();if(!owner)return;
+ const crud=window.__rekapinyuMobileOperationalMenuCRUD?.input_data;
+ if(!crud)throw new Error('CRUD Supabase tabel input_data belum tersedia.');
+ const rows=await crud.select(owner);
+ window.__rekapinyuMobileHistoryRows=(rows||[]).map(row=>{
+  const data=row?.data&&typeof row.data==='object'&&!Array.isArray(row.data)?row.data:{};
+  return {...data,id:String(data.id??data.ID??row.legacy_id??row.id??'')};
+ }).filter(row=>String(row.id||'').trim());
+ window.__rekapinyuMobileHistoryLoaded=true;
+ window.__rekapinyuRenderMobileHistory?.();
 }
 const mobileHistoryBackupButton=document.getElementById('mobileHistoryBackupButton');
 const mobileHistoryImportButton=document.getElementById('mobileHistoryImportButton');
