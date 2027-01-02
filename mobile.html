@@ -3568,27 +3568,35 @@ let kasirMenuPagingState=null;
 function stopKasirMenuPaging(){
  const state=kasirMenuPagingState;if(!state)return;
  if(state.root&&state.handler)state.root.removeEventListener('scroll',state.handler);
+ if(state.timer)clearTimeout(state.timer);
+ if(state.skeletonNode)state.skeletonNode.remove();
  kasirMenuPagingState=null;
 }
 function setupKasirMenuPaging(host,enabled){
  stopKasirMenuPaging();if(!enabled||!host)return;
  const cards=[...host.querySelectorAll(':scope > [data-product-card]')];if(cards.length<=20)return;
  const root=host.closest('.main')||window;
- const state={host,root,cards,shown:20,busy:false,handler:null,lastScroll:root===window?(window.scrollY||0):(root.scrollTop||0)};
+ const state={host,root,cards,shown:20,busy:false,handler:null,lastScroll:root===window?(window.scrollY||0):(root.scrollTop||0),timer:null,skeletonNode:null};
  const hide=card=>{card.style.setProperty('display','none','important');card.hidden=true;card.setAttribute('aria-hidden','true')};
  const show=card=>{card.style.removeProperty('display');card.hidden=false;card.setAttribute('aria-hidden','false')};
  cards.forEach((card,index)=>index<state.shown?show(card):hide(card));
  const loadNext=()=>{
   if(state.busy||state.shown>=state.cards.length)return;state.busy=true;
   const limit=Math.min(state.shown+20,state.cards.length);
-  for(let i=state.shown;i<limit;i++)show(state.cards[i]);
-  state.shown=limit;state.busy=false;activateProductPhotoLoading(host);
-  if(state.shown>=state.cards.length){state.root.removeEventListener('scroll',state.handler);state.handler=null}
+  const skeleton=document.createElement('div');skeleton.className='mobile-cashier-pagination-skeleton';
+  skeleton.innerHTML=renderMobileCashierSkeletons();
+  state.cards[state.shown-1].insertAdjacentElement('afterend',skeleton);state.skeletonNode=skeleton;
+  state.timer=window.setTimeout(()=>{
+   if(kasirMenuPagingState!==state)return;
+   skeleton.remove();state.skeletonNode=null;
+   for(let i=state.shown;i<limit;i++)show(state.cards[i]);
+   state.shown=limit;state.busy=false;state.timer=null;activateProductPhotoLoading(host);
+   if(state.shown>=state.cards.length){state.root.removeEventListener('scroll',state.handler);state.handler=null}
+  },3000);
  };
  state.handler=()=>{if(state.busy||state.shown>=state.cards.length)return;const pos=root===window?(window.scrollY||document.documentElement.scrollTop||0):(root.scrollTop||0);const down=pos>state.lastScroll;state.lastScroll=pos;if(!down)return;const last=state.cards[state.shown-1];if(!last)return;const bottom=root===window?window.innerHeight:root.getBoundingClientRect().bottom;if(last.getBoundingClientRect().bottom<=bottom+260)loadNext()};
  kasirMenuPagingState=state;root.addEventListener('scroll',state.handler,{passive:true});
 }
-
 /* Produk Kasir: paging mandiri tanpa placeholder. */
 let produkKasirMenuPagingState=null;
 function stopProdukKasirMenuPaging(){
@@ -3688,11 +3696,15 @@ function renderProducts(){
    const displayProduct=group.variants[0];
    const displayPrice=Number(displayProduct?.price)||0;
    const displayCost=Number(displayProduct?.cost)||0;
-   const barcodeEntries=variants.flatMap(product=>getProductBarcodeRows(product).map(row=>({
-    stock:Math.max(0,Math.floor(Number(row.stock)||0)),
-    price:kasirUnitPrice(product,'barcode','price')
-   }))).slice(0,3);
-   while(barcodeEntries.length<3)barcodeEntries.push({stock:0,price:0});
+   const cashierSourceEntries=['barcode','manual','ecer'].map(source=>{
+   const sourceProduct=variants.find(product=>kasirProductUnitEntries(product).some(entry=>entry.source===source))||variants[0];
+   const stock=variants.reduce((total,product)=>{
+    if(source==='barcode')return total+getProductBarcodeRows(product).reduce((sum,row)=>sum+Math.max(0,Math.floor(Number(row.stock)||0)),0);
+    if(source==='manual')return total+getProductManualStock(product);
+    return total+productEditEcerStockValue(product);
+   },0);
+   return {source,label:source.toUpperCase(),stock,price:kasirUnitPrice(sourceProduct,source,'price')};
+  });
    const productId=String(displayProduct?.id??group.id);
    return `<article class="product mobile-cashier-product-card" data-product-card="${escapeHtml(group.id)}" data-product-search="${escapeHtml(String(group.name||'').toLocaleLowerCase('id-ID'))}">
     <div class="rekapinyu-card-top mobile-cashier-card-photo-wrap">
@@ -3703,9 +3715,9 @@ function renderProducts(){
       <div class="mobile-cashier-product-id">ID : ${escapeHtml(productId)}</div>
       <div class="mobile-cashier-product-name" title="${escapeHtml(group.name)}">${escapeHtml(group.name)}</div>
      </div>
-     <div class="mobile-cashier-barcode-grid">${barcodeEntries.map(entry=>`<div class="mobile-cashier-info-cell stock"><span>BARCODE</span><b>${entry.stock.toLocaleString('id-ID')}</b></div>`).join('')}${barcodeEntries.map(entry=>`<div class="mobile-cashier-info-cell price"><b>${money(entry.price).replace(/^Rp\.?\s*/,'')}</b></div>`).join('')}</div>
+     <div class="mobile-cashier-barcode-grid">${cashierSourceEntries.map(entry=>`<div class="mobile-cashier-info-cell stock ${entry.source}"><span>${entry.label}</span><b>${entry.stock.toLocaleString('id-ID')}</b></div>`).join('')}${cashierSourceEntries.map(entry=>`<div class="mobile-cashier-info-cell price ${entry.source}"><b>${money(entry.price).replace(/^Rp\.?\s*/,'')}</b></div>`).join('')}</div>
     </div>
-    <button class="add" data-add="${escapeHtml(group.id)}">＋ &nbsp;Tambah ke keranjang</button></article>`;
+    <button class="add data-add="${escapeHtml(group.id)}">＋ &nbsp;Tambah ke keranjang</button></article>`;
   }).join('');
  }
  if(!isInventoryMenu)filterMobileCashierProductCards(document.getElementById('mobileSearch')?.value||document.getElementById('search')?.value||'');
@@ -5854,7 +5866,7 @@ function navigateMobileView(view) {
           renderProducts();
           scheduleMobileProductRefresh();
         };
-        if (isKasir) window.setTimeout(renderCurrentMenu, 450);
+        if (isKasir) window.setTimeout(renderCurrentMenu, 3000);
         else renderCurrentMenu();
       });
     });
@@ -10306,7 +10318,7 @@ body.mobile-product-menu #productAddSheetMount .product-manager-toolbar .pm-stoc
   pointer-events:none!important;
   background:linear-gradient(105deg,transparent 20%,#f8fafc 48%,transparent 76%)!important;
   transform:translate3d(-115%,0,0)!important;
-  animation:mobileCashierIndependentShimmer 1.65s linear infinite!important;
+  animation:mobileCashierIndependentShimmer 3s linear infinite!important;
   will-change:transform!important;
  }
  @keyframes mobileCashierIndependentShimmer{
@@ -10360,5 +10372,16 @@ body.mobile-product-menu #productAddSheetMount .product-manager-toolbar .pm-stoc
  body.mobile-cashier-menu #products .mobile-cashier-product-card:nth-of-type(6n+5) .mobile-cashier-info-cell.price{background:#f1e9df!important}
  body.mobile-cashier-menu #products .mobile-cashier-product-card:nth-of-type(6n) .mobile-cashier-info-cell.stock{background:#e9edf2!important}
  body.mobile-cashier-menu #products .mobile-cashier-product-card:nth-of-type(6n) .mobile-cashier-info-cell.price{background:#fce9e9!important}
+}
+</style>
+
+<style id="mobile-cashier-source-order-title-spacing-fix">
+@media screen and (max-width:1100px){
+ body.mobile-cashier-menu #products .mobile-cashier-product-name{display:flex!important;align-items:center!important;justify-content:flex-start!important;height:36px!important;min-height:36px!important;line-height:1.2!important;padding:5px 10px!important;box-sizing:border-box!important}
+ body.mobile-cashier-menu #products .mobile-cashier-info-cell.stock span{font-size:10px!important}
+ body.mobile-cashier-menu #products .mobile-cashier-info-cell.stock b{font-size:12px!important}
+ body.mobile-cashier-menu #products .mobile-cashier-info-cell.price b{font-size:13px!important}
+ body.mobile-cashier-menu #products .mobile-cashier-pagination-skeleton{width:100%;margin:0;padding:0}
+ body.mobile-cashier-menu #products .mobile-cashier-pagination-skeleton .mobile-cashier-skeleton-list{margin:0}
 }
 </style>
