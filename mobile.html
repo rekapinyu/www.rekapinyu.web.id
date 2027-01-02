@@ -2806,9 +2806,14 @@ async function refreshProductsFromFolder(_force=false,_showError=false){
  }else{
   updateProductFolderButton(targetDirectoryHandle);
  }
- // Jangan pernah membaca katalog dari folder. Gunakan snapshot Firestore saja.
- if(window.__rekapinyuProdukKasirSupabaseReady===true){
-  window.__rekapinyuApplyProdukKasirSupabaseToMobile?.(window.__rekapinyuProdukKasirSupabaseData||[]);
+ // Folder hanya untuk foto. Katalog dan stok selalu dibaca dari tabel Supabase produk.
+ try{
+  if(typeof window.__rekapinyuRefreshProdukKasirSupabase==='function'){
+   await window.__rekapinyuRefreshProdukKasirSupabase();
+  }
+ }catch(error){
+  console.warn('Pembacaan ulang tabel Supabase produk gagal:',error);
+  if(_showError)toast(`Gagal membaca produk dari Supabase: ${String(error?.message||'Periksa koneksi dan izin akun.')}`);
  }
  renderProducts();renderCart();
  return available;
@@ -3693,7 +3698,7 @@ function renderProducts(){
    // Biarkan placeholder yang sudah dipasang oleh navigasi tetap tampil.
    return;
   }
-  host.innerHTML='<div class="products-empty">Belum ada produk pada Supabase ProdukKasir.</div>';return;
+  host.innerHTML='<div class="products-empty">Belum ada produk pada tabel Supabase produk.</div>';return;
  }
  const groups=buildKasirProductGroups();
  let filtered=[];
@@ -3814,24 +3819,28 @@ function renderProducts(){
   }
  },true);
 })();
-let lastMobileFirestoreCatalogSignature='';
+let lastMobileSupabaseCatalogSignature='';
 window.__rekapinyuProdukKasirSupabaseReady=false;
-function mobileFirestoreCatalogSignature(rows){
+function mobileSupabaseCatalogSignature(rows){
  return JSON.stringify((Array.isArray(rows)?rows:[]).map(row=>({
-  id:String(row?.id||''),name:String(row?.name||''),unit:String(row?.unit||'Bungkus'),
+  id:String(row?.id||''),supabaseRowId:String(row?.supabaseRowId||''),
+  name:String(row?.name||''),category:String(row?.category||''),
+  unit:String(row?.unit||'Bungkus'),
+  manualUnit:String(row?.manualUnit||''),ecerUnit:String(row?.ecerUnit||''),barcodeUnit:String(row?.barcodeUnit||''),
   cost:Number(row?.cost??0),price:Number(row?.price??0),
   costManual:Number(row?.costManual??0),priceManual:Number(row?.priceManual??0),
   costEcer:Number(row?.costEcer??0),priceEcer:Number(row?.priceEcer??0),
   costBarcode:Number(row?.costBarcode??0),priceBarcode:Number(row?.priceBarcode??0),
   manualStock:Number(row?.manualStock??0),ecerStock:Number(row?.ecerStock??0),
+  barcodes:Array.isArray(row?.barcodes)?row.barcodes.map(String):[],
   barcodeStocks:(Array.isArray(row?.barcodeStocks)?row.barcodeStocks:[]).map(item=>[String(item?.code||''),Number(item?.stock??0)])
- })).sort((a,b)=>(a.name+'::'+a.unit).localeCompare(b.name+'::'+b.unit,'id')));
+ })).sort((a,b)=>(a.name+'::'+a.unit+'::'+a.id).localeCompare(b.name+'::'+b.unit+'::'+b.id,'id')));
 }
 window.__rekapinyuApplyProdukKasirSupabaseToMobile=function(rows){
  if(window.__rekapinyuProdukKasirSupabaseReady!==true)return false;
  rows=Array.isArray(rows)?rows:[];
  window.__rekapinyuProdukKasirSupabaseData=rows;
- const signature=mobileFirestoreCatalogSignature(rows);
+ const signature=mobileSupabaseCatalogSignature(rows);
  mobileScannerCatalogReady=true;
  const photoRows=Array.isArray(products)?products:[];
  const key=(name,unit)=>String(name||'').trim().toLocaleLowerCase('id')+'::'+String(unit||'Bungkus').trim().toLocaleLowerCase('id');
@@ -3852,9 +3861,11 @@ window.__rekapinyuApplyProdukKasirSupabaseToMobile=function(rows){
   const next={
    // Detail katalog, harga, satuan, barcode, dan stok dibaca dari Supabase.
    ...(existing||{}),
-   id:existing?.id??cloud.id??cloud.productId??encodeURIComponent(productKey),
+   id:String(cloud?.productId||cloud?.ProductId||cloud?.id||existing?.id||encodeURIComponent(productKey)),
+   productId:String(cloud?.productId||cloud?.ProductId||cloud?.id||existing?.productId||existing?.id||encodeURIComponent(productKey)),
+   ProductId:String(cloud?.productId||cloud?.ProductId||cloud?.id||existing?.ProductId||existing?.id||encodeURIComponent(productKey)),
+   supabaseRowId:String(cloud?.supabaseRowId||existing?.supabaseRowId||''),
    productKey:String(cloud?.productKey||existing?.productKey||encodeURIComponent(productKey)),
-   firestoreProductKey:String(cloud?.productKey||existing?.firestoreProductKey||encodeURIComponent(productKey)),
    name,category:String(cloud.category||cloud.kategori||'Lainnya'),
    desc:String(cloud.desc||unit||'1 pcs'),unit,
    // Unit dan harga per sumber hanya diisi jika sumber tersebut benar-benar
@@ -3885,9 +3896,9 @@ window.__rekapinyuApplyProdukKasirSupabaseToMobile=function(rows){
   nextByKey.set(productKey,next);
  }
  const nextProducts=[...nextByKey.values()];
- const currentVisibleSignature=mobileFirestoreCatalogSignature(products);
- const nextVisibleSignature=mobileFirestoreCatalogSignature(nextProducts);
- const changed=signature!==lastMobileFirestoreCatalogSignature||nextVisibleSignature!==currentVisibleSignature;
+ const currentVisibleSignature=mobileSupabaseCatalogSignature(products);
+ const nextVisibleSignature=mobileSupabaseCatalogSignature(nextProducts);
+ const changed=signature!==lastMobileSupabaseCatalogSignature||nextVisibleSignature!==currentVisibleSignature;
  products=nextProducts;
  window.__rekapinyuProdukKasirData=products;
  if(mobileScannerCatalogReady){
@@ -3925,7 +3936,7 @@ window.__rekapinyuApplyProdukKasirSupabaseToMobile=function(rows){
   },{expectedUpdatedAt:tab.updatedAt}).catch(error=>console.warn('Keranjang tab yang berisi produk terhapus gagal dibersihkan:',error));
  });
  }
- lastMobileFirestoreCatalogSignature=signature;
+ lastMobileSupabaseCatalogSignature=signature;
  persistProductCacheSnapshot();
  if(changed){renderProducts();renderCart();}
  // Proses snapshot tab yang menunggu katalog agar item yang sudah dihapus tidak dipulihkan.
@@ -3941,11 +3952,14 @@ window.__rekapinyuApplyProdukKasirSupabaseToMobile=function(rows){
   }
   renderMobileCashierTabs();
  }
- // Firestore tetap menjadi satu-satunya sumber katalog; tidak ada file JSON produk lokal.
+ // Supabase tabel produk menjadi satu-satunya sumber katalog; tidak ada file JSON produk lokal.
 };
 
 document.addEventListener('rekapinyu-produk-kasir-supabase-updated',event=>{
  try{
+  const activeOwner=String(window.__rekapinyuMobileCatalogOwnerUid||'').trim();
+  const eventOwner=String(event?.detail?.uid||'').trim();
+  if(activeOwner&&eventOwner&&activeOwner!==eventOwner)return;
   const cloudRows=Array.isArray(event?.detail?.products)?event.detail.products:[];
   if(typeof window.__rekapinyuApplyProdukKasirSupabaseToMobile==='function'){
    window.__rekapinyuApplyProdukKasirSupabaseToMobile(cloudRows);
@@ -5215,7 +5229,7 @@ async function chooseProductTargetFolder(){
   refreshPhotoPermissionControls();
   window.__rekapinyuReloadProfileThumbnails?.();
 
-  // Terapkan snapshot Firestore; folder pilihan hanya dipakai membaca/menyimpan foto dan ZIP backup.
+  // Terapkan snapshot Supabase; folder pilihan hanya dipakai membaca/menyimpan foto dan ZIP backup.
   if(window.__rekapinyuProdukKasirSupabaseReady===true){
    window.__rekapinyuApplyProdukKasirSupabaseToMobile?.(window.__rekapinyuProdukKasirSupabaseData||[]);
   }
@@ -5764,14 +5778,18 @@ let mobileProductRefreshQueued = false;
 function scheduleMobileProductRefresh(){
  if(mobileProductRefreshQueued)return;
  mobileProductRefreshQueued=true;
- const run=()=>{
+ const run=async()=>{
   mobileProductRefreshQueued=false;
   if(document.hidden||!['kasir','produk'].includes(currentMobileMenu))return;
   if(productFolderReady&&!phoneProductDirectoryExists())markProductFolderMissing('menu-refresh-folder-foto-tidak-tersedia');
-  // Jangan hentikan render ketika folder foto belum dipilih atau izinnya tidak aktif.
-  // Listener Firestore tetap menjadi satu-satunya sumber katalog produk dan stok.
-  if(window.__rekapinyuProdukKasirSupabaseReady===true){
-   window.__rekapinyuApplyProdukKasirSupabaseToMobile?.(window.__rekapinyuProdukKasirSupabaseData||[]);
+  // SELECT baru setiap kali Kasir atau Produk Kasir dibuka.
+  // Supabase Realtime tetap menangani perubahan saat menu sedang terbuka.
+  try{
+   if(typeof window.__rekapinyuRefreshProdukKasirSupabase==='function'){
+    await window.__rekapinyuRefreshProdukKasirSupabase();
+   }
+  }catch(error){
+   console.warn('Refresh produk Kasir/Produk Kasir dari Supabase gagal:',error);
   }
   if(isPhotoFolderAuthorized())productFolderInitialReadComplete=true;
   renderProducts();renderCart();
@@ -7153,6 +7171,7 @@ const rekapinyuDbBridge=createRekapinyuSupabaseBridge({db,auth,native:nativeFire
     function stopMobileProdukKasirRealtime(){
       produkKasirRealtimeUnsubs.forEach(unsub=>{try{unsub?.()}catch{}});
       produkKasirRealtimeUnsubs=[];produkKasirRealtimeUid='';
+      if(window.__rekapinyuRefreshProdukKasirSupabase)delete window.__rekapinyuRefreshProdukKasirSupabase;
       window.__rekapinyuMobileCatalogOwnerUid='';
       window.__rekapinyuProdukKasirSupabaseReady=false;
     }
@@ -7170,37 +7189,83 @@ const rekapinyuDbBridge=createRekapinyuSupabaseBridge({db,auth,native:nativeFire
       };
       const number=(...values)=>{for(const value of values){if(value!==undefined&&value!==null&&value!==''){const n=Number(value);if(Number.isFinite(n))return Math.max(0,n);}}return 0;};
       const refresh=async()=>{
-        if(stopped)return;if(reading){queued=true;return;}reading=true;
+        if(stopped)return Array.isArray(window.__rekapinyuProdukKasirSupabaseData)?window.__rekapinyuProdukKasirSupabaseData:[];
+        if(reading){queued=true;return Array.isArray(window.__rekapinyuProdukKasirSupabaseData)?window.__rekapinyuProdukKasirSupabaseData:[];}
+        reading=true;
         try{
-          const result=await client.from('produk').select('id,uid,legacy_id,nama_produk,kategori,hpp,harga_jual,data,sort_order').eq('uid',owner).order('sort_order',{ascending:true,nullsFirst:true});
+          // Select all columns so optional schema fields (such as sort_order) cannot
+          // prevent the catalogue from loading.
+          const result=await client.from('produk').select('*').eq('uid',owner);
           if(result.error)throw new Error('Gagal membaca tabel Supabase produk: '+result.error.message);
-          if(stopped||String(auth.currentUser?.uid||'')!==owner)return;
-          const rows=(result.data||[]).map(row=>{
-            const d=row.data&&typeof row.data==='object'?row.data:{};
-            const legacyId=String(row.legacy_id||d.ProductId||d.productId||d.id||'');
-            const name=String(d.NamaProduk||d.name||row.nama_produk||'').trim();if(!name)return null;
-            const unit=String(d.Satuan||d.unit||'Bungkus').trim()||'Bungkus';
-            const barcodeStocks=Array.isArray(d.barcodeStocks)?d.barcodeStocks.map(item=>({code:String(item?.code||item?.barcode||'').trim(),stock:number(item?.stock,item?.Stok)})).filter(item=>item.code):
-              (Array.isArray(d.barcodes)?d.barcodes.map((code,index)=>({code:String(code),stock:index===0?number(d.barcodeStock,d.stockBarcode,d.StokBarcode):0})):[]);
-            const manualStock=number(d.manualStock,d.stockManual,d.stokManual,d.StokManual,d.stock);
-            const ecerStock=number(d.ecerStock,d.stockEcer,d.stokEcer,d.StokEcer,d.pcsStock);
+          if(stopped||String(auth.currentUser?.uid||'')!==owner)return [];
+          const sourceRows=[...(result.data||[])].sort((a,b)=>{
+            const ao=Number(a?.sort_order),bo=Number(b?.sort_order);
+            if(Number.isFinite(ao)&&Number.isFinite(bo)&&ao!==bo)return ao-bo;
+            return String(a?.nama_produk||'').localeCompare(String(b?.nama_produk||''),'id');
+          });
+          const rows=sourceRows.map(row=>{
+            let d=row?.data&&typeof row.data==='object'&&!Array.isArray(row.data)?row.data:{};
+            if(typeof row?.data==='string'){
+              try{const parsed=JSON.parse(row.data);if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))d=parsed;}catch{}
+            }
+            const legacyId=String(row.legacy_id||d.ProductId||d.productId||d.id||row.id||'');
+            const name=String(d.NamaProduk||d.name||d.namaProduk||row.nama_produk||row.name||'').trim();
+            if(!name)return null;
+            const unit=String(d.Satuan||d.unit||d.satuan||row.satuan||row.unit||'Bungkus').trim()||'Bungkus';
+            const rawBarcodeStocks=Array.isArray(d.barcodeStocks)?d.barcodeStocks:
+              (Array.isArray(row.barcode_stocks)?row.barcode_stocks:(Array.isArray(row.barcodeStocks)?row.barcodeStocks:[]));
+            const barcodeStocks=rawBarcodeStocks.length
+              ?rawBarcodeStocks.map(item=>({code:String(item?.code||item?.barcode||item?.Barcode||'').trim(),stock:number(item?.stock,item?.Stok,item?.stok)})).filter(item=>item.code)
+              :(Array.isArray(d.barcodes)?d.barcodes.map((code,index)=>({code:String(code),stock:index===0?number(d.barcodeStock,d.stockBarcode,d.StokBarcode,row.barcode_stock,row.stok_barcode):0})):[]);
+            const manualStock=number(d.manualStock,d.stockManual,d.stokManual,d.StokManual,d.stock,row.manual_stock,row.stock_manual,row.stok_manual,row.stok);
+            const ecerStock=number(d.ecerStock,d.stockEcer,d.stokEcer,d.StokEcer,d.pcsStock,row.ecer_stock,row.stock_ecer,row.stok_ecer,row.pcs_stock);
             const barcodeStock=barcodeStocks.reduce((sum,item)=>sum+item.stock,0);
-            const manualCost=amount(d.HppManual??d.manualCost??d.cost??row.hpp),manualPrice=amount(d.HargaJualManual??d.manualPrice??d.price??row.harga_jual);
-            const ecerCost=amount(d.HppEcer??d.ecerCost??d.cost??row.hpp),ecerPrice=amount(d.HargaJualEcer??d.ecerPrice??d.price??row.harga_jual);
-            const barcodeCost=amount(d.HppBarcode??d.barcodeCost??d.cost??row.hpp),barcodePrice=amount(d.HargaJualBarcode??d.barcodePrice??d.price??row.harga_jual);
-            return {...d,id:legacyId,productId:legacyId,ProductId:legacyId,supabaseRowId:String(row.id||''),name,category:String(d.KategoriProduk||d.category||row.kategori||'Lainnya'),unit,
-              manualUnit:String(d.SatuanManual||d.manualUnit||unit),barcodeUnit:String(d.SatuanBarcode||d.barcodeUnit||unit),ecerUnit:String(d.SatuanEcer||d.ecerUnit||'Pcs'),
-              cost:manualCost,price:manualPrice,costManual:manualCost,priceManual:manualPrice,costEcer:ecerCost,priceEcer:ecerPrice,costBarcode:barcodeCost,priceBarcode:barcodePrice,
-              manualStock,stockManual:manualStock,ecerStock,stockEcer:ecerStock,pcsStock:ecerStock,barcodeStocks,barcodes:barcodeStocks.map(item=>item.code),barcodeStock,stockBarcode:barcodeStock,stock:manualStock+ecerStock+barcodeStock,hasStockData:true,hasBarcodeData:barcodeStocks.length>0};
+            const manualCost=amount(d.HppManual??d.manualCost??d.cost??row.hpp_manual??row.manual_cost??row.hpp);
+            const manualPrice=amount(d.HargaJualManual??d.manualPrice??d.price??row.harga_jual_manual??row.manual_price??row.harga_jual);
+            const ecerCost=amount(d.HppEcer??d.ecerCost??row.hpp_ecer??row.ecer_cost??d.Hpp??d.hpp??row.hpp);
+            const ecerPrice=amount(d.HargaJualEcer??d.ecerPrice??row.harga_jual_ecer??row.ecer_price??d.HargaJual??row.harga_jual);
+            const barcodeCost=amount(d.HppBarcode??d.barcodeCost??row.hpp_barcode??row.barcode_cost??d.Hpp??d.hpp??row.hpp);
+            const barcodePrice=amount(d.HargaJualBarcode??d.barcodePrice??row.harga_jual_barcode??row.barcode_price??d.HargaJual??row.harga_jual);
+            const category=String(d.KategoriProduk||d.category||d.kategori||row.kategori||row.category||'Lainnya');
+            return {...d,id:legacyId,productId:legacyId,ProductId:legacyId,supabaseRowId:String(row.id||''),
+              name,category,unit,
+              manualUnit:String(d.SatuanManual||d.manualUnit||d.satuanManual||row.satuan_manual||unit),
+              barcodeUnit:String(d.SatuanBarcode||d.barcodeUnit||d.satuanBarcode||row.satuan_barcode||unit),
+              ecerUnit:String(d.SatuanEcer||d.ecerUnit||d.satuanEcer||row.satuan_ecer||'Pcs'),
+              cost:manualCost,price:manualPrice,costManual:manualCost,priceManual:manualPrice,
+              costEcer:ecerCost,priceEcer:ecerPrice,costBarcode:barcodeCost,priceBarcode:barcodePrice,
+              manualStock,stockManual:manualStock,stokManual:manualStock,
+              ecerStock,stockEcer:ecerStock,stokEcer:ecerStock,pcsStock:ecerStock,
+              barcodeStocks,barcodes:barcodeStocks.map(item=>item.code),barcode:barcodeStocks[0]?.code||'',
+              barcodeStock,stockBarcode:barcodeStock,stock:manualStock+ecerStock+barcodeStock,
+              hasStockData:true,hasBarcodeData:barcodeStocks.length>0};
           }).filter(Boolean);
           const signature=JSON.stringify(rows);
-          if(signature!==lastSignature){lastSignature=signature;window.__rekapinyuProdukKasirSupabaseData=rows;window.__rekapinyuProdukKasirSupabaseReady=true;document.dispatchEvent(new CustomEvent('rekapinyu-produk-kasir-supabase-updated',{detail:{products:rows,uid:owner}}));}
-        }finally{reading=false;if(queued&&!stopped){queued=false;refresh().catch(error=>console.warn('Refresh tabel produk gagal:',error));}}
+          lastSignature=signature;
+          window.__rekapinyuProdukKasirSupabaseData=rows;
+          window.__rekapinyuProdukKasirSupabaseReady=true;
+          document.dispatchEvent(new CustomEvent('rekapinyu-produk-kasir-supabase-updated',{detail:{products:rows,uid:owner}}));
+          return rows;
+        }finally{
+          reading=false;
+          if(queued&&!stopped){queued=false;refresh().catch(error=>console.warn('Refresh tabel produk gagal:',error));}
+        }
       };
+      const refreshForActiveMenu=async()=>{
+        if(stopped||String(auth.currentUser?.uid||'')!==owner)throw new Error('Sesi akun berubah; pembacaan produk dibatalkan.');
+        return await refresh();
+      };
+      window.__rekapinyuRefreshProdukKasirSupabase=refreshForActiveMenu;
       await refresh();
-      const channel=client.channel('mobile-produk-'+owner).on('postgres_changes',{event:'*',schema:'public',table:'produk',filter:'uid=eq.'+owner},()=>refresh().catch(error=>console.warn('Supabase Realtime Produk Kasir gagal:',error))).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Supabase Realtime tabel produk belum tersambung; polling digunakan sebagai cadangan.');});
+      const channel=client.channel('mobile-produk-'+owner).on('postgres_changes',{event:'*',schema:'public',table:'produk',filter:'uid=eq.'+owner},()=>refresh().catch(error=>console.warn('Supabase Realtime Produk Kasir gagal:',error))).subscribe(status=>{
+        if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Supabase Realtime tabel produk belum tersambung; polling digunakan sebagai cadangan.');
+      });
       const timer=setInterval(()=>refresh().catch(error=>console.warn('Sinkronisasi tabel produk gagal:',error)),5000);
-      produkKasirRealtimeUnsubs.push(()=>{stopped=true;clearInterval(timer);try{client.removeChannel(channel)}catch{}});
+      produkKasirRealtimeUnsubs.push(()=>{
+        stopped=true;clearInterval(timer);
+        if(window.__rekapinyuRefreshProdukKasirSupabase===refreshForActiveMenu)delete window.__rekapinyuRefreshProdukKasirSupabase;
+        try{client.removeChannel(channel)}catch{}
+      });
     }
     window.__rekapinyuDeleteProdukKasirMobile=async function(targetProducts,kind='Semuanya'){
       const owner=String(auth.currentUser?.uid||'').trim();if(!owner)throw new Error('UID akun belum tersedia untuk menghapus produk.');
