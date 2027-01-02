@@ -8520,8 +8520,26 @@ function applySupabaseData(){
   return true;
 }
 async function load(){
-  if(!window.__rekapinyuSupabaseRekap && !window.__rekapinyuLocalRekapData)return false;
-  return applySupabaseData();
+  const crud=window.__rekapinyuOperationalMenuCRUD?.input_data;
+  if(!crud){
+    if(!window.__rekapinyuSupabaseRekap&&!window.__rekapinyuLocalRekapData)return false;
+    return applySupabaseData();
+  }
+  try{
+    const selected=await crud.select();
+    const inputRows=(selected||[]).map(row=>{
+      const data=row?.data&&typeof row.data==='object'&&!Array.isArray(row.data)?row.data:{};
+      return {...data,id:String(data.id??data.ID??row.legacy_id??row.id??'')};
+    }).filter(row=>String(row.id||'').trim());
+    const cloud=window.__rekapinyuSupabaseRekap||{};
+    const local=window.__rekapinyuLocalRekapData||{};
+    window.__rekapinyuSupabaseRekap={...cloud,InputData:inputRows};
+    window.__rekapinyuLocalRekapData={...local,InputData:inputRows};
+    return applySupabaseData();
+  }catch(error){
+    console.warn('Rekapinyu: History gagal membaca tabel input_data Supabase.',error);
+    return false;
+  }
 }
 async function save(){
   const crud=window.__rekapinyuOperationalMenuCRUD?.input_data;
@@ -8538,11 +8556,17 @@ async function save(){
 }
 async function saveInputDataFast(entry){
   if(!entry||typeof entry!=='object')return false;
-  const id=String(entry.id??'').trim();if(!id)return false;
+  const id=String(entry.id??entry.ID??'').trim();if(!id)return false;
   const crud=window.__rekapinyuOperationalMenuCRUD?.input_data;if(!crud)return false;
   try{
-    await crud.upsert(entry);
-    const index=historyData.findIndex(item=>String(item?.id??'').trim()===id);
+    const existingRows=await crud.select();
+    const existing=(existingRows||[]).find(row=>String(row?.legacy_id??'')===id);
+    if(existing)await crud.update(undefined,id,entry,existing.sort_order);
+    else{
+      const highest=(existingRows||[]).reduce((max,row)=>Math.max(max,Number(row?.sort_order)||0),-1);
+      await crud.insert(undefined,entry,highest+1);
+    }
+    const index=historyData.findIndex(item=>String(item?.id??item?.ID??'').trim()===id);
     if(index>=0)historyData[index]={...historyData[index],...entry};
     else historyData.unshift(entry);
     const base=window.__rekapinyuSupabaseRekap||{};
