@@ -3615,6 +3615,60 @@ min-height:38px!important;
 box-sizing:border-box!important;
 }
 }
+#view-produk-kasir .pk3-delete-menu{
+position:absolute!important;
+right:7px!important;
+bottom:42px!important;
+z-index:120!important;
+display:grid!important;
+grid-template-columns:minmax(0,1fr)!important;
+gap:5px!important;
+width:calc(100% - 14px)!important;
+box-sizing:border-box!important;
+padding:8px!important;
+border:1px solid #e2e8f0!important;
+border-radius:12px!important;
+background:#fff!important;
+box-shadow:0 12px 30px rgba(15,23,42,.22)!important;
+}
+#view-produk-kasir .pk3-delete-menu-title{
+padding:2px 4px 5px!important;
+color:#64748b!important;
+font-size:9px!important;
+font-weight:900!important;
+letter-spacing:.04em!important;
+}
+#view-produk-kasir .pk3-delete-option{
+display:flex!important;
+align-items:center!important;
+justify-content:flex-start!important;
+gap:8px!important;
+width:100%!important;
+min-width:0!important;
+min-height:34px!important;
+padding:5px 8px!important;
+border:0!important;
+border-radius:8px!important;
+background:var(--delete-option-bg)!important;
+color:var(--delete-option-color)!important;
+font-size:10px!important;
+line-height:1.2!important;
+font-weight:850!important;
+text-align:left!important;
+cursor:pointer!important;
+}
+#view-produk-kasir .pk3-delete-option-icon{
+display:grid!important;
+place-items:center!important;
+width:23px!important;
+height:23px!important;
+flex:0 0 23px!important;
+border-radius:7px!important;
+background:rgba(255,255,255,.78)!important;
+color:inherit!important;
+font-size:12px!important;
+}
+#view-produk-kasir .pk3-delete-option:active{transform:scale(.98)!important}
 /* REKAPINYU DESKTOP — SINGLE COLOR SYSTEM */
 :root{
 --rk-surface:#ffffff;
@@ -12465,11 +12519,45 @@ function normalizeProduct(p){
     $('pk3-search')?.addEventListener('input',render);
     document.addEventListener('click',e=>{
       const target=e.target&&e.target.nodeType===1?e.target:e.target?.parentElement;
-      const b=target?.closest('#pk3-grid button[data-action="edit"]');if(!b)return;
+      const b=target?.closest('#pk3-grid button[data-action]');if(!b)return;
       if(isEmployeeProductView()){e.preventDefault();e.stopPropagation();render();return}
       const p=products.find(x=>String(x.id)===String(b.dataset.id));if(!p)return;
       const variants=products.filter(item=>norm(item.name)===norm(p.name));
-      openEdit(p,variants);
+      if(b.dataset.action==='edit'){
+        e.preventDefault();e.stopPropagation();
+        openEdit(p,variants);
+        return;
+      }
+      if(b.dataset.action==='delete'){
+        e.preventDefault();e.stopPropagation();
+        document.querySelectorAll('.pk3-delete-menu').forEach(node=>{
+          if(node._outsideHandler)document.removeEventListener('pointerdown',node._outsideHandler,true);
+          node.remove();
+        });
+        const card=b.closest('.pk3-card');
+        if(!card)return;
+        const menu=document.createElement('div');
+        menu.className='pk3-delete-menu';
+        menu.setAttribute('role','group');
+        menu.setAttribute('aria-label','Pilih jenis data produk');
+        const choices=[
+          {value:'Barcode',label:'Hapus Barcode',background:'#fff1f2',color:'#be123c',icon:'fa-barcode'},
+          {value:'Manual',label:'Hapus Manual',background:'#eff6ff',color:'#1d4ed8',icon:'fa-box'},
+          {value:'Ecer',label:'Hapus Ecer',background:'#fff7ed',color:'#c2410c',icon:'fa-box-open'},
+          {value:'Semuanya',label:'Hapus Semuanya',background:'#fef2f2',color:'#991b1b',icon:'fa-trash-can'}
+        ];
+        menu.innerHTML='<div class="pk3-delete-menu-title">PILIH JENIS PENGHAPUSAN</div>'+choices.map(item=>
+          `<button type="button" class="pk3-delete-option" data-delete-choice="${item.value}" style="--delete-option-bg:${item.background};--delete-option-color:${item.color}"><span class="pk3-delete-option-icon"><i class="fa-solid ${item.icon}" aria-hidden="true"></i></span><span>${item.label}</span></button>`
+        ).join('');
+        card.appendChild(menu);
+        const closeMenu=event=>{
+          if(menu.contains(event.target)||event.target===b)return;
+          menu.remove();
+          document.removeEventListener('pointerdown',closeMenu,true);
+        };
+        menu._outsideHandler=closeMenu;
+        setTimeout(()=>document.addEventListener('pointerdown',closeMenu,true),0);
+      }
     },true);
     const roleLabel=document.getElementById('sidebar-user-role-label');
     if(roleLabel&&typeof MutationObserver!=='undefined'){
