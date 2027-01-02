@@ -5234,7 +5234,7 @@ async function deleteManagedProduct(id,stockType='Semuanya'){
   for(const key of [...cart.keys()])if(selected.some(p=>String(p.id)===String(getCartProductId(key)))){cart.delete(key);cartSources.delete(key);}
   persistProductCacheSnapshot();
   renderProducts();renderCart();
-  toast(`Stok ${type} produk ${productName} berhasil dihapus dari aplikasi dan Firestore.`);
+  toast(`Stok ${type} produk ${productName} berhasil dihapus dari aplikasi dan Supabase.`);
  }catch(error){
   products=beforeProducts;
   persistProductCacheSnapshot();renderProducts();renderCart();
@@ -6927,19 +6927,27 @@ const rekapinyuDbBridge=createRekapinyuSupabaseBridge({db,auth,native:nativeFire
       if(staleRefs.length)await deleteMobileCatalogDocuments(staleRefs);
     }
     window.__rekapinyuDeleteProdukKasirCatalogItem=async function(product,stockType='Semuanya'){
-      const uid=String(auth.currentUser?.uid||'').trim();
-      if(!uid)throw new Error('Sesi Firebase belum aktif; katalog produk belum dapat dihapus.');
-      const key=rekapinyuMobileCatalogProductKey(product);if(!key)return false;
-      const type=String(stockType||'Semuanya').toLowerCase(),refs=[];
-      if(type==='manual'||type==='semuanya')refs.push(doc(db,'Kasir',uid,'ProdukKasir',uid,'StokManual',key));
-      if(type==='ecer'||type==='semuanya')refs.push(doc(db,'Kasir',uid,'ProdukKasir',uid,'StokEcer',key));
-      if(type==='barcode'||type==='semuanya'){
-        const barcodeSnap=await getDocs(collection(db,'Kasir',uid,'ProdukKasir',uid,'StokBarcode'));
-        refs.push(...barcodeSnap.docs.filter(item=>rekapinyuMobileCatalogDocumentKey(item.data()||{},item.id)===key).map(item=>item.ref));
-      }
-      await deleteMobileCatalogDocuments(refs);
-      return true;
-    };
+  const uid=String(auth.currentUser?.uid||'').trim();
+  if(!uid)throw new Error('Sesi Firebase belum aktif; katalog produk belum dapat dihapus.');
+  const key=rekapinyuMobileCatalogProductKey(product);
+  if(!key)throw new Error('Identitas produk tidak valid; data Supabase tidak dihapus.');
+  const type=String(stockType||'Semuanya').trim().toLowerCase();
+  if(!['manual','ecer','barcode','semuanya'].includes(type))throw new Error('Jenis stok untuk dihapus tidak dikenal.');
+  const deleteOwnedRows=async(table,column,value)=>{
+    const {error}=await supabase.from(table).delete().eq('uid',uid).eq(column,value);
+    if(error)throw new Error(`Hapus ${table} gagal [${error.code||'SUPABASE'}]: ${error.message||'Periksa policy dan koneksi Supabase.'}`);
+  };
+  if(type==='manual'||type==='semuanya')await deleteOwnedRows('produk_manual','legacy_id',key);
+  if(type==='ecer'||type==='semuanya')await deleteOwnedRows('produk_ecer','legacy_id',key);
+  if(type==='barcode'||type==='semuanya'){
+    const codes=[...new Set([...(Array.isArray(product?.barcodes)?product.barcodes:[]),...(Array.isArray(product?.barcodeStocks)?product.barcodeStocks.map(row=>row?.code||row?.barcode):[]),...(product?.barcode?[product.barcode]:[])].map(value=>String(value||'').trim()).filter(Boolean))];
+    if(codes.length){
+      const {error}=await supabase.from('produk_barcode').delete().eq('uid',uid).in('barcode',codes);
+      if(error)throw new Error(`Hapus barcode produk gagal [${error.code||'SUPABASE'}]: ${error.message||'Periksa policy dan koneksi Supabase.'}`);
+    }
+  }
+  return true;
+};
     window.__rekapinyuSyncProdukKasirCatalogCollections=async function(rows,options={}){
   if(!Array.isArray(rows))throw new Error('Data produk Mobile tidak valid.');
   let owner=String(auth.currentUser?.uid||'').trim();
