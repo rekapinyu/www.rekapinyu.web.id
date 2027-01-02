@@ -3620,9 +3620,13 @@ function activateStandaloneMobileProductPaging(host,menu){
  stopKasirMenuPaging();stopProdukKasirMenuPaging();
 }
 
+function mobileCashierPhotoMarkup(product,alt){
+ const markup=productPhotoMarkup(product,alt);
+ return markup.replace(/<span class="product-placeholder-icon([^"]*)"([^>]*)><\/span>/,`<span class="product-placeholder-icon$1"$2><svg class="mobile-cashier-camera-svg" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><rect x="5" y="10" width="38" height="29" rx="5" fill="none" stroke="currentColor" stroke-width="3.2"/><circle cx="24" cy="24.5" r="8" fill="none" stroke="currentColor" stroke-width="3.2"/><path d="M15 10l2.5-4h13l2.5 4" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`);
+}
 function renderMobileCashierSkeletons(){
  return `<div class="mobile-cashier-skeleton-list" aria-label="Memuat produk">
-  ${Array.from({length:3},()=>`<div class="mobile-cashier-skeleton-card">
+  ${Array.from({length:20},()=>`<div class="mobile-cashier-skeleton-card">
    <div class="mobile-cashier-skeleton-photo mobile-cashier-shimmer"></div>
    <div class="mobile-cashier-skeleton-info">
     <div class="mobile-cashier-skeleton-heading">
@@ -3692,14 +3696,14 @@ function renderProducts(){
    const productId=String(displayProduct?.id??group.id);
    return `<article class="product mobile-cashier-product-card" data-product-card="${escapeHtml(group.id)}" data-product-search="${escapeHtml(String(group.name||'').toLocaleLowerCase('id-ID'))}">
     <div class="rekapinyu-card-top mobile-cashier-card-photo-wrap">
-     <div class="productpic mobile-cashier-photo">${productPhotoMarkup(photoProduct,group.name)}</div>
+     <div class="productpic mobile-cashier-photo">${mobileCashierPhotoMarkup(photoProduct,group.name)}</div>
     </div>
     <div class="mobile-cashier-product-details">
      <div class="mobile-cashier-card-heading">
       <div class="mobile-cashier-product-id">ID : ${escapeHtml(productId)}</div>
       <div class="mobile-cashier-product-name" title="${escapeHtml(group.name)}">${escapeHtml(group.name)}</div>
      </div>
-     <div class="mobile-cashier-barcode-grid">${barcodeEntries.map(entry=>`<div class="mobile-cashier-info-cell"><span>BARCODE</span><b>${entry.stock}</b></div>`).join('')}${barcodeEntries.map(entry=>`<div class="mobile-cashier-info-cell"><span>RP</span><b>${money(entry.price)}</b></div>`).join('')}</div>
+     <div class="mobile-cashier-barcode-grid">${barcodeEntries.map(entry=>`<div class="mobile-cashier-info-cell stock"><span>BARCODE</span><b>${entry.stock.toLocaleString('id-ID')}</b></div>`).join('')}${barcodeEntries.map(entry=>`<div class="mobile-cashier-info-cell price"><b>${money(entry.price).replace(/^Rp\.?\s*/,'')}</b></div>`).join('')}</div>
     </div>
     <button class="add" data-add="${escapeHtml(group.id)}">＋ &nbsp;Tambah ke keranjang</button></article>`;
   }).join('');
@@ -5830,17 +5834,28 @@ function navigateMobileView(view) {
     const isKasir = view === 'kasir';
     currentMobileMenu = view;
     body.classList.add(isKasir ? 'mobile-cashier-menu' : 'mobile-product-menu');
+    if (isKasir) {
+      stopKasirMenuPaging();
+      stopProdukKasirMenuPaging();
+      const cashierHost = document.getElementById('products');
+      if (cashierHost) cashierHost.innerHTML = renderMobileCashierSkeletons();
+    }
     setMobileSidebarActive(isKasir ? 1 : 2);
     setMobileDockActive(isKasir ? 'kasir' : '');
 
-    // Render the already available in-memory products without loading placeholders.
+    // Skeleton Kasir tampil mandiri selama proses transisi menu; Produk Kasir tetap memakai alurnya sendiri.
     const expectedClass = isKasir ? 'mobile-cashier-menu' : 'mobile-product-menu';
     requestAnimationFrame(() => {
       if (!body.classList.contains(expectedClass) || currentMobileMenu !== view) return;
       requestAnimationFrame(() => {
         if (!body.classList.contains(expectedClass) || currentMobileMenu !== view) return;
-        renderProducts();
-        scheduleMobileProductRefresh();
+        const renderCurrentMenu = () => {
+          if (!body.classList.contains(expectedClass) || currentMobileMenu !== view) return;
+          renderProducts();
+          scheduleMobileProductRefresh();
+        };
+        if (isKasir) window.setTimeout(renderCurrentMenu, 450);
+        else renderCurrentMenu();
       });
     });
     return;
@@ -10301,5 +10316,49 @@ body.mobile-product-menu #productAddSheetMount .product-manager-toolbar .pm-stoc
  @media(prefers-reduced-motion:reduce){
   body.mobile-cashier-menu #products .mobile-cashier-shimmer::after{animation:none!important}
  }
+}
+</style>
+
+<style id="mobile-cashier-card-detail-and-skeleton-20-fix">
+@media screen and (max-width:1100px) {
+ body.mobile-cashier-menu #products .mobile-cashier-product-name{
+  font-size:15px!important;line-height:1.2!important;font-weight:850!important;
+ }
+ body.mobile-cashier-menu #products .mobile-cashier-info-cell{
+  min-height:0!important;
+ }
+ body.mobile-cashier-menu #products .mobile-cashier-info-cell span{
+  font-size:10px!important;line-height:1.05!important;
+ }
+ body.mobile-cashier-menu #products .mobile-cashier-info-cell b{
+  font-size:12px!important;line-height:1.15!important;font-weight:900!important;
+ }
+ body.mobile-cashier-menu #products .mobile-cashier-info-cell.price{
+  justify-content:center!important;
+ }
+ body.mobile-cashier-menu #products .mobile-cashier-info-cell.price b{
+  font-size:13px!important;
+ }
+ body.mobile-cashier-menu #products .mobile-cashier-photo .product-placeholder-icon{
+  display:grid!important;place-items:center!important;
+ }
+ body.mobile-cashier-menu #products .mobile-cashier-photo .product-placeholder-icon::before{
+  content:none!important;display:none!important;
+ }
+ body.mobile-cashier-menu #products .mobile-cashier-camera-svg{
+  display:block!important;width:44px!important;height:44px!important;color:#111827!important;
+ }
+ body.mobile-cashier-menu #products .mobile-cashier-product-card:nth-of-type(6n+1) .mobile-cashier-info-cell.stock{background:#e7efff!important}
+ body.mobile-cashier-menu #products .mobile-cashier-product-card:nth-of-type(6n+1) .mobile-cashier-info-cell.price{background:#e4f6ed!important}
+ body.mobile-cashier-menu #products .mobile-cashier-product-card:nth-of-type(6n+2) .mobile-cashier-info-cell.stock{background:#fcebdc!important}
+ body.mobile-cashier-menu #products .mobile-cashier-product-card:nth-of-type(6n+2) .mobile-cashier-info-cell.price{background:#fff4d8!important}
+ body.mobile-cashier-menu #products .mobile-cashier-product-card:nth-of-type(6n+3) .mobile-cashier-info-cell.stock{background:#f0e9ff!important}
+ body.mobile-cashier-menu #products .mobile-cashier-product-card:nth-of-type(6n+3) .mobile-cashier-info-cell.price{background:#e7f4fb!important}
+ body.mobile-cashier-menu #products .mobile-cashier-product-card:nth-of-type(6n+4) .mobile-cashier-info-cell.stock{background:#e3f5f5!important}
+ body.mobile-cashier-menu #products .mobile-cashier-product-card:nth-of-type(6n+4) .mobile-cashier-info-cell.price{background:#fbe8ef!important}
+ body.mobile-cashier-menu #products .mobile-cashier-product-card:nth-of-type(6n+5) .mobile-cashier-info-cell.stock{background:#edf2df!important}
+ body.mobile-cashier-menu #products .mobile-cashier-product-card:nth-of-type(6n+5) .mobile-cashier-info-cell.price{background:#f1e9df!important}
+ body.mobile-cashier-menu #products .mobile-cashier-product-card:nth-of-type(6n) .mobile-cashier-info-cell.stock{background:#e9edf2!important}
+ body.mobile-cashier-menu #products .mobile-cashier-product-card:nth-of-type(6n) .mobile-cashier-info-cell.price{background:#fce9e9!important}
 }
 </style>
