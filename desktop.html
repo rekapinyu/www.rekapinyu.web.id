@@ -7159,6 +7159,65 @@ showModal("Berhasil", "Data pengeluaran berhasil disimpan.");
 setTimeout(() => { try { closeModal(); } catch (err) {} }, 1600);
 });
 
+/* PENYIMPANAN KASBON — tulis langsung ke tabel Supabase kasbon.
+   Tidak melewati penyimpanan gabungan Rekap/RPC agar kegagalan menu lain
+   tidak menghambat tambah, ubah nama, atau status lunas Kasbon. */
+async function saveKasbonRecordDirectSupabase(record){
+  const owner=String(window.auth?.currentUser?.uid||'').trim();
+  if(!owner)throw new Error('UID akun tidak ditemukan. Silakan login kembali sebelum menyimpan Kasbon.');
+  const client=window.__rekapinyuSupabaseDataClient;
+  if(!client?.from)throw new Error('Koneksi Supabase untuk tabel kasbon belum tersedia.');
+  if(!record||typeof record!=='object'||Array.isArray(record))throw new Error('Data Kasbon tidak valid.');
+  const legacyId=String(record.id??record.ID??record.legacy_id??'').trim();
+  if(!legacyId)throw new Error('ID Kasbon tidak tersedia. Data tidak dikirim ke Supabase.');
+  const existingResult=await client.from('kasbon')
+    .select('sort_order')
+    .eq('uid',owner)
+    .eq('legacy_id',legacyId)
+    .maybeSingle();
+  if(existingResult.error)throw new Error('Gagal memeriksa data Kasbon di Supabase ['+(existingResult.error.code||'')+']: '+(existingResult.error.message||existingResult.error.details||''));
+  let sortOrder=existingResult.data?.sort_order;
+  if(sortOrder===undefined||sortOrder===null){
+    const orderResult=await client.from('kasbon')
+      .select('sort_order')
+      .eq('uid',owner)
+      .order('sort_order',{ascending:false,nullsFirst:false})
+      .limit(1)
+      .maybeSingle();
+    if(orderResult.error)throw new Error('Gagal membaca urutan Kasbon di Supabase: '+(orderResult.error.message||orderResult.error.details||''));
+    sortOrder=(Number(orderResult.data?.sort_order)||0)+1;
+  }
+  let safeRecord;
+  try{safeRecord=JSON.parse(JSON.stringify(record));}
+  catch(_){throw new Error('Data Kasbon tidak dapat disiapkan untuk disimpan.');}
+  const rowPayload={
+    uid:owner,
+    legacy_id:legacyId,
+    data:safeRecord,
+    sort_order:Number(sortOrder)||0
+  };
+  const result=existingResult.data
+    ?await client.from('kasbon').update({data:safeRecord,sort_order:Number(sortOrder)||0})
+      .eq('uid',owner).eq('legacy_id',legacyId)
+      .select('uid,legacy_id,data,sort_order').maybeSingle()
+    :await client.from('kasbon').insert(rowPayload)
+      .select('uid,legacy_id,data,sort_order').single();
+  if(result.error)throw new Error('Supabase gagal menyimpan Kasbon ['+(result.error.code||'')+']: '+(result.error.message||result.error.details||result.error.hint||'Periksa RLS tabel kasbon.'));
+  if(!result.data||String(result.data.uid)!==owner||String(result.data.legacy_id)!==legacyId){
+    throw new Error('Supabase belum mengonfirmasi penyimpanan record Kasbon yang sesuai.');
+  }
+  const patchCache=source=>{
+    const base=source&&typeof source==='object'?source:{};
+    const list=Array.isArray(base.Kasbon)?base.Kasbon.slice():[];
+    const index=list.findIndex(item=>String(item?.id??item?.ID??item?.legacy_id??'')===legacyId);
+    if(index>=0)list[index]=safeRecord;else list.push(safeRecord);
+    return {...base,Kasbon:list};
+  };
+  window.__rekapinyuSupabaseRekap=patchCache(window.__rekapinyuSupabaseRekap);
+  window.__rekapinyuLocalRekapData=patchCache(window.__rekapinyuLocalRekapData);
+  return {success:true,uid:owner,legacy_id:legacyId,row:result.data};
+}
+
 document.getElementById('kasbon-form').addEventListener('submit', async (e) => {
 e.preventDefault();
 const nama = document.getElementById('kasbon-nama').value.trim();
@@ -7175,16 +7234,20 @@ const dateNum = now.getDate();
 const monthName = months[now.getMonth()];
 const yearNum = now.getFullYear();
 
-let targetGroup = kasbonData.find(group => {
-const sameName = group.namaPelanggan.trim().toLowerCase() === nama.toLowerCase();
+const targetGroup = kasbonData.find(group => {
+const sameName = String(group.namaPelanggan||'').trim().toLowerCase() === nama.toLowerCase();
 return sameName && !group.isLunas;
 });
 
+let recordToSave;
 if (targetGroup) {
-targetGroup.items.push({ produk, harga });
-targetGroup.total += harga;
+recordToSave = {
+  ...targetGroup,
+  items: [...(Array.isArray(targetGroup.items)?targetGroup.items:[]), { produk, harga }],
+  total: (Number(targetGroup.total)||0) + harga
+};
 } else {
-const newGroup = {
+recordToSave = {
 id: currentTimeMillis,
 timestamp: currentTimeMillis,
 day: dayName,
@@ -7197,30 +7260,42 @@ items: [{ produk, harga }],
 total: harga,
 isLunas: false
 };
-kasbonData.unshift(newGroup);
 }
 
-if (currentSessionUser && currentSessionUser.phone) {
-const saved = await window.__rekapinyuSaveLocalRekap?.();
-if(saved!==true){ showModal('Gagal Disimpan','Data Kasbon tidak berhasil disimpan ke Supabase. Periksa koneksi dan izin akun.','fa-solid fa-circle-xmark text-rose-600'); return; }
+const submitButton=e.submitter||document.querySelector('#kasbon-form button[type="submit"]');
+const oldButtonText=submitButton?.innerHTML;
+if(submitButton){submitButton.disabled=true;submitButton.textContent='Menyimpan...';}
+try{
+  await saveKasbonRecordDirectSupabase(recordToSave);
+  if(targetGroup){
+    const index=kasbonData.findIndex(group=>String(group.id)===String(targetGroup.id));
+    if(index>=0)kasbonData[index]=recordToSave;
+    else kasbonData.unshift(recordToSave);
+  }else kasbonData.unshift(recordToSave);
+  document.getElementById('kasbon-form').reset();
+  renderKasbonGrid();
+  if (typeof window.renderMobileAdminSummary === 'function') window.renderMobileAdminSummary();
+  showModal("Berhasil", "Data kasbon berhasil disimpan ke Supabase.");
+  setTimeout(() => { try { closeModal(); } catch (err) {} }, 1600);
+}catch(error){
+  console.error('Rekapinyu: tambah Kasbon gagal disimpan langsung ke tabel Supabase kasbon.',error);
+  showModal('Gagal Disimpan',error?.message||'Data Kasbon gagal disimpan ke tabel Supabase kasbon.','fa-solid fa-circle-xmark text-rose-600');
+}finally{
+  if(submitButton){submitButton.disabled=false;if(oldButtonText!==undefined)submitButton.innerHTML=oldButtonText;}
 }
-
-document.getElementById('kasbon-form').reset();
-renderKasbonGrid();
-if (typeof window.renderMobileAdminSummary === 'function') window.renderMobileAdminSummary();
-showModal("Berhasil", "Data kasbon berhasil disimpan.");
-setTimeout(() => { try { closeModal(); } catch (err) {} }, 1600);
 });
 
 async function toggleLunasKasbon(id) {
-const item = kasbonData.find(d => d.id === id);
-if(item) {
-item.isLunas = !item.isLunas;
-if (currentSessionUser && currentSessionUser.phone) {
-const saved = await window.__rekapinyuSaveLocalRekap?.();
-if(saved!==true){ item.isLunas=!item.isLunas; showModal('Gagal Disimpan','Perubahan Kasbon gagal disimpan ke Supabase.','fa-solid fa-circle-xmark text-rose-600'); return; }
-}
-renderKasbonGrid();
+const item = kasbonData.find(d => String(d.id) === String(id));
+if(!item)return;
+const updated={...item,isLunas:!item.isLunas};
+try{
+  await saveKasbonRecordDirectSupabase(updated);
+  Object.assign(item,updated);
+  renderKasbonGrid();
+}catch(error){
+  console.error('Rekapinyu: perubahan status Kasbon gagal disimpan ke tabel Supabase kasbon.',error);
+  showModal('Gagal Disimpan',error?.message||'Perubahan status Kasbon gagal disimpan ke Supabase.','fa-solid fa-circle-xmark text-rose-600');
 }
 }
 
@@ -7244,16 +7319,23 @@ modalBody.innerHTML = `
 saveBtn.onclick = async function() {
 const newName = document.getElementById('edit-val-nama-pelanggan').value.trim();
 if (!newName) return;
-
-const oldName=item.namaPelanggan;
-item.namaPelanggan = newName;
-if (currentSessionUser && currentSessionUser.phone) {
-const saved = await window.__rekapinyuSaveLocalRekap?.();
-if(saved!==true){ item.namaPelanggan=oldName; showModal('Gagal Disimpan','Perubahan nama Kasbon gagal disimpan ke subfolder Kasbon.','fa-solid fa-circle-xmark text-rose-600'); return; }
+const updated={...item,namaPelanggan:newName};
+saveBtn.disabled=true;
+const oldText=saveBtn.textContent;
+saveBtn.textContent='Menyimpan...';
+try{
+  await saveKasbonRecordDirectSupabase(updated);
+  Object.assign(item,updated);
+  closeEditModal();
+  renderKasbonGrid();
+  showModal("Berhasil", "Nama pelanggan berhasil diperbarui di Supabase.");
+}catch(error){
+  console.error('Rekapinyu: perubahan nama Kasbon gagal disimpan ke tabel Supabase kasbon.',error);
+  showModal('Gagal Disimpan',error?.message||'Perubahan nama Kasbon gagal disimpan ke Supabase.','fa-solid fa-circle-xmark text-rose-600');
+}finally{
+  saveBtn.disabled=false;
+  if(oldText!==undefined)saveBtn.textContent=oldText;
 }
-closeEditModal();
-renderKasbonGrid();
-showModal("Berhasil", "Nama pelanggan berhasil diperbarui.");
 };
 
 modal.classList.remove('hidden');
