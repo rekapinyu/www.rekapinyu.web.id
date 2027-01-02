@@ -4973,19 +4973,8 @@ function productEditEcerStockValue(product){
 }
 
 async function refreshMobileEditProductStockFromFirestore(product){
- if(!product)return product;
- // Fungsi ini berada pada script biasa, bukan scope module Firebase.
- // Ambil seluruh API melalui bridge global agar tidak memakai collection/getDocs
- // yang hanya tersedia di dalam module dan memicu ReferenceError.
- try{if(!window.RekapinyuFirebase?.firestoreApi&&window.rekapinyuFirebaseReady)await window.rekapinyuFirebaseReady;}catch(error){console.warn('Inisialisasi API stok Edit Produk gagal:',error);return product;}
- const firebaseState=window.RekapinyuFirebase||{};
- const bridge=firebaseState.firestoreApi||window.__RekapinyuSupabaseCompat;
- const activeAuth=firebaseState.auth||window.rekapinyuFirebaseAuth;
- const db=firebaseState.db;
- if(!bridge||!activeAuth||!db){console.warn('API Supabase/Firebase untuk membaca stok Edit Produk belum tersedia.');return product;}
- const {collection,query,where,getDocs,getDoc,doc}=bridge;
- const owner=String(activeAuth.currentUser?.uid||'').trim();
- if(!owner)return product;
+ const owner=String(auth.currentUser?.uid||'').trim();
+ if(!owner||!product)return product;
  const root=['Kasir',owner,'ProdukKasir',owner];
  const productKey=String(product.productKey||product.firestoreProductKey||'').trim();
  const productId=String(product.ProductId||product.productId||product.id||'').trim();
