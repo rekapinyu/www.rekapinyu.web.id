@@ -5928,12 +5928,12 @@ window.__rekapinyuRenderMobileHistory = function(){
     const cashout=money(pick(item,['cashout','Pengeluaran','pengeluaran','nominalPengeluaran']));
     const pct=money(pick(item,['profitPercentage','Profit Persen','profitPersen']))||10;
     const profit=money(pick(item,['profit','Profit']))||((income*pct/100)-cashout);
-    return {item,index,dateText,income,expense,cashout,profit,id:pick(item,['id','ID'])||index+1};
+    return {item,index,dateText,income,expense,cashout,profit,id:pick(item,['id','ID'])||index+1,legacyId:String(item?._historyLegacyId||'')};
   }).sort((a,b)=>{
     const dateKey=r=>{const m=months.findIndex(x=>x.toLowerCase()===String(pick(r.item,['month','Bulan','bulan'])).toLowerCase());return new Date(Number(pick(r.item,['year','Tahun','tahun']))||2000,m>=0?m:0,Number(pick(r.item,['date','Tanggal','tanggal','tgl']))||1).getTime()};return dateKey(b)-dateKey(a)||b.index-a.index;
   });
   const pageSize=10;
-  const cardHtml=r=>`<article class="mobile-history-card"><div class="mobile-history-card-head"><div><div class="mobile-history-card-date">${esc(r.dateText)}</div><div class="mobile-history-card-id">ID: #${esc(r.id)}</div></div><span class="mobile-history-cloud">SUPABASE</span></div><div class="mobile-history-values"><div class="mobile-history-value income"><small>Pendapatan</small><strong>${esc(rupiah(r.income))}</strong></div><div class="mobile-history-value"><small>Total Belanja</small><strong>${esc(rupiah(r.expense))}</strong></div><div class="mobile-history-value cashout"><small>Pengeluaran</small><strong>${esc(rupiah(r.cashout))}</strong></div><div class="mobile-history-value profit"><small>Profit</small><strong>${esc(rupiah(r.profit))}</strong></div></div></article>`;
+  const cardHtml=r=>`<article class="mobile-history-card"><div class="mobile-history-card-head"><div><div class="mobile-history-card-date">${esc(r.dateText)}</div><div class="mobile-history-card-id">ID: #${esc(r.id)}</div></div><div style="display:flex;align-items:center;gap:8px"><span class="mobile-history-cloud">SUPABASE</span><button type="button" data-mobile-history-delete="${esc(r.legacyId)}" aria-label="Hapus History ${esc(r.id)}" title="Hapus History" style="display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:30px;padding:0 8px;border:1px solid #fecaca;border-radius:8px;background:#fff1f2;color:#be123c;font-size:10px;font-weight:800">Hapus</button></div></div><div class="mobile-history-values"><div class="mobile-history-value income"><small>Pendapatan</small><strong>${esc(rupiah(r.income))}</strong></div><div class="mobile-history-value"><small>Total Belanja</small><strong>${esc(rupiah(r.expense))}</strong></div><div class="mobile-history-value cashout"><small>Pengeluaran</small><strong>${esc(rupiah(r.cashout))}</strong></div><div class="mobile-history-value profit"><small>Profit</small><strong>${esc(rupiah(r.profit))}</strong></div></div></article>`;
   const skeletonHtml=()=>`<div class="mobile-history-skeleton-card" aria-hidden="true"><div class="rk-skeleton mobile-history-skeleton-line long"></div><div class="rk-skeleton mobile-history-skeleton-line short"></div><div class="mobile-history-skeleton-grid"><span class="rk-skeleton"></span><span class="rk-skeleton"></span><span class="rk-skeleton"></span><span class="rk-skeleton"></span></div></div>`;
   const previous=window.__rekapinyuMobileHistoryPaging;
   if(previous?.list===list&&previous.scrollHandler)list.removeEventListener('scroll',previous.scrollHandler);
@@ -5994,6 +5994,25 @@ document.addEventListener('click', event => {
   if (event.target.closest('[data-mobile-history-open]')) { navigateMobileView('history'); return; }
   if (event.target.closest('#mobileHistoryBackButton')) { navigateMobileView('beranda'); return; }
   if (event.target.closest('#mobileHistoryRefreshButton')) { loadMobileHistoryFromSupabase().catch(error=>console.error('Refresh History Supabase gagal:',error)); return; }
+  const historyDeleteButton=event.target.closest('[data-mobile-history-delete]');
+  if(historyDeleteButton){
+    const legacyId=String(historyDeleteButton.dataset.mobileHistoryDelete||'').trim();
+    const owner=String(window.auth?.currentUser?.uid||'').trim();
+    if(!legacyId||!owner){alert('ID History atau UID akun tidak tersedia.');return;}
+    if(!confirm('Hapus data History ini dari Supabase?'))return;
+    historyDeleteButton.disabled=true;
+    const historyCrud=window.__rekapinyuMobileHistoryCRUD;
+    if(!historyCrud?.delete){alert('CRUD Hapus History Supabase belum tersedia.');historyDeleteButton.disabled=false;return;}
+    historyCrud.delete(owner,legacyId).then(()=>{
+      window.__rekapinyuMobileHistoryRows=(window.__rekapinyuMobileHistoryRows||[]).filter(row=>String(row?._historyLegacyId||'')!==legacyId);
+      window.__rekapinyuRenderMobileHistory?.();
+    }).catch(error=>{
+      console.error('Hapus History dari input_data Supabase gagal:',error);
+      alert('Gagal menghapus History: '+(error?.message||'Kesalahan Supabase.'));
+      historyDeleteButton.disabled=false;
+    });
+    return;
+  }
 
   const homeMenu = event.target.closest('[data-home-menu]');
   if (homeMenu) {
@@ -6605,6 +6624,8 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
     pengeluaran:createMenuTableCRUD('pengeluaran','Pengeluaran')
   });
   window.__rekapinyuMobileOperationalMenuCRUD=operationalMenuCRUD;
+  // Semua operasi menu History memakai CRUD khusus yang menunjuk hanya ke public.input_data.
+  window.__rekapinyuMobileHistoryCRUD=operationalMenuCRUD.input_data;
   async function syncMenuTableSnapshot(crud,uid,records,field){
     const rows=await crud.select(uid),existing=new Map(rows.map(row=>[String(row.legacy_id||''),row])),kept=new Set();
     const keyOf=(item,index)=>String(item?.id??item?.ID??item?.legacy_id??item?.legacyId??item?.documentId??item?.transactionId??('auto_'+index));
@@ -9573,12 +9594,12 @@ function listenOwner(uid){
  const historyOwnerUid=ownerUid;
  const refreshMobileHistoryDirect=async()=>{
   if(ownerUid!==historyOwnerUid||String(auth.currentUser?.uid||'')!==historyOwnerUid)return;
-  const crud=window.__rekapinyuMobileOperationalMenuCRUD?.input_data;
-  if(!crud)throw new Error('CRUD Supabase tabel input_data belum tersedia.');
+  const crud=window.__rekapinyuMobileHistoryCRUD;
+  if(!crud)throw new Error('CRUD History Supabase pada tabel input_data belum tersedia.');
   const result=await crud.select(historyOwnerUid);
   window.__rekapinyuMobileHistoryRows=(result||[]).map(row=>{
    const data=row?.data&&typeof row.data==='object'&&!Array.isArray(row.data)?row.data:{};
-   return {...data,id:String(data.id??data.ID??row.legacy_id??row.id??'')};
+   return {...data,id:String(data.id??data.ID??row.legacy_id??row.id??''),_historyLegacyId:String(row?.legacy_id||'')};
   }).filter(row=>String(row.id||'').trim());
   window.__rekapinyuMobileHistoryLoaded=true;
   try{window.__rekapinyuRenderMobileHistory?.()}catch(error){console.warn('Render History Mobile gagal:',error)}
@@ -9637,7 +9658,7 @@ function mobileHistoryStableId(data,index,category){
 }
 async function mobileHistoryBackup(){
  const owner=String(auth.currentUser?.uid||'').trim();if(!owner)throw new Error('Login kembali sebelum backup History.');
- const inputCrud=window.__rekapinyuMobileOperationalMenuCRUD?.input_data;
+ const inputCrud=window.__rekapinyuMobileHistoryCRUD;
  const loanCrud=window.__rekapinyuMobileOperationalMenuCRUD?.kasbon;
  const expenseCrud=window.__rekapinyuMobileOperationalMenuCRUD?.pengeluaran;
  if(!inputCrud||!loanCrud||!expenseCrud)throw new Error('CRUD Supabase backup belum tersedia.');
@@ -9670,7 +9691,7 @@ async function mobileHistoryImport(file){
  }
  const total=Object.values(collected).reduce((sum,rows)=>sum+rows.length,0);
  if(!total)throw new Error('Tidak ditemukan data kategori yang dikenali dalam file.');
- const inputCrud=window.__rekapinyuMobileOperationalMenuCRUD?.input_data;
+ const inputCrud=window.__rekapinyuMobileHistoryCRUD;
  const loanCrud=window.__rekapinyuMobileOperationalMenuCRUD?.kasbon;
  const expenseCrud=window.__rekapinyuMobileOperationalMenuCRUD?.pengeluaran;
  if(!inputCrud||!loanCrud||!expenseCrud)throw new Error('CRUD Supabase Import belum tersedia.');
@@ -9714,14 +9735,14 @@ async function mobileHistoryImport(file){
 }
 async function loadMobileHistoryFromSupabase(){
  const owner=String(auth.currentUser?.uid||'').trim();if(!owner)return;
- const crud=window.__rekapinyuMobileOperationalMenuCRUD?.input_data;
- if(!crud)throw new Error('CRUD Supabase tabel input_data belum tersedia.');
+ const crud=window.__rekapinyuMobileHistoryCRUD;
+ if(!crud)throw new Error('CRUD History Supabase pada tabel input_data belum tersedia.');
  const rows=await crud.select(owner);
  window.__rekapinyuMobileHistoryRows=(rows||[]).map(row=>{
   const data=row?.data&&typeof row.data==='object'&&!Array.isArray(row.data)?row.data:{};
   const legacy=String(row?.legacy_id||'');
   if(legacy.startsWith('laporan_bulanan:')||legacy.startsWith('backup_otomatis:'))return null;
-  return {...data,id:String(data.id??data.ID??(legacy||row.id||''))};
+  return {...data,id:String(data.id??data.ID??(legacy||row.id||'')),_historyLegacyId:legacy};
  }).filter(row=>row&&String(row.id||'').trim());
  window.__rekapinyuMobileHistoryLoaded=true;
  window.__rekapinyuRenderMobileHistory?.();
