@@ -2838,7 +2838,7 @@ async function saveMobileProductCatalogImmediately(rows,previousRows=[]){
  const cloudResult=await window.__rekapinyuSyncProdukKasirCatalogCollections(changedRows,{
   stockBaselineByKey
  });
- if(cloudResult?.success!==true)throw new Error('Supabase tidak mengonfirmasi penyimpanan stok produk.');
+ if(cloudResult?.success!==true||cloudResult?.verified!==true)throw new Error('Supabase tidak mengonfirmasi penyimpanan stok produk.');
  if(String(window.__rekapinyuMobileCatalogOwnerUid||'').trim()!==ownerUid)throw new Error('Akun berubah setelah penyimpanan. Jangan lanjutkan ke backup akun lain.');
 
  const changedKeys=new Set(changedRows.map(mobileProductIdentity));
@@ -4995,7 +4995,14 @@ async function refreshMobileEditProductStockFromSupabase(product){
  if(!legacyId)throw new Error('ID produk tidak tersedia untuk membaca stok edit.');
  let result=await client.from('produk').select('id,uid,legacy_id,nama_produk,kategori,hpp,harga_jual,data').eq('uid',owner).eq('legacy_id',legacyId).maybeSingle();
  if(result.error&&result.error.code!=='PGRST116')throw new Error('Gagal membaca stok produk dari Supabase: '+result.error.message);
- if(!result.data&&product.supabaseRowId){result=await client.from('produk').select('id,uid,legacy_id,nama_produk,kategori,hpp,harga_jual,data').eq('uid',owner).eq('id',String(product.supabaseRowId)).maybeSingle();if(result.error&&result.error.code!=='PGRST116')throw new Error('Gagal membaca ID baris produk dari Supabase: '+result.error.message);}
+ if(!result.data){
+  const rowIds=[product.supabaseRowId,product.supabaseId,product.id,legacyId].map(value=>String(value??'').trim()).filter((value,index,all)=>value&&all.indexOf(value)===index);
+  for(const rowId of rowIds){
+   result=await client.from('produk').select('id,uid,legacy_id,nama_produk,kategori,hpp,harga_jual,data').eq('uid',owner).eq('id',rowId).maybeSingle();
+   if(result.error&&result.error.code!=='PGRST116')throw new Error('Gagal membaca ID baris produk dari Supabase: '+result.error.message);
+   if(result.data)break;
+  }
+ }
  if(!result.data)throw new Error('Produk tidak ditemukan di tabel Supabase produk.');
  const row=result.data,d=row.data&&typeof row.data==='object'?row.data:row;
  const stock=value=>Math.max(0,Math.floor(Number(value)||0));
@@ -7257,7 +7264,7 @@ const rekapinyuDbBridge=createRekapinyuSupabaseBridge({db,auth,native:nativeFire
         }
         const row=found.data;if(!row)continue;
         if(kind==='Semuanya'){
-          const removed=await client.from('produk').delete().eq('uid',owner).eq('id',row.id).select('id,legacy_id');
+          const removed=await client.from('produk').delete().eq('uid',owner).eq('id',row.id).select('id,uid,legacy_id');
           if(removed.error)throw new Error('Gagal menghapus produk dari Supabase: '+removed.error.message);
           if(!removed.data?.length)throw new Error('Supabase tidak mengonfirmasi penghapusan produk.');affected+=removed.data.length;continue;
         }
@@ -7267,7 +7274,7 @@ const rekapinyuDbBridge=createRekapinyuSupabaseBridge({db,auth,native:nativeFire
         else if(kind==='Ecer'){data.ecerStock=0;data.stockEcer=0;data.stokEcer=0;data.StokEcer=0;data.pcsStock=0;}
         else throw new Error('Pilihan penghapusan produk tidak dikenal.');
         data.stock=Math.max(0,Number(data.manualStock)||0)+Math.max(0,Number(data.ecerStock)||0)+(Array.isArray(data.barcodeStocks)?data.barcodeStocks.reduce((sum,item)=>sum+Math.max(0,Number(item.stock)||0),0):0);
-        const updated=await client.from('produk').update({data,updated_at:new Date().toISOString()}).eq('uid',owner).eq('id',row.id).select('id,legacy_id').maybeSingle();
+        const updated=await client.from('produk').update({data,updated_at:new Date().toISOString()}).eq('uid',owner).eq('id',row.id).select('id,uid,legacy_id').maybeSingle();
         if(updated.error)throw new Error('Gagal menghapus stok '+kind+' dari Supabase: '+updated.error.message);
         if(!updated.data)throw new Error('Supabase tidak mengonfirmasi penghapusan stok '+kind+'.');affected++;
       }
