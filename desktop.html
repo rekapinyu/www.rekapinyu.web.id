@@ -9628,20 +9628,18 @@ const key=rekapinyuCatalogProductKey(product);
 if(!key)throw new Error('Identitas produk tidak valid; data Supabase tidak dihapus.');
 const type=String(stockType||'Semuanya').trim().toLowerCase();
 if(!['manual','ecer','barcode','semuanya'].includes(type))throw new Error('Jenis stok untuk dihapus tidak dikenal.');
-const deleteOwnedRows=async(table,column,value)=>{
-const {error}=await supabase.from(table).delete().eq('uid',owner).eq(column,value);
-if(error)throw new Error(`Hapus ${table} gagal [${error.code||'SUPABASE'}]: ${error.message||'Periksa policy dan koneksi Supabase.'}`);
-};
-if(type==='manual'||type==='semuanya')await deleteOwnedRows('produk_manual','legacy_id',key);
-if(type==='ecer'||type==='semuanya')await deleteOwnedRows('produk_ecer','legacy_id',key);
+const root=['Kasir',owner,'ProdukKasir',owner];
+const refs=[];
+if(type==='manual'||type==='semuanya')refs.push(doc(db,...root,'StokManual',key));
+if(type==='ecer'||type==='semuanya')refs.push(doc(db,...root,'StokEcer',key));
 if(type==='barcode'||type==='semuanya'){
-const codes=[...new Set([...(Array.isArray(product?.barcodes)?product.barcodes:[]),...(Array.isArray(product?.barcodeStocks)?product.barcodeStocks.map(row=>row?.code||row?.barcode):[]),...(product?.barcode?[product.barcode]:[])].map(value=>String(value||'').trim()).filter(Boolean))];
-if(codes.length){
-const {error}=await supabase.from('produk_barcode').delete().eq('uid',owner).in('barcode',codes);
-if(error)throw new Error(`Hapus barcode produk gagal [${error.code||'SUPABASE'}]: ${error.message||'Periksa policy dan koneksi Supabase.'}`);
+ const codes=[...new Set([...(Array.isArray(product?.barcodes)?product.barcodes:[]),...(Array.isArray(product?.barcodeStocks)?product.barcodeStocks.map(row=>row?.code||row?.barcode):[]),...(product?.barcode?[product.barcode]:[])].map(value=>String(value||'').trim()).filter(Boolean))];
+ for(const code of codes){if(code.includes('/'))throw new Error(`Barcode ${code} tidak valid.`);refs.push(doc(db,...root,'StokBarcode',code));}
 }
-}
-return true;
+// Hapus lewat compatibility bridge yang sama dengan jalur baca/tulis katalog.
+// Bridge menerjemahkan path dokumen menjadi key tabel Supabase yang benar.
+for(const ref of refs)await deleteDoc(ref);
+return {success:true,deleted:refs.length};
 };
 window.__rekapinyuCommitProdukKasirStockChanges=async function(changes,saleRecord=null){
 const owner=String(auth.currentUser?.uid||'').trim();
