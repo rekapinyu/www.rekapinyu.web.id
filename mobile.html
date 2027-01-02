@@ -6344,7 +6344,6 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
     if(p[0]==='Kasir'&&p[2]==='Karyawan'&&p.length===4&&!collectionMode)return {table:'karyawan',kind:'employeeRoot',uid:p[1],keyCol:'legacy_id',key:'__root__'};
     if(p[0]==='Kasir'&&p[2]==='SHIFT')return {table:'shift',kind:'shiftConfig',uid:p[1],keyCol:'legacy_id',key:p[3]||'__config__',collectionMode};
     if(p[0]==='Kasir'&&p[2]==='LaporanKasir')return {table:'history',kind:'report',uid:p[1],keyCol:'legacy_id',key:p[3]||null,recordType:'laporan_kasir',collectionMode};
-    if(p[0]==='Rekap'&&p.length===2)return {table:'input_data',kind:'rekap',uid:p[1]||currentUid(),keyCol:'uid',key:p[1]||currentUid(),collectionMode};
     if(p[0]==='Aktifitas')return {table:'aktifitas',kind:'activity',uid:p[1]||currentUid(),keyCol:'uid',key:p[1]||currentUid()};
     if(p[0]==='Seting')return {table:'seting_struk',kind:'setting',uid:p[1]||currentUid(),keyCol:'uid',key:p[1]||currentUid()};
     if(p[0]==='Komunitas'&&p.length===1&&collectionMode)return {table:'komunitas',kind:'community',uid:null,keyCol:null,key:null,collectionMode};
@@ -6468,7 +6467,6 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
     if(r.kind==='employeeRoot')return ['Kasir',String(r.uid||''),'Karyawan',String(r.uid||'')];
     if(r.kind==='productParent')return ['Kasir',String(r.uid||''),'ProdukKasir',String(r.uid||'')];
     if(r.kind==='kasir')return ['Kasir',String(row.uid||r.uid||'')];
-    if(r.kind==='rekap')return ['Rekap',String(row.uid||r.uid||'')];
     if(r.kind==='activity')return ['Aktifitas',String(row.uid||r.uid||'')];
     if(r.kind==='setting')return ['Seting',String(row.uid||r.uid||'')];
     return [r.kind||'unknown',id];
@@ -6486,7 +6484,7 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
     if(r.kind==='productParent'||r.kind==='employeeRoot')return reviveFirestoreValues({...((row.data)||{}),uid:row.uid,updatedAt:row.updated_at||null});
     if(r.kind==='transaction')return reviveFirestoreValues({...((row.data)||{}),id:row.legacy_id||row.id});
     if(['employee','shift','report','community','identity','banner'].includes(r.kind))return reviveFirestoreValues({...((row.data)||{})});
-    if(r.kind==='rekap'||r.kind==='activity')return reviveFirestoreValues({...((row.data)||{})});
+    if(r.kind==='activity')return reviveFirestoreValues({...((row.data)||{})});
     if(r.kind==='setting'){
       const {data:printer}=await supabase.from('seting_cetak').select('data').eq('uid',r.uid).maybeSingle();
       return reviveFirestoreValues({...((row.data)||{}),...(printer?.data||{})});
@@ -6494,48 +6492,10 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
     return reviveFirestoreValues({...((row.data)||{})});
   }
   async function findProductById(uid,id){if(!id)return null;const {data,error}=await supabase.from('produk').select('*').eq('uid',uid).eq('id',id).maybeSingle();if(error&&error.code!=='PGRST116')throw error;return data||null;}
-  async function loadNormalizedRekap(uid){
-    const owner=String(uid||currentUid()).trim();
-    if(!owner||owner!==currentUid())throw new Error('UID login tidak cocok untuk membaca rekap Supabase.');
-    const read=async(table,configure)=>{
-      let q=supabase.from(table).select('uid,legacy_id,data,sort_order,created_at'+(table==='history'?',record_type':'' )).eq('uid',owner);
-      if(configure)q=configure(q);
-      q=q.order('sort_order',{ascending:true,nullsFirst:false}).order('created_at',{ascending:true});
-      const {data,error}=await q;
-      if(error)throw new Error('Gagal membaca tabel '+table+': '+error.message);
-      return data||[];
-    };
-    const [inputRows,historyRows,expenseRows,loanRows,monthlyRows,backupRows,kasirResult]=await Promise.all([
-      read('input_data',q=>q.neq('legacy_id','__root__')),
-      read('history',q=>q.eq('record_type','history')),
-      read('pengeluaran',q=>q.neq('legacy_id','__root__')),
-      read('kasbon',q=>q.neq('legacy_id','__root__')),
-      read('laporan_bulanan',q=>q.neq('legacy_id','__root__')),
-      read('backup_otomatis',q=>q.neq('legacy_id','__root__')),
-      supabase.from('kasir').select('data').eq('uid',owner).maybeSingle()
-    ]);
-    if(kasirResult.error&&kasirResult.error.code!=='PGRST116')throw new Error('Gagal membaca metadata kasir: '+kasirResult.error.message);
-    const meta=kasirResult.data?.data?.RekapMeta||{};
-    const result={
-      NamaToko:String(meta.NamaToko||''),
-      NomorHp:String(meta.NomorHp||''),
-      InputData:inputRows.map(row=>reviveFirestoreValues(clone(row.data||{}))),
-      History:historyRows.map(row=>reviveFirestoreValues(clone(row.data||{}))),
-      Pengeluaran:expenseRows.map(row=>reviveFirestoreValues(clone(row.data||{}))),
-      Kasbon:loanRows.map(row=>reviveFirestoreValues(clone(row.data||{}))),
-      LaporanBulanan:monthlyRows.map(row=>reviveFirestoreValues(clone(row.data||{}))),
-      BackupOtomatis:backupRows.map(row=>reviveFirestoreValues(clone(row.data||{})))
-    };
-    const hasData=Object.values(result).some(value=>Array.isArray(value)?value.length>0:String(value||'').length>0);
-    return hasData?result:null;
-  }
+
   async function getDoc(r){
     if(!isCompat(r))return native.getDoc(r);
     const p=r.segments,ri=route(p,false);if(!ri)throw new Error('Rute operasional belum dipetakan ke Supabase: '+r.path);
-    if(ri.kind==='rekap'){
-      const data=await loadNormalizedRekap(ri.uid);
-      return snapDoc(r,data);
-    }
     if(ri.kind==='productParent'){
       const got=await getDoc(ref(['Kasir',ri.uid],'doc'));
       const parentData=got.exists()?got.data()?.__ProdukKasirParent:null;
@@ -6635,69 +6595,37 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
       if(!saved.data||String(saved.data.uid)!==owner||String(saved.data.doc_key)!==docKey)throw new Error('Supabase tidak mengonfirmasi penyimpanan data Komunitas.');
     }
   }
-  async function commitRekapOps(ops,uid){
-    const plans=[
-      ['InputData','input_data',null],['History','history','history'],
-      ['Pengeluaran','pengeluaran',null],['Kasbon','kasbon',null],
-      ['LaporanBulanan','laporan_bulanan',null],['BackupOtomatis','backup_otomatis',null]
-    ];
-    const keyOf=(item,index)=>{
-      const direct=item?.id??item?.ID??item?.legacy_id??item?.legacyId??item?.documentId??item?.transactionId;
-      if(direct!==undefined&&direct!==null&&String(direct).trim())return String(direct).trim();
-      const text=JSON.stringify(item||{});let hash=2166136261;
-      for(let i=0;i<text.length;i++){hash^=text.charCodeAt(i);hash=Math.imul(hash,16777619);}
-      return 'auto_'+(hash>>>0).toString(36)+'_'+index;
-    };
-    for(const op of ops){
-      if(op.op==='delete'){
-        for(const [,table,recordType] of plans){
-          let query=supabase.from(table).delete().eq('uid',uid);
-          if(recordType)query=query.eq('record_type',recordType);
-          const removed=await query.select('legacy_id');
-          if(removed.error)throw new Error('Gagal menghapus data '+table+': '+removed.error.message);
-        }
-        continue;
-      }
-      const source=op.data&&typeof op.data==='object'?op.data:{};
-      for(const [field,table,recordType] of plans){
-        if(!Array.isArray(source[field]))continue;
-        let query=supabase.from(table).select('uid,legacy_id,data,sort_order'+(recordType?',record_type':'')).eq('uid',uid);
-        if(recordType)query=query.eq('record_type',recordType);
-        const existingResult=await query;
-        if(existingResult.error)throw new Error('Gagal membaca tabel '+table+': '+existingResult.error.message);
-        const rows=existingResult.data||[];
-        const existing=new Map(rows.map(row=>[String(row.legacy_id||''),row]));
-        const kept=new Set();
-        for(let index=0;index<source[field].length;index++){
-          const item=source[field][index];
-          if(!item||typeof item!=='object'||Array.isArray(item))continue;
-          const legacyId=keyOf(item,index);kept.add(legacyId);
-          const old=existing.get(legacyId);
-          const payload={uid,legacy_id:legacyId,data:item,sort_order:index,...(recordType?{record_type:recordType}:{})};
-          if(old&&JSON.stringify(old.data||{})===JSON.stringify(item)&&Number(old.sort_order||0)===index)continue;
-          const saved=old
-            ?await supabase.from(table).update({data:item,sort_order:index,updated_at:new Date().toISOString()}).eq('uid',uid).eq('legacy_id',legacyId).select('uid,legacy_id').maybeSingle()
-            :await supabase.from(table).insert(payload).select('uid,legacy_id').single();
-          if(saved.error)throw new Error('Gagal menyimpan '+field+' ke Supabase: '+saved.error.message);
-          if(!saved.data||String(saved.data.uid)!==uid||String(saved.data.legacy_id)!==legacyId)throw new Error('Supabase tidak mengonfirmasi penyimpanan '+field+'.');
-        }
-        const stale=rows.filter(row=>!kept.has(String(row.legacy_id||''))).map(row=>String(row.legacy_id||'')).filter(Boolean);
-        if(stale.length){
-          let remove=supabase.from(table).delete().eq('uid',uid).in('legacy_id',stale);
-          if(recordType)remove=remove.eq('record_type',recordType);
-          const removed=await remove.select('legacy_id');
-          if(removed.error)throw new Error('Gagal menghapus data lama dari tabel '+table+': '+removed.error.message);
-        }
-      }
-      const kasir=await supabase.from('kasir').select('uid,data').eq('uid',uid).maybeSingle();
-      if(kasir.error&&kasir.error.code!=='PGRST116')throw new Error('Gagal membaca metadata Rekap: '+kasir.error.message);
-      const data={...(kasir.data?.data||{}),RekapMeta:{NamaToko:String(source.NamaToko||''),NomorHp:String(source.NomorHp||'')}};
-      const metaSaved=kasir.data
-        ?await supabase.from('kasir').update({data,updated_at:new Date().toISOString()}).eq('uid',uid).select('uid').maybeSingle()
-        :await supabase.from('kasir').insert({uid,data}).select('uid').single();
-      if(metaSaved.error)throw new Error('Gagal menyimpan metadata Rekap: '+metaSaved.error.message);
-      if(!metaSaved.data||String(metaSaved.data.uid)!==uid)throw new Error('Supabase tidak mengonfirmasi metadata Rekap.');
+  /* CRUD langsung tiga menu operasional. Method-method ini hanya memakai Supabase
+     dan selalu membatasi query pada UID sesi aktif. */
+  function createMenuTableCRUD(table,label){
+    const columns='id,uid,legacy_id,data,sort_order,created_at';
+    const ownerOf=uid=>{const owner=String(uid||currentUid()).trim();if(!owner||owner!==currentUid())throw new Error('UID tidak cocok untuk '+label+'.');return owner;};
+    const select=async uid=>{const owner=ownerOf(uid);const result=await supabase.from(table).select(columns).eq('uid',owner).order('sort_order',{ascending:true,nullsFirst:false}).order('created_at',{ascending:true});if(result.error)throw new Error('Gagal membaca '+label+': '+result.error.message);return result.data||[];};
+    const insert=async(uid,row)=>{const owner=ownerOf(uid);const result=await supabase.from(table).insert(row).select(columns).single();if(result.error)throw new Error('Gagal menambah '+label+': '+result.error.message);if(!result.data||String(result.data.uid)!==owner||String(result.data.legacy_id)!==String(row.legacy_id))throw new Error('Supabase tidak mengonfirmasi insert '+label+'.');return result.data;};
+    const update=async(uid,legacyId,patch)=>{const owner=ownerOf(uid),key=String(legacyId||'');const result=await supabase.from(table).update({...patch,updated_at:new Date().toISOString()}).eq('uid',owner).eq('legacy_id',key).select(columns).maybeSingle();if(result.error)throw new Error('Gagal memperbarui '+label+': '+result.error.message);if(!result.data||String(result.data.uid)!==owner||String(result.data.legacy_id)!==key)throw new Error('Supabase tidak mengonfirmasi update '+label+'.');return result.data;};
+    const remove=async(uid,legacyId)=>{const owner=ownerOf(uid),key=String(legacyId||'');const result=await supabase.from(table).delete().eq('uid',owner).eq('legacy_id',key).select('uid,legacy_id').maybeSingle();if(result.error)throw new Error('Gagal menghapus '+label+': '+result.error.message);if(!result.data||String(result.data.uid)!==owner||String(result.data.legacy_id)!==key)throw new Error('Supabase tidak mengonfirmasi delete '+label+'.');return result.data;};
+    const removeMany=async(uid,legacyIds)=>{const owner=ownerOf(uid),ids=[...new Set((legacyIds||[]).map(String).filter(Boolean))];if(!ids.length)return [];const result=await supabase.from(table).delete().eq('uid',owner).in('legacy_id',ids).select('uid,legacy_id');if(result.error)throw new Error('Gagal menghapus data lama '+label+': '+result.error.message);return result.data||[];};
+    const removeAll=async uid=>{const owner=ownerOf(uid);const result=await supabase.from(table).delete().eq('uid',owner).select('uid,legacy_id');if(result.error)throw new Error('Gagal menghapus '+label+': '+result.error.message);return result.data||[];};
+    return Object.freeze({select,insert,update,delete:remove,deleteMany:removeMany,deleteAll:removeAll});
+  }
+  const operationalMenuCRUD=Object.freeze({
+    input_data:createMenuTableCRUD('input_data','Input Data'),
+    kasbon:createMenuTableCRUD('kasbon','Kasbon'),
+    pengeluaran:createMenuTableCRUD('pengeluaran','Pengeluaran')
+  });
+  window.__rekapinyuMobileOperationalMenuCRUD=operationalMenuCRUD;
+  async function syncMenuTableSnapshot(crud,uid,records,field){
+    const rows=await crud.select(uid),existing=new Map(rows.map(row=>[String(row.legacy_id||''),row])),kept=new Set();
+    const keyOf=(item,index)=>String(item?.id??item?.ID??item?.legacy_id??item?.legacyId??item?.documentId??item?.transactionId??('auto_'+index));
+    for(let index=0;index<records.length;index++){
+      const item=records[index];if(!item||typeof item!=='object'||Array.isArray(item))continue;
+      const legacyId=keyOf(item,index);kept.add(legacyId);const old=existing.get(legacyId);
+      if(old&&JSON.stringify(old.data||{})===JSON.stringify(item)&&Number(old.sort_order||0)===index)continue;
+      if(old)await crud.update(uid,legacyId,{data:item,sort_order:index});
+      else await crud.insert(uid,{uid,legacy_id:legacyId,data:item,sort_order:index});
     }
+    const stale=rows.filter(row=>!kept.has(String(row.legacy_id||''))).map(row=>String(row.legacy_id||'')).filter(Boolean);
+    if(stale.length)await crud.deleteMany(uid,stale);
   }
 
   async function commitTransactionOps(ops,defaultUid){
@@ -6801,13 +6729,11 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
     if(!ops.length)return;
     const uid=currentUid();if(!uid)throw new Error('UID akun tidak ditemukan; penyimpanan Supabase dibatalkan.');
     const communityOps=ops.filter(op=>Array.isArray(op.path)&&op.path[0]==='Komunitas');
-    const rekapOps=ops.filter(op=>Array.isArray(op.path)&&op.path[0]==='Rekap'&&op.path.length===2);
     const kasirOps=ops.filter(op=>Array.isArray(op.path)&&op.path[0]==='Kasir'&&op.path.length===2);
     const transactionOps=ops.filter(op=>Array.isArray(op.path)&&((op.path[0]==='TransaksiKasir'&&op.path.length>=3)||(op.path[0]==='Kasir'&&op.path[2]==='TransaksiKasir'&&op.path.length>=4)));
-    const handled=new Set([...communityOps,...rekapOps,...kasirOps,...transactionOps]);
+    const handled=new Set([...communityOps,...kasirOps,...transactionOps]);
     const otherOps=ops.filter(op=>!handled.has(op));
     if(communityOps.length)await commitCommunityOps(communityOps,uid);
-    if(rekapOps.length)await commitRekapOps(rekapOps,uid);
     if(kasirOps.length)await commitKasirRootOps(kasirOps,uid);
     if(transactionOps.length)await commitTransactionOps(transactionOps,uid);
     if(otherOps.length){
@@ -6874,7 +6800,7 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
     }catch(e){if(!stopped)error?.(e);}};
     refresh();
     try{
-      const tables=ri.kind==='rekap'?['input_data','history','pengeluaran','kasbon','laporan_bulanan','backup_otomatis','kasir']:ri.kind==='kasir'?['kasir','omset','profit','invoice_counter']:[ri.table];
+      const tables=ri.kind==='kasir'?['kasir','omset','profit','invoice_counter']:[ri.table];
       for(const table of tables){
         const channel=supabase.channel('rekapinyu-'+table+'-'+Math.random().toString(36).slice(2));
         const cfg={event:'*',schema:'public',table};if(ri.uid)cfg.filter='uid=eq.'+ri.uid;
@@ -9651,21 +9577,24 @@ function listenOwner(uid){[unsubTab,unsubShiftNames,unsubShiftConfig,unsubRekapH
  try{window.__rekapinyuRenderMobileHistory?.()}catch(error){console.warn('Render state awal History Mobile gagal:',error)}
  if(!ownerUid||String(auth.currentUser?.uid||'')!==ownerUid)return;
  const historyOwnerUid=ownerUid;
- unsubRekapHistory=onSnapshot(doc(db,'Rekap',historyOwnerUid),snap=>{
+ const refreshMobileHistoryDirect=async()=>{
   if(ownerUid!==historyOwnerUid||String(auth.currentUser?.uid||'')!==historyOwnerUid)return;
-  const data=snap.exists()?snap.data()||{}:{};
-  const raw=data.History;
-  const rows=Array.isArray(raw)?raw:(raw&&typeof raw==='object'?Object.values(raw):[]);
-  window.__rekapinyuMobileHistoryRows=rows.filter(row=>row&&typeof row==='object'&&!Array.isArray(row));
+  const result=await supabaseData.from('history').select('uid,legacy_id,data,sort_order,created_at').eq('uid',historyOwnerUid).eq('record_type','history').order('sort_order',{ascending:true,nullsFirst:false}).order('created_at',{ascending:true});
+  if(result.error)throw new Error(result.error.message);
+  window.__rekapinyuMobileHistoryRows=(result.data||[]).map(row=>row.data).filter(row=>row&&typeof row==='object'&&!Array.isArray(row));
   window.__rekapinyuMobileHistoryLoaded=true;
   try{window.__rekapinyuRenderMobileHistory?.()}catch(error){console.warn('Render History Mobile gagal:',error)}
- },error=>{
+ };
+ const historyChannel=supabaseData.channel('mobile-history-'+historyOwnerUid)
+  .on('postgres_changes',{event:'*',schema:'public',table:'history',filter:'uid=eq.'+historyOwnerUid},()=>refreshMobileHistoryDirect().catch(error=>console.error('Realtime History Supabase gagal:',error)))
+  .subscribe();
+ unsubRekapHistory=()=>{try{supabaseData.removeChannel(historyChannel)}catch{}};
+ refreshMobileHistoryDirect().catch(error=>{
   if(ownerUid!==historyOwnerUid||String(auth.currentUser?.uid||'')!==historyOwnerUid)return;
-  window.__rekapinyuMobileHistoryRows=[];
-  window.__rekapinyuMobileHistoryLoaded=true;
+  window.__rekapinyuMobileHistoryRows=[];window.__rekapinyuMobileHistoryLoaded=true;
   const list=$('mobileHistoryList');
-  if(list)list.innerHTML='<div class="mobile-history-state">Supabase gagal dibaca. Periksa koneksi dan izin akses data Rekap.</div>';
-  console.error('Listener History Rekap Mobile gagal:',error)
+  if(list)list.innerHTML='<div class="mobile-history-state">Supabase gagal dibaca. Periksa koneksi dan izin akses data History.</div>';
+  console.error('Memuat History Mobile dari Supabase gagal:',error);
  });
  /* History Mobile: backup dan import langsung ke tabel Supabase per UID. */
 const mobileHistoryTables={InputData:'input_data',History:'history',Kasbon:'kasbon',Pengeluaran:'pengeluaran',LaporanBulanan:'laporan_bulanan',BackupOtomatis:'backup_otomatis'};
