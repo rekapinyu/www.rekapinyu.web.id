@@ -9497,12 +9497,13 @@ window.__rekapinyuSaveSingleProdukKasirCatalog=async function(product,oldProduct
   if(oldProduct){
     const existing=await window.__rekapinyuReadProdukRow(owner,legacyId);
     if(!existing)throw new Error('Produk yang akan diperbarui tidak ditemukan di tabel Supabase produk.');
-    result=await client.from('produk').update({...payload,updated_at:new Date().toISOString()}).eq('uid',owner).eq('id',existing.id).select('*').maybeSingle();
+    result=await client.from('produk').update({...payload,updated_at:new Date().toISOString()}).eq('uid',owner).eq('id',existing.id).select('id,uid,legacy_id').maybeSingle();
   }else{
-    result=await client.from('produk').insert(payload).select('*').single();
+    result=await client.from('produk').insert(payload).select('id,uid,legacy_id').single();
   }
   if(result.error)throw new Error((oldProduct?'Gagal memperbarui':'Gagal menambahkan')+' produk di Supabase: '+result.error.message);
-  if(!result.data)throw new Error('Supabase tidak mengembalikan konfirmasi penyimpanan produk.');
+  if(!result.data||String(result.data.uid)!==owner||String(result.data.legacy_id)!==legacyId)
+    throw new Error('Supabase tidak mengonfirmasi penyimpanan produk pada UID dan ID produk yang sesuai.');
   return {success:true,operation:oldProduct?'update':'insert',row:result.data};
 };
 window.__rekapinyuSyncProdukKasirCatalogCollections=async function(rows,knownOwner=''){
@@ -9521,10 +9522,11 @@ window.__rekapinyuSyncProdukKasirCatalogCollections=async function(rows,knownOwn
     if(!legacyId)continue;
     const payload=rekapinyuProdukRowPayload(product,owner,legacyId),existing=byLegacy.get(legacyId);
     const result=existing
-      ?await client.from('produk').update({...payload,updated_at:new Date().toISOString()}).eq('uid',owner).eq('id',existing.id).select('id').maybeSingle()
-      :await client.from('produk').insert(payload).select('id').single();
+      ?await client.from('produk').update({...payload,updated_at:new Date().toISOString()}).eq('uid',owner).eq('id',existing.id).select('id,uid,legacy_id').maybeSingle()
+      :await client.from('produk').insert(payload).select('id,uid,legacy_id').single();
     if(result.error)throw new Error('Gagal menyinkronkan produk '+payload.nama_produk+': '+result.error.message);
-    if(!result.data)throw new Error('Supabase tidak mengonfirmasi penyimpanan produk '+payload.nama_produk+'.');
+    if(!result.data||String(result.data.uid)!==owner||String(result.data.legacy_id)!==legacyId)
+      throw new Error('Supabase tidak mengonfirmasi penyimpanan produk '+payload.nama_produk+' pada UID dan ID yang sesuai.');
     if(existing)updated++;else inserted++;
   }
   return {success:true,verified:true,count:inserted+updated,inserted,updated};
@@ -11923,11 +11925,23 @@ function normalizeProduct(p){
     const client=window.__rekapinyuSupabaseDataClient;
     if(!client?.from)throw new Error('Koneksi Supabase Produk belum tersedia.');
     const legacyId=String(product.productId||product.ProductId||product.id||'').trim();
-    const {data,error}=await client.from('produk').select('*').eq('uid',owner).eq('legacy_id',legacyId).maybeSingle();
-    if(error)throw new Error('Gagal membaca stok produk dari Supabase: '+error.message);
+    if(!legacyId)throw new Error('ID produk tidak tersedia untuk membaca stok edit.');
+    let result=await client.from('produk').select('*').eq('uid',owner).eq('legacy_id',legacyId).maybeSingle();
+    if(result.error&&result.error.code!=='PGRST116')throw new Error('Gagal membaca stok produk dari Supabase: '+result.error.message);
+    if(!result.data){
+      const rowIds=[product.supabaseRowId,product.supabaseId,product.id,legacyId]
+        .map(value=>String(value??'').trim()).filter((value,index,all)=>value&&all.indexOf(value)===index);
+      for(const rowId of rowIds){
+        result=await client.from('produk').select('*').eq('uid',owner).eq('id',rowId).maybeSingle();
+        if(result.error&&result.error.code!=='PGRST116')throw new Error('Gagal membaca ID baris produk dari Supabase: '+result.error.message);
+        if(result.data)break;
+      }
+    }
+    const data=result.data;
     if(!data)throw new Error('Produk tidak ditemukan di tabel Supabase produk.');
     const stored=data.data&&typeof data.data==='object'?data.data:data;
     Object.assign(product,stored);
+    product.supabaseRowId=String(data.id||product.supabaseRowId||'');
     product.id=String(data.id||product.id);
     product.productId=String(data.legacy_id||legacyId);
     product.ProductId=product.productId;
@@ -11974,11 +11988,14 @@ function normalizeProduct(p){
 
   async function openEdit(p,variants=[p]){
     editingGroupVariants=Array.isArray(variants)&&variants.length?variants.slice():[p];
-    /* Pilih varian awal seperti sebelumnya; sebelum form diisi, ambil ulang
-       dokumen stok per jenis langsung dari Supabase agar nilai hasil edit SCR
-       tidak tergantikan nilai 0 dari objek katalog yang belum diperbarui. */
     let defaultVariant=editingGroupVariants.reduce((best,item)=>productEditEcerStockValue(item)>productEditEcerStockValue(best)?item:best,editingGroupVariants[0]||p);
-    await refreshEditProductStockFromSupabase(defaultVariant);
+    /* Tampilkan form memakai data katalog yang sudah ada. Penyegaran Supabase
+       menjadi pelengkap, bukan syarat agar tombol Edit dapat membuka modal. */
+    try{
+      await refreshEditProductStockFromSupabase(defaultVariant);
+    }catch(error){
+      console.warn('Penyegaran stok Edit Produk dari Supabase gagal; form dibuka memakai data katalog:',error);
+    }
     const selectedIndex=editingGroupVariants.findIndex(item=>String(item.id)===String(defaultVariant.id));
     if(selectedIndex>=0)editingGroupVariants[selectedIndex]=defaultVariant;
     const select=$('pk3-edit-unit');
@@ -11998,6 +12015,7 @@ function normalizeProduct(p){
     }
     loadEditVariant(defaultVariant);
     const m=$('pk3-edit-modal');
+    if(!m)throw new Error('Form Edit Produk tidak ditemukan.');
     m.hidden=false;m.setAttribute('aria-hidden','false');
     updateFolderStatus();
     setTimeout(()=>$('pk3-edit-name')?.focus(),0);
@@ -12018,7 +12036,7 @@ function normalizeProduct(p){
       const existing=await window.__rekapinyuReadProdukRow(owner,legacyId);
       if(!existing)continue;
       if(kind==='Semuanya'){
-        const {data,error}=await client.from('produk').delete().eq('uid',owner).eq('id',existing.id).select('id');
+        const {data,error}=await client.from('produk').delete().eq('uid',owner).eq('id',existing.id).select('id,uid,legacy_id');
         if(error)throw new Error('Gagal menghapus produk dari Supabase: '+error.message);
         if(!data?.length)throw new Error('Supabase tidak mengonfirmasi penghapusan produk.');
         affected+=data.length;
@@ -12031,7 +12049,7 @@ function normalizeProduct(p){
       else if(kind==='Ecer'){next.ecerStock=0;next.stockEcer=0;next.stokEcer=0;next.pcsStock=0;next.StokEcer=0;}
       else throw new Error('Jenis penghapusan produk tidak dikenal.');
       next.stock=Math.max(0,Number(next.manualStock)||0)+Math.max(0,Number(next.ecerStock)||0)+Math.max(0,Number(next.barcodeStock)||0);
-      const {data,error}=await client.from('produk').update({data:next,updated_at:new Date().toISOString()}).eq('uid',owner).eq('id',existing.id).select('id').maybeSingle();
+      const {data,error}=await client.from('produk').update({data:next,updated_at:new Date().toISOString()}).eq('uid',owner).eq('id',existing.id).select('id,uid,legacy_id').maybeSingle();
       if(error)throw new Error('Gagal menghapus stok '+kind+' dari Supabase: '+error.message);
       if(!data)throw new Error('Supabase tidak mengonfirmasi penghapusan stok '+kind+'.');
       affected++;
@@ -12534,7 +12552,10 @@ function normalizeProduct(p){
       const variants=products.filter(item=>norm(item.name)===norm(p.name));
       if(b.dataset.action==='edit'){
         e.preventDefault();e.stopPropagation();
-        openEdit(p,variants);
+        openEdit(p,variants).catch(error=>{
+          console.error('Gagal membuka Edit Produk:',error);
+          if(typeof showModal==='function')showModal('Gagal Membuka Edit Produk',error?.message||'Form Edit Produk gagal dibuka.');
+        });
         return;
       }
       if(b.dataset.action==='delete'){
