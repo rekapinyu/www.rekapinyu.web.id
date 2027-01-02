@@ -1781,7 +1781,6 @@ body.mobile-product-menu .mobile-product-data-tools{display:flex;}
       <button type="button" title="Beranda" aria-label="Beranda"></button>
       <button type="button" title="Kasir" aria-label="Kasir"></button>
       <button type="button" title="Produk Kasir" aria-label="Produk Kasir"></button>
-      <button type="button" title="Laporan Kasir" aria-label="Laporan Kasir"></button>
       <button type="button" title="Pengaturan" aria-label="Pengaturan"></button>
     </div>
    </aside>
@@ -1831,16 +1830,7 @@ body.mobile-product-menu .mobile-product-data-tools{display:flex;}
     </div>
   </section>
 </section>
-<section class="transaction-kasir-screen" id="transactionKasirScreen" aria-label="Transaksi Kasir">
- <div class="transaction-kasir-filters" id="transactionKasirFilters" aria-label="Filter laporan kasir">
-  <label class="transaction-filter-field"><span>Tgl</span><select id="transactionKasirFilterDay" aria-label="Filter tanggal"><option value="">Semua</option>
-   <option value="01">01</option><option value="02">02</option><option value="03">03</option><option value="04">04</option><option value="05">05</option><option value="06">06</option><option value="07">07</option><option value="08">08</option><option value="09">09</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option><option value="21">21</option><option value="22">22</option><option value="23">23</option><option value="24">24</option><option value="25">25</option><option value="26">26</option><option value="27">27</option><option value="28">28</option><option value="29">29</option><option value="30">30</option><option value="31">31</option>
-  </select></label>
-  <label class="transaction-filter-field"><span>Bulan</span><select id="transactionKasirFilterMonth" aria-label="Filter bulan"><option value="">Semua</option><option value="01">Januari</option><option value="02">Februari</option><option value="03">Maret</option><option value="04">April</option><option value="05">Mei</option><option value="06">Juni</option><option value="07">Juli</option><option value="08">Agustus</option><option value="09">September</option><option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option></select></label>
-  <label class="transaction-filter-field"><span>Tahun</span><select id="transactionKasirFilterYear" aria-label="Filter tahun"><option value="">Semua</option></select></label>
- </div>
- <div class="transaction-kasir-list" id="transactionKasirList"></div>
-</section>
+
 
 <section class="mobile-history-screen" id="mobileHistoryScreen" aria-label="History">
   <header class="mobile-history-header">
@@ -8049,7 +8039,7 @@ body.mobile-transaction-menu #transactionKasirScreen .transaction-metric strong.
   padding:0!important;
   color:#29364b!important;
 }
-/* Filter kapsul mengambang khusus layar Laporan Kasir/Transaksi Kasir. */
+/* Filter kapsul mengambang khusus layar Transaksi Kasir. */
 body.mobile-transaction-menu #transactionKasirFilters{
  position:sticky!important;top:calc(env(safe-area-inset-top,0px) + 7px)!important;z-index:40!important;
  transform:translateY(-17px)!important;
@@ -9611,8 +9601,13 @@ function listenOwner(uid){
  historyInputDataPollTimer=setInterval(()=>{
   refreshMobileHistoryDirect().catch(error=>console.warn('Polling History input_data Supabase gagal:',error));
  },5000);
- /* History Mobile: backup dan import langsung ke tabel Supabase per UID. */
-const mobileHistoryTables={History:'input_data',Kasbon:'kasbon',Pengeluaran:'pengeluaran',LaporanBulanan:'laporan_bulanan',BackupOtomatis:'backup_otomatis'};
+ /* History Mobile: data InputData, History, Laporan Bulanan, dan Backup Otomatis dipusatkan pada input_data. */
+const mobileHistoryInputCategories=[
+ {key:'InputData',prefix:'input:'},
+ {key:'History',prefix:'history:'},
+ {key:'LaporanBulanan',prefix:'laporan_bulanan:'},
+ {key:'BackupOtomatis',prefix:'backup_otomatis:'}
+];
 function mobileHistoryHash(value){let h=2166136261;for(let i=0;i<value.length;i++){h^=value.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(36);}
 function mobileHistoryCrc32(bytes){let c=0xffffffff;for(const b of bytes){c^=b;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^0xffffffff)>>>0;}
 function mobileHistoryZipStore(filename,text){
@@ -9633,87 +9628,89 @@ async function mobileHistoryReadZip(file){
  }
  return entries;
 }
+function mobileHistoryUnpack(rows){
+ return (Array.isArray(rows)?rows:[]).map(item=>item?.data&&typeof item.data==='object'&&!Array.isArray(item.data)?item.data:item).filter(item=>item&&typeof item==='object'&&!Array.isArray(item));
+}
+function mobileHistoryStableId(data,index,category){
+ const raw=data?.id??data?.ID??data?.legacy_id??data?.legacyId??data?.Tanggal??data?.tanggal??data?.date??data?.invoiceNo;
+ return String(raw??'').trim()||('import-'+category+'-'+mobileHistoryHash(JSON.stringify(data||{})+'|'+index));
+}
 async function mobileHistoryBackup(){
  const owner=String(auth.currentUser?.uid||'').trim();if(!owner)throw new Error('Login kembali sebelum backup History.');
- const payload={format:'rekapinyu-history-supabase-v1',uid:owner,createdAt:new Date().toISOString(),categories:{}};
- for(const [key,table] of Object.entries(mobileHistoryTables)){
-  let q=supabaseData.from(table).select('*').eq('uid',owner).order('created_at',{ascending:true});if(table==='history')q=q.eq('record_type','history');
-  const {data,error}=await q;if(error)throw new Error('Gagal backup tabel '+table+': '+error.message);payload.categories[key]=(data||[]).map(row=>({id:row.legacy_id||row.id,data:row.data||{},record_type:row.record_type||null}));
+ const inputCrud=window.__rekapinyuMobileOperationalMenuCRUD?.input_data;
+ const loanCrud=window.__rekapinyuMobileOperationalMenuCRUD?.kasbon;
+ const expenseCrud=window.__rekapinyuMobileOperationalMenuCRUD?.pengeluaran;
+ if(!inputCrud||!loanCrud||!expenseCrud)throw new Error('CRUD Supabase backup belum tersedia.');
+ const [inputRows,loanRows,expenseRows]=await Promise.all([inputCrud.select(owner),loanCrud.select(owner),expenseCrud.select(owner)]);
+ const categories={InputData:[],History:[],Kasbon:mobileHistoryUnpack(loanRows),Pengeluaran:mobileHistoryUnpack(expenseRows),LaporanBulanan:[],BackupOtomatis:[]};
+ for(const row of inputRows||[]){
+  const legacy=String(row?.legacy_id||''),data=mobileHistoryUnpack([row])[0];if(!data)continue;
+  const category=legacy.startsWith('history:')?'History':legacy.startsWith('laporan_bulanan:')?'LaporanBulanan':legacy.startsWith('backup_otomatis:')?'BackupOtomatis':'InputData';
+  categories[category].push(data);
  }
+ const payload={format:'rekapinyu-history-supabase-v2',uid:owner,createdAt:new Date().toISOString(),categories};
  const blob=mobileHistoryZipStore('rekapinyu-history-'+owner+'.json',JSON.stringify(payload));const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Rekapinyu-History-'+new Date().toISOString().slice(0,10)+'.zip';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
 async function mobileHistoryImport(file){
  const owner=String(auth.currentUser?.uid||'').trim();if(!owner)throw new Error('Login kembali sebelum import History.');if(!file)return;
  let entries;if(/\.zip$/i.test(file.name||''))entries=await mobileHistoryReadZip(file);else entries=[{name:file.name||'history.json',text:await file.text()}];
  const collected={InputData:[],History:[],Kasbon:[],Pengeluaran:[],LaporanBulanan:[],BackupOtomatis:[]};
- const unpack=rows=>(Array.isArray(rows)?rows:[]).map(item=>item?.data&&typeof item.data==='object'&&!Array.isArray(item.data)?item.data:item).filter(item=>item&&typeof item==='object'&&!Array.isArray(item));
- const pushCategory=(key,rows)=>{
-  const target=key==='InputData'?'History':key;
-  if(Object.prototype.hasOwnProperty.call(collected,target))collected[target].push(...unpack(rows));
- };
+ const unpack=mobileHistoryUnpack;
+ const push=(key,rows)=>{if(Object.prototype.hasOwnProperty.call(collected,key))collected[key].push(...unpack(rows));};
  const classify=(name,obj)=>{
-  const n=String(name||'').toLowerCase();
-  const key=n.includes('input_data')||n.includes('inputdata')||n.includes('history')?'History':Object.keys(mobileHistoryTables).find(k=>k!=='History'&&(n.includes(k.toLowerCase())||n.includes(String(mobileHistoryTables[k]).toLowerCase())));
-  if(!key)return false;
-  if(Array.isArray(obj))pushCategory(key,obj);else if(obj&&typeof obj==='object')pushCategory(key,[obj]);
-  return true;
+  const n=String(name||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const key=n.includes('inputdata')||n.includes('inputharian')?'InputData':n.includes('laporanbulanan')||n.includes('monthlyreport')?'LaporanBulanan':n.includes('backupotomatis')||n.includes('autobackup')?'BackupOtomatis':n.includes('kasbon')?'Kasbon':n.includes('pengeluaran')||n.includes('expense')?'Pengeluaran':n.includes('history')||n.includes('riwayat')?'History':'';
+  if(!key)return false;push(key,Array.isArray(obj)?obj:[obj]);return true;
  };
  for(const entry of entries){
   let parsed;try{parsed=JSON.parse(entry.text)}catch{continue;}
-  const cats=parsed?.categories||parsed;let foundCategory=false;
-  for(const key of Object.keys(collected)){
-   if(Array.isArray(cats?.[key])){pushCategory(key,cats[key]);foundCategory=true;}
-  }
-  if(!foundCategory)classify(entry.name,parsed);
+  const cats=parsed?.categories||parsed;let found=false;
+  for(const key of Object.keys(collected)){if(Array.isArray(cats?.[key])){push(key,cats[key]);found=true;}}
+  if(!found)classify(entry.name,parsed);
  }
  const total=Object.values(collected).reduce((sum,rows)=>sum+rows.length,0);
- if(!total)throw new Error('Tidak ditemukan data kategori History yang dikenali dalam file.');
- const inserted={},skipped={};
- for(const [key,table] of Object.entries(mobileHistoryTables)){
-  let rows=key==='History'?[...collected.InputData,...collected.History]:collected[key];
-  if(!rows.length){inserted[table]=(inserted[table]||0);skipped[table]=(skipped[table]||0);continue;}
-  if(table==='input_data'){
-   const crud=window.__rekapinyuMobileOperationalMenuCRUD?.input_data;
-   if(!crud)throw new Error('CRUD Supabase tabel input_data belum tersedia.');
-   const existingRows=await crud.select(owner);
-   const existingById=new Map((existingRows||[]).map(row=>[String(row?.legacy_id||''),row]));
-   let order=(existingRows||[]).reduce((max,row)=>Math.max(max,Number(row?.sort_order)||0),-1);
-   const seen=new Set();let added=0,updated=0,unchanged=0;
-   for(const raw of rows){
-    const source=raw&&typeof raw==='object'?raw:{};
-    const stable=String(source.id??source.ID??source.legacy_id??source.legacyId??source.Tanggal??source.tanggal??source.date??mobileHistoryHash(JSON.stringify(source))).trim();
-    if(!stable||seen.has(stable))continue;seen.add(stable);
-    const data={...source};if(data.id===undefined&&data.ID===undefined)data.id=stable;
-    const old=existingById.get(stable);const nextOrder=old?Number(old.sort_order)||0:++order;
-    if(old&&JSON.stringify(old.data||{})===JSON.stringify(data)&&Number(old.sort_order||0)===nextOrder){unchanged++;continue;}
-    if(old){await crud.update(owner,stable,{data,sort_order:nextOrder});updated++;}
-    else{await crud.insert(owner,{uid:owner,legacy_id:stable,data,sort_order:nextOrder});added++;}
-   }
-   inserted[table]=(inserted[table]||0)+added+updated;
-   skipped[table]=(skipped[table]||0)+unchanged;
-   continue;
-  }
-  const {data:last,error:lastErr}=await supabaseData.from(table).select('sort_order').eq('uid',owner).order('sort_order',{ascending:false}).limit(1).maybeSingle();
-  if(lastErr)throw new Error('Gagal membaca urutan '+table+': '+lastErr.message);
-  let order=Number(last?.sort_order)||0;const records=[];const seen=new Set();
-  rows.forEach(raw=>{
-   const data=raw&&typeof raw==='object'?raw:{};
-   const stable=String(data.id??data.ID??data.legacy_id??data.legacyId??data.Tanggal??data.tanggal??data.date??mobileHistoryHash(JSON.stringify(data)));
-   const legacyId='mobile-import:'+stable;if(seen.has(legacyId))return;seen.add(legacyId);
-   records.push({uid:owner,legacy_id:legacyId,data,sort_order:++order});
-  });
-  let count=0;for(let i=0;i<records.length;i+=200){
-   const chunk=records.slice(i,i+200);
-   const {data,error}=await supabaseData.from(table).upsert(chunk,{onConflict:'uid,legacy_id',ignoreDuplicates:true}).select('legacy_id');
-   if(error)throw new Error('Import '+table+' gagal: '+error.message);count+=(data||[]).length;
-  }
-  inserted[table]=(inserted[table]||0)+count;
-  skipped[table]=(skipped[table]||0)+records.length-count;
+ if(!total)throw new Error('Tidak ditemukan data kategori yang dikenali dalam file.');
+ const inputCrud=window.__rekapinyuMobileOperationalMenuCRUD?.input_data;
+ const loanCrud=window.__rekapinyuMobileOperationalMenuCRUD?.kasbon;
+ const expenseCrud=window.__rekapinyuMobileOperationalMenuCRUD?.pengeluaran;
+ if(!inputCrud||!loanCrud||!expenseCrud)throw new Error('CRUD Supabase Import belum tersedia.');
+ const inputRows=await inputCrud.select(owner);
+ const existingInput=new Map((inputRows||[]).map(row=>[String(row?.legacy_id||''),row]));
+ let inputOrder=(inputRows||[]).reduce((max,row)=>Math.max(max,Number(row?.sort_order)||0),0);
+ const inserted={input_data:0,kasbon:0,pengeluaran:0},updated={input_data:0,kasbon:0,pengeluaran:0},skipped={input_data:0,kasbon:0,pengeluaran:0};
+ const inputItems=[
+  ...collected.InputData.map((data,index)=>({data,id:'input:'+mobileHistoryStableId(data,index,'input')})),
+  ...collected.History.map((data,index)=>({data,id:'history:'+mobileHistoryStableId(data,index,'history')})),
+  ...collected.LaporanBulanan.map((data,index)=>({data,id:'laporan_bulanan:'+mobileHistoryStableId(data,index,'monthly')})),
+  ...collected.BackupOtomatis.map((data,index)=>({data,id:'backup_otomatis:'+mobileHistoryStableId(data,index,'backup')}))
+ ];
+ const seen=new Set();
+ for(const item of inputItems){
+  if(seen.has(item.id)){skipped.input_data++;continue;}seen.add(item.id);
+  const old=existingInput.get(item.id),sortOrder=old?Number(old.sort_order)||0:++inputOrder;
+  if(old&&JSON.stringify(old.data||{})===JSON.stringify(item.data)&&Number(old.sort_order||0)===sortOrder){skipped.input_data++;continue;}
+  if(old){await inputCrud.update(owner,item.id,{data:item.data,sort_order:sortOrder});updated.input_data++;}
+  else{await inputCrud.insert(owner,{uid:owner,legacy_id:item.id,data:item.data,sort_order:sortOrder});inserted.input_data++;}
  }
- if(window.__rekapinyuSupabaseRekapLoaded!==undefined)window.__rekapinyuSupabaseRekapLoaded=false;
+ const syncOperational=async(key,crud,rows)=>{
+  const existing=await crud.select(owner),byId=new Map((existing||[]).map(row=>[String(row?.legacy_id||''),row]));
+  let order=(existing||[]).reduce((max,row)=>Math.max(max,Number(row?.sort_order)||0),0);
+  const seenRows=new Set();
+  for(let index=0;index<rows.length;index++){
+   const data=rows[index],id=mobileHistoryStableId(data,index,key);
+   if(seenRows.has(id)){skipped[key]++;continue;}seenRows.add(id);
+   const old=byId.get(id),sortOrder=old?Number(old.sort_order)||0:++order;
+   if(old) {await crud.update(owner,id,{data,sort_order:sortOrder});updated[key]++;}
+   else {await crud.insert(owner,{uid:owner,legacy_id:id,data,sort_order:sortOrder});inserted[key]++;}
+  }
+ };
+ await syncOperational('kasbon',loanCrud,collected.Kasbon);
+ await syncOperational('pengeluaran',expenseCrud,collected.Pengeluaran);
+ window.__rekapinyuSupabaseRekapLoaded=false;
  window.__rekapinyuMobileHistoryLoaded=false;
  await loadMobileHistoryFromSupabase();
- return {inserted,skipped,total};
+ window.__rekapinyuLoadLocalRekap?.();
+ return {inserted,updated,skipped,total};
 }
 async function loadMobileHistoryFromSupabase(){
  const owner=String(auth.currentUser?.uid||'').trim();if(!owner)return;
@@ -9722,13 +9719,14 @@ async function loadMobileHistoryFromSupabase(){
  const rows=await crud.select(owner);
  window.__rekapinyuMobileHistoryRows=(rows||[]).map(row=>{
   const data=row?.data&&typeof row.data==='object'&&!Array.isArray(row.data)?row.data:{};
-  return {...data,id:String(data.id??data.ID??row.legacy_id??row.id??'')};
- }).filter(row=>String(row.id||'').trim());
+  const legacy=String(row?.legacy_id||'');
+  if(legacy.startsWith('laporan_bulanan:')||legacy.startsWith('backup_otomatis:'))return null;
+  return {...data,id:String(data.id??data.ID??(legacy||row.id||''))};
+ }).filter(row=>row&&String(row.id||'').trim());
  window.__rekapinyuMobileHistoryLoaded=true;
  window.__rekapinyuRenderMobileHistory?.();
 }
 window.__rekapinyuRefreshMobileHistoryFromSupabase=loadMobileHistoryFromSupabase;
-// Ambil ulang input_data tepat saat pengguna membuka menu History.
 document.addEventListener('click',event=>{
  if(event.target?.closest?.('[data-mobile-history-open]')){
   setTimeout(()=>window.__rekapinyuRefreshMobileHistoryFromSupabase?.().catch(error=>console.error('Memuat History saat dibuka gagal:',error)),0);
@@ -9739,7 +9737,7 @@ const mobileHistoryImportButton=document.getElementById('mobileHistoryImportButt
 const mobileHistoryImportFile=document.getElementById('mobileHistoryImportFile');
 if(mobileHistoryBackupButton&&!mobileHistoryBackupButton.dataset.bound){mobileHistoryBackupButton.dataset.bound='1';mobileHistoryBackupButton.addEventListener('click',async()=>{const b=mobileHistoryBackupButton;b.disabled=true;try{await mobileHistoryBackup();}catch(e){console.error('Backup History Supabase gagal:',e);alert('Backup History gagal: '+e.message);}finally{b.disabled=false;}});}
 if(mobileHistoryImportButton&&!mobileHistoryImportButton.dataset.bound){mobileHistoryImportButton.dataset.bound='1';mobileHistoryImportButton.addEventListener('click',()=>mobileHistoryImportFile?.click());}
-if(mobileHistoryImportFile&&!mobileHistoryImportFile.dataset.bound){mobileHistoryImportFile.dataset.bound='1';mobileHistoryImportFile.addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;mobileHistoryImportButton.disabled=true;try{const result=await mobileHistoryImport(file);const total=Object.values(result.inserted).reduce((a,b)=>a+b,0);alert('Import selesai. '+total+' record baru masuk ke Supabase.');}catch(error){console.error('Import History Supabase gagal:',error);alert('Import History gagal: '+error.message);}finally{mobileHistoryImportButton.disabled=false;e.target.value='';}});}
+if(mobileHistoryImportFile&&!mobileHistoryImportFile.dataset.bound){mobileHistoryImportFile.dataset.bound='1';mobileHistoryImportFile.addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;mobileHistoryImportButton.disabled=true;try{const result=await mobileHistoryImport(file);const total=Object.values(result.inserted).reduce((a,b)=>a+b,0)+Object.values(result.updated).reduce((a,b)=>a+b,0);alert('Import selesai. '+total+' record disimpan ke Supabase input_data, Kasbon, dan Pengeluaran.');}catch(error){console.error('Import History Supabase gagal:',error);alert('Import History gagal: '+error.message);}finally{mobileHistoryImportButton.disabled=false;e.target.value='';}});}
 unsubTab=onSnapshot(collection(db,'Kasir',uid,'Karyawan',uid,'TAB'),snap=>{tabRows=snap.docs.map(x=>({id:x.id,name:cleanName(x.data()?.NamaKaryawan??x.data()?.namaKaryawan)})).filter(x=>x.name).sort((a,b)=>a.name.localeCompare(b.name,'id'));renderList()},err=>console.error('Listener Karyawan/TAB Mobile gagal:',err));
  unsubShiftNames=onSnapshot(collection(db,'Kasir',uid,'Karyawan',uid,'SHIFT'),snap=>{shiftRows=snap.docs.map(x=>({id:x.id,name:cleanName(x.data()?.NamaKaryawan??x.data()?.namaKaryawan)})).filter(x=>x.name).sort((a,b)=>a.name.localeCompare(b.name,'id'));renderShiftNames()},err=>console.error('Listener Karyawan/SHIFT Mobile gagal:',err));
  unsubShiftConfig=onSnapshot(doc(db,'Kasir',uid,'SHIFT',uid),snap=>{if(snap.exists())applyShiftConfig(snap.data()||{})},err=>console.error('Listener SHIFT Mobile gagal:',err));
