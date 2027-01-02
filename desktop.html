@@ -7068,24 +7068,17 @@ function closeEditModal() {
 document.getElementById('edit-modal')?.classList.add('hidden');
 }
 async function syncEditedHistoryItemToSupabase(item, oldInfo) {
-if (!item || typeof item !== 'object') return false;
-const id = String(item.id ?? '');
-const index = Array.isArray(historyData) ? historyData.findIndex(row => String(row?.id ?? '') === id) : -1;
-if (index >= 0) historyData[index] = { ...historyData[index], ...item };
-else historyData = [...(Array.isArray(historyData) ? historyData : []), item];
-const payload = {
-NamaToko: String(currentSessionUser?.shopName || ''),
-NomorHp: String(currentSessionUser?.phone || ''),
-InputData: Array.isArray(historyData) ? historyData : [],
-Pengeluaran: Array.isArray(pengeluaranData) ? pengeluaranData : [],
-Kasbon: Array.isArray(kasbonData) ? kasbonData : []
-};
-window.__rekapinyuLocalRekapData = payload;
-if (typeof window.__rekapinyuSaveRekapCloud !== 'function') {
-throw new Error('Penyimpanan History Supabase belum tersedia.');
-}
-await window.__rekapinyuSaveRekapCloud(payload);
-return true;
+  if(!item||typeof item!=='object')return false;
+  const id=String(item.id??'').trim();if(!id)throw new Error('ID Input Data tidak tersedia.');
+  const crud=window.__rekapinyuOperationalMenuCRUD?.input_data;
+  if(!crud)throw new Error('CRUD Supabase tabel input_data belum tersedia.');
+  await crud.update(undefined,id,item);
+  const index=Array.isArray(historyData)?historyData.findIndex(row=>String(row?.id??'')===id):-1;
+  if(index>=0)historyData[index]={...historyData[index],...item};
+  else historyData=[...(Array.isArray(historyData)?historyData:[]),item];
+  window.__rekapinyuSupabaseRekap={...(window.__rekapinyuSupabaseRekap||{}),InputData:historyData.slice()};
+  window.__rekapinyuLocalRekapData={...(window.__rekapinyuLocalRekapData||{}),InputData:historyData.slice()};
+  return true;
 }
 
 async function saveEditedHistoryAndRefresh(item, oldInfo) {
@@ -7118,12 +7111,12 @@ const owner=String(window.auth?.currentUser?.uid||'').trim();
 const client=window.__rekapinyuSupabaseDataClient;
 if(!owner||!client?.from){showModal('Gagal','Sesi atau koneksi Supabase tidak tersedia.');return;}
 try{
- const removed=await client.from('history').delete().eq('uid',owner).eq('legacy_id',String(id)).eq('record_type','history').select('legacy_id');
+ const removed=await window.__rekapinyuOperationalMenuCRUD.input_data.delete(owner,String(id));
  if(removed.error)throw new Error(removed.error.message);
  if(!removed.data?.length)throw new Error('Data History tidak ditemukan di tabel Supabase.');
  historyData=historyData.filter(d=>String(d.id)!==String(id));
- window.__rekapinyuSupabaseRekap={...(window.__rekapinyuSupabaseRekap||{}),History:historyData.slice()};
- window.__rekapinyuLocalRekapData={...(window.__rekapinyuLocalRekapData||{}),History:historyData.slice()};
+ window.__rekapinyuSupabaseRekap={...(window.__rekapinyuSupabaseRekap||{}),InputData:historyData.slice()};
+ window.__rekapinyuLocalRekapData={...(window.__rekapinyuLocalRekapData||{}),InputData:historyData.slice()};
  syncBackupFromHistory();populateHistoryFilters();renderHistory();
  showModal('Berhasil','Data History berhasil dihapus dari aplikasi dan Supabase.');
 }catch(error){showModal('Gagal Menghapus',error?.message||'Data History gagal dihapus dari Supabase.');}
@@ -7150,9 +7143,14 @@ nominal: nominal
 };
 
 pengeluaranData.unshift(newItem);
-if (currentSessionUser && currentSessionUser.phone) {
-const saved = await window.__rekapinyuSaveLocalRekap?.();
-if(saved!==true){ pengeluaranData=pengeluaranData.filter(x=>x.id!==newItem.id); showModal('Gagal Disimpan','Data Pengeluaran tidak berhasil disimpan ke Supabase. Periksa koneksi dan izin akun.','fa-solid fa-circle-xmark text-rose-600'); return; }
+try{
+  const crud=window.__rekapinyuOperationalMenuCRUD?.pengeluaran;
+  if(!crud)throw new Error('CRUD Supabase tabel pengeluaran belum tersedia.');
+  await crud.insert(undefined,newItem,pengeluaranData.length-1);
+}catch(saveError){
+  pengeluaranData=pengeluaranData.filter(x=>String(x.id)!==String(newItem.id));
+  showModal('Gagal Disimpan',saveError?.message||'Data Pengeluaran gagal disimpan ke Supabase. Periksa koneksi dan izin akun.','fa-solid fa-circle-xmark text-rose-600');
+  return;
 }
 
 document.getElementById('pengeluaran-form').reset();
@@ -7167,60 +7165,22 @@ setTimeout(() => { try { closeModal(); } catch (err) {} }, 1600);
    Tidak melewati penyimpanan gabungan Rekap/RPC agar kegagalan menu lain
    tidak menghambat tambah, ubah nama, atau status lunas Kasbon. */
 async function saveKasbonRecordDirectSupabase(record){
-  const owner=String(window.auth?.currentUser?.uid||'').trim();
-  if(!owner)throw new Error('UID akun tidak ditemukan. Silakan login kembali sebelum menyimpan Kasbon.');
-  const client=window.__rekapinyuSupabaseDataClient;
-  if(!client?.from)throw new Error('Koneksi Supabase untuk tabel kasbon belum tersedia.');
-  if(!record||typeof record!=='object'||Array.isArray(record))throw new Error('Data Kasbon tidak valid.');
-  const legacyId=String(record.id??record.ID??record.legacy_id??'').trim();
-  if(!legacyId)throw new Error('ID Kasbon tidak tersedia. Data tidak dikirim ke Supabase.');
-  const existingResult=await client.from('kasbon')
-    .select('sort_order')
-    .eq('uid',owner)
-    .eq('legacy_id',legacyId)
-    .maybeSingle();
-  if(existingResult.error)throw new Error('Gagal memeriksa data Kasbon di Supabase ['+(existingResult.error.code||'')+']: '+(existingResult.error.message||existingResult.error.details||''));
-  let sortOrder=existingResult.data?.sort_order;
-  if(sortOrder===undefined||sortOrder===null){
-    const orderResult=await client.from('kasbon')
-      .select('sort_order')
-      .eq('uid',owner)
-      .order('sort_order',{ascending:false,nullsFirst:false})
-      .limit(1)
-      .maybeSingle();
-    if(orderResult.error)throw new Error('Gagal membaca urutan Kasbon di Supabase: '+(orderResult.error.message||orderResult.error.details||''));
-    sortOrder=(Number(orderResult.data?.sort_order)||0)+1;
-  }
-  let safeRecord;
-  try{safeRecord=JSON.parse(JSON.stringify(record));}
-  catch(_){throw new Error('Data Kasbon tidak dapat disiapkan untuk disimpan.');}
-  const rowPayload={
-    uid:owner,
-    legacy_id:legacyId,
-    data:safeRecord,
-    sort_order:Number(sortOrder)||0
-  };
-  const result=existingResult.data
-    ?await client.from('kasbon').update({data:safeRecord,sort_order:Number(sortOrder)||0})
-      .eq('uid',owner).eq('legacy_id',legacyId)
-      .select('uid,legacy_id,data,sort_order').maybeSingle()
-    :await client.from('kasbon').insert(rowPayload)
-      .select('uid,legacy_id,data,sort_order').single();
-  if(result.error)throw new Error('Supabase gagal menyimpan Kasbon ['+(result.error.code||'')+']: '+(result.error.message||result.error.details||result.error.hint||'Periksa RLS tabel kasbon.'));
-  if(!result.data||String(result.data.uid)!==owner||String(result.data.legacy_id)!==legacyId){
-    throw new Error('Supabase belum mengonfirmasi penyimpanan record Kasbon yang sesuai.');
-  }
-  const patchCache=source=>{
-    const base=source&&typeof source==='object'?source:{};
-    const list=Array.isArray(base.Kasbon)?base.Kasbon.slice():[];
-    const index=list.findIndex(item=>String(item?.id??item?.ID??item?.legacy_id??'')===legacyId);
-    if(index>=0)list[index]=safeRecord;else list.push(safeRecord);
-    return {...base,Kasbon:list};
-  };
-  window.__rekapinyuSupabaseRekap=patchCache(window.__rekapinyuSupabaseRekap);
-  window.__rekapinyuLocalRekapData=patchCache(window.__rekapinyuLocalRekapData);
-  return {success:true,uid:owner,legacy_id:legacyId,row:result.data};
+  const crud=window.__rekapinyuOperationalMenuCRUD?.kasbon;
+  if(!crud)throw new Error('CRUD Supabase tabel kasbon belum tersedia.');
+  return await crud.upsert(record);
 }
+async function deleteKasbonRecordDirectSupabase(id){
+  const crud=window.__rekapinyuOperationalMenuCRUD?.kasbon;
+  if(!crud)throw new Error('CRUD Supabase tabel kasbon belum tersedia.');
+  return await crud.delete(undefined,String(id));
+}
+async function deletePengeluaranRecordDirectSupabase(id){
+  const crud=window.__rekapinyuOperationalMenuCRUD?.pengeluaran;
+  if(!crud)throw new Error('CRUD Supabase tabel pengeluaran belum tersedia.');
+  return await crud.delete(undefined,String(id));
+}
+window.__rekapinyuDeleteKasbonRecord=deleteKasbonRecordDirectSupabase;
+window.__rekapinyuDeletePengeluaranRecord=deletePengeluaranRecordDirectSupabase;
 
 document.getElementById('kasbon-form').addEventListener('submit', async (e) => {
 e.preventDefault();
@@ -8538,7 +8498,7 @@ const rows=value=>Array.isArray(value)?value:(value&&typeof value==='object'?Obj
 const sortNewest=(a,b)=>Number(b?.timestamp||b?.id||0)-Number(a?.timestamp||a?.id||0);
 function applySupabaseData(){
   const cloud=window.__rekapinyuSupabaseRekap||window.__rekapinyuLocalRekapData||{};
-  historyData=rows(cloud.History).filter(item=>item&&typeof item==='object'&&!Array.isArray(item)).map(item=>({...item,__historySource:'supabase'})).sort(sortNewest);
+  historyData=rows(cloud.InputData).filter(item=>item&&typeof item==='object'&&!Array.isArray(item)).map(item=>({...item,__historySource:'supabase'})).sort(sortNewest);
   pengeluaranData=rows(cloud.Pengeluaran).filter(item=>item&&typeof item==='object'&&!Array.isArray(item)).sort(sortNewest);
   kasbonData=rows(cloud.Kasbon).filter(item=>item&&typeof item==='object'&&!Array.isArray(item)).sort(sortNewest);
   window.__rekapinyuLocalHistoryFileKeys=new Set();
@@ -8547,6 +8507,7 @@ function applySupabaseData(){
     NamaToko:String(cloud.NamaToko||currentSessionUser?.shopName||''),
     NomorHp:String(cloud.NomorHp||currentSessionUser?.phone||''),
     InputData:historyData,
+    History:rows(cloud.History),
     Pengeluaran:pengeluaranData,
     Kasbon:kasbonData
   };
@@ -8563,41 +8524,45 @@ async function load(){
   return applySupabaseData();
 }
 async function save(){
-  const payload={
-    NamaToko:String(currentSessionUser?.shopName||window.__rekapinyuSupabaseRekap?.NamaToko||''),
-    NomorHp:String(currentSessionUser?.phone||window.__rekapinyuSupabaseRekap?.NomorHp||''),
-    History:rows(historyData),
-    Pengeluaran:rows(pengeluaranData),
-    Kasbon:rows(kasbonData)
-  };
-  const cloudSave=window.__rekapinyuSaveRekapCloud;
-  if(typeof cloudSave!=='function')return false;
+  const crud=window.__rekapinyuOperationalMenuCRUD?.input_data;
+  if(!crud||!loaded)return false;
   try{
-    const result=await cloudSave(payload);
-    if(result===false)return false;
+    await crud.replaceAll(rows(historyData));
+    const base=window.__rekapinyuSupabaseRekap||{};
+    const payload={...base,NamaToko:String(currentSessionUser?.shopName||base.NamaToko||''),NomorHp:String(currentSessionUser?.phone||base.NomorHp||''),InputData:rows(historyData)};
     window.__rekapinyuLocalRekapData=payload;
-    window.__rekapinyuSupabaseRekap={...payload};
-    window.__rekapinyuDataLaporanBulanan=typeof window.__rekapinyuBuildLaporanBulanan==='function'
-      ?window.__rekapinyuBuildLaporanBulanan(payload.InputData):[];
-    loaded=true;
+    window.__rekapinyuSupabaseRekap={...base,InputData:rows(historyData)};
+    window.__rekapinyuDataLaporanBulanan=typeof window.__rekapinyuBuildLaporanBulanan==='function'?window.__rekapinyuBuildLaporanBulanan(payload.InputData):[];
     return true;
-  }catch(error){console.warn('Rekapinyu: penyimpanan data operasional ke Supabase gagal.',error);return false;}
+  }catch(error){console.warn('Rekapinyu: penyimpanan Input Data langsung ke tabel input_data gagal.',error);return false;}
 }
 async function saveInputDataFast(entry){
   if(!entry||typeof entry!=='object')return false;
-  const id=String(entry.id??'').trim();
-  const index=historyData.findIndex(item=>String(item?.id??'').trim()===id&&id);
-  if(index>=0)historyData[index]={...historyData[index],...entry};
-  else if(!historyData.some(item=>JSON.stringify(item)===JSON.stringify(entry)))historyData.unshift(entry);
-  return await save();
+  const id=String(entry.id??'').trim();if(!id)return false;
+  const crud=window.__rekapinyuOperationalMenuCRUD?.input_data;if(!crud)return false;
+  try{
+    await crud.upsert(entry);
+    const index=historyData.findIndex(item=>String(item?.id??'').trim()===id);
+    if(index>=0)historyData[index]={...historyData[index],...entry};
+    else historyData.unshift(entry);
+    const base=window.__rekapinyuSupabaseRekap||{};
+    window.__rekapinyuSupabaseRekap={...base,InputData:historyData.slice()};
+    window.__rekapinyuLocalRekapData={...(window.__rekapinyuLocalRekapData||{}),InputData:historyData.slice()};
+    return true;
+  }catch(error){console.warn('Rekapinyu: Input Data gagal disimpan langsung ke tabel input_data.',error);return false;}
+}
+async function saveOperationalTableSnapshot(table,records){
+  const crud=window.__rekapinyuOperationalMenuCRUD?.[table];
+  if(!crud||!Array.isArray(records))return false;
+  try{await crud.replaceAll(records);return true;}catch(error){console.warn('Rekapinyu: snapshot tabel '+table+' gagal disimpan.',error);return false;}
 }
 window.__rekapinyuLoadLocalRekap=load;
 window.__rekapinyuSaveLocalRekap=save;
 window.__rekapinyuSaveInputDataFast=saveInputDataFast;
 window.__rekapinyuLocalRekapLoaded=()=>loaded;
 window.__rekapinyuSaveHistoryCloud=save;
-window.__rekapinyuSavePengeluaranCloud=save;
-window.__rekapinyuSaveKasbonCloud=save;
+window.__rekapinyuSavePengeluaranCloud=()=>saveOperationalTableSnapshot('pengeluaran',rows(pengeluaranData));
+window.__rekapinyuSaveKasbonCloud=()=>saveOperationalTableSnapshot('kasbon',rows(kasbonData));
 window.__rekapinyuSaveBackupCloud=async()=>true;
 window.__rekapinyuRefreshOperasionalFromSupabase=applySupabaseData;
 setTimeout(()=>{try{load().catch(()=>{});}catch(_){}},0);
@@ -8636,6 +8601,100 @@ const nativeFirestore={collection:firebaseCollection,collectionGroup:firebaseCol
    All normal operational reads/writes are mapped to DatabaseRekapinyu tables.
    Firestore is reserved for Pengguna account records and rekapinyu_superadmins only; operational data uses Supabase. */
 window.__rekapinyuSupabaseDataClient=supabaseData;
+
+/* CRUD operasional mandiri: setiap menu hanya menyentuh tabelnya sendiri.
+   Tidak memakai Firebase/Firestore atau snapshot Rekap gabungan. */
+function createOperationalMenuTableCRUD(table,label){
+  const columns='id,uid,legacy_id,data,sort_order,created_at';
+  const ownerFor=uid=>{
+    const owner=String(uid||auth.currentUser?.uid||'').trim();
+    if(!owner||owner!==String(auth.currentUser?.uid||'').trim())throw new Error('UID akun tidak cocok untuk '+label+'.');
+    return owner;
+  };
+  const idFor=record=>String(record?.id??record?.ID??record?.legacy_id??record?.legacyId??record?.documentId??'').trim();
+  const safeData=record=>JSON.parse(JSON.stringify(record));
+  const cacheField=table==='input_data'?'InputData':table==='pengeluaran'?'Pengeluaran':'Kasbon';
+  const patchCache=(record,removeId)=>{
+    for(const key of ['__rekapinyuSupabaseRekap','__rekapinyuLocalRekapData']){
+      const base=window[key]&&typeof window[key]==='object'?window[key]:{};
+      const list=Array.isArray(base[cacheField])?base[cacheField].slice():[];
+      const id=String(removeId??idFor(record)??'');
+      const index=list.findIndex(item=>idFor(item)===id);
+      if(removeId!==undefined&&removeId!==null){if(index>=0)list.splice(index,1);}
+      else if(index>=0)list[index]=safeData(record);
+      else list.push(safeData(record));
+      window[key]={...base,[cacheField]:list};
+    }
+  };
+  async function select(uid){
+    const owner=ownerFor(uid);
+    const result=await supabaseData.from(table).select(columns).eq('uid',owner).order('sort_order',{ascending:true,nullsFirst:false}).order('created_at',{ascending:true});
+    if(result.error)throw new Error('Gagal membaca '+label+' dari Supabase: '+result.error.message);
+    return result.data||[];
+  }
+  async function insert(uid,record,sortOrder){
+    const owner=ownerFor(uid),legacyId=idFor(record);
+    if(!legacyId)throw new Error('ID '+label+' tidak tersedia untuk insert.');
+    const row={uid:owner,legacy_id:legacyId,data:safeData(record),sort_order:Number.isFinite(Number(sortOrder))?Number(sortOrder):0};
+    const result=await supabaseData.from(table).insert(row).select(columns).single();
+    if(result.error)throw new Error('Gagal menambah '+label+' ke Supabase: '+result.error.message);
+    if(!result.data||String(result.data.uid)!==owner||String(result.data.legacy_id)!==legacyId)throw new Error('Supabase tidak mengonfirmasi insert '+label+'.');
+    patchCache(record);
+    return result.data;
+  }
+  async function update(uid,legacyId,record,sortOrder){
+    const owner=ownerFor(uid),key=String(legacyId??idFor(record)).trim();
+    if(!key)throw new Error('ID '+label+' tidak tersedia untuk update.');
+    const result=await supabaseData.from(table).update({data:safeData(record),...(sortOrder===undefined?{}:{sort_order:Number(sortOrder)||0}),updated_at:new Date().toISOString()}).eq('uid',owner).eq('legacy_id',key).select(columns).maybeSingle();
+    if(result.error)throw new Error('Gagal memperbarui '+label+' di Supabase: '+result.error.message);
+    if(!result.data||String(result.data.uid)!==owner||String(result.data.legacy_id)!==key)throw new Error('Supabase tidak mengonfirmasi update '+label+'.');
+    patchCache(record);
+    return result.data;
+  }
+  async function remove(uid,legacyId){
+    const owner=ownerFor(uid),key=String(legacyId??'').trim();
+    if(!key)throw new Error('ID '+label+' tidak tersedia untuk delete.');
+    const result=await supabaseData.from(table).delete().eq('uid',owner).eq('legacy_id',key).select('uid,legacy_id').maybeSingle();
+    if(result.error)throw new Error('Gagal menghapus '+label+' dari Supabase: '+result.error.message);
+    if(!result.data||String(result.data.uid)!==owner||String(result.data.legacy_id)!==key)throw new Error('Supabase tidak mengonfirmasi delete '+label+'.');
+    patchCache(null,key);
+    return result.data;
+  }
+  async function upsert(record){
+    const owner=ownerFor(),key=idFor(record);
+    if(!key)throw new Error('ID '+label+' tidak tersedia.');
+    const found=await supabaseData.from(table).select(columns).eq('uid',owner).eq('legacy_id',key).maybeSingle();
+    if(found.error)throw new Error('Gagal memeriksa '+label+' di Supabase: '+found.error.message);
+    if(found.data)return update(owner,key,record,found.data.sort_order);
+    const top=await supabaseData.from(table).select('sort_order').eq('uid',owner).order('sort_order',{ascending:false,nullsFirst:false}).limit(1).maybeSingle();
+    if(top.error&&top.error.code!=='PGRST116')throw new Error('Gagal membaca urutan '+label+': '+top.error.message);
+    return insert(owner,record,(Number(top.data?.sort_order)||0)+1);
+  }
+  async function replaceAll(records){
+    if(!Array.isArray(records))throw new Error('Daftar '+label+' tidak valid.');
+    const owner=ownerFor(),existing=await select(owner),byId=new Map(existing.map(row=>[String(row.legacy_id||''),row])),kept=new Set();
+    for(let i=0;i<records.length;i++){
+      const item=records[i];if(!item||typeof item!=='object'||Array.isArray(item))continue;
+      const key=idFor(item);if(!key)throw new Error('Salah satu record '+label+' tidak memiliki ID.');
+      kept.add(key);const old=byId.get(key);
+      if(old&&JSON.stringify(old.data||{})===JSON.stringify(item)&&Number(old.sort_order||0)===i)continue;
+      if(old)await update(owner,key,item,i);else await insert(owner,item,i);
+    }
+    const stale=existing.map(row=>String(row.legacy_id||'')).filter(key=>key&&!kept.has(key));
+    if(stale.length){
+      const removed=await supabaseData.from(table).delete().eq('uid',owner).in('legacy_id',stale).select('uid,legacy_id');
+      if(removed.error)throw new Error('Gagal menghapus data lama '+label+': '+removed.error.message);
+      for(const key of stale)patchCache(null,key);
+    }
+    return true;
+  }
+  return Object.freeze({select,insert,update,delete:remove,upsert,replaceAll});
+}
+window.__rekapinyuOperationalMenuCRUD=Object.freeze({
+  input_data:createOperationalMenuTableCRUD('input_data','Input Data'),
+  kasbon:createOperationalMenuTableCRUD('kasbon','Kasbon'),
+  pengeluaran:createOperationalMenuTableCRUD('pengeluaran','Pengeluaran')
+});
 
 function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
   const DELETE={__rekapDeleteField:true};
@@ -8722,7 +8781,6 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
     if(p[0]==='Kasir'&&p[2]==='Karyawan'&&p.length===4&&!collectionMode)return {table:'karyawan',kind:'employeeRoot',uid:p[1],keyCol:'legacy_id',key:'__root__'};
     if(p[0]==='Kasir'&&p[2]==='SHIFT')return {table:'shift',kind:'shiftConfig',uid:p[1],keyCol:'legacy_id',key:p[3]||'__config__',collectionMode};
     if(p[0]==='Kasir'&&p[2]==='LaporanKasir')return {table:'history',kind:'report',uid:p[1],keyCol:'legacy_id',key:p[3]||null,recordType:'laporan_kasir',collectionMode};
-    if(p[0]==='Rekap'&&p.length===2)return {table:'input_data',kind:'rekap',uid:p[1]||currentUid(),keyCol:'uid',key:p[1]||currentUid(),collectionMode};
     if(p[0]==='Aktifitas')return {table:'aktifitas',kind:'activity',uid:p[1]||currentUid(),keyCol:'uid',key:p[1]||currentUid()};
     if(p[0]==='Seting')return {table:'seting_struk',kind:'setting',uid:p[1]||currentUid(),keyCol:'uid',key:p[1]||currentUid()};
     if(p[0]==='Komunitas'&&p.length===1&&collectionMode)return {table:'komunitas',kind:'community',uid:null,keyCol:null,key:null,collectionMode};
@@ -8846,7 +8904,6 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
     if(r.kind==='employeeRoot')return ['Kasir',String(r.uid||''),'Karyawan',String(r.uid||'')];
     if(r.kind==='productParent')return ['Kasir',String(r.uid||''),'ProdukKasir',String(r.uid||'')];
     if(r.kind==='kasir')return ['Kasir',String(row.uid||r.uid||'')];
-    if(r.kind==='rekap')return ['Rekap',String(row.uid||r.uid||'')];
     if(r.kind==='activity')return ['Aktifitas',String(row.uid||r.uid||'')];
     if(r.kind==='setting')return ['Seting',String(row.uid||r.uid||'')];
     return [r.kind||'unknown',id];
@@ -8864,7 +8921,6 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
     if(r.kind==='productParent'||r.kind==='employeeRoot')return reviveFirestoreValues({...((row.data)||{}),uid:row.uid,updatedAt:row.updated_at||null});
     if(r.kind==='transaction')return reviveFirestoreValues({...((row.data)||{}),id:row.legacy_id||row.id});
     if(['employee','shift','report','community','identity','banner'].includes(r.kind))return reviveFirestoreValues({...((row.data)||{})});
-    if(r.kind==='rekap'||r.kind==='activity')return reviveFirestoreValues({...((row.data)||{})});
     if(r.kind==='setting'){
       const {data:printer}=await supabase.from('seting_cetak').select('data').eq('uid',r.uid).maybeSingle();
       return reviveFirestoreValues({...((row.data)||{}),...(printer?.data||{})});
@@ -8889,10 +8945,11 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
       read('kasbon',q=>q.neq('legacy_id','__root__')),
       read('laporan_bulanan',q=>q.neq('legacy_id','__root__')),
       read('backup_otomatis',q=>q.neq('legacy_id','__root__')),
-      supabase.from('kasir').select('data').eq('uid',owner).maybeSingle()
+      supabase.from('kasir').select('data,folder_target').eq('uid',owner).maybeSingle()
     ]);
     if(kasirResult.error&&kasirResult.error.code!=='PGRST116')throw new Error('Gagal membaca metadata kasir: '+kasirResult.error.message);
-    const meta=kasirResult.data?.data?.RekapMeta||{};
+    const kasirData=kasirResult.data?.data||{};
+    const meta=kasirResult.data?.folder_target||kasirData.FolderTarget||{};
     const result={
       NamaToko:String(meta.NamaToko||''),
       NomorHp:String(meta.NomorHp||''),
@@ -9003,10 +9060,6 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
   async function getDoc(r){
     if(!isCompat(r))return native.getDoc(r);
     const p=r.segments,ri=route(p,false);if(!ri)throw new Error('Rute operasional belum dipetakan ke Supabase: '+r.path);
-    if(ri.kind==='rekap'){
-      const data=await loadNormalizedRekap(ri.uid);
-      return snapDoc(r,data);
-    }
     if(ri.kind==='productParent'){
       const got=await getDoc(ref(['Kasir',ri.uid],'doc'));
       const parentData=got.exists()?got.data()?.__ProdukKasirParent:null;
@@ -9208,42 +9261,12 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
     if(!ops.length)return;
     const uid=currentUid();if(!uid)throw new Error('UID akun tidak ditemukan; penyimpanan Supabase dibatalkan.');
     const communityOps=ops.filter(op=>Array.isArray(op.path)&&op.path[0]==='Komunitas');
-    const rekapOps=ops.filter(op=>Array.isArray(op.path)&&op.path[0]==='Rekap'&&op.path.length===2);
     const kasirOps=ops.filter(op=>Array.isArray(op.path)&&op.path[0]==='Kasir'&&op.path.length===2);
     const transactionOps=ops.filter(op=>Array.isArray(op.path)&&((op.path[0]==='TransaksiKasir'&&op.path.length>=3)||(op.path[0]==='Kasir'&&op.path[2]==='TransaksiKasir'&&op.path.length>=4)));
-    const handled=new Set([...communityOps,...rekapOps,...kasirOps,...transactionOps]);
+    const handled=new Set([...communityOps,...kasirOps,...transactionOps]);
     const otherOps=ops.filter(op=>!handled.has(op));
     if(communityOps.length)await commitCommunityOps(communityOps,uid);
-    if(rekapOps.length){
-      const plans=[['InputData','input_data',null],['History','history','history'],['Pengeluaran','pengeluaran',null],['Kasbon','kasbon',null],['LaporanBulanan','laporan_bulanan',null],['BackupOtomatis','backup_otomatis',null]];
-      for(const op of rekapOps){
-        if(op.op==='delete'){
-          for(const [,table,recordType] of plans){let q=supabase.from(table).delete().eq('uid',uid);if(recordType)q=q.eq('record_type',recordType);const removed=await q.select('legacy_id');if(removed.error)throw new Error('Gagal menghapus data '+table+': '+removed.error.message);}
-          continue;
-        }
-        const source=op.data||{};
-        for(const [field,table,recordType] of plans){
-          if(!Array.isArray(source[field]))continue;
-          let q=supabase.from(table).select('id,legacy_id,data,sort_order'+(recordType?',record_type':'')).eq('uid',uid);
-          if(recordType)q=q.eq('record_type',recordType);
-          const selected=await q;if(selected.error)throw new Error('Gagal membaca '+table+': '+selected.error.message);
-          const rows=selected.data||[],existing=new Map(rows.map(row=>[String(row.legacy_id||''),row])),kept=new Set();
-          for(let i=0;i<source[field].length;i++){
-            const item=source[field][i];if(!item||typeof item!=='object'||Array.isArray(item))continue;
-            const direct=item.id??item.ID??item.legacy_id??item.legacyId??item.documentId??item.transactionId;
-            const legacyId=String(direct??('auto_'+i));kept.add(legacyId);
-            const old=existing.get(legacyId),payload={uid,legacy_id:legacyId,data:item,sort_order:i,...(recordType?{record_type:recordType}:{})};
-            const saved=old
-              ?await supabase.from(table).update({data:item,sort_order:i,updated_at:new Date().toISOString()}).eq('uid',uid).eq('legacy_id',legacyId).select('uid,legacy_id').maybeSingle()
-              :await supabase.from(table).insert(payload).select('uid,legacy_id').single();
-            if(saved.error)throw new Error('Gagal menyimpan '+field+' ke Supabase: '+saved.error.message);
-            if(!saved.data||String(saved.data.uid)!==uid||String(saved.data.legacy_id)!==legacyId)throw new Error('Supabase tidak mengonfirmasi '+field+'.');
-          }
-          const stale=rows.filter(row=>!kept.has(String(row.legacy_id||''))).map(row=>String(row.legacy_id||'')).filter(Boolean);
-          if(stale.length){let remove=supabase.from(table).delete().eq('uid',uid).in('legacy_id',stale);if(recordType)remove=remove.eq('record_type',recordType);const result=await remove.select('legacy_id');if(result.error)throw new Error('Gagal menghapus data lama '+table+': '+result.error.message);}
-        }
-      }
-    }
+
     if(kasirOps.length)await commitKasirRootOps(kasirOps,uid);
     if(transactionOps.length)await commitTransactionOps(transactionOps,uid);
     if(otherOps.length){
@@ -9310,7 +9333,7 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
     }catch(e){if(!stopped)error?.(e);}};
     refresh();
     try{
-      const tables=ri.kind==='rekap'?['input_data','history','pengeluaran','kasbon','laporan_bulanan','backup_otomatis','kasir']:ri.kind==='kasir'?['kasir','omset','profit','invoice_counter']:[ri.table];
+      const tables=ri.kind==='kasir'?['kasir','omset','profit','invoice_counter']:[ri.table];
       for(const table of tables){
         const channel=supabase.channel('rekapinyu-'+table+'-'+Math.random().toString(36).slice(2));
         const cfg={event:'*',schema:'public',table};if(ri.uid)cfg.filter='uid=eq.'+ri.uid;
@@ -9327,7 +9350,7 @@ function createRekapinyuSupabaseBridge({db,auth,native,supabase}){
     if(!allowed.has(String(name)))throw new Error('RPC Supabase tidak diizinkan dari jembatan aplikasi: '+String(name));
     return await supabase.rpc(String(name),args||{});
   }
-  return {collection,collectionGroup,query,where,orderBy,limit,startAfter,doc,getDoc,getDocs,setDoc,updateDoc,deleteDoc,deleteField,onSnapshot,serverTimestamp,runTransaction,writeBatch,rpc,importHistoryRowsToSupabase,getKasirRef:async(uid)=>doc(db,'Kasir',uid||currentUid())};
+  return {collection,collectionGroup,query,where,orderBy,limit,startAfter,doc,getDoc,getDocs,setDoc,updateDoc,deleteDoc,deleteField,onSnapshot,serverTimestamp,runTransaction,writeBatch,rpc,importHistoryRowsToSupabase,loadNormalizedRekap,getKasirRef:async(uid)=>doc(db,'Kasir',uid||currentUid())};
 }
 const rekapinyuDbBridge=createRekapinyuSupabaseBridge({db,auth,native:nativeFirestore,supabase:supabaseData});
 const {collection,collectionGroup,query,where,limit,getDocs,doc,getDoc,setDoc,updateDoc,deleteDoc,deleteField,onSnapshot,serverTimestamp,orderBy,startAfter,runTransaction,writeBatch}=rekapinyuDbBridge;
@@ -9405,13 +9428,13 @@ if(error)throw error;
 }
 };
 const nativeSet=Storage.prototype.setItem,nativeRemove=Storage.prototype.removeItem;
-const COLLECTION={PENGGUNA:"Pengguna",KASIR:"Kasir",REKAP:"Rekap",AKTIFITAS:"Aktifitas"};
+const COLLECTION={PENGGUNA:"Pengguna",KASIR:"Kasir",AKTIFITAS:"Aktifitas"};
 const phoneOf=v=>String(v??"").replace(/\D/g,"");
 const isValidRekapinyuPhone=v=>/^08\d{10,11}$/.test(String(v??""));
 const strictRekapinyuPhone=v=>isValidRekapinyuPhone(v)?String(v):"";
 const emailOf=p=>`${phoneOf(p)}@rekapinyu.app`;
 const safe=(v,d)=>{try{return JSON.parse(v)}catch{return d}};
-const refs={pengguna:null,kasir:null,rekap:null,aktifitas:null};
+const refs={pengguna:null,kasir:null,aktifitas:null};
 const refCache=new Map();
 let cloudSaveChain=Promise.resolve();
 let applyingSupabaseRealtime=false;
@@ -9427,7 +9450,6 @@ const log=(...a)=>console.warn("Rekapinyu Firebase:",...a);
    Kasir/{UID}.invoiceCounter
    ================================================================ */
 const PENGGUNA_EMPTY={NamaPengguna:"",NomorHp:"",Pasword:"",role:"Pengguna",isOnline:false,statusAktif:"tidak aktif",lastLoginAt:null,lastLogoutAt:null};
-const REKAP_EMPTY={NamaToko:"",NomorHp:"",InputData:[],Pengeluaran:[],Kasbon:[]};
 const KASIR_EMPTY={FolderTarget:{NamaToko:"",NomorHp:"",Folder:""},SHIFT:{},TabKasir:{},invoiceCounter:0,TotalOmsetKasir:0,TotalProfitKasir:0};
 const AKTIFITAS_EMPTY={Aktifitas:[],NamaToko:"",NomorHp:""};
 const SETTING_DEFAULTS={SettingStruk:{},SettingPrinter:{paperWidth:"32",copyCount:1},SettingKasir:{confirmCancel:true,focusSearch:true},SettingShift:{shift1:{employee:"",start:"06:00",end:"14:00"},shift2:{employee:"",start:"14:00",end:"22:00"}},invoiceCounter:0};
@@ -9829,7 +9851,6 @@ try{document.dispatchEvent(new CustomEvent('rekapinyu-transaksi-kasir-supabase-u
 },err=>log('listener TransaksiKasir gagal',err));
 };
 
-function getRekapRef(uid,p){if(refs.rekap?.id===uid)return refs.rekap;refs.rekap=directRef(COLLECTION.REKAP,uid);return refs.rekap;}
 function getAktifitasRef(uid,p){if(refs.aktifitas?.id===uid)return refs.aktifitas;refs.aktifitas=directRef(COLLECTION.AKTIFITAS,uid);return refs.aktifitas;}
 
 function hasField(obj,key){return Object.prototype.hasOwnProperty.call(obj||{},key)}
@@ -10089,18 +10110,17 @@ window.__rekapinyuEnsureTrialPackage=rekapinyuEnsureTrialPackage;
 
 async function writeBaseSchema(uid,p,name,initialPackage={}){
 const pClean=phoneOf(p),shopName=String(name||"").trim(),nameClean=String(name||currentSessionUser?.name||auth.currentUser?.displayName||"").trim();
-const [pr,kr,rr,ar]=[getPenggunaRef(uid,pClean),getKasirRef(uid,pClean),getRekapRef(uid,pClean),getAktifitasRef(uid,pClean)];
+const [pr,kr,ar]=[getPenggunaRef(uid,pClean),getKasirRef(uid,pClean),getAktifitasRef(uid,pClean)];
 const setting=normalizeSetting(SETTING_DEFAULTS);
 const {invoiceCounter,...settingFields}=setting;
 await Promise.all([
 setDoc(pr,{NamaPengguna:nameClean,NomorHp:pClean,Pasword:String(currentSessionUser?.password||""),role:String(currentSessionUser?.role||"Pengguna"),isOnline:false,statusAktif:"tidak aktif",lastLoginAt:null,lastLogoutAt:serverTimestamp(),...(initialPackage&&typeof initialPackage==="object"?initialPackage:{})},{merge:true}),
-setDoc(kr,{FolderTarget:{NamaToko:shopName,NomorHp:pClean,Folder:""},SHIFT:{},TabKasir:{},TotalOmsetKasir:0,TotalProfitKasir:0,invoiceCounter:Number(invoiceCounter)||0},{merge:true}),
+setDoc(kr,{FolderTarget:{NamaToko:shopName,NomorHp:pClean,Folder:""},RekapMeta:{NamaToko:shopName,NomorHp:pClean},SHIFT:{},TabKasir:{},TotalOmsetKasir:0,TotalProfitKasir:0,invoiceCounter:Number(invoiceCounter)||0},{merge:true}),
 setDoc(getSettingRef(uid,pClean),settingFields,{merge:true}),
 setDoc(kr,{TotalOmsetKasir:0,TotalProfitKasir:0},{merge:true}),
-setDoc(rr,{NamaToko:shopName,NomorHp:pClean,InputData:[],Pengeluaran:[],Kasbon:[]}),
 setDoc(ar,{Aktifitas:[],NamaToko:shopName,NomorHp:pClean})
 ]);
-return {pengguna:pr,kasir:kr,rekap:rr,aktifitas:ar};
+return {pengguna:pr,kasir:kr,aktifitas:ar};
 }
 
 function currentRekapPayload(){
@@ -10109,70 +10129,46 @@ if(saved&&typeof saved==='object')return exactRekapDoc(saved);
 const cloud=window.__rekapinyuSupabaseRekap;
 return exactRekapDoc(cloud&&typeof cloud==='object'?cloud:{});
 }
-async function saveRekapCloud(payload){
-if(!supabaseDataHydrated)return false;
-const uid=cloudUid();if(!uid)return false;
-const incoming=exactRekapDoc(payload||currentRekapPayload());
-const keyOf=(item,index)=>{
- const direct=item?.id??item?.ID??item?.legacy_id??item?.legacyId??item?.documentId??item?.transactionId;
- if(direct!==undefined&&direct!==null&&String(direct).trim())return String(direct).trim();
- const text=JSON.stringify(item||{});let hash=2166136261;for(let i=0;i<text.length;i++){hash^=text.charCodeAt(i);hash=Math.imul(hash,16777619);}return 'auto_'+(hash>>>0).toString(36)+'_'+index;
-};
-const plans=[
- {field:'InputData',table:'input_data'},
- {field:'History',table:'history',record_type:'history'},
- {field:'Pengeluaran',table:'pengeluaran'},
- {field:'Kasbon',table:'kasbon'},
- {field:'LaporanBulanan',table:'laporan_bulanan'},
- {field:'BackupOtomatis',table:'backup_otomatis'}
-];
-for(const plan of plans){
- const rows=Array.isArray(incoming[plan.field])?incoming[plan.field]:[];
- let read=supabaseData.from(plan.table).select('id,uid,legacy_id,data,sort_order'+(plan.record_type?',record_type':'' )).eq('uid',uid);
- if(plan.record_type)read=read.eq('record_type',plan.record_type);
- const existingResult=await read;
- if(existingResult.error)throw new Error('Gagal membaca tabel '+plan.table+': '+existingResult.error.message);
- const existing=new Map((existingResult.data||[]).map(row=>[String(row.legacy_id||''),row]));
- const kept=new Set();
- for(let index=0;index<rows.length;index++){
-  const item=rows[index];if(!item||typeof item!=='object'||Array.isArray(item))continue;
-  const legacyId=keyOf(item,index);kept.add(legacyId);
-  const payloadRow={uid,legacy_id:legacyId,data:item,sort_order:index,...(plan.record_type?{record_type:plan.record_type}:{})};
-  const old=existing.get(legacyId);
-  let saved;
-  if(old){
-   const same=JSON.stringify(old.data||{})===JSON.stringify(item)&&Number(old.sort_order||0)===index;
-   if(same)continue;
-   saved=await supabaseData.from(plan.table).update({data:item,sort_order:index,updated_at:new Date().toISOString()}).eq('uid',uid).eq('legacy_id',legacyId).select('uid,legacy_id').maybeSingle();
-  }else{
-   saved=await supabaseData.from(plan.table).insert(payloadRow).select('uid,legacy_id').single();
-  }
-  if(saved.error)throw new Error('Gagal menyimpan '+plan.field+' ke Supabase: '+saved.error.message);
-  if(!saved.data||String(saved.data.uid)!==uid||String(saved.data.legacy_id)!==legacyId)throw new Error('Supabase tidak mengonfirmasi penyimpanan '+plan.field+' ('+legacyId+').');
- }
- const stale=(existingResult.data||[]).filter(row=>!kept.has(String(row.legacy_id||'')));
- if(stale.length){
-  const ids=stale.map(row=>String(row.legacy_id||'')).filter(Boolean);
-  if(ids.length){const removed=await supabaseData.from(plan.table).delete().eq('uid',uid).in('legacy_id',ids).select('legacy_id');if(removed.error)throw new Error('Gagal menghapus data lama dari tabel '+plan.table+': '+removed.error.message);}
- }
+async function saveRekapMetadataCloud(namaToko,nomorHp){
+ if(!supabaseDataHydrated)return false;
+ const uid=cloudUid();if(!uid)return false;
+ const selected=await supabaseData.from('kasir').select('uid,data,folder_target').eq('uid',uid).maybeSingle();
+ if(selected.error&&selected.error.code!=='PGRST116')throw new Error('Gagal membaca metadata toko: '+selected.error.message);
+ const source=selected.data?.data||{};
+ const oldFolder=selected.data?.folder_target||source.FolderTarget||{};
+ const folderTarget={...oldFolder,NamaToko:String(namaToko||''),NomorHp:String(nomorHp||'')};
+ const next={...source,FolderTarget:folderTarget};
+ const patch={data:next,folder_target:folderTarget,updated_at:new Date().toISOString()};
+ const saved=selected.data
+  ?await supabaseData.from('kasir').update(patch).eq('uid',uid).select('uid,folder_target').maybeSingle()
+  :await supabaseData.from('kasir').insert({uid,...patch}).select('uid,folder_target').single();
+ if(saved.error)throw new Error('Gagal menyimpan metadata toko: '+saved.error.message);
+ if(!saved.data||String(saved.data.uid)!==uid||String(saved.data.folder_target?.NamaToko||'')!==String(namaToko||''))throw new Error('Supabase tidak mengonfirmasi metadata toko.');
+ return true;
 }
-// Metadata Rekap ditempatkan pada baris kasir milik UID yang sama.
-const current=await supabaseData.from('kasir').select('uid,data').eq('uid',uid).maybeSingle();
-if(current.error&&current.error.code!=='PGRST116')throw new Error('Gagal membaca metadata Rekap: '+current.error.message);
-const data={...(current.data?.data||{}),RekapMeta:{NamaToko:incoming.NamaToko,NomorHp:incoming.NomorHp}};
-const metaSaved=current.data
- ?await supabaseData.from('kasir').update({data,updated_at:new Date().toISOString()}).eq('uid',uid).select('uid').maybeSingle()
- :await supabaseData.from('kasir').insert({uid,data}).select('uid').single();
-if(metaSaved.error)throw new Error('Gagal menyimpan metadata Rekap ke Supabase: '+metaSaved.error.message);
-if(!metaSaved.data||String(metaSaved.data.uid)!==uid)throw new Error('Supabase tidak mengonfirmasi metadata Rekap.');
-window.__rekapinyuLocalRekapData=incoming;
-window.__rekapinyuSupabaseRekap=incoming;
-return true;
+
+async function saveHistoryCloud(){return window.__rekapinyuOperationalMenuCRUD?.input_data?.replaceAll(currentRekapPayload().InputData||[])??false;}
+async function savePengeluaranCloud(){return window.__rekapinyuOperationalMenuCRUD?.pengeluaran?.replaceAll(currentRekapPayload().Pengeluaran||[])??false;}
+async function saveKasbonCloud(){return window.__rekapinyuOperationalMenuCRUD?.kasbon?.replaceAll(currentRekapPayload().Kasbon||[])??false;}
+async function saveBackupCloud(payload){
+ const uid=cloudUid();if(!uid||!supabaseDataHydrated)return false;
+ const records=Array.isArray(payload?.BackupOtomatis)?payload.BackupOtomatis:(currentRekapPayload().BackupOtomatis||[]);
+ const existing=await supabaseData.from('backup_otomatis').select('legacy_id,sort_order').eq('uid',uid);
+ if(existing.error)throw new Error('Gagal membaca Backup Otomatis: '+existing.error.message);
+ const byId=new Map((existing.data||[]).map(row=>[String(row.legacy_id||''),row])),keep=new Set();
+ for(let i=0;i<records.length;i++){
+  const item=records[i];if(!item||typeof item!=='object')continue;
+  const id=String(item.id??item.legacy_id??('backup_'+i));keep.add(id);const old=byId.get(id);
+  const result=old
+   ?await supabaseData.from('backup_otomatis').update({data:item,sort_order:i,updated_at:new Date().toISOString()}).eq('uid',uid).eq('legacy_id',id).select('uid,legacy_id').maybeSingle()
+   :await supabaseData.from('backup_otomatis').insert({uid,legacy_id:id,data:item,sort_order:i}).select('uid,legacy_id').single();
+  if(result.error)throw new Error('Gagal menyimpan Backup Otomatis: '+result.error.message);
+  if(!result.data||String(result.data.uid)!==uid||String(result.data.legacy_id)!==id)throw new Error('Supabase tidak mengonfirmasi Backup Otomatis.');
+ }
+ const stale=(existing.data||[]).map(row=>String(row.legacy_id||'')).filter(id=>id&&!keep.has(id));
+ if(stale.length){const removed=await supabaseData.from('backup_otomatis').delete().eq('uid',uid).in('legacy_id',stale).select('legacy_id');if(removed.error)throw new Error('Gagal membersihkan Backup Otomatis: '+removed.error.message);}
+ return true;
 }
-async function saveHistoryCloud(){return saveRekapCloud(currentRekapPayload());}
-async function savePengeluaranCloud(){return saveRekapCloud(currentRekapPayload());}
-async function saveKasbonCloud(){return saveRekapCloud(currentRekapPayload());}
-async function saveBackupCloud(payload){return saveRekapCloud(payload||currentRekapPayload());}
 
 async function saveActivityCloud(){
 if(!supabaseDataHydrated)return false;
@@ -10249,12 +10245,12 @@ return {pengguna:cleanPengguna,kasir:cleanKasir,rekap:rd,aktifitas:cleanAktifita
 
 async function hydrate(uid){
 const p=currentPhone();
-const [pr,kr,rr,ar,sr]=[getPenggunaRef(uid,p),getKasirRef(uid,p),getRekapRef(uid,p),getAktifitasRef(uid,p),getSettingRef(uid,p)];
-const [ps,ks,rs,as,ss,os,fs]=await Promise.all([getDoc(pr),getDoc(kr),getDoc(rr),getDoc(ar),getDoc(sr),getDoc(kr),getDoc(kr)]);
+const [pr,kr,ar,sr]=[getPenggunaRef(uid,p),getKasirRef(uid,p),getAktifitasRef(uid,p),getSettingRef(uid,p)];
+const [ps,ks,as,ss,os,fs,rekapRows]=await Promise.all([getDoc(pr),getDoc(kr),getDoc(ar),getDoc(sr),getDoc(kr),getDoc(kr),rekapinyuDbBridge.loadNormalizedRekap(uid)]);
 const docs={
 pengguna:ps.exists()?ps.data()||{}:{},
 kasir:ks.exists()?ks.data()||{}:{},
-rekap:rs.exists()?rs.data()||{}:{},
+rekap:rekapRows||{},
 aktifitas:as.exists()?as.data()||{}:{},
 setting:ss.exists()?ss.data()||{}:{},
 kasirTotals:{TotalOmsetKasir:os.exists()?Number(os.data()?.TotalOmsetKasir)||0:0,TotalProfitKasir:fs.exists()?Number(fs.data()?.TotalProfitKasir)||0:0}
@@ -10290,7 +10286,7 @@ window.__rekapinyuSettingData=normalizeSetting({...docs.setting,invoiceCounter:N
 
 supabaseDataHydrated=true;
 await photoStore.hydrate(p);loadUserData();
-try{await window.__rekapinyuLoadLocalRekap?.()}catch(e){console.warn("Rekapinyu: data Firestore tidak dapat dimuat otomatis.",e)}
+try{await window.__rekapinyuLoadLocalRekap?.()}catch(e){console.warn("Rekapinyu: data operasional Supabase tidak dapat dimuat otomatis.",e)}
 try{window.__rekapinyuReloadSettingsUI?.()}catch{}
 try{updateUserAvatarUI?.()}catch{}
 try{redraw()}catch{}
@@ -10320,7 +10316,7 @@ const name=String(currentSessionUser?.name||auth.currentUser?.displayName||"").t
 const shopName=String(currentSessionUser?.shopName||"").trim();
 const jobs=[
 saveCloudUser({name,phone:p,password:currentSessionUser?.password,role:currentSessionUser?.role||"Pengguna"}),
-saveRekapCloud({...currentRekapPayload(),NamaToko:shopName,NomorHp:p}),
+saveRekapMetadataCloud(shopName,p),
 saveActivityCloud(),
 saveSettingCloud(),
 saveKasirTotalsCloud()
@@ -10403,7 +10399,7 @@ const registrationTime=new Date(Number.isFinite(authCreatedAt)&&authCreatedAt>0?
 const trialStart=registrationTime.toISOString();
 const trialExpiry=new Date(registrationTime.getTime()+REKAPINYU_TRIAL_LENGTH_MS).toISOString();
 const initialPackage={NamaPaket:"Gratis 7 Hari",TanggalPendaftaran:trialStart,packageStartedAt:trialStart,packageExpiresAt:trialExpiry,packageTrialDays:7};
-currentSessionUser={uid:c.user.uid,name,shopName:name,phone:p,email:c.user.email,password,role:"Pengguna",photo:"",cover:"",coverX:50,coverY:50,...initialPackage};refs.pengguna=refs.kasir=refs.rekap=refs.aktifitas=null;refCache.clear();
+currentSessionUser={uid:c.user.uid,name,shopName:name,phone:p,email:c.user.email,password,role:"Pengguna",photo:"",cover:"",coverX:50,coverY:50,...initialPackage};refs.pengguna=refs.kasir=refs.aktifitas=null;refCache.clear();
 await writeBaseSchema(c.user.uid,p,name,initialPackage);await saveCloudUser({name,phone:p,password,role:"Pengguna"});localSession({uid:c.user.uid,name,shopName:name,phone:p,email:c.user.email,password,role:"Pengguna",photo:"",cover:"",coverX:50,coverY:50,...initialPackage});await signOut(auth);currentSessionUser=null;nativeRemove.call(localStorage,"finance_active_session");form.reset();toggleAuthView("login");notify("Pendaftaran Berhasil","Akun berhasil dibuat dengan paket gratis 7 hari. Masa aktif dihitung sejak waktu pendaftaran; silakan masuk menggunakan Nomor HP dan Kata Sandi.");return;
 }
 const rawPhone=document.getElementById("login-phone")?.value||"",p=strictRekapinyuPhone(rawPhone),password=document.getElementById("login-password")?.value||"";
@@ -10413,7 +10409,7 @@ notify("Gagal Masuk",!phoneCheck.valid?phoneCheck.message:"Nomor HP dan Kata San
 return;
 }
 /* Auth adalah sumber kebenaran login. Setelah sign-in sukses, jangan membatalkan login hanya karena Supabase gagal dibaca/ditulis. */
-const c=await signInWithEmailAndPassword(auth,emailOf(p),password);authenticated=true;try{localStorage.removeItem("rekapinyu_profile_mode_state")}catch{};window.__rekapinyuResetProfileMode?.();refs.pengguna=refs.kasir=refs.rekap=refs.aktifitas=null;refCache.clear();
+const c=await signInWithEmailAndPassword(auth,emailOf(p),password);authenticated=true;try{localStorage.removeItem("rekapinyu_profile_mode_state")}catch{};window.__rekapinyuResetProfileMode?.();refs.pengguna=refs.kasir=refs.aktifitas=null;refCache.clear();
 let d={};
 try{
 const pr=await getPenggunaRef(c.user.uid,p),ps=await getDoc(pr);
@@ -10496,7 +10492,7 @@ window.__rekapinyuResetProfileMode?.();
 supabaseDataHydrated=false;
 currentSessionUser=null;
 nativeRemove.call(localStorage,"finance_active_session");
-refs.pengguna=refs.kasir=refs.rekap=refs.aktifitas=null;
+refs.pengguna=refs.kasir=refs.aktifitas=null;
 refCache.clear();
 window.location.replace("https://www.rekapinyu.web.id/login");
 }
@@ -10516,7 +10512,6 @@ const p=currentPhone();
 const pr=getPenggunaRef(uid,p);
 const kr=getKasirRef(uid,p);
 const sr=getSettingRef(uid,p);
-const rr=getRekapRef(uid,p);
 const ar=getAktifitasRef(uid,p);
 const commonAfter=()=>{
 try{nativeSet.call(localStorage,"finance_active_session",JSON.stringify(currentSessionUser||{}));upsertRegisteredLocalUser(currentSessionUser||{})}catch{}
@@ -10572,53 +10567,45 @@ setDoc(snap.ref,{Seting:ack},{merge:true}).catch(error=>console.warn('Scanner HP
 },err=>log('realtime TabKasir gagal',err)));
 
 /* =============================================================
-     REALTIME LISTENER — REKAP
-     Schema: NamaToko, NomorHp, InputData, Pengeluaran, Kasbon
+     REALTIME LISTENER — INPUT DATA, KASBON, PENGELUARAN
+     Sumber langsung Supabase; tidak memakai Firestore/Rekap document.
      ============================================================= */
 window.__rekapinyuSupabaseRekapLoaded=false;
-collectionUnsubs.push(onSnapshot(rr,s=>{
-const d=s.exists()?(s.data()||{}):{};
-const toRows=value=>Array.isArray(value)?value:(value&&typeof value==='object'?Object.values(value):[]);
-applyingSupabaseRealtime=true;
-try{
-if(currentSessionUser&&hasField(d,"NamaToko")&&String(d.NamaToko).trim())currentSessionUser.shopName=String(d.NamaToko).trim();
-if(hasField(d,"NomorHp")&&currentSessionUser)currentSessionUser.phone=phoneOf(d.NomorHp||currentSessionUser.phone);
-window.__rekapinyuSupabaseRekap={
-NamaToko:String(d.NamaToko||""),
-NomorHp:phoneOf(d.NomorHp||""),
-InputData:toRows(d.InputData),
-History:toRows(d.History),
-Pengeluaran:toRows(d.Pengeluaran),
-Kasbon:toRows(d.Kasbon)
+let rekapRealtimeRefreshBusy=false,rekapRealtimeRefreshQueued=false;
+const refreshOperationalTables=async()=>{
+  if(rekapRealtimeRefreshBusy){rekapRealtimeRefreshQueued=true;return;}
+  rekapRealtimeRefreshBusy=true;
+  try{
+    const data=await rekapinyuDbBridge.loadNormalizedRekap(uid);
+    if(String(auth.currentUser?.uid||'')!==String(uid))return;
+    window.__rekapinyuSupabaseRekap=data||{};
+    window.__rekapinyuLocalRekapData=data||{};
+    window.__rekapinyuSupabaseRekapLoaded=true;
+    if(currentSessionUser&&data?.NamaToko)currentSessionUser.shopName=String(data.NamaToko);
+    if(currentSessionUser&&data?.NomorHp)currentSessionUser.phone=phoneOf(data.NomorHp);
+    try{await window.__rekapinyuLoadLocalRekap?.();}catch(error){console.warn('Refresh menu Input Data/Kasbon/Pengeluaran gagal:',error);}
+    if(window.matchMedia&&window.matchMedia('(max-width: 767px)').matches){
+      try{window.__rekapinyuRefreshHistoryFromSupabase?.()}catch(error){console.warn('Refresh History mobile gagal:',error)}
+      if(document.documentElement.getAttribute('data-mobile-view')==='report')try{window.__rekapinyuRenderMobileLaporanBulanan?.()}catch{}
+    }else{try{window.__rekapinyuRefreshHistoryFromSupabase?.()}catch{}}
+    commonAfter();
+  }catch(error){
+    log('realtime Supabase Input Data/Kasbon/Pengeluaran gagal',error);
+    const container=document.getElementById('history-grid');
+    if(container)container.innerHTML='<div class="col-span-full text-center py-10 bg-white rounded-2xl border border-rose-200 text-rose-600"><p class="text-sm font-semibold">Supabase gagal dibaca.</p><p class="text-xs mt-2">Periksa koneksi dan izin akses tabel operasional.</p></div>';
+  }finally{
+    rekapRealtimeRefreshBusy=false;
+    if(rekapRealtimeRefreshQueued){rekapRealtimeRefreshQueued=false;refreshOperationalTables();}
+  }
 };
-window.__rekapinyuSupabaseRekapLoaded=true;
-try{window.__rekapinyuLoadLocalRekap?.().catch(()=>{});}catch(_){}
-}finally{applyingSupabaseRealtime=false}
-/* History selalu diperbarui dari tabel History Supabase.
-       Dokumen yang belum ada diperlakukan sebagai data kosong, bukan menghentikan jalur listener. */
-if(window.matchMedia && window.matchMedia('(max-width: 767px)').matches){
-try{window.__rekapinyuRefreshHistoryFromSupabase?.()}catch(err){console.warn("Rekapinyu: refresh History mobile gagal.",err)}
-if(document.documentElement.getAttribute("data-mobile-view")==="report"){
-try{window.__rekapinyuRenderMobileLaporanBulanan?.()}catch(err){console.warn("Rekapinyu: refresh Laporan Bulanan mobile gagal.",err)}
+const rekapRealtimeChannel=supabaseData.channel('desktop-operational-menus-'+uid);
+for(const table of ['input_data','history','pengeluaran','kasbon','laporan_bulanan','backup_otomatis','kasir']){
+  rekapRealtimeChannel.on('postgres_changes',{event:'*',schema:'public',table,filter:'uid=eq.'+uid},()=>refreshOperationalTables());
 }
-}else{
-try{window.__rekapinyuRefreshHistoryFromSupabase?.()}catch(_){}
-}
-if(!s.exists())log("listener Rekap: dokumen tidak ditemukan",uid);
-commonAfter();
-},e=>{
-log("realtime Rekap gagal",e);
-/* Jangan biarkan History desktop terus berputar jika listener ditolak/gagal. */
-const container=document.getElementById("history-grid");
-const isHistoryVisible=!!container && (
-!window.matchMedia || !window.matchMedia('(max-width: 767px)').matches ||
-document.documentElement.getAttribute("data-mobile-view")==="history"
-);
-if(isHistoryVisible){
-const detail=String(e?.code||e?.message||'Periksa koneksi dan izin baca Firestore.');
-container.innerHTML='<div class="col-span-full text-center py-10 bg-white rounded-2xl border border-rose-200 text-rose-600"><p class="text-sm font-semibold">Supabase gagal dibaca.</p><p class="text-xs mt-2">'+detail.replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))+'</p></div>';
-    }
-  }));
+rekapRealtimeChannel.subscribe();
+const rekapRealtimePoll=setInterval(()=>refreshOperationalTables(),5000);
+collectionUnsubs.push(()=>{clearInterval(rekapRealtimePoll);try{supabaseData.removeChannel(rekapRealtimeChannel)}catch{}});
+refreshOperationalTables();
 
   /* =============================================================
      REALTIME LISTENER — KASIR
@@ -10711,7 +10698,7 @@ container.innerHTML='<div class="col-span-full text-center py-10 bg-white rounde
   },e=>log("realtime Aktifitas gagal",e)));
 }
 
-async function consumeLandingLogin(){try{await authReadyPromise;const hash=window.location.hash||"",m=hash.match(/^#rekapinyu_login=([^&]+)$/);if(!m)return false;const raw=m[1].replace(/-/g,"+").replace(/_/g,"/"),padded=raw+"=".repeat((4-raw.length%4)%4);const bin=atob(padded);const bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);const data=JSON.parse(new TextDecoder().decode(bytes));history.replaceState(null,document.title,window.location.pathname+window.location.search);if(!data?.phone||!data?.password)throw new Error("Data login dari Landing Page tidak lengkap.");const landingPhone=strictRekapinyuPhone(data.phone);if(!landingPhone)throw new Error("Nomor HP login tidak valid. Gunakan 12–13 digit dan wajib diawali 08.");const c=await signInWithEmailAndPassword(auth,emailOf(landingPhone),data.password);try{localStorage.removeItem("rekapinyu_profile_mode_state")}catch{};window.__rekapinyuResetProfileMode?.();refs.pengguna=refs.kasir=refs.rekap=refs.aktifitas=null;refCache.clear();const pr=await getPenggunaRef(c.user.uid,data.phone),s=await getDoc(pr),d=s.exists()?s.data()||{}:{};localSession({uid:c.user.uid,name:d.NamaPengguna||c.user.displayName||"",phone:phoneOf(d.NomorHp||data.phone),email:c.user.email,password:String(d.Pasword||data.password),role:d.role||"Pengguna"});await setPenggunaPresence(c.user.uid,true);window.__rekapinyuLandingHandoffActive=true;await hydrate(c.user.uid);return true}catch(e){log("landing login gagal",e);window.__rekapinyuLandingHandoffActive=false;try{history.replaceState(null,document.title,window.location.pathname+window.location.search)}catch{}notify("Login Gagal","Sesi dari Landing Page tidak dapat diproses. Silakan login kembali melalui aplikasi.","fa-solid fa-circle-xmark text-rose-600");return false}}
+async function consumeLandingLogin(){try{await authReadyPromise;const hash=window.location.hash||"",m=hash.match(/^#rekapinyu_login=([^&]+)$/);if(!m)return false;const raw=m[1].replace(/-/g,"+").replace(/_/g,"/"),padded=raw+"=".repeat((4-raw.length%4)%4);const bin=atob(padded);const bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);const data=JSON.parse(new TextDecoder().decode(bytes));history.replaceState(null,document.title,window.location.pathname+window.location.search);if(!data?.phone||!data?.password)throw new Error("Data login dari Landing Page tidak lengkap.");const landingPhone=strictRekapinyuPhone(data.phone);if(!landingPhone)throw new Error("Nomor HP login tidak valid. Gunakan 12–13 digit dan wajib diawali 08.");const c=await signInWithEmailAndPassword(auth,emailOf(landingPhone),data.password);try{localStorage.removeItem("rekapinyu_profile_mode_state")}catch{};window.__rekapinyuResetProfileMode?.();refs.pengguna=refs.kasir=refs.aktifitas=null;refCache.clear();const pr=await getPenggunaRef(c.user.uid,data.phone),s=await getDoc(pr),d=s.exists()?s.data()||{}:{};localSession({uid:c.user.uid,name:d.NamaPengguna||c.user.displayName||"",phone:phoneOf(d.NomorHp||data.phone),email:c.user.email,password:String(d.Pasword||data.password),role:d.role||"Pengguna"});await setPenggunaPresence(c.user.uid,true);window.__rekapinyuLandingHandoffActive=true;await hydrate(c.user.uid);return true}catch(e){log("landing login gagal",e);window.__rekapinyuLandingHandoffActive=false;try{history.replaceState(null,document.title,window.location.pathname+window.location.search)}catch{}notify("Login Gagal","Sesi dari Landing Page tidak dapat diproses. Silakan login kembali melalui aplikasi.","fa-solid fa-circle-xmark text-rose-600");return false}}
 const landingHandoffPromise=consumeLandingLogin();
 
 window.RekapinyuFirebase={app,auth,db,ready:false,uid:null,refs, schema:COLLECTION, firestoreApi:{collection,collectionGroup,query,where,limit,getDocs,doc,getDoc,setDoc,deleteDoc,deleteField,onSnapshot,serverTimestamp,orderBy,startAfter,getKasirRef:async()=>getKasirRef(cloudUid(),currentPhone())}};
@@ -11096,7 +11083,7 @@ try {
   };
   const backups = Array.isArray(source.BackupOtomatis) ? source.BackupOtomatis : [];
   const payload = { ...source, BackupOtomatis: [...backups, snapshot] };
-  const save = window.__rekapinyuSaveBackupCloud || window.__rekapinyuSaveRekapCloud;
+  const save = window.__rekapinyuSaveBackupCloud;
   if (typeof save !== 'function') throw new Error('Fungsi penyimpanan Backup Supabase belum tersedia.');
   const saved = await save(payload);
   if (saved === false) throw new Error('Snapshot History belum berhasil disimpan ke Supabase.');
